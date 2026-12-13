@@ -7,5 +7,6 @@
   },
   // Without this, tsc fails with "No inputs were found" while src/model is empty.
   "files": [],
-  "include": ["src/model"]
+  "include": ["src/model"],
+  "exclude": ["src/**/*.test.ts"]
 }
