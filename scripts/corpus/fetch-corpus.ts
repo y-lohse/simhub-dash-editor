@@ -4,6 +4,7 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   renameSync,
   rmSync,
   writeFileSync,
@@ -11,7 +12,7 @@ import {
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-interface CorpusSource {
+export interface CorpusSource {
   name: string;
   repository: string;
   commit: string;
@@ -53,10 +54,8 @@ const sources: CorpusSource[] = [
   },
 ];
 
-const corpusDir = fileURLToPath(new URL('../../corpus/', import.meta.url));
-const scratchDir = join(corpusDir, '.download');
 const stampFile = '.corpus-source.json';
-const keptEntries = new Set(['local', ...sources.map((source) => source.name)]);
+const scratchName = '.download';
 
 function git(cwd: string, args: string[]): void {
   execFileSync('git', args, { cwd, stdio: ['ignore', 'ignore', 'inherit'] });
@@ -68,21 +67,37 @@ function sparsePatterns(source: CorpusSource): string {
   return [...included, ...excluded].join('\n') + '\n';
 }
 
-function isUpToDate(target: string, stamp: string): boolean {
-  const stampPath = join(target, stampFile);
-  return existsSync(stampPath) && readFileSync(stampPath, 'utf8') === stamp;
+function stampOf(source: CorpusSource): string {
+  return JSON.stringify(source, null, 2) + '\n';
 }
 
-function fetchSource(source: CorpusSource): void {
+function isCreatedByScript(path: string): boolean {
+  return existsSync(join(path, stampFile));
+}
+
+export function isUpToDate(target: string, source: CorpusSource): boolean {
+  const stampPath = join(target, stampFile);
+  return (
+    existsSync(stampPath) &&
+    readFileSync(stampPath, 'utf8') === stampOf(source) &&
+    Object.keys(source.dashboards).every((entry) => existsSync(join(target, entry)))
+  );
+}
+
+function fetchSource(corpusDir: string, source: CorpusSource): void {
   const target = join(corpusDir, source.name);
-  const stamp = JSON.stringify(source, null, 2) + '\n';
-  if (isUpToDate(target, stamp)) {
+  if (isUpToDate(target, source)) {
     console.log(`${source.name}: up to date`);
     return;
   }
+  if (existsSync(target) && !isCreatedByScript(target)) {
+    throw new Error(
+      `${target} exists but was not created by this script; move it away (e.g. into corpus/local/) and run again`,
+    );
+  }
 
   console.log(`${source.name}: fetching ${source.repository} @ ${source.commit}`);
-  const checkout = join(scratchDir, source.name);
+  const checkout = join(corpusDir, scratchName, source.name);
   rmSync(checkout, { recursive: true, force: true });
   mkdirSync(checkout, { recursive: true });
   git(checkout, ['init', '--quiet']);
@@ -101,6 +116,9 @@ function fetchSource(source: CorpusSource): void {
   git(checkout, ['-c', 'advice.detachedHead=false', 'checkout', '--quiet', source.commit]);
 
   rmSync(target, { recursive: true, force: true });
+  mkdirSync(target, { recursive: true });
+  // An empty stamp marks the folder as ours while it is filled and never matches, so an interrupted run is redone.
+  writeFileSync(join(target, stampFile), '');
   for (const [entry, path] of Object.entries(source.dashboards)) {
     const from = join(checkout, path);
     if (!existsSync(from)) {
@@ -110,21 +128,44 @@ function fetchSource(source: CorpusSource): void {
     mkdirSync(dirname(to), { recursive: true });
     renameSync(from, to);
   }
-  // Written last, so an interrupted run is redone next time.
-  writeFileSync(join(target, stampFile), stamp);
+  writeFileSync(join(target, stampFile), stampOf(source));
   rmSync(checkout, { recursive: true, force: true });
 }
 
-function removeStaleEntries(): void {
+/** Removes the download folder and sources this script created that are no longer listed; warns about anything else. */
+export function removeStaleEntries(corpusDir: string, sourceNames: string[]): void {
   for (const entry of readdirSync(corpusDir)) {
-    if (!keptEntries.has(entry)) {
+    const path = join(corpusDir, entry);
+    if (entry === 'local' || sourceNames.includes(entry)) {
+      continue;
+    }
+    if (entry === scratchName) {
+      rmSync(path, { recursive: true, force: true });
+    } else if (isCreatedByScript(path)) {
       console.log(`${entry}: no longer in the corpus, removing`);
-      rmSync(join(corpusDir, entry), { recursive: true, force: true });
+      rmSync(path, { recursive: true, force: true });
+    } else {
+      console.warn(
+        `${entry}: not created by this script, left alone (hand-added dashboards belong in local/)`,
+      );
     }
   }
 }
 
-mkdirSync(corpusDir, { recursive: true });
-sources.forEach(fetchSource);
-rmSync(scratchDir, { recursive: true, force: true });
-removeStaleEntries();
+function main(): void {
+  const corpusDir = fileURLToPath(new URL('../../corpus/', import.meta.url));
+  mkdirSync(corpusDir, { recursive: true });
+  for (const source of sources) {
+    fetchSource(corpusDir, source);
+  }
+  removeStaleEntries(
+    corpusDir,
+    sources.map((source) => source.name),
+  );
+}
+
+// Tests import this module, so only run when executed directly.
+const invokedScript = process.argv[1];
+if (invokedScript !== undefined && realpathSync(invokedScript) === fileURLToPath(import.meta.url)) {
+  main();
+}

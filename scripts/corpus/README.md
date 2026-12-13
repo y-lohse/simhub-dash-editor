@@ -20,9 +20,9 @@ Files are kept exactly as committed, including the oddities real dashboards have
 
 ## Behaviour
 
-- Idempotent: a source already present at its pinned commit and path list is not downloaded again. Changing a pin or a path list re-downloads that source.
+- Idempotent: a source is downloaded again only if its pinned commit or path list changed, or one of its dashboards is missing.
 - `corpus/local/` is never touched. Put dashboards there by hand (e.g. SimHub stock dashboards copied from `DashTemplates/` on Windows); they are picked up by the corpus tests like the downloaded ones.
-- Any other folder in `corpus/` that is not a listed source is deleted.
+- The script only ever deletes what it created: the `corpus/.download/` scratch folder, and source folders marked with a `.corpus-source.json` stamp that are no longer listed. Anything else in `corpus/` (including `Local/` or other misspellings of `local/`) is left in place with a warning. A source folder name is reserved: if `corpus/<source>/` exists without a stamp, the script stops with an error instead of overwriting it.
 
 ## In tests
 
