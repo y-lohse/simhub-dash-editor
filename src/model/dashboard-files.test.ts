@@ -111,6 +111,22 @@ describe('readSimhubdash', () => {
     expect(result).toMatchObject({ ok: false, error: { kind: 'no-dashboard' } });
     if (!result.ok) expect(result.error.message).toContain('"Dash"');
   });
+
+  it('names the folders when several dashboards were zipped together', () => {
+    const result = readSimhubdash(zip({ 'A/A.djson': '{}', 'B/B.djson': '{}' }));
+    expect(result).toMatchObject({ ok: false, error: { kind: 'no-dashboard' } });
+    if (!result.ok)
+      expect(result.error.message).toContain('subfolders contain .djson files: "A", "B"');
+  });
+
+  it('warns about entries that differ only by path separator and keeps the first', () => {
+    const result = readSimhubdash(zip({ 'D/D.djson': 'first', 'D\\D.djson': 'second' }));
+    const files = expectOk(result);
+    expect(new TextDecoder().decode(files.main.djson.bytes)).toBe('first');
+    expect(result).toMatchObject({
+      warnings: ['"D/D.djson" appears more than once; only the first copy is used.'],
+    });
+  });
 });
 
 describe('readDashboardFolder', () => {
@@ -163,6 +179,17 @@ describe('readDashboardFolder', () => {
     );
     expect(result).toMatchObject({ ok: false, error: { kind: 'ambiguous-main' } });
     if (!result.ok) expect(result.error.message).toContain('"A.djson", "B.djson"');
+  });
+
+  it('names the dashboard folders when given their parent folder', () => {
+    const result = readDashboardFolder(
+      folder({ 'DashTemplates/IC-7/IC-7.djson': '{}', 'DashTemplates/ADU5/ADU5.djson': '{}' }),
+    );
+    expect(result).toMatchObject({ ok: false, error: { kind: 'no-dashboard' } });
+    if (!result.ok)
+      expect(result.error.message).toBe(
+        'No dashboard found directly in "DashTemplates", but these subfolders contain .djson files: "DashTemplates/ADU5", "DashTemplates/IC-7". Open a single dashboard folder or .simhubdash file.',
+      );
   });
 
   it('reports an empty folder', () => {

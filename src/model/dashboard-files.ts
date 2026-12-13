@@ -33,7 +33,7 @@ export interface DashboardFiles {
 export type ReadErrorKind = 'not-a-zip' | 'no-dashboard' | 'ambiguous-main';
 
 export type ReadResult =
-  | { ok: true; files: DashboardFiles }
+  | { ok: true; files: DashboardFiles; warnings: string[] }
   | { ok: false; error: { kind: ReadErrorKind; message: string } };
 
 /** Reads the bytes of a `.simhubdash` file. */
@@ -59,9 +59,19 @@ export function readSimhubdash(bytes: Uint8Array): ReadResult {
  * segment (as browser folder pickers report them) and may use `/` or `\` separators.
  */
 export function readDashboardFolder(files: PackageFile[]): ReadResult {
+  const warnings: string[] = [];
+  const seenPaths = new Set<string>();
   const normalised = files
     .map((file) => ({ ...file, path: normalisePath(file.path) }))
-    .filter((file) => !isOsJunk(file.path));
+    .filter((file) => !isOsJunk(file.path))
+    .filter((file) => {
+      if (!seenPaths.has(file.path)) {
+        seenPaths.add(file.path);
+        return true;
+      }
+      warnings.push(`"${file.path}" appears more than once; only the first copy is used.`);
+      return false;
+    });
   const folderName = commonTopFolder(normalised.map((file) => file.path));
   const kept = normalised
     .map((file) => ({
@@ -74,12 +84,7 @@ export function readDashboardFolder(files: PackageFile[]): ReadResult {
     .filter((file) => isTopLevel(file.path) && file.path.endsWith('.djson'))
     .map((file) => file.path.slice(0, -'.djson'.length));
   if (djsonNames.length === 0) {
-    return fail(
-      'no-dashboard',
-      folderName === undefined
-        ? 'No dashboard found: there is no .djson file.'
-        : `No dashboard found: "${folderName}" contains no .djson file.`,
-    );
+    return fail('no-dashboard', noDashboardMessage(kept, folderName));
   }
 
   const mainName = findMainName(djsonNames, folderName, kept);
@@ -139,7 +144,26 @@ export function readDashboardFolder(files: PackageFile[]): ReadResult {
       fonts,
       otherFiles,
     },
+    warnings,
   };
+}
+
+function noDashboardMessage(files: PackageFile[], folderName: string | undefined): string {
+  const where = folderName === undefined ? 'at the top level' : `directly in "${folderName}"`;
+  const nestedFolders = [
+    ...new Set(
+      files
+        .filter((file) => file.path.endsWith('.djson'))
+        .map((file) => file.path.slice(0, file.path.lastIndexOf('/'))),
+    ),
+  ].sort((a, b) => a.localeCompare(b));
+  if (nestedFolders.length === 0) {
+    return `No dashboard found: there is no .djson file ${where}.`;
+  }
+  const prefix = folderName === undefined ? '' : `${folderName}/`;
+  return `No dashboard found ${where}, but these subfolders contain .djson files: ${nestedFolders
+    .map((folder) => `"${prefix}${folder}"`)
+    .join(', ')}. Open a single dashboard folder or .simhubdash file.`;
 }
 
 function findMainName(
