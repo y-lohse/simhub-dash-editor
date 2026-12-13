@@ -51,5 +51,5 @@ These are the rules PRs are reviewed against. Changing them takes a separate PR 
 
 ## Git
 - Branch `issue-<n>-<slug>`; PR title is the issue title; description says `Closes #<n>`.
-- Each commit is a coherent, reviewable step with an imperative subject under 72 characters. Fix-up commits are squashed into the commit they fix before merge.
-- PRs are rebased onto `main` and merged with a rebase, so `main`'s history reads as the sequence of real changes.
+- Commit subjects are imperative and under 72 characters. Review fixes are added as new commits; never rewrite a pushed branch.
+- PRs are squash-merged: each PR becomes one commit on `main`, titled with the PR title.
