@@ -1,5 +1,7 @@
 # SimHub DashStudio item model — editor scope reference
 
+**Status of these facts:** everything below is **assumed** — taken from the sources listed, not yet verified by this project. OpenDash's notes are themselves verified against decompiled SimHub 9.12.6 and a test VM, so they are the strongest source. When this project verifies or contradicts a fact, mark it inline as **verified** (with how) or correct it.
+
 Sources (Dec 2026):
 - OpenDash `docs/research/simhub-dash-format.md` + `packages/generator/src/model.ts` (MIT, verified against decompiled SimHub 9.12.6 and a Windows test VM) — https://github.com/xorob0/OpenDash
 - SimHub wiki, Dash Studio Bindings — https://github.com/SHWotever/SimHub/wiki/Dash-Studio---Bindings
