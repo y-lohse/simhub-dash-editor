@@ -2,13 +2,18 @@
 
 How a dashboard's files are laid out on disk and inside a `.simhubdash`. Item-level format: `simhub-item-model.md`.
 
-Corpus evidence below refers to `simhub-dash/Revision Endurance/` (https://github.com/y-lohse/simhub-dash): `Revision Endurance.simhubdash` (exported by SimHub 9.10.15, per its `.metadata`) and `source/` (the same dashboard's folder as stored in that repo).
+Corpus evidence below refers to:
+- `simhub-dash/Revision Endurance/` (https://github.com/y-lohse/simhub-dash): `Revision Endurance.simhubdash` (exported by SimHub 9.10.15, per its `.metadata`) and `source/` (the same dashboard's folder as stored in that repo).
+- `simhub-dashes/` (https://github.com/Blumlaut/simhub-dashes): the folders `ADU5`, `IC-7`, `Porsche 992 GT3`, `Porsche 992 GT3 Cup`, `UC-10`, which the repo's `mklinks.bat` junctions into `C:\Program Files (x86)\SimHub\DashTemplates\`, so they are real SimHub dashboard folders; and `Idle Screen.simhubdash`.
 
-- `.simhubdash` is a zip containing one folder named after the dashboard; the main dashboard is `<folder>/<folder>.djson`. **Verified**: every entry of `Revision Endurance.simhubdash` starts with `Revision Endurance\`, and the main file is `Revision Endurance\Revision Endurance.djson`.
-- Zip entry names use `\` as the path separator. **Verified**: same file (e.g. `Revision Endurance\_SHFonts\JetBrainsMono-VariableFont_wght.ttf`).
-- Sidecars sit next to their `.djson` and are named `<name>.djson.<suffix>`: `.metadata` (JSON), `.ressources` (a zip of images), `.carclasses` (JSON), `.png` (thumbnail), `.NN.png` (one preview per screen). **Verified**: all present for `Revision Endurance.djson` in the package; `.ressources` opens as a zip of `.png` files; `.metadata` has `ScreenCount: 2` and there are `.00.png` and `.01.png`.
-- Only the main dashboard has a `.metadata`, `.ressources` and thumbnail; widget `.djson` files may have a `.carclasses`. **Assumed**, consistent with the corpus: of the five `.djson` files, only `Revision Endurance.djson` has those; `Setting.djson` and `Timing Row.djson` have a `.carclasses`. Used as the fallback to find the main dashboard when the folder was renamed (`source/`).
+- `.simhubdash` is a zip containing one folder. **Verified**: every entry of `Revision Endurance.simhubdash` starts with `Revision Endurance\`, every entry of `Idle Screen.simhubdash` with `Button Hub\`.
+- The `.simhubdash` file name need not match the folder inside it. **Verified**: `Idle Screen.simhubdash` contains `Button Hub\Button Hub.djson`.
+- The main dashboard is usually `<folder>/<folder>.djson`, but not always, even in a folder SimHub itself uses. **Verified**: in `UC-10/` the main dashboard is `Haltech UC-10.djson` (the one with `.metadata`, thumbnail and screen previews); `source/` holds `Revision Endurance.djson`. The other corpus folders (`ADU5`, `IC-7`, both Porsche folders, and the folders inside both packages) match.
+- Zip entry names use `\` as the path separator. **Verified**: both packages (e.g. `Revision Endurance\_SHFonts\JetBrainsMono-VariableFont_wght.ttf`).
+- Sidecars sit next to their `.djson` and are named `<name>.djson.<suffix>`: `.metadata` (JSON), `.ressources` (a zip of images), `.carclasses` (JSON), `.png` (thumbnail), `.NN.png` (one preview per screen). **Verified**: all present for `Revision Endurance.djson` in the package; its `.ressources` opens as a zip of `.png` files (so does `UC-10/BlumAlerts.djson.ressources`); its `.metadata` has `ScreenCount: 2` and there are `.00.png` and `.01.png`.
+- Only the main dashboard has a `.metadata`, a thumbnail and screen previews. **Assumed**, consistent with all seven corpus dashboards: each has exactly one `.metadata`, on the `.djson` that also has the `.png` and `.NN.png` files. Used to find the main dashboard when it isn't named after its folder (`UC-10/`, `source/`).
+- Widget `.djson` files can have their own `.ressources` and `.carclasses`. **Verified**: `UC-10/BlumAlerts.djson.ressources`, `UC-10/HeroWidgets.djson.ressources`, `Porsche 992 GT3/BrakeBias.djson.ressources`; `source/Setting.djson.carclasses`, `source/Timing Row.djson.carclasses`.
 - A `.carclasses` can exist without its `.djson`. **Verified**: `AMS2 GT3.djson.carclasses` has no `AMS2 GT3.djson`. Kept as an uninterpreted file.
-- Fonts are `_SHFonts/*.ttf`. **Verified**: two `.ttf` files under `_SHFonts\` in the package.
-- Packages may contain other folders, e.g. `JavascriptExtensions/`. **Verified**: `Revision Endurance\JavascriptExtensions\sample.js`. Kept as uninterpreted files.
+- Fonts are `_SHFonts/*.ttf`. **Verified**: two `.ttf` files under `_SHFonts\` in `Revision Endurance.simhubdash`, one in `Idle Screen.simhubdash`.
+- Packages may contain other folders, e.g. `JavascriptExtensions/`. **Verified**: `Revision Endurance\JavascriptExtensions\sample.js`, `Button Hub\JavascriptExtensions\sample.js`. Kept as uninterpreted files.
 - `_Backups/` in a dashboard folder holds older copies of the main `.djson` and is not part of an export. **Assumed**: `source/_Backups/` holds `Revision Endurance_b1.djson` … `_b5.djson`, and the exported package has no `_Backups` entry.
