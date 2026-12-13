@@ -1,30 +1,9 @@
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, join, relative, sep } from 'node:path';
 import { unzipSync } from 'fflate';
-import { describe, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
+import { describeEachCorpusDashboard, type CorpusDashboard } from '../../scripts/corpus/corpus';
 import { readDashboardFolder, readSimhubdash, type DjsonFiles } from './dashboard-files';
-
-// Minimal corpus lookup until the shared corpus helper from #3 lands.
-const corpusDir = join(import.meta.dirname, '../../corpus');
-
-interface CorpusEntry {
-  path: string;
-  kind: 'package' | 'folder';
-}
-
-function findCorpusEntries(dir: string): CorpusEntry[] {
-  const names = readdirSync(dir);
-  const entries: CorpusEntry[] = names.some((name) => name.endsWith('.djson'))
-    ? [{ path: dir, kind: 'folder' }]
-    : [];
-  for (const name of names) {
-    const path = join(dir, name);
-    if (name.endsWith('.simhubdash')) entries.push({ path, kind: 'package' });
-    else if (name !== '.git' && name !== '_Backups' && statSync(path).isDirectory())
-      entries.push(...findCorpusEntries(path));
-  }
-  return entries;
-}
 
 function listFiles(dir: string): string[] {
   return readdirSync(dir, { recursive: true, encoding: 'utf8' })
@@ -32,16 +11,16 @@ function listFiles(dir: string): string[] {
     .filter((path) => statSync(path).isFile());
 }
 
-/** The entry's files, with paths relative to the dashboard folder, listed without the reader. */
-function inputFiles(entry: CorpusEntry): { path: string; bytes: Uint8Array }[] {
-  if (entry.kind === 'package') {
-    return Object.entries(unzipSync(readFileSync(entry.path)))
+/** The dashboard's files, with paths relative to its folder, listed without the reader. */
+function inputFiles(dashboard: CorpusDashboard): { path: string; bytes: Uint8Array }[] {
+  if (dashboard.kind === 'simhubdash') {
+    return Object.entries(unzipSync(readFileSync(dashboard.path)))
       .map(([path, bytes]) => ({ path: path.replaceAll('\\', '/'), bytes }))
       .filter((file) => !file.path.endsWith('/'))
       .map((file) => ({ ...file, path: file.path.slice(file.path.indexOf('/') + 1) }));
   }
-  return listFiles(entry.path).map((path) => ({
-    path: relative(entry.path, path).split(sep).join('/'),
+  return listFiles(dashboard.path).map((path) => ({
+    path: relative(dashboard.path, path).split(sep).join('/'),
     bytes: readFileSync(path),
   }));
 }
@@ -62,45 +41,40 @@ function outputPaths(dash: DjsonFiles): string[] {
   );
 }
 
-const entries = existsSync(corpusDir) ? findCorpusEntries(corpusDir) : [];
+describeEachCorpusDashboard('dashboard files', (dashboard) => {
+  it('reads every file into the right place', () => {
+    const input = inputFiles(dashboard);
+    const result =
+      dashboard.kind === 'simhubdash'
+        ? readSimhubdash(readFileSync(dashboard.path))
+        : readDashboardFolder(
+            input.map((file) => ({ ...file, path: `${basename(dashboard.path)}/${file.path}` })),
+          );
+    if (!result.ok) throw new Error(result.error.message);
+    const { main, widgets, fonts, otherFiles } = result.files;
+    const dashboards = [main, ...widgets];
+    const inputPaths = input.map((file) => file.path);
 
-describe.skipIf(entries.length === 0)('corpus dashboards', () => {
-  it.each(entries.map((entry) => [relative(corpusDir, entry.path), entry] as const))(
-    'reads %s',
-    (_name, entry) => {
-      const input = inputFiles(entry);
-      const result =
-        entry.kind === 'package'
-          ? readSimhubdash(readFileSync(entry.path))
-          : readDashboardFolder(
-              input.map((file) => ({ ...file, path: `${basename(entry.path)}/${file.path}` })),
-            );
-      if (!result.ok) throw new Error(result.error.message);
-      const { main, widgets, fonts, otherFiles } = result.files;
-      const dashboards = [main, ...widgets];
-      const inputPaths = input.map((file) => file.path);
+    expect(result.warnings).toEqual([]);
+    expect(
+      dashboards
+        .flatMap(outputPaths)
+        .concat(
+          fonts.map((file) => file.path),
+          otherFiles.map((file) => file.path),
+        )
+        .sort(),
+    ).toEqual(inputPaths.filter((path) => !isMeantToBeDropped(path)).sort());
 
-      expect(result.warnings).toEqual([]);
-      expect(
-        dashboards
-          .flatMap(outputPaths)
-          .concat(
-            fonts.map((file) => file.path),
-            otherFiles.map((file) => file.path),
-          )
-          .sort(),
-      ).toEqual(inputPaths.filter((path) => !isMeantToBeDropped(path)).sort());
-
-      for (const dash of dashboards) {
-        for (const [field, suffix] of sidecars) {
-          const path = `${dash.name}.djson.${suffix}`;
-          expect(dash[field]?.path).toBe(inputPaths.includes(path) ? path : undefined);
-        }
+    for (const dash of dashboards) {
+      for (const [field, suffix] of sidecars) {
+        const path = `${dash.name}.djson.${suffix}`;
+        expect(dash[field]?.path).toBe(inputPaths.includes(path) ? path : undefined);
       }
+    }
 
-      if (inputPaths.some((path) => /^[^/]+\.djson\.metadata$/.test(path))) {
-        expect(main.metadata).toBeDefined();
-      }
-    },
-  );
+    if (inputPaths.some((path) => /^[^/]+\.djson\.metadata$/.test(path))) {
+      expect(main.metadata).toBeDefined();
+    }
+  });
 });

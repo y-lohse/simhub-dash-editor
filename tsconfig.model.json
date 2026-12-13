@@ -5,8 +5,5 @@
     "lib": ["ES2023"],
     "types": []
   },
-  // Without this, tsc fails with "No inputs were found" while src/model is empty.
-  "files": [],
-  "include": ["src/model"],
-  "exclude": ["src/**/*.test.ts"]
+  "include": ["src/model"]
 }

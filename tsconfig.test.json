@@ -2,9 +2,10 @@
   "extends": "./tsconfig.app.json",
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.test.tsbuildinfo",
-    // Tests run in Node (Vitest) and may read the corpus from disk.
     "types": ["node", "vite/client"]
   },
+  // Without this, tsc fails with "No inputs were found" while src has no tests.
+  "files": [],
   "include": ["src/**/*.test.ts", "src/**/*.test.tsx"],
   "exclude": []
 }
