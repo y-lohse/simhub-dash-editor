@@ -4,7 +4,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 const noDefaultExport = {
-  selector: 'ExportDefaultDeclaration',
+  selector: "ExportDefaultDeclaration, ExportSpecifier[exported.name='default']",
   message: 'Use named exports only (docs/conventions.md).',
 };
 
