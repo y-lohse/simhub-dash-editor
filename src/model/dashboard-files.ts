@@ -1,0 +1,216 @@
+import { unzipSync } from 'fflate';
+
+/** A file of a dashboard folder. `path` is relative to the folder and uses `/` separators. */
+export interface PackageFile {
+  path: string;
+  bytes: Uint8Array;
+}
+
+/** A `.djson` file and the sidecars SimHub finds next to it by name. */
+export interface DjsonFiles {
+  /** File name without `.djson`. */
+  name: string;
+  djson: PackageFile;
+  metadata?: PackageFile;
+  /** Zip of the dashboard's images. */
+  ressources?: PackageFile;
+  carclasses?: PackageFile;
+  thumbnail?: PackageFile;
+  /** Per-screen previews, `<name>.djson.NN.png`, in path order. */
+  screenPreviews: PackageFile[];
+}
+
+export interface DashboardFiles {
+  /** Name of the dashboard folder, if the input had one. */
+  folderName?: string;
+  main: DjsonFiles;
+  widgets: DjsonFiles[];
+  fonts: PackageFile[];
+  /** Files we don't interpret but keep so they can be written back. */
+  otherFiles: PackageFile[];
+}
+
+export type ReadErrorKind = 'not-a-zip' | 'no-dashboard' | 'ambiguous-main';
+
+export type ReadResult =
+  | { ok: true; files: DashboardFiles; warnings: string[] }
+  | { ok: false; error: { kind: ReadErrorKind; message: string } };
+
+/** Reads the bytes of a `.simhubdash` file. */
+export function readSimhubdash(bytes: Uint8Array): ReadResult {
+  let entries: Record<string, Uint8Array>;
+  try {
+    entries = unzipSync(bytes);
+  } catch {
+    return fail(
+      'not-a-zip',
+      'This file is not a valid .simhubdash package (it is not a zip file).',
+    );
+  }
+  return readDashboardFolder(
+    Object.entries(entries)
+      .filter(([path]) => !path.endsWith('/') && !path.endsWith('\\'))
+      .map(([path, fileBytes]) => ({ path, bytes: fileBytes })),
+  );
+}
+
+/**
+ * Reads the files of a dashboard folder. Paths may include the folder itself as their first
+ * segment (as browser folder pickers report them) and may use `/` or `\` separators.
+ */
+export function readDashboardFolder(files: PackageFile[]): ReadResult {
+  const warnings: string[] = [];
+  const seenPaths = new Set<string>();
+  const normalised = files
+    .map((file) => ({ ...file, path: normalisePath(file.path) }))
+    .filter((file) => !isOsJunk(file.path))
+    .filter((file) => {
+      if (!seenPaths.has(file.path)) {
+        seenPaths.add(file.path);
+        return true;
+      }
+      warnings.push(`"${file.path}" appears more than once; only the first copy is used.`);
+      return false;
+    });
+  const folderName = commonTopFolder(normalised.map((file) => file.path));
+  const kept = normalised
+    .map((file) => ({
+      ...file,
+      path: folderName === undefined ? file.path : file.path.slice(folderName.length + 1),
+    }))
+    .filter((file) => !file.path.startsWith('_Backups/'));
+
+  const djsonNames = kept
+    .filter((file) => isTopLevel(file.path) && file.path.endsWith('.djson'))
+    .map((file) => file.path.slice(0, -'.djson'.length));
+  if (djsonNames.length === 0) {
+    return fail('no-dashboard', noDashboardMessage(kept, folderName));
+  }
+
+  const mainName = findMainName(djsonNames, folderName, kept);
+  if (mainName === undefined) {
+    return fail(
+      'ambiguous-main',
+      `Cannot tell which file is the main dashboard among ${djsonNames
+        .map((name) => `"${name}.djson"`)
+        .join(', ')}. Keep only one, or name it after its folder.`,
+    );
+  }
+
+  const claimed = new Set<string>();
+  const collect = (name: string): DjsonFiles => {
+    const take = (path: string): PackageFile | undefined => {
+      const file = kept.find((candidate) => candidate.path === path);
+      if (file !== undefined) claimed.add(file.path);
+      return file;
+    };
+    const djson = take(`${name}.djson`);
+    if (djson === undefined) {
+      throw new Error(`Invariant: ${name}.djson was listed but not found`);
+    }
+    const previewPattern = new RegExp(`^${escapeRegExp(name)}\\.djson\\.\\d+\\.png$`);
+    const screenPreviews = kept
+      .filter((file) => previewPattern.test(file.path))
+      .sort((a, b) => a.path.localeCompare(b.path));
+    screenPreviews.forEach((file) => claimed.add(file.path));
+    return {
+      name,
+      djson,
+      metadata: take(`${name}.djson.metadata`),
+      ressources: take(`${name}.djson.ressources`),
+      carclasses: take(`${name}.djson.carclasses`),
+      thumbnail: take(`${name}.djson.png`),
+      screenPreviews,
+    };
+  };
+
+  const main = collect(mainName);
+  const widgets = djsonNames
+    .filter((name) => name !== mainName)
+    .sort((a, b) => a.localeCompare(b))
+    .map(collect);
+  const fonts = kept.filter(
+    (file) => /^_SHFonts\/[^/]+$/.test(file.path) && file.path.toLowerCase().endsWith('.ttf'),
+  );
+  fonts.forEach((file) => claimed.add(file.path));
+  const otherFiles = kept.filter((file) => !claimed.has(file.path));
+
+  return {
+    ok: true,
+    files: {
+      ...(folderName === undefined ? {} : { folderName }),
+      main,
+      widgets,
+      fonts,
+      otherFiles,
+    },
+    warnings,
+  };
+}
+
+function noDashboardMessage(files: PackageFile[], folderName: string | undefined): string {
+  const where = folderName === undefined ? 'at the top level' : `directly in "${folderName}"`;
+  const nestedFolders = [
+    ...new Set(
+      files
+        .filter((file) => file.path.endsWith('.djson'))
+        .map((file) => file.path.slice(0, file.path.lastIndexOf('/'))),
+    ),
+  ].sort((a, b) => a.localeCompare(b));
+  if (nestedFolders.length === 0) {
+    return `No dashboard found: there is no .djson file ${where}.`;
+  }
+  const prefix = folderName === undefined ? '' : `${folderName}/`;
+  return `No dashboard found ${where}, but these subfolders contain .djson files: ${nestedFolders
+    .map((folder) => `"${prefix}${folder}"`)
+    .join(', ')}. Open a single dashboard folder or .simhubdash file.`;
+}
+
+function findMainName(
+  djsonNames: string[],
+  folderName: string | undefined,
+  files: PackageFile[],
+): string | undefined {
+  if (folderName !== undefined && djsonNames.includes(folderName)) return folderName;
+  if (djsonNames.length === 1) return djsonNames[0];
+  // docs/format/package.md: only the main dashboard has a .metadata.
+  const withMetadata = djsonNames.filter((name) =>
+    files.some((file) => file.path === `${name}.djson.metadata`),
+  );
+  return withMetadata.length === 1 ? withMetadata[0] : undefined;
+}
+
+function normalisePath(path: string): string {
+  return path.replaceAll('\\', '/').replace(/^\/+/, '');
+}
+
+function commonTopFolder(paths: string[]): string | undefined {
+  const firstSegments = new Set(paths.map((path) => path.split('/')[0]));
+  const [only] = firstSegments;
+  if (firstSegments.size !== 1 || only === undefined) return undefined;
+  return paths.every((path) => path.startsWith(`${only}/`)) ? only : undefined;
+}
+
+function isTopLevel(path: string): boolean {
+  return !path.includes('/');
+}
+
+const osJunkNames = new Set(['.ds_store', 'thumbs.db', 'desktop.ini']);
+
+function isOsJunk(path: string): boolean {
+  const segments = path.split('/');
+  const fileName = segments[segments.length - 1] ?? '';
+  return (
+    segments.includes('__MACOSX') ||
+    osJunkNames.has(fileName.toLowerCase()) ||
+    fileName.startsWith('._')
+  );
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function fail(kind: ReadErrorKind, message: string): ReadResult {
+  return { ok: false, error: { kind, message } };
+}
