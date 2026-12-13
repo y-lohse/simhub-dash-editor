@@ -40,7 +40,7 @@ Sources (Dec 2026):
 | Visible | bool | ✅ | |
 | Opacity | double | ✅ | 0–100 |
 | BackgroundColor | Color | ✅ (+gradient) | painted behind content |
-| BlinkEnabled / BlinkDelay / BlinkPhasisInverted | bool / int / bool | ✅ | half-period ms, default 250 |
+| BlinkEnabled / BlinkDelay / BlinkPhasisInverted | bool / int / bool | ✅ | half-period ms, default 250. `int` is **assumed** (OpenDash); the corpus writes `BlinkDelay` as `800.0`, like a double |
 | BorderStyle.* | sub-object | ✅ | colour, per-side widths, per-corner radii |
 | Name, IsFreezed, RenderingSkip, MinimumRefreshIntervalMS | — | — | editor/perf |
 
@@ -70,12 +70,13 @@ Sources (Dec 2026):
 
 - **Verified** (corpus, all 92 items): `$type` is the first key of every item. The root object of a `.djson` has no `$type`.
 - **Verified** (corpus, every object in every `.djson` and the `.metadata`): no key is integer-like (`"0"`, `"12"`), so JavaScript's object key order equals the file's.
-- **Verified** (corpus): SimHub 9.10.15 omits some default-valued keys and writes others. Omitted unless non-default: `Opacity` (absent on all 92 items), `BlinkEnabled` (present only as `true`), `BlinkDelay` (present only as `800.0`), `IsFreezed` (present only as `true`), `FontWeight` (present only as `"Bold"`). Written even at their default: `Visible`, `BlinkPhasisInverted`, `RenderingSkip`, `MinimumRefreshIntervalMS`, `Repetitions: 0`. So absence of a key is read as "default" (**assumed**, consistent with the samples), and presence does not mean "non-default".
+- **Verified** (corpus): SimHub 9.10.15 omits some default-valued keys and writes others. Omitted unless non-default: `Opacity` (absent on all 92 items), `BlinkEnabled` (present only as `true`), `BlinkDelay` (present only as `800.0`), `IsFreezed` (present only as `true`), `FontWeight` (present only as `"Bold"`). Always written (on every item that has them): `Visible`, `BlinkPhasisInverted`, `RenderingSkip`, `MinimumRefreshIntervalMS`, `Repetitions` (`0` on every layer). So absence of a key is read as "default" (**assumed**, consistent with the samples), and presence does not mean "non-default".
 - **Verified** (corpus): doubles are written with a decimal point (`"FontSize": 99.0`), ints without (`"BorderTop": 2`). `JSON.parse` cannot keep that difference. **Assumed**: SimHub (Json.NET) reads `99` into a double property; OpenDash writes whole numbers that way and its packages load.
 - **Verified** (corpus, 12 layers): a `Layer` has no `Left`/`Top`/`Width`/`Height`/`BackgroundColor`.
 - **Verified** (corpus, `Revision Endurance.djson`, item `stint`): `GradientItem.Color` is a WPF brush serialised as an object, e.g. `{"LinearGradientBrush": {"@StartPoint": "0.6,0", "@EndPoint": "1,0", "@Opacity": "0.65…", "LinearGradientBrush.GradientStops": {"GradientStop": [{"@Color": "#FF0EBD42", "@Offset": "0"}, …]}}}`.
 - **Verified** (corpus): `GroupItem` carries `ChildsPositioning`, `ChildsPositioningAlignment`, `ChildAlignmentHorizontal`, `ChildAlignmentVertical` (numbers), `GroupPadding`, `ChildsMargin` (objects, `{}` in every sample) and `Childrens`.
-- **Verified** (corpus): the `<name>.djson.metadata` sidecar is a JSON object with the same keys as the dashboard's `Metadata` plus `Category`, `Description`, `Author` (all `null` there). Widget `.djson` files have no `.metadata` sidecar, only `.carclasses`.
+- **Verified** (corpus): the `<name>.djson.metadata` sidecar is a JSON object with the same keys as the dashboard's `Metadata` plus `Category`, `Description`, `Author` (all `null` there). Widget `.djson` files have no `.metadata` sidecar; some have a `.carclasses` (`Setting`, `Timing Row`) and some have no sidecar at all (`Brake Indicator`, `Tyre Indicator`). A `.carclasses` can exist without a matching `.djson` (`AMS2 GT3.djson.carclasses`).
+- **Verified** (corpus, `Revision Endurance.simhubdash`): package layout — zip entry names are prefixed with the folder name and use `\` as separator (`Revision Endurance\_SHFonts\JetBrainsMono-VariableFont_wght.ttf`). The package also holds files outside the listed sidecars (`JavascriptExtensions\sample.js`).
 - **Verified** (corpus): binding keys seen are `Formula`, `Mode` (always `2` there) and `FormatString`; `BorderStyle` holds its own `Bindings` (`BorderColor`).
 - **Assumed** (OpenDash `model.ts`/`serialize.ts`): `TextItem` `HorizontalAlignment`/`VerticalAlignment` are numbers 0/1/2 = left-top/centre/right-bottom; `LinearGaugeItem` `GaugeOrientation` 0 horizontal / 1 vertical and `GaugeAlignment` 0 start / 1 centre / 2 end. The corpus confirms the alignments are numbers 0–2, not their meaning.
 
