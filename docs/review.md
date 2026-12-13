@@ -21,4 +21,4 @@ Each finding names the file/line and the rule or criterion it violates.
 ## Process
 - Up to two review rounds. If blocking findings remain after that, the disagreement goes to the repo owner with both positions summarised.
 - A PR that changes a convention is never merged as part of feature work; it is a separate PR approved by the owner.
-- Merge only with green CI and no open blocking findings, by rebasing onto `main`.
+- Squash-merge only with green CI and no open blocking findings.
