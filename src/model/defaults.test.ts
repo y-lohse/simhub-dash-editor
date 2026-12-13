@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import type { BorderStyle, LayerProps, RectangleItemProps, TextItemProps } from './dashboard';
+import {
+  BORDER_STYLE_DEFAULTS,
+  IMAGE_ITEM_DEFAULTS,
+  ITEM_DEFAULTS,
+  LAYER_DEFAULTS,
+  TEXT_ITEM_DEFAULTS,
+  effective,
+} from './defaults';
+
+const RECTANGLE = 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins';
+const TEXT = 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins';
+const LAYER = 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.Layer, SimHub.Plugins';
+
+describe('effective', () => {
+  it('returns the default for an omitted key', () => {
+    const props: RectangleItemProps = { $type: RECTANGLE, Name: 'bg' };
+    expect(effective(props, ITEM_DEFAULTS, 'Opacity')).toBe(100);
+    expect(effective(props, ITEM_DEFAULTS, 'BlinkDelay')).toBe(250);
+    expect(effective(props, ITEM_DEFAULTS, 'BlinkEnabled')).toBe(false);
+  });
+
+  it('returns the value from the file, including falsy ones', () => {
+    const props: RectangleItemProps = { $type: RECTANGLE, Opacity: 0, BlinkDelay: 800 };
+    expect(effective(props, ITEM_DEFAULTS, 'Opacity')).toBe(0);
+    expect(effective(props, ITEM_DEFAULTS, 'BlinkDelay')).toBe(800);
+  });
+
+  it('does not add the default to the props', () => {
+    const props: TextItemProps = { $type: TEXT, Text: '9' };
+    effective(props, TEXT_ITEM_DEFAULTS, 'CharWidth');
+    effective(props, TEXT_ITEM_DEFAULTS, 'Opacity');
+    expect(props).toEqual({ $type: TEXT, Text: '9' });
+  });
+
+  it('resolves per-type defaults on top of the item ones', () => {
+    const layer: LayerProps = { $type: LAYER, Repetitions: 3 };
+    expect(effective(layer, LAYER_DEFAULTS, 'Repetitions')).toBe(3);
+    expect(effective(layer, LAYER_DEFAULTS, 'RepeatTopOffset')).toBe(30);
+    expect(effective(layer, LAYER_DEFAULTS, 'Opacity')).toBe(100);
+
+    const text: TextItemProps = { $type: TEXT };
+    expect(effective(text, TEXT_ITEM_DEFAULTS, 'CharWidth')).toBe(40);
+    expect(effective(text, TEXT_ITEM_DEFAULTS, 'SpecialCharsWidth')).toBe(20);
+    expect(IMAGE_ITEM_DEFAULTS.AutoSizeScale).toBe(1);
+  });
+
+  it('resolves sub-object defaults', () => {
+    const border: BorderStyle = { BorderColor: '#FF4E4E4E', BorderTop: 2 };
+    expect(effective(border, BORDER_STYLE_DEFAULTS, 'BorderTop')).toBe(2);
+    expect(effective(border, BORDER_STYLE_DEFAULTS, 'RadiusTopLeft')).toBe(0);
+  });
+
+  it('only accepts keys that have a default and belong to the props type', () => {
+    const text: TextItemProps = { $type: TEXT };
+    // @ts-expect-error -- no known default for Text
+    effective(text, TEXT_ITEM_DEFAULTS, 'Text');
+    // @ts-expect-error -- Repetitions is a Layer property, not a TextItem one
+    effective(text, LAYER_DEFAULTS, 'Repetitions');
+    expect(text).toEqual({ $type: TEXT });
+  });
+});
