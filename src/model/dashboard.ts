@@ -8,22 +8,37 @@ export interface JsonObject {
   [key: string]: JsonValue;
 }
 
+/** Symbol key of the values import removed because they had the wrong JSON type. */
+export const INVALID_VALUES = Symbol('invalidValues');
+
+export interface InvalidValue {
+  key: string;
+  value: JsonValue;
+  /** The key it followed in the file; null when it was the first key. */
+  precedingKey: string | null;
+}
+
+/** Every SimHub object the model types; see decision 0005 for the invalid values it carries. */
+export interface SimHubObject {
+  [INVALID_VALUES]?: InvalidValue[];
+}
+
 type SimHubTypeName<Name extends string> =
   `SimHub.Plugins.OutputPlugins.GraphicalDash.Models.${Name}, SimHub.Plugins`;
 
-export interface Formula {
+export interface Formula extends SimHubObject {
   Expression?: string;
   PreExpression?: string;
   Interpreter?: number;
 }
 
-export interface FormulaBindingProps {
+export interface FormulaBindingProps extends SimHubObject {
   Mode: 2;
   Formula?: Formula;
   FormatString?: string;
 }
 
-export interface ColorGradientBindingProps {
+export interface ColorGradientBindingProps extends SimHubObject {
   Mode: 4;
   Formula?: Formula;
   StartColor?: string;
@@ -41,11 +56,11 @@ export type Binding =
   | { kind: 'Opaque'; props: JsonObject };
 
 /** Keyed by the name of the bound property. */
-export interface Bindings {
+export interface Bindings extends SimHubObject {
   [property: string]: Binding;
 }
 
-export interface BorderStyle {
+export interface BorderStyle extends SimHubObject {
   BorderColor?: string;
   BorderTop?: number;
   BorderBottom?: number;
@@ -58,7 +73,7 @@ export interface BorderStyle {
   Bindings?: Bindings;
 }
 
-export interface TextPadding {
+export interface TextPadding extends SimHubObject {
   PaddingTop?: number;
   PaddingBottom?: number;
   PaddingLeft?: number;
@@ -66,7 +81,7 @@ export interface TextPadding {
   Bindings?: Bindings;
 }
 
-export interface ItemBaseProps<Name extends string> {
+export interface ItemBaseProps<Name extends string> extends SimHubObject {
   $type: SimHubTypeName<Name>;
   Name?: string;
   Visible?: boolean;
@@ -183,7 +198,7 @@ export type Item =
   | WidgetItem
   | OpaqueItem;
 
-export interface DashboardVariable {
+export interface DashboardVariable extends SimHubObject {
   VariableName?: string;
   ValueExpression?: Formula;
   EvaluateOnlyOnce?: boolean;
@@ -191,11 +206,11 @@ export interface DashboardVariable {
   OverrideWithParentDashboardVariableWhenAvailable?: boolean;
 }
 
-export interface DashboardVariables {
+export interface DashboardVariables extends SimHubObject {
   DashboardVariables?: DashboardVariable[];
 }
 
-export interface Screen {
+export interface Screen extends SimHubObject {
   Name?: string;
   ScreenId?: string;
   InGameScreen?: boolean;
@@ -206,7 +221,7 @@ export interface Screen {
   Items?: Item[];
 }
 
-export interface ImageDescriptor {
+export interface ImageDescriptor extends SimHubObject {
   Name?: string;
   Extension?: string;
   Width?: number;
@@ -215,7 +230,7 @@ export interface ImageDescriptor {
   MD5?: string;
 }
 
-export interface DashboardMetadata {
+export interface DashboardMetadata extends SimHubObject {
   Title?: string | null;
   Author?: string | null;
   Description?: string | null;
@@ -226,7 +241,7 @@ export interface DashboardMetadata {
 }
 
 /** The root object of a `.djson` file. */
-export interface Dashboard {
+export interface Dashboard extends SimHubObject {
   Variables?: DashboardVariables;
   Id?: string;
   BaseWidth?: number;
@@ -246,6 +261,11 @@ export interface PackageFile {
   bytes: Uint8Array;
 }
 
+export interface FontFile extends PackageFile {
+  /** Read from the font's name table; null when the file could not be read as a font. */
+  family: string | null;
+}
+
 export interface DashboardFile {
   /** e.g. `Setting.djson`; sidecars are named after it. */
   fileName: string;
@@ -258,11 +278,14 @@ export interface DashboardFile {
 
 export interface DashboardPackage {
   folderName: string;
-  /** `<folderName>.djson`. */
+  /** Usually `<folderName>.djson`, not always (docs/format/package.md). */
   main: DashboardFile;
   widgets: DashboardFile[];
-  /** `_SHFonts/*`. */
-  fonts: PackageFile[];
-  /** Every other file, kept byte for byte: thumbnails, previews, `.carclasses`, … */
+  /** `_SHFonts/*.ttf`. */
+  fonts: FontFile[];
+  /**
+   * Every other file, kept byte for byte: thumbnails, previews, `.carclasses`, and `.djson` files
+   * or sidecars that could not be read.
+   */
   otherFiles: PackageFile[];
 }

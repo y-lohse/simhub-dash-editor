@@ -6,6 +6,6 @@
   },
   // Without this, tsc fails with "No inputs were found" while src has no tests.
   "files": [],
-  "include": ["src/**/*.test.ts", "src/**/*.test.tsx"],
+  "include": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/**/*.d.ts"],
   "exclude": []
 }
