@@ -1,0 +1,55 @@
+# Conventions
+
+These are the rules PRs are reviewed against. Changing them takes a separate PR approved by the repo owner.
+
+## Architecture
+- `src/model/` — dashboard types, import, export. Pure TypeScript: no DOM, no React, no canvas.
+- `src/renderer/` — draws a model onto a canvas 2D context. May use the canvas and font APIs; no React.
+- `src/app/` — React UI. The only place allowed to depend on all the others.
+- Dependencies point one way: `app → renderer → model`. Never the reverse.
+- The model is lossless: properties and item types we don't understand are kept and written back unchanged.
+
+## Code
+- TypeScript strict. No `any`, no `as` casts and no `!` assertions unless a comment says why it is safe.
+- Named exports only. Files `kebab-case.ts`; React components `PascalCase.tsx`.
+- Small functions with plain data in and out. Prefer functions over classes unless state genuinely belongs together.
+- No abstraction without at least two real uses in the codebase today. No options, flags or extension points for hypothetical future needs.
+- Parameters and properties are required by default. Mark them optional (`?`) only when a real caller omits them.
+- Names use SimHub's terms where a SimHub concept is meant (`TextItem`, `BorderStyle`, `BaseWidth`), so code and format notes can be cross-read.
+
+## Errors
+- Problems in user files (malformed JSON, missing image, unknown item) are data, not exceptions: return them as warnings and render what can be rendered.
+- Throw only for programmer errors (broken invariants).
+- Never fail silently: anything not rendered or not understood is visible to the user (placeholder or warning).
+
+## Tests
+- Vitest, colocated as `*.test.ts`. Test behaviour through public functions, not internals.
+- Geometry and layout maths get unit tests with hand-computed expectations.
+- Real dashboards from the corpus (`npm run corpus`) are the main integration fixtures; corpus tests skip when the corpus is absent.
+- Committed fixtures are authored by us and minimal. Never commit third-party dashboards.
+- No large snapshot tests. A snapshot must be small enough to review by eye.
+- A bug fix comes with a test that fails without it.
+
+## Comments
+- Comments are rare and low-level: they explain *why* a specific piece of code is the way it is, when the code cannot say it. They never restate *what* the code does.
+- Comments never duplicate anything documented in a more permanent place (`docs/format/`, `docs/decisions/`, conventions). A short pointer to the doc is allowed only where the code would otherwise look wrong.
+- No history, issue narration, commented-out code or "TODO" without an issue number.
+- Doc comments on exported functions only when the name and types don't already say it all.
+
+## Documentation
+- `README.md` — what the project is and how to run it. Nothing else.
+- `docs/conventions.md`, `docs/review.md`, `AGENTS.md` — how we work.
+- `docs/decisions/` — one short record per decision that sets a precedent: context, decision, rejected alternatives.
+- `docs/format/` — SimHub format knowledge, each fact marked **verified** (with how) or **assumed**.
+- Issues and PRs hold plans and progress; docs do not.
+
+## Dependencies
+- Prefer an established, maintained library over our own code for common or substantial problems (zip handling, UI components, state management, colour maths…). Bundle size is not a concern.
+- One library per concern: no two UI kits, state managers or zip libraries side by side.
+- New dependencies are listed in the PR description with a one-line reason.
+- Never copy code from other projects. Use them as references or as dependencies.
+
+## Git
+- Branch `issue-<n>-<slug>`; PR title is the issue title; description says `Closes #<n>`.
+- Each commit is a coherent, reviewable step with an imperative subject under 72 characters. Fix-up commits are squashed into the commit they fix before merge.
+- PRs are rebased onto `main` and merged with a rebase, so `main`'s history reads as the sequence of real changes.

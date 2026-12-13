@@ -1,0 +1,16 @@
+# Agent brief
+
+Read this file, `docs/conventions.md` and the issue in full before writing anything. Read `docs/review.md` if you are reviewing.
+
+## Working on an issue
+1. One issue, one branch, one PR. Branch: `issue-<number>-<short-slug>`.
+2. Do exactly what the issue asks. If something adjacent looks wrong, note it in the PR description; do not fix it.
+3. If the issue is ambiguous, contradicts the conventions, or needs a SimHub fact you cannot verify: stop and ask in the issue rather than guess. A wrong guess about SimHub behaviour is worse than a placeholder.
+4. Run `npm run check` (typecheck, lint, format, tests) before pushing. CI must be green.
+5. Open the PR with the template filled in: acceptance criteria ticked with evidence, screenshots for anything visual, deviations listed.
+
+## Conventions are not negotiable inside a PR
+If a convention gets in the way, follow it anyway and describe the problem in a comment on the issue. Changing a convention takes its own PR using the convention-change template (`gh pr create --template convention-change.md`), approved by the repo owner.
+
+## SimHub knowledge
+SimHub's format is undocumented. Facts live in `docs/format/` (start with `docs/format/simhub-item-model.md`), each marked verified or assumed, with a source. When you establish a new fact, add it there; code and comments never re-explain it.
