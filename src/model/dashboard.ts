@@ -1,4 +1,5 @@
-// Representation rules (typed keys, untyped keys, key order, optional keys, Opaque):
+// Representation rules (declared keys, undeclared keys, key order, optional keys, invalid values,
+// Opaque):
 // docs/decisions/0005-model-representation.md.
 
 export type JsonValue = null | boolean | number | string | JsonValue[] | JsonObject;
@@ -7,26 +8,22 @@ export interface JsonObject {
   [key: string]: JsonValue;
 }
 
-interface UntypedKeys {
-  [key: string]: unknown;
-}
-
 type SimHubTypeName<Name extends string> =
   `SimHub.Plugins.OutputPlugins.GraphicalDash.Models.${Name}, SimHub.Plugins`;
 
-export interface Formula extends UntypedKeys {
+export interface Formula {
   Expression?: string;
   PreExpression?: string;
   Interpreter?: number;
 }
 
-export interface FormulaBindingProps extends UntypedKeys {
+export interface FormulaBindingProps {
   Mode: 2;
   Formula?: Formula;
   FormatString?: string;
 }
 
-export interface ColorGradientBindingProps extends UntypedKeys {
+export interface ColorGradientBindingProps {
   Mode: 4;
   Formula?: Formula;
   StartColor?: string;
@@ -48,7 +45,7 @@ export interface Bindings {
   [property: string]: Binding;
 }
 
-export interface BorderStyle extends UntypedKeys {
+export interface BorderStyle {
   BorderColor?: string;
   BorderTop?: number;
   BorderBottom?: number;
@@ -61,7 +58,7 @@ export interface BorderStyle extends UntypedKeys {
   Bindings?: Bindings;
 }
 
-export interface TextPadding extends UntypedKeys {
+export interface TextPadding {
   PaddingTop?: number;
   PaddingBottom?: number;
   PaddingLeft?: number;
@@ -69,7 +66,7 @@ export interface TextPadding extends UntypedKeys {
   Bindings?: Bindings;
 }
 
-export interface ItemBaseProps<Name extends string> extends UntypedKeys {
+export interface ItemBaseProps<Name extends string> {
   $type: SimHubTypeName<Name>;
   Name?: string;
   Visible?: boolean;
@@ -171,7 +168,7 @@ export type GroupItem = { kind: 'GroupItem'; props: GroupItemProps };
 export type GradientItem = { kind: 'GradientItem'; props: GradientItemProps };
 export type LinearGaugeItem = { kind: 'LinearGaugeItem'; props: LinearGaugeItemProps };
 export type WidgetItem = { kind: 'WidgetItem'; props: WidgetItemProps };
-/** An item of a type we don't model, or one whose typed keys don't hold their declared types. */
+/** An item whose `$type` is missing or not one we model. */
 export type OpaqueItem = { kind: 'Opaque'; props: JsonObject };
 
 export type Item =
@@ -186,7 +183,7 @@ export type Item =
   | WidgetItem
   | OpaqueItem;
 
-export interface DashboardVariable extends UntypedKeys {
+export interface DashboardVariable {
   VariableName?: string;
   ValueExpression?: Formula;
   EvaluateOnlyOnce?: boolean;
@@ -194,11 +191,11 @@ export interface DashboardVariable extends UntypedKeys {
   OverrideWithParentDashboardVariableWhenAvailable?: boolean;
 }
 
-export interface DashboardVariables extends UntypedKeys {
+export interface DashboardVariables {
   DashboardVariables?: DashboardVariable[];
 }
 
-export interface Screen extends UntypedKeys {
+export interface Screen {
   Name?: string;
   ScreenId?: string;
   InGameScreen?: boolean;
@@ -209,7 +206,7 @@ export interface Screen extends UntypedKeys {
   Items?: Item[];
 }
 
-export interface ImageDescriptor extends UntypedKeys {
+export interface ImageDescriptor {
   Name?: string;
   Extension?: string;
   Width?: number;
@@ -218,7 +215,7 @@ export interface ImageDescriptor extends UntypedKeys {
   MD5?: string;
 }
 
-export interface DashboardMetadata extends UntypedKeys {
+export interface DashboardMetadata {
   Title?: string | null;
   Author?: string | null;
   Description?: string | null;
@@ -229,7 +226,7 @@ export interface DashboardMetadata extends UntypedKeys {
 }
 
 /** The root object of a `.djson` file. */
-export interface Dashboard extends UntypedKeys {
+export interface Dashboard {
   Variables?: DashboardVariables;
   Id?: string;
   BaseWidth?: number;
@@ -241,7 +238,10 @@ export interface Dashboard extends UntypedKeys {
 }
 
 export interface PackageFile {
-  /** Relative to the dashboard folder (or, for images, the entry name in the `.ressources` zip), `/`-separated. */
+  /**
+   * Relative to the dashboard folder (or, for images, the entry name in the `.ressources` zip),
+   * `/`-separated whatever the source used; see "Package layout" in docs/format/simhub-item-model.md.
+   */
   path: string;
   bytes: Uint8Array;
 }

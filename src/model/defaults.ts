@@ -8,11 +8,7 @@ import type {
   TextItemProps,
 } from './dashboard';
 
-type KnownKeys<T> = keyof {
-  [K in keyof T as string extends K ? never : number extends K ? never : K]: T[K];
-};
-
-export type Defaults<T> = { readonly [K in KnownKeys<T>]?: Exclude<T[K], undefined> };
+export type Defaults<T> = { readonly [K in keyof T]?: Exclude<T[K], undefined> };
 
 export const ITEM_DEFAULTS = {
   Opacity: 100,
@@ -55,10 +51,10 @@ export const BORDER_STYLE_DEFAULTS = {
  * The value SimHub uses for `key`: the one in the file, or SimHub's default when the file omits it.
  * Never writes the default into `props`, so export only writes what the file had.
  */
-export function effective<
-  P extends object,
-  D extends Defaults<P>,
-  K extends keyof D & keyof P & KnownKeys<P>,
->(props: P, defaults: D, key: K): NonNullable<P[K]> | D[K] {
+export function effective<P extends object, D extends Defaults<P>, K extends keyof D & keyof P>(
+  props: P,
+  defaults: D,
+  key: K,
+): NonNullable<P[K]> | D[K] {
   return props[key] ?? defaults[key];
 }

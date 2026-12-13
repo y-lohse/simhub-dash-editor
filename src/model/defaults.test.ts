@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { BorderStyle, LayerProps, RectangleItemProps, TextItemProps } from './dashboard';
+import type {
+  BorderStyle,
+  ImageItemProps,
+  LayerProps,
+  RectangleItemProps,
+  TextItemProps,
+} from './dashboard';
 import {
   BORDER_STYLE_DEFAULTS,
   IMAGE_ITEM_DEFAULTS,
@@ -11,6 +17,7 @@ import {
 
 const RECTANGLE = 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins';
 const TEXT = 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins';
+const IMAGE = 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.ImageItem, SimHub.Plugins';
 const LAYER = 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.Layer, SimHub.Plugins';
 
 describe('effective', () => {
@@ -43,7 +50,9 @@ describe('effective', () => {
     const text: TextItemProps = { $type: TEXT };
     expect(effective(text, TEXT_ITEM_DEFAULTS, 'CharWidth')).toBe(40);
     expect(effective(text, TEXT_ITEM_DEFAULTS, 'SpecialCharsWidth')).toBe(20);
-    expect(IMAGE_ITEM_DEFAULTS.AutoSizeScale).toBe(1);
+
+    const image: ImageItemProps = { $type: IMAGE, Image: 'engine' };
+    expect(effective(image, IMAGE_ITEM_DEFAULTS, 'AutoSizeScale')).toBe(1);
   });
 
   it('resolves sub-object defaults', () => {
@@ -59,5 +68,11 @@ describe('effective', () => {
     // @ts-expect-error -- Repetitions is a Layer property, not a TextItem one
     effective(text, LAYER_DEFAULTS, 'Repetitions');
     expect(text).toEqual({ $type: TEXT });
+  });
+
+  it('rejects misspelt SimHub keys at compile time', () => {
+    // @ts-expect-error -- misspelt Opacity: SimHub would ignore it silently, so the types must not
+    const misspelt: TextItemProps = { $type: TEXT, Opactiy: 50 };
+    expect(misspelt).toEqual({ $type: TEXT, Opactiy: 50 });
   });
 });
