@@ -1,0 +1,71 @@
+import js from '@eslint/js';
+import reactHooks from 'eslint-plugin-react-hooks';
+import { defineConfig, globalIgnores } from 'eslint/config';
+import tseslint from 'typescript-eslint';
+
+const noDefaultExport = {
+  selector: "ExportDefaultDeclaration, ExportSpecifier[exported.name='default']",
+  message: 'Use named exports only (docs/conventions.md).',
+};
+
+export default defineConfig([
+  globalIgnores(['dist', 'test-results', 'playwright-report']),
+  {
+    files: ['**/*.{ts,tsx}'],
+    extends: [js.configs.recommended, tseslint.configs.strictTypeChecked],
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    rules: {
+      '@typescript-eslint/consistent-type-assertions': ['error', { assertionStyle: 'never' }],
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    rules: { 'no-restricted-syntax': ['error', noDefaultExport] },
+  },
+  {
+    files: ['src/app/**/*.{ts,tsx}'],
+    extends: [reactHooks.configs.flat['recommended-latest']],
+  },
+  {
+    files: ['src/renderer/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/app', '**/app/**'],
+              message: 'renderer must not depend on app (app → renderer → model).',
+            },
+            {
+              group: ['react', 'react/**', 'react-dom', 'react-dom/**'],
+              message: 'renderer must not use React.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/model/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/app', '**/app/**', '**/renderer', '**/renderer/**'],
+              message: 'model must not depend on renderer or app (app → renderer → model).',
+            },
+            {
+              group: ['react', 'react/**', 'react-dom', 'react-dom/**'],
+              message: 'model must not use React.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+]);
