@@ -1,7 +1,8 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { basename, join, relative } from 'node:path';
+import { basename, join, relative, sep } from 'node:path';
+import { unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { readDashboardFolder, readSimhubdash, type ReadResult } from './dashboard-files';
+import { readDashboardFolder, readSimhubdash, type DjsonFiles } from './dashboard-files';
 
 // Minimal corpus lookup until the shared corpus helper from #3 lands.
 const corpusDir = join(import.meta.dirname, '../../corpus');
@@ -31,14 +32,33 @@ function listFiles(dir: string): string[] {
     .filter((path) => statSync(path).isFile());
 }
 
-function read(entry: CorpusEntry): ReadResult {
-  if (entry.kind === 'package') return readSimhubdash(readFileSync(entry.path));
-  const root = join(entry.path, '..');
-  return readDashboardFolder(
-    listFiles(entry.path).map((path) => ({
-      path: relative(root, path),
-      bytes: readFileSync(path),
-    })),
+/** The entry's files, with paths relative to the dashboard folder, listed without the reader. */
+function inputFiles(entry: CorpusEntry): { path: string; bytes: Uint8Array }[] {
+  if (entry.kind === 'package') {
+    return Object.entries(unzipSync(readFileSync(entry.path)))
+      .map(([path, bytes]) => ({ path: path.replaceAll('\\', '/'), bytes }))
+      .filter((file) => !file.path.endsWith('/'))
+      .map((file) => ({ ...file, path: file.path.slice(file.path.indexOf('/') + 1) }));
+  }
+  return listFiles(entry.path).map((path) => ({
+    path: relative(entry.path, path).split(sep).join('/'),
+    bytes: readFileSync(path),
+  }));
+}
+
+const isMeantToBeDropped = (path: string) =>
+  path.startsWith('_Backups/') || basename(path) === '.DS_Store';
+
+const sidecars = [
+  ['metadata', 'metadata'],
+  ['ressources', 'ressources'],
+  ['carclasses', 'carclasses'],
+  ['thumbnail', 'png'],
+] as const;
+
+function outputPaths(dash: DjsonFiles): string[] {
+  return [dash.djson, ...sidecars.map(([field]) => dash[field]), ...dash.screenPreviews].flatMap(
+    (file) => (file === undefined ? [] : [file.path]),
   );
 }
 
@@ -48,20 +68,39 @@ describe.skipIf(entries.length === 0)('corpus dashboards', () => {
   it.each(entries.map((entry) => [relative(corpusDir, entry.path), entry] as const))(
     'reads %s',
     (_name, entry) => {
-      const result = read(entry);
+      const input = inputFiles(entry);
+      const result =
+        entry.kind === 'package'
+          ? readSimhubdash(readFileSync(entry.path))
+          : readDashboardFolder(
+              input.map((file) => ({ ...file, path: `${basename(entry.path)}/${file.path}` })),
+            );
       if (!result.ok) throw new Error(result.error.message);
       const { main, widgets, fonts, otherFiles } = result.files;
-      const allPaths = [main, ...widgets]
-        .flatMap((dash) => [dash.djson, dash.metadata, dash.ressources, dash.thumbnail])
-        .concat(fonts, otherFiles)
-        .flatMap((file) => (file === undefined ? [] : [file.path]));
+      const dashboards = [main, ...widgets];
+      const inputPaths = input.map((file) => file.path);
 
-      expect(main.djson.bytes.length).toBeGreaterThan(0);
+      expect(result.warnings).toEqual([]);
       expect(
-        otherFiles.map((file) => file.path).filter((path) => /^[^/]+\.djson$/.test(path)),
-      ).toEqual([]);
-      expect(allPaths.filter((path) => path.startsWith('_Backups/'))).toEqual([]);
-      expect(allPaths.filter((path) => basename(path) === '.DS_Store')).toEqual([]);
+        dashboards
+          .flatMap(outputPaths)
+          .concat(
+            fonts.map((file) => file.path),
+            otherFiles.map((file) => file.path),
+          )
+          .sort(),
+      ).toEqual(inputPaths.filter((path) => !isMeantToBeDropped(path)).sort());
+
+      for (const dash of dashboards) {
+        for (const [field, suffix] of sidecars) {
+          const path = `${dash.name}.djson.${suffix}`;
+          expect(dash[field]?.path).toBe(inputPaths.includes(path) ? path : undefined);
+        }
+      }
+
+      if (inputPaths.some((path) => /^[^/]+\.djson\.metadata$/.test(path))) {
+        expect(main.metadata).toBeDefined();
+      }
     },
   );
 });
