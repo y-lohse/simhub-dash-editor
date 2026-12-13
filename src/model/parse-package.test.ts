@@ -113,9 +113,8 @@ describe('parseDashboardFiles', () => {
     ]);
     expect(warnings).toEqual([
       '"Broken.djson" cannot be read: it is not a JSON object. It is kept unchanged.',
-      expect.stringMatching(
-        /^"Old\.djson" was saved by a SimHub version older than 9\.9.* It is kept unchanged\.$/,
-      ),
+      '"Old.djson" uses the format of SimHub versions before 9.9, which this editor cannot read; ' +
+        'its items are not shown. It is kept unchanged.',
     ]);
   });
 

@@ -34,7 +34,12 @@ export function parseDashboardFiles(files: DashboardFiles): ParseResult {
       warnings.push(...widget.warnings);
       otherFiles.push(...widget.keptFiles);
     } else {
-      warnings.push(`${widget.error.message} It is kept unchanged.`);
+      warnings.push(
+        widget.error.kind === 'legacy-format'
+          ? `"${widgetFiles.name}.djson" uses the format of SimHub versions before 9.9, which this ` +
+              'editor cannot read; its items are not shown. It is kept unchanged.'
+          : `${widget.error.message} It is kept unchanged.`,
+      );
       otherFiles.push(...allFilesOf(widgetFiles));
     }
   }
