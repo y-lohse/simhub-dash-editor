@@ -6,7 +6,7 @@ Status: early research. See [`docs/format/simhub-item-model.md`](docs/format/sim
 
 ## Development
 
-Requires Node.js 22.13 or later.
+Requires Node.js 22.13+, 24 or 26+.
 
 ```sh
 npm ci
