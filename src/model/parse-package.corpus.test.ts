@@ -122,12 +122,12 @@ describeEachCorpusDashboard('parseDashboardFiles', (dashboard) => {
 
     for (const warning of warnings) {
       expect(warning).toMatch(
-        /: \d+ items? of type "[^"]+" cannot be edited or drawn yet; kept unchanged\.$|older than 9\.9/,
+        /: \d+ items? of type "[^"]+" cannot be edited or drawn yet; kept unchanged\.$|before 9\.9/,
       );
     }
     expect(
       warnings
-        .filter((warning) => warning.includes('older than 9.9'))
+        .filter((warning) => warning.includes('before 9.9'))
         .map((warning) => /^"[^"]+"/.exec(warning)?.[0]),
     ).toEqual(legacy);
   });
@@ -144,6 +144,29 @@ describeEachCorpusDashboard('parseDashboardFiles', (dashboard) => {
       for (const item of items) {
         const known = modelledKinds.find((kind) => item.props.$type === modelsType(kind));
         expect(item.kind).toBe(known ?? 'Opaque');
+      }
+    }
+  });
+
+  it('wraps every binding of a modelled item according to its Mode', () => {
+    const { model } = parseCorpusDashboard(dashboard);
+    const kindOfMode = (mode: unknown) =>
+      mode === 2 ? 'Formula' : mode === 4 ? 'ColorGradient' : 'Opaque';
+    for (const file of parsedFiles(model)) {
+      for (const item of modelItems(file)) {
+        if (item.kind === 'Opaque' || !isRecord(item.props)) continue;
+        const props = item.props;
+        const nested = (key: string) => {
+          const value = props[key];
+          return isRecord(value) ? value.Bindings : undefined;
+        };
+        for (const bindings of [props.Bindings, nested('BorderStyle'), nested('TextPadding')]) {
+          for (const binding of Object.values(isRecord(bindings) ? bindings : {})) {
+            expect(isRecord(binding) && Object.keys(binding)).toEqual(['kind', 'props']);
+            if (!isRecord(binding) || !isRecord(binding.props)) continue;
+            expect(binding.kind).toBe(kindOfMode(binding.props.Mode));
+          }
+        }
       }
     }
   });
