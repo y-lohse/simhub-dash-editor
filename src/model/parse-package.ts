@@ -96,7 +96,7 @@ function parseDashboardFile(files: DjsonFiles): DashboardFileResult {
     }
   }
 
-  let images: PackageFile[] = [];
+  let images: PackageFile[] | null = null;
   if (files.ressources !== undefined) {
     const entries = unzipRessources(files.ressources.bytes);
     if (entries === undefined) {
@@ -109,7 +109,9 @@ function parseDashboardFile(files: DjsonFiles): DashboardFileResult {
       images = entries;
     }
   }
-  warnings.push(...imageWarnings(fileName, dashboard, images, files.ressources !== undefined));
+  warnings.push(
+    ...imageWarnings(fileName, dashboard, images ?? [], files.ressources !== undefined),
+  );
 
   return { ok: true, file: { fileName, dashboard, metadata, images }, warnings, keptFiles };
 }

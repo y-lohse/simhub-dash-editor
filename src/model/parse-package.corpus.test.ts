@@ -4,6 +4,7 @@ import { strFromU8, unzipSync } from 'fflate';
 import { expect, it } from 'vitest';
 import { describeEachCorpusDashboard, type CorpusDashboard } from '../../scripts/corpus/corpus';
 import type { DashboardFile, Item } from './dashboard';
+import { serializeDjson } from './export-djson';
 import { readDashboardFolder, readSimhubdash, type DjsonFiles } from './dashboard-files';
 import { parseDashboardFiles } from './parse-package';
 
@@ -85,12 +86,6 @@ function countBy<T>(values: T[], key: (value: T) => string): Record<string, numb
   return counts;
 }
 
-/** Writes a model wrapper (`{ kind, props }`) as its props, i.e. as the file had it. */
-function unwrapped(_key: string, value: unknown): unknown {
-  if (isRecord(value) && Object.keys(value).join() === 'kind,props') return value.props;
-  return value;
-}
-
 function parsedFiles(model: { main: DashboardFile; widgets: DashboardFile[] }) {
   return [model.main, ...model.widgets];
 }
@@ -163,7 +158,7 @@ describeEachCorpusDashboard('parseDashboardFiles', (dashboard) => {
     const { files, model } = parseCorpusDashboard(dashboard);
     for (const file of parsedFiles(model)) {
       const source = sourceOf(files, file);
-      expect(JSON.stringify(file.dashboard, unwrapped)).toBe(JSON.stringify(rawJson(source)));
+      expect(serializeDjson(file.dashboard)).toBe(JSON.stringify(rawJson(source)));
       if (source.metadata !== undefined) {
         expect(JSON.stringify(file.metadata)).toBe(
           JSON.stringify(JSON.parse(strFromU8(source.metadata.bytes))),
@@ -177,11 +172,13 @@ describeEachCorpusDashboard('parseDashboardFiles', (dashboard) => {
     for (const file of parsedFiles(model)) {
       const ressources = sourceOf(files, file).ressources;
       const entries = ressources === undefined ? {} : unzipSync(ressources.bytes);
-      expect(file.images.map((image) => image.path).sort()).toEqual(Object.keys(entries).sort());
+      expect(file.images === null).toBe(ressources === undefined);
+      const images = file.images ?? [];
+      expect(images.map((image) => image.path).sort()).toEqual(Object.keys(entries).sort());
 
       for (const descriptor of file.dashboard.Images ?? []) {
         const entryName = `${String(descriptor.Name)}${String(descriptor.Extension)}`;
-        const image = file.images.find((candidate) => candidate.path === entryName);
+        const image = images.find((candidate) => candidate.path === entryName);
         expect(image?.bytes, entryName).toEqual(entries[entryName]);
         expect(image?.bytes.length).toBe(descriptor.Length);
       }
