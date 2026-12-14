@@ -89,6 +89,7 @@ Only these are in `src/model/defaults.ts`; any other omitted key has an unknown 
 | `BlinkDelay` | 250 | **assumed** — same |
 | `TextItem.CharWidth` | 40 | **assumed** — same |
 | `TextItem.SpecialCharsWidth` | 20 | **assumed** — same |
+| `TextItem.FontWeight`, `TextItem.FontStyle` | `Normal` | **assumed** — WPF's default for both; the corpus writes `FontWeight` only as `Thin`, `Medium` or `Bold`, never `Normal`, and never writes `FontStyle` |
 | `Rotation` | 0 | **assumed** — OpenDash `serialize.ts`: `DefaultValueHandling.IgnoreAndPopulate`, omitted when 0 |
 | `BlinkEnabled`, `BlinkPhasisInverted` | false | **assumed** — OpenDash writes them only when true; corpus writes `BlinkEnabled` only as `true` |
 | `Layer.Repetitions`, `Layer.RepeatLeftOffset` | 0 | **assumed** — OpenDash writes them only when repeating / non-zero |

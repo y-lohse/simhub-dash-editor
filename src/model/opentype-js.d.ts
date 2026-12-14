@@ -11,8 +11,14 @@ declare module 'opentype.js' {
     unicode?: NameRecords;
   }
 
+  export interface FontTables {
+    os2?: { usWeightClass: number; fsSelection: number };
+    fvar?: { axes: { tag: string; minValue: number; maxValue: number }[] };
+  }
+
   export class Font {
     names: FontNames;
+    tables: FontTables;
   }
 
   /** Throws when the bytes are not a font it can read. */
