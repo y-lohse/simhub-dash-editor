@@ -66,7 +66,7 @@ function resolveFamily(
   }
   const loaded = families.get(name.toLowerCase());
   if (loaded === undefined) {
-    const available = families.size === 0 ? 'none' : [...families.values()].join(', ');
+    const available = families.size === 0 ? 'none' : [...families.values()].sort().join(', ');
     problems.push(
       `Font "${name}", which is not one of the dashboard's fonts (_SHFonts: ${available}); drawn with ${FALLBACK_FONT_FAMILY}`,
     );

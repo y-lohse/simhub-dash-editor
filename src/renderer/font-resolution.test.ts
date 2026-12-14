@@ -21,9 +21,10 @@ describe('resolveFont', () => {
   });
 
   it('falls back to sans-serif for a family that is not loaded, naming the loaded ones', () => {
+    // Out of order: the list in the message is sorted, whatever order the files came in.
     const fonts = new Map([
-      ['d-din condensed', 'D-DIN Condensed'],
       ['new x digital tfb', 'New X Digital tfb'],
+      ['d-din condensed', 'D-DIN Condensed'],
     ]);
     expect(resolveFont(text({ Font: 'D-DIN DINCondensed' }), fonts)).toEqual({
       font: { family: 'sans-serif', weight: 400, style: 'normal' },
