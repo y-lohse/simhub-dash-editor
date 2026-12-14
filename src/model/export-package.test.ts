@@ -22,6 +22,9 @@ function fontBytes(familyName: string): Uint8Array {
   return new Uint8Array(font.toArrayBuffer());
 }
 
+// Built once: opentype.js writes the current time into the font, so two builds can differ.
+const testFont = fontBytes('Test Sans');
+
 const json = (value: unknown) => strToU8(JSON.stringify(value));
 
 const mainJson = {
@@ -49,7 +52,7 @@ const dashboardPackage = parsePackage({
   'Dash.djson.png': png(1),
   'Widget.djson': json({ Screens: [] }),
   'Widget.djson.carclasses': json([]),
-  '_SHFonts/Test.ttf': fontBytes('Test Sans'),
+  '_SHFonts/Test.ttf': testFont,
   'JavascriptExtensions/sample.js': strToU8('//'),
 });
 
@@ -76,7 +79,7 @@ describe('writeDashboardFolder', () => {
     expect(unzipSync(files['Dash.djson.ressources'] ?? new Uint8Array())).toEqual({
       'logo.png': png(3),
     });
-    expect(files['_SHFonts/Test.ttf']).toEqual(fontBytes('Test Sans'));
+    expect(files['_SHFonts/Test.ttf']).toEqual(testFont);
     expect(files['Dash.djson.png']).toEqual(png(1));
   });
 
