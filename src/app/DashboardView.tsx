@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { DashboardFile, DashboardPackage } from '../model/dashboard';
+import { loadFonts, unloadFonts, type LoadedFonts } from '../renderer/font-faces';
+import { fontWarnings } from '../renderer/font-resolution';
 import { ItemTree } from './ItemTree';
 import { ScreenCanvas } from './ScreenCanvas';
 
@@ -18,6 +20,11 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
   const { main, widgets } = dashboardPackage;
   const files = [main, ...widgets];
   const [selected, setSelected] = useState<ScreenRef>({ fileName: main.fileName, screenIndex: 0 });
+  const fonts = useDashboardFonts(dashboardPackage);
+  const allWarnings =
+    fonts === null
+      ? warnings
+      : [...warnings, ...fonts.warnings, ...fontWarnings(dashboardPackage, fonts)];
   const selectedFile = files.find((file) => file.fileName === selected.fileName);
   const selectedScreen = selectedFile?.dashboard.Screens?.[selected.screenIndex];
   const title = [main.metadata?.Title, main.dashboard.Metadata?.Title].find(
@@ -44,10 +51,10 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
       </section>
 
       <section aria-label="Warnings">
-        <h3>Warnings ({warnings.length})</h3>
-        {warnings.length > 0 && (
+        <h3>Warnings ({allWarnings.length})</h3>
+        {allWarnings.length > 0 && (
           <ul>
-            {warnings.map((warning, index) => (
+            {allWarnings.map((warning, index) => (
               <li key={index}>{warning}</li>
             ))}
           </ul>
@@ -73,8 +80,13 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
             aria-label="Canvas"
             style={{ border: '1px solid gray', minHeight: '12rem', marginBottom: '1rem' }}
           >
-            {selectedFile !== undefined && selectedScreen !== undefined && (
-              <ScreenCanvas dashboard={selectedFile.dashboard} screen={selectedScreen} />
+            {fonts === null ? (
+              <p>Loading fonts…</p>
+            ) : (
+              selectedFile !== undefined &&
+              selectedScreen !== undefined && (
+                <ScreenCanvas dashboard={selectedFile.dashboard} screen={selectedScreen} />
+              )
             )}
           </section>
           <section aria-label="Item tree">
@@ -88,6 +100,29 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
       </div>
     </>
   );
+}
+
+/** The package's fonts, added to the page while it is shown; null until they are ready to draw. */
+function useDashboardFonts(dashboardPackage: DashboardPackage): LoadedFonts | null {
+  const [state, setState] = useState<{ owner: DashboardPackage; fonts: LoadedFonts } | null>(null);
+  useEffect(() => {
+    let current: LoadedFonts | null = null;
+    let cancelled = false;
+    void loadFonts(dashboardPackage.fonts, document.fonts).then((fonts) => {
+      if (cancelled) {
+        unloadFonts(fonts, document.fonts);
+        return;
+      }
+      current = fonts;
+      setState({ owner: dashboardPackage, fonts });
+    });
+    return () => {
+      cancelled = true;
+      if (current !== null) unloadFonts(current, document.fonts);
+    };
+  }, [dashboardPackage]);
+  // Fonts of the previously shown package are already unloaded.
+  return state?.owner === dashboardPackage ? state.fonts : null;
 }
 
 interface ScreenListProps {
