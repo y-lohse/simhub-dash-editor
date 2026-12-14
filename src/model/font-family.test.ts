@@ -1,36 +1,25 @@
-import { Font } from 'opentype.js';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { readFontFamily } from './font-family';
 
-function fontBytes(familyName: string, preferredFamily?: string): Uint8Array {
-  const font = new Font({
-    familyName,
-    styleName: 'Regular',
-    unitsPerEm: 1000,
-    ascender: 800,
-    descender: -200,
-    glyphs: [],
-  });
-  if (preferredFamily !== undefined) {
-    font.names.windows = { ...font.names.windows, preferredFamily: { en: preferredFamily } };
-  }
-  return new Uint8Array(font.toArrayBuffer());
-}
+const fixture = (name: string) =>
+  new Uint8Array(readFileSync(new URL(`./test-fixtures/${name}`, import.meta.url)));
 
 describe('readFontFamily', () => {
   it('reads the family name (name ID 1)', () => {
-    expect(readFontFamily(fontBytes('Test Sans'))).toBe('Test Sans');
+    expect(readFontFamily(fixture('TurretRoad-Regular.ttf'))).toBe('Turret Road');
   });
 
   it('prefers the typographic family name (name ID 16)', () => {
-    expect(readFontFamily(fontBytes('Test Sans Bold', 'Test Sans'))).toBe('Test Sans');
+    // Its family name (name ID 1) is "Turret Road Medium".
+    expect(readFontFamily(fixture('TurretRoad-Medium.ttf'))).toBe('Turret Road');
   });
 
   it('reads a font whose bytes are a view into a larger buffer', () => {
-    const font = fontBytes('Test Sans');
+    const font = fixture('TurretRoad-Regular.ttf');
     const larger = new Uint8Array(font.length + 8);
     larger.set(font, 4);
-    expect(readFontFamily(larger.subarray(4, 4 + font.length))).toBe('Test Sans');
+    expect(readFontFamily(larger.subarray(4, 4 + font.length))).toBe('Turret Road');
   });
 
   it('returns null for bytes that are not a font', () => {
