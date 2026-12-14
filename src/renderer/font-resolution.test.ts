@@ -29,11 +29,11 @@ describe('resolveFont', () => {
     expect(resolveFont(text({ Font: 'D-DIN DINCondensed' }), fonts)).toEqual({
       font: { family: 'sans-serif', weight: 400, style: 'normal' },
       problems: [
-        `Font "D-DIN DINCondensed", which is not one of the dashboard's fonts (_SHFonts: D-DIN Condensed, New X Digital tfb); drawn with sans-serif`,
+        `Font "D-DIN DINCondensed", which is not one of the dashboard's loaded fonts (D-DIN Condensed, New X Digital tfb); drawn with sans-serif`,
       ],
     });
     expect(resolveFont(text({ Font: 'Arial' }), new Map()).problems).toEqual([
-      `Font "Arial", which is not one of the dashboard's fonts (_SHFonts: none); drawn with sans-serif`,
+      `Font "Arial", which is not one of the dashboard's loaded fonts (none); drawn with sans-serif`,
     ]);
   });
 
@@ -143,7 +143,7 @@ describe('fontWarnings', () => {
   });
   const loaded: LoadedFonts = { families, faces: [], warnings: [] };
 
-  it('counts each problem once over every screen, nested item and widget', () => {
+  it('counts each problem once per file, over its screens and nested items', () => {
     const dashboardPackage: DashboardPackage = {
       folderName: 'Dash',
       main: file('Dash.djson', [
@@ -166,14 +166,15 @@ describe('fontWarnings', () => {
           },
         },
       ]),
-      widgets: [file('Widget.djson', [textItem({ Font: 'Arial' }), textItem({})])],
+      widgets: [file('Z.djson', [textItem({})]), file('A.djson', [textItem({ Font: 'Arial' })])],
       fonts: [],
       otherFiles: [],
     };
     expect(fontWarnings(dashboardPackage, loaded)).toEqual([
-      `3 text items have Font "Arial", which is not one of the dashboard's fonts (_SHFonts: JetBrains Mono); drawn with sans-serif.`,
-      '1 text item has FontWeight "Fat", which is not a WPF font weight; drawn as Normal.',
-      '1 text item has no Font; drawn with sans-serif.',
+      `Dash.djson: 2 text items have Font "Arial", which is not one of the dashboard's loaded fonts (JetBrains Mono); drawn with sans-serif.`,
+      'Dash.djson: 1 text item has FontWeight "Fat", which is not a WPF font weight; drawn as Normal.',
+      `A.djson: 1 text item has Font "Arial", which is not one of the dashboard's loaded fonts (JetBrains Mono); drawn with sans-serif.`,
+      'Z.djson: 1 text item has no Font; drawn with sans-serif.',
     ]);
   });
 

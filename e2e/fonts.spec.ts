@@ -101,7 +101,7 @@ test('warns about fonts the dashboard does not bundle, and drops the previous fo
   await expect(page.getByRole('heading', { name: 'Haltech UC-10', exact: true })).toBeVisible();
   await expect(page.getByRole('img', { name: 'Screen preview' })).toBeVisible();
   await expect(warnings(page)).toContainText(
-    `229 text items have Font "D-DIN DINCondensed", which is not one of the dashboard's fonts (_SHFonts: D-DIN Condensed, New X Digital tfb); drawn with sans-serif.`,
+    `Haltech UC-10.djson: 97 text items have Font "D-DIN DINCondensed", which is not one of the dashboard's loaded fonts (D-DIN Condensed, New X Digital tfb); drawn with sans-serif.`,
   );
   const families = (await faces(page)).map((face) => face.family);
   expect(families).not.toContain('JetBrains Mono');

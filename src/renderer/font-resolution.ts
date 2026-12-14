@@ -66,9 +66,9 @@ function resolveFamily(
   }
   const loaded = families.get(name.toLowerCase());
   if (loaded === undefined) {
-    const available = families.size === 0 ? 'none' : [...families.values()].sort().join(', ');
+    const loadedNames = families.size === 0 ? 'none' : [...families.values()].sort().join(', ');
     problems.push(
-      `Font "${name}", which is not one of the dashboard's fonts (_SHFonts: ${available}); drawn with ${FALLBACK_FONT_FAMILY}`,
+      `Font "${name}", which is not one of the dashboard's loaded fonts (${loadedNames}); drawn with ${FALLBACK_FONT_FAMILY}`,
     );
     return FALLBACK_FONT_FAMILY;
   }
@@ -100,25 +100,31 @@ function quoteFamily(family: string): string {
   return `"${family.replace(/["\\]/g, '\\$&')}"`;
 }
 
-/** The font problems of every TextItem in the package, one warning per distinct problem. */
+/**
+ * The font problems of every TextItem in the package, one warning per distinct problem in each
+ * `.djson`: the main file first, then the widgets by name.
+ */
 export function fontWarnings(dashboardPackage: DashboardPackage, fonts: LoadedFonts): string[] {
-  const counts = new Map<string, number>();
-  const visit = (items: Item[]) => {
-    for (const item of items) {
-      if (item.kind === 'TextItem') {
-        for (const problem of resolveFont(item.props, fonts.families).problems) {
-          counts.set(problem, (counts.get(problem) ?? 0) + 1);
-        }
-      } else if (item.kind === 'Layer' || item.kind === 'GroupItem') {
-        visit(item.props.Childrens ?? []);
-      }
-    }
-  };
-  for (const file of [dashboardPackage.main, ...dashboardPackage.widgets]) {
-    for (const screen of file.dashboard.Screens ?? []) visit(screen.Items ?? []);
-  }
-  return [...counts].map(
-    ([problem, count]) =>
-      `${String(count)} ${count === 1 ? 'text item has' : 'text items have'} ${problem}.`,
+  const widgets = [...dashboardPackage.widgets].sort((a, b) =>
+    a.fileName.localeCompare(b.fileName),
   );
+  return [dashboardPackage.main, ...widgets].flatMap((file) => {
+    const counts = new Map<string, number>();
+    const visit = (items: Item[]) => {
+      for (const item of items) {
+        if (item.kind === 'TextItem') {
+          for (const problem of resolveFont(item.props, fonts.families).problems) {
+            counts.set(problem, (counts.get(problem) ?? 0) + 1);
+          }
+        } else if (item.kind === 'Layer' || item.kind === 'GroupItem') {
+          visit(item.props.Childrens ?? []);
+        }
+      }
+    };
+    for (const screen of file.dashboard.Screens ?? []) visit(screen.Items ?? []);
+    return [...counts].map(
+      ([problem, count]) =>
+        `${file.fileName}: ${String(count)} ${count === 1 ? 'text item has' : 'text items have'} ${problem}.`,
+    );
+  });
 }

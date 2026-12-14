@@ -41,20 +41,42 @@ const expectedDescriptors: Record<string, ReturnType<typeof faceDescriptors>> = 
   'MaterialIcons-Regular.ttf': { weight: '400', style: 'normal' },
 };
 
+const notLoaded = (file: string, count: number, font: string, loaded: string) =>
+  `${file}: ${String(count)} text items have Font "${font}", which is not one of the dashboard's loaded fonts (${loaded}); drawn with sans-serif.`;
+const dDin = (file: string, count: number) =>
+  notLoaded(file, count, 'D-DIN DINCondensed', 'D-DIN Condensed, New X Digital tfb');
+const arial = (file: string, count: number) => notLoaded(file, count, 'Arial', 'none');
+
 // Every distinct font problem the corpus has; the dashboards not listed have none.
 const expectedWarnings: Record<string, string[]> = {
   'blumlaut-simhub-dashes/IC-7': [
-    `288 text items have Font "D-DIN DINCondensed", which is not one of the dashboard's fonts (_SHFonts: D-DIN Condensed, New X Digital tfb); drawn with sans-serif.`,
+    dDin('IC-7.djson', 160),
+    dDin('BlumAlerts.djson', 9),
+    dDin('DoubleHeroWidget.djson', 25),
+    dDin('HeroWidgets.djson', 46),
+    dDin('TyreInfos.djson', 48),
   ],
   'blumlaut-simhub-dashes/UC-10': [
-    `229 text items have Font "D-DIN DINCondensed", which is not one of the dashboard's fonts (_SHFonts: D-DIN Condensed, New X Digital tfb); drawn with sans-serif.`,
+    dDin('Haltech UC-10.djson', 97),
+    dDin('BlumAlerts.djson', 9),
+    dDin('DoubleHeroWidget.djson', 29),
+    dDin('HeroWidgets.djson', 46),
+    dDin('TyreInfos.djson', 48),
   ],
   'blumlaut-simhub-dashes/Porsche 992 GT3 Cup': [
-    `98 text items have Font "Arial", which is not one of the dashboard's fonts (_SHFonts: none); drawn with sans-serif.`,
+    arial('Porsche 992 GT3 Cup.djson', 6),
+    arial('BrakeBias.djson', 2),
+    arial('CommonItems.djson', 16),
+    arial('FuelAlarm.djson', 2),
+    arial('HazardWarn.djson', 2),
+    arial('LeftWidget.djson', 34),
+    arial('PITLIMITER_OVERLAY.djson', 3),
+    arial('RightWidget.djson', 28),
+    arial('TyreWidget.djson', 5),
   ],
   'blumlaut-simhub-dashes/Idle Screen.simhubdash': [
-    `2 text items have Font "Global User Interface", which is not one of the dashboard's fonts (_SHFonts: Material Icons); drawn with sans-serif.`,
-    `16 text items have Font "Segoe UI", which is not one of the dashboard's fonts (_SHFonts: Material Icons); drawn with sans-serif.`,
+    notLoaded('Button Hub.djson', 2, 'Global User Interface', 'Material Icons'),
+    notLoaded('Button Hub.djson', 16, 'Segoe UI', 'Material Icons'),
   ],
 };
 
