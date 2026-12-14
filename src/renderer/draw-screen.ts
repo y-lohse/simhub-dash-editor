@@ -4,7 +4,7 @@ import type { RenderContext } from './render-context';
 import { baseSize, renderScreen, type RenderResult } from './render-screen';
 
 /** An `HTMLCanvasElement`, or the test canvas (see render-context.ts). */
-export interface ScreenCanvas {
+export interface DrawTarget {
   width: number;
   height: number;
   getContext(
@@ -18,7 +18,7 @@ export interface ScreenCanvas {
  * The caller sets the canvas's CSS size.
  */
 export function drawScreen(
-  canvas: ScreenCanvas,
+  canvas: DrawTarget,
   dashboard: Dashboard,
   screen: Screen,
   pixelRatio: number,
