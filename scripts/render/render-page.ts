@@ -1,0 +1,63 @@
+import { loadPickedFiles } from '../../src/app/load-dashboard';
+import type { Screen } from '../../src/model/dashboard';
+import { drawScreen } from '../../src/renderer/draw-screen';
+import type { RenderRequest, RenderResponse } from './protocol';
+
+declare global {
+  interface Window {
+    // Exposed by render.ts through Playwright.
+    renderRequest: () => Promise<RenderRequest>;
+    renderResponse: (response: RenderResponse) => Promise<void>;
+  }
+}
+
+function decode(base64: string): Uint8Array<ArrayBuffer> {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+function selectScreens(screens: Screen[], wanted: string | null): number[] | string {
+  const all = screens.map((_, index) => index);
+  if (wanted === null) return all;
+  const byName = all.filter((index) => screens[index]?.Name === wanted);
+  if (byName.length > 0) return byName;
+  if (/^\d+$/.test(wanted) && Number(wanted) < screens.length) return [Number(wanted)];
+  const names = screens.map((screen, index) => `${String(index)}: ${screen.Name ?? '(unnamed)'}`);
+  return `No screen "${wanted}". Screens: ${names.join(', ')}.`;
+}
+
+async function render(request: RenderRequest): Promise<RenderResponse> {
+  const loaded = await loadPickedFiles(
+    request.files.map(({ path, base64 }) => ({
+      path,
+      file: new File([decode(base64)], path.split('/').pop() ?? path),
+    })),
+  );
+  if (!loaded.ok) return loaded;
+  const { dashboard } = loaded.dashboardPackage.main;
+  const screens = dashboard.Screens ?? [];
+  const selected = selectScreens(screens, request.screen);
+  if (typeof selected === 'string') return { ok: false, error: selected };
+
+  const canvas = document.createElement('canvas');
+  return {
+    ok: true,
+    folderName: loaded.dashboardPackage.folderName,
+    loadWarnings: loaded.warnings,
+    screens: selected.flatMap((index) => {
+      const screen = screens[index];
+      if (screen === undefined) return [];
+      const { warnings } = drawScreen(canvas, dashboard, screen, 1);
+      const pngBase64 = canvas.toDataURL('image/png').replace(/^data:image\/png;base64,/, '');
+      return [{ index, name: screen.Name ?? '', pngBase64, warnings }];
+    }),
+  };
+}
+
+void window
+  .renderRequest()
+  .then(render)
+  .catch((error: unknown): RenderResponse => ({ ok: false, error: String(error) }))
+  .then((response) => window.renderResponse(response));
