@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, join, relative, sep } from 'node:path';
 import { strFromU8, unzipSync } from 'fflate';
-import { expect, it } from 'vitest';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
 import { describeEachCorpusDashboard, type CorpusDashboard } from '../../scripts/corpus/corpus';
 import { readDashboardFolder, readSimhubdash, type DashboardFiles } from './dashboard-files';
 import { writeDashboardFolder, writeSimhubdash } from './export-package';
@@ -87,7 +88,7 @@ function expectSameFile(path: string, actual: Uint8Array, expected: Uint8Array):
   }
 }
 
-describeEachCorpusDashboard('export round trip', (dashboard) => {
+function roundTripTests(dashboard: CorpusDashboard): void {
   it('writes back every file of the dashboard, JSON-equal or byte-equal', () => {
     const source = readCorpusDashboard(dashboard);
     const exported = writeDashboardFolder(parse(source).dashboardPackage);
@@ -109,4 +110,20 @@ describeEachCorpusDashboard('export round trip', (dashboard) => {
     expect(reparsed.warnings).toEqual(original.warnings);
     expect(modelText(reparsed.dashboardPackage)).toBe(modelText(original.dashboardPackage));
   });
+}
+
+describeEachCorpusDashboard('export round trip', roundTripTests);
+
+describe('export round trip: fixtures/feature-test', () => {
+  const fixture: CorpusDashboard = {
+    id: 'fixtures/feature-test',
+    path: fileURLToPath(new URL('../../fixtures/feature-test', import.meta.url)),
+    kind: 'folder',
+  };
+
+  it('imports with no warnings', () => {
+    expect(parse(readCorpusDashboard(fixture)).warnings).toEqual([]);
+  });
+
+  roundTripTests(fixture);
 });
