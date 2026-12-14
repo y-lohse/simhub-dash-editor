@@ -26,6 +26,8 @@ export const DRAWABLE_ITEM_DEFAULTS = {
 
 export const TEXT_ITEM_DEFAULTS = {
   ...ITEM_DEFAULTS,
+  FontWeight: 'Normal',
+  FontStyle: 'Normal',
   CharWidth: 40,
   SpecialCharsWidth: 20,
 } as const satisfies Defaults<TextItemProps>;

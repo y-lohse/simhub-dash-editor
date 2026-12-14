@@ -258,28 +258,98 @@ describe('renderScreen', () => {
     expect(paintedIn(pixel, { x0: 1, y0: 1, x1: 98, y1: 20 })).toBe(true);
   });
 
-  it("draws a layer's placeholder over its visible children's extent, nested layers included", () => {
-    const { calls } = render([
+  it("draws a layer's visible items at their own coordinates, nested layers included", () => {
+    const { calls, warnings, pixel } = render([
       layer('outer', [
         rectangle('a', { Left: 10, Top: 20, Width: 30, Height: 40 }),
         layer('inner', [rectangle('b', { Left: 100, Top: 5, Width: 50, Height: 10 })]),
         rectangle('hidden', { Left: 0, Top: 0, Width: 200, Height: 100, Visible: false }),
+        layer('hidden inner', [rectangle('c', { Left: 160, Top: 60, Width: 20, Height: 20 })], {
+          Visible: false,
+        }),
       ]),
       layer('empty', []),
-      layer('only hidden children', [rectangle('hidden', { Visible: false })]),
+      layer('no Childrens', [], { Childrens: undefined }),
     ]);
-    expect(outlines(calls).map((call) => call.args)).toEqual([[10.5, 5.5, 139, 54]]);
-    expect(labels(calls)).toEqual(['Layer']);
+    // Only the items: a layer has no box, so nothing marks the layer itself.
+    expect(outlines(calls).map((call) => call.args)).toEqual([
+      [10.5, 20.5, 29, 39],
+      [100.5, 5.5, 49, 9],
+    ]);
+    expect(labels(calls)).toEqual(['RectangleItem', 'RectangleItem']);
+    expect(outlines(calls).map((call) => call.transform)).toEqual([IDENTITY, IDENTITY]);
+    expect(pixel(10, 40)).toEqual(MAGENTA);
+    expect(pixel(100, 10)).toEqual(MAGENTA);
+    expect(paintedIn(pixel, { x0: 160, y0: 60, x1: 179, y1: 79 })).toBe(false);
+    expect(warnings).toEqual([]);
   });
 
-  it("applies a layer's opacity to its placeholder and warns that its rotation is not applied", () => {
-    const { calls, warnings } = render([
-      layer('turned', [rectangle('a')], { Opacity: 40, Rotation: 30 }),
+  it("multiplies a layer's opacity into its items' own, through nested layers", () => {
+    const { calls, warnings, pixel } = render([
+      layer(
+        'half',
+        [
+          rectangle('plain', { Left: 50 }),
+          layer('quarter', [rectangle('half itself', { Left: 100, Opacity: 50 })], { Opacity: 50 }),
+        ],
+        { Opacity: 50 },
+      ),
+      layer('over', [rectangle('clamped')], { Opacity: 150 }),
+      rectangle('after', { Left: 150 }),
     ]);
-    const [outline] = outlines(calls);
-    expect(outline?.globalAlpha).toBeCloseTo(0.4, 5);
-    expect(outline?.transform).toEqual(IDENTITY);
-    expect(warnings).toEqual(['Layer "turned": Rotation is not applied yet (a layer has no box).']);
+    expect(outlines(calls).map((call) => call.globalAlpha)).toEqual([0.5, 0.125, 1, 1]);
+    // Magenta at half opacity over black.
+    expect(pixel(50, 40)).toEqual([128, 0, 128, 255]);
+    // "quarter" draws one item, which cannot overlap another.
+    expect(warnings).toEqual([
+      'Layer "half": its Opacity is applied to each of its items, so where they overlap they show through each other, unlike in SimHub.',
+    ]);
+  });
+
+  it("warns about a layer's opacity only when it draws at least two items", () => {
+    const { warnings } = render([
+      layer('one drawn', [rectangle('a'), rectangle('hidden', { Visible: false })], {
+        Opacity: 50,
+      }),
+      layer('two drawn', [rectangle('a'), layer('inner', [rectangle('b')])], { Opacity: 50 }),
+      layer('opaque', [rectangle('a'), rectangle('b')]),
+    ]);
+    expect(warnings).toEqual([
+      'Layer "two drawn": its Opacity is applied to each of its items, so where they overlap they show through each other, unlike in SimHub.',
+    ]);
+  });
+
+  it("does not turn a layer's items by the layer's Rotation, and says so", () => {
+    const turned = { Left: 100, Top: 10, Width: 60, Height: 20, Rotation: 90 };
+    const { calls, warnings } = render([
+      layer('turned layer', [rectangle('straight'), rectangle('turned', turned)], { Rotation: 30 }),
+    ]);
+    const m = rotationAboutCentre({ left: 100, top: 10, width: 60, height: 20 }, 90);
+    const [straight, own] = outlines(calls);
+    expect(straight?.transform).toEqual(IDENTITY);
+    expectMatrix(own?.transform, [m.a, m.b, m.c, m.d, m.e, m.f]);
+    expect(warnings).toEqual([
+      'Layer "turned layer" has Rotation 30, which SimHub ignores on layers.',
+    ]);
+  });
+
+  it("draws a repeated layer's items once and warns that the copies are missing", () => {
+    const { calls, warnings } = render([
+      layer('rows', [rectangle('row')], { Repetitions: 3, RepeatTopOffset: 40 }),
+      layer('not repeated', [rectangle('row')], { Repetitions: 0 }),
+    ]);
+    expect(outlines(calls)).toHaveLength(2);
+    expect(warnings).toEqual([
+      'Layer "rows" has Repetitions 3; its copies are not drawn yet, only its items once.',
+    ]);
+  });
+
+  it('restores the state after a layer', () => {
+    const { calls } = render([
+      layer('faded', [rectangle('in')], { Opacity: 20 }),
+      rectangle('out'),
+    ]);
+    expect(outlines(calls).map((call) => call.globalAlpha)).toEqual([0.2, 1]);
   });
 
   it('draws an item of a type the model does not know as a placeholder named after its $type', () => {
