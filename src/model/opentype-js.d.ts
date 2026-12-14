@@ -12,16 +12,7 @@ declare module 'opentype.js' {
   }
 
   export class Font {
-    constructor(options: {
-      familyName: string;
-      styleName: string;
-      unitsPerEm: number;
-      ascender: number;
-      descender: number;
-      glyphs: [];
-    });
     names: FontNames;
-    toArrayBuffer(): ArrayBuffer;
   }
 
   /** Throws when the bytes are not a font it can read. */

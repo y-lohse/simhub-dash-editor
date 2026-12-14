@@ -1,5 +1,5 @@
+import { readFileSync } from 'node:fs';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
-import { Font } from 'opentype.js';
 import { describe, expect, it } from 'vitest';
 import { readSimhubdash } from './dashboard-files';
 import { writeDashboardFolder, writeSimhubdash } from './export-package';
@@ -10,20 +10,9 @@ const T = (name: string) =>
 
 const png = (size: number) => new Uint8Array(size).fill(7);
 
-function fontBytes(familyName: string): Uint8Array {
-  const font = new Font({
-    familyName,
-    styleName: 'Regular',
-    unitsPerEm: 1000,
-    ascender: 800,
-    descender: -200,
-    glyphs: [],
-  });
-  return new Uint8Array(font.toArrayBuffer());
-}
-
-// Built once: opentype.js writes the current time into the font, so two builds can differ.
-const testFont = fontBytes('Test Sans');
+const testFont = new Uint8Array(
+  readFileSync(new URL('./test-fixtures/TurretRoad-Regular.ttf', import.meta.url)),
+);
 
 const json = (value: unknown) => strToU8(JSON.stringify(value));
 

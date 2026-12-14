@@ -1,5 +1,5 @@
+import { readFileSync } from 'node:fs';
 import { strToU8, zipSync } from 'fflate';
-import { Font } from 'opentype.js';
 import { describe, expect, it } from 'vitest';
 import { readSimhubdash } from './dashboard-files';
 import { parseDashboardFiles, type ParseResult } from './parse-package';
@@ -9,17 +9,9 @@ const T = (name: string) =>
 
 const png = (size: number) => new Uint8Array(size).fill(7);
 
-function fontBytes(familyName: string): Uint8Array {
-  const font = new Font({
-    familyName,
-    styleName: 'Regular',
-    unitsPerEm: 1000,
-    ascender: 800,
-    descender: -200,
-    glyphs: [],
-  });
-  return new Uint8Array(font.toArrayBuffer());
-}
+const testFont = new Uint8Array(
+  readFileSync(new URL('./test-fixtures/TurretRoad-Regular.ttf', import.meta.url)),
+);
 
 function json(value: unknown): Uint8Array {
   return strToU8(JSON.stringify(value));
@@ -61,7 +53,7 @@ describe('parseDashboardFiles', () => {
         'Dash.djson.00.png': png(1),
         'Dash.djson.carclasses': json([]),
         'Widget.djson': dashboard([]),
-        '_SHFonts/Test.ttf': fontBytes('Test Sans'),
+        '_SHFonts/Test.ttf': testFont,
         'JavascriptExtensions/sample.js': strToU8('//'),
       }),
     );
@@ -76,7 +68,7 @@ describe('parseDashboardFiles', () => {
     expect(dashboardPackage.widgets.map((widget) => widget.fileName)).toEqual(['Widget.djson']);
     expect(dashboardPackage.widgets[0]?.metadata).toBeNull();
     expect(dashboardPackage.fonts).toEqual([
-      { path: '_SHFonts/Test.ttf', bytes: fontBytes('Test Sans'), family: 'Test Sans' },
+      { path: '_SHFonts/Test.ttf', bytes: testFont, family: 'Turret Road' },
     ]);
     expect(paths(dashboardPackage.otherFiles).sort()).toEqual([
       'Dash.djson.00.png',
