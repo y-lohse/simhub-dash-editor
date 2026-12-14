@@ -300,9 +300,22 @@ describe('renderScreen', () => {
     expect(outlines(calls).map((call) => call.globalAlpha)).toEqual([0.5, 0.125, 1, 1]);
     // Magenta at half opacity over black.
     expect(pixel(50, 40)).toEqual([128, 0, 128, 255]);
+    // "quarter" draws one item, which cannot overlap another.
     expect(warnings).toEqual([
       'Layer "half": its Opacity is applied to each of its items, so where they overlap they show through each other, unlike in SimHub.',
-      'Layer "quarter": its Opacity is applied to each of its items, so where they overlap they show through each other, unlike in SimHub.',
+    ]);
+  });
+
+  it("warns about a layer's opacity only when it draws at least two items", () => {
+    const { warnings } = render([
+      layer('one drawn', [rectangle('a'), rectangle('hidden', { Visible: false })], {
+        Opacity: 50,
+      }),
+      layer('two drawn', [rectangle('a'), layer('inner', [rectangle('b')])], { Opacity: 50 }),
+      layer('opaque', [rectangle('a'), rectangle('b')]),
+    ]);
+    expect(warnings).toEqual([
+      'Layer "two drawn": its Opacity is applied to each of its items, so where they overlap they show through each other, unlike in SimHub.',
     ]);
   });
 

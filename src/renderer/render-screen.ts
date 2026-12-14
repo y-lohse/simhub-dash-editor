@@ -70,21 +70,20 @@ function fillBackground(
   ctx.fillRect(0, 0, base.width, base.height);
 }
 
-function renderItem(ctx: RenderContext, base: Size, item: Item, warnings: string[]): void {
+function renderItem(ctx: RenderContext, base: Size, item: Item, warnings: string[]): number {
   const props = sharedProperties(item);
-  if (props.Visible === false) return;
+  if (props.Visible === false) return 0;
   if (props.Visible === undefined) {
     warnings.push(`${itemLabel(item)} has no Visible; it is drawn as visible.`);
   }
   if (item.kind === 'Layer') {
-    renderLayer(ctx, base, item, warnings);
-    return;
+    return renderLayer(ctx, base, item, warnings);
   }
 
   const box = ownBox(props);
   if (!box.ok) {
     warnings.push(`${itemLabel(item)} is not drawn: it has no ${box.missing.join(', ')}.`);
-    return;
+    return 0;
   }
 
   ctx.save();
@@ -96,10 +95,10 @@ function renderItem(ctx: RenderContext, base: Size, item: Item, warnings: string
   }
   drawItem(ctx, base, item, box.box);
   ctx.restore();
+  return 1;
 }
 
-/** A layer has no box of its own: its items are drawn at their own coordinates, under its opacity. */
-function renderLayer(ctx: RenderContext, base: Size, layer: Layer, warnings: string[]): void {
+function renderLayer(ctx: RenderContext, base: Size, layer: Layer, warnings: string[]): number {
   const label = itemLabel(layer);
   const repetitions = effective(layer.props, LAYER_DEFAULTS, 'Repetitions');
   if (repetitions !== 0) {
@@ -112,18 +111,21 @@ function renderLayer(ctx: RenderContext, base: Size, layer: Layer, warnings: str
     warnings.push(`${label} has Rotation ${String(rotation)}, which SimHub ignores on layers.`);
   }
   const opacity = opacityFraction(layer.props);
-  if (opacity > 0 && opacity < 1) {
+
+  ctx.save();
+  ctx.globalAlpha *= opacity;
+  let drawn = 0;
+  for (const child of layer.props.Childrens ?? []) {
+    drawn += renderItem(ctx, base, child, warnings);
+  }
+  ctx.restore();
+
+  if (opacity > 0 && opacity < 1 && drawn >= 2) {
     warnings.push(
       `${label}: its Opacity is applied to each of its items, so where they overlap they show through each other, unlike in SimHub.`,
     );
   }
-
-  ctx.save();
-  ctx.globalAlpha *= opacity;
-  for (const child of layer.props.Childrens ?? []) {
-    renderItem(ctx, base, child, warnings);
-  }
-  ctx.restore();
+  return drawn;
 }
 
 function opacityFraction(props: SharedProperties): number {
