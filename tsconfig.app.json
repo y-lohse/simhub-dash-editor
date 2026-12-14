@@ -17,6 +17,6 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src"],
+  "include": ["src", "scripts/render/render-page.ts"],
   "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx"]
 }

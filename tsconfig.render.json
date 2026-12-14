@@ -1,8 +1,0 @@
-{
-  "extends": "./tsconfig.app.json",
-  "compilerOptions": {
-    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.render.tsbuildinfo",
-    "types": []
-  },
-  "include": ["scripts/render/render-page.ts", "src/**/*.d.ts"]
-}
