@@ -9,9 +9,11 @@ export interface PickedFile {
  * handler: the browser empties the DataTransfer once the handler returns.
  */
 export function droppedFiles(dataTransfer: DataTransfer): Promise<PickedFile[]> {
-  const entries = [...dataTransfer.items].map((item) => item.webkitGetAsEntry());
+  const entries = [...dataTransfer.items]
+    .filter((item) => item.kind === 'file')
+    .map((item) => item.webkitGetAsEntry());
   const files = [...dataTransfer.files];
-  // Drops that carry no file system entries (e.g. built by scripts) still have their files.
+  // Drops built by scripts carry files without file system entries.
   if (entries.length === 0 || entries.some((entry) => entry === null)) {
     return Promise.resolve(files.map((file) => ({ path: file.name, file })));
   }
@@ -21,17 +23,27 @@ export function droppedFiles(dataTransfer: DataTransfer): Promise<PickedFile[]> 
 }
 
 async function walk(entry: FileSystemEntry): Promise<PickedFile[]> {
-  if (entry instanceof FileSystemFileEntry) {
+  if (isFileEntry(entry)) {
     const file = await new Promise<File>((resolve, reject) => {
       entry.file(resolve, reject);
     });
     return [{ path: entry.fullPath, file }];
   }
-  if (entry instanceof FileSystemDirectoryEntry) {
+  if (isDirectoryEntry(entry)) {
     const children = await readAllEntries(entry.createReader());
     return (await Promise.all(children.map(walk))).flat();
   }
   return [];
+}
+
+// Chromium has no global FileSystemFileEntry / FileSystemDirectoryEntry, so `instanceof` cannot
+// be used; the entry's own flags are the reliable test.
+function isFileEntry(entry: FileSystemEntry): entry is FileSystemFileEntry {
+  return entry.isFile;
+}
+
+function isDirectoryEntry(entry: FileSystemEntry): entry is FileSystemDirectoryEntry {
+  return entry.isDirectory;
 }
 
 /** `readEntries` returns at most a batch of entries per call; an empty batch means the end. */
