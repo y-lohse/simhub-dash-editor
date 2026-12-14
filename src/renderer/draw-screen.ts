@@ -1,6 +1,16 @@
 import type { Dashboard, Screen } from '../model/dashboard';
 import { backingSize } from './geometry';
+import type { RenderContext } from './render-context';
 import { baseSize, renderScreen, type RenderResult } from './render-screen';
+
+/** An `HTMLCanvasElement`, or the test canvas (see render-context.ts). */
+export interface ScreenCanvas {
+  width: number;
+  height: number;
+  getContext(
+    contextId: '2d',
+  ): (RenderContext & Pick<CanvasRenderingContext2D, 'setTransform'>) | null;
+}
 
 /**
  * Sizes `canvas` to the dashboard's base resolution times `pixelRatio` (device pixels per base
@@ -8,7 +18,7 @@ import { baseSize, renderScreen, type RenderResult } from './render-screen';
  * The caller sets the canvas's CSS size.
  */
 export function drawScreen(
-  canvas: HTMLCanvasElement,
+  canvas: ScreenCanvas,
   dashboard: Dashboard,
   screen: Screen,
   pixelRatio: number,

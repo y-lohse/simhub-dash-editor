@@ -1,4 +1,6 @@
-/** The part of the canvas 2D API the renderer uses; tests pass a recording fake. */
+// Not the whole `CanvasRenderingContext2D`: the test canvas (`@napi-rs/canvas`) lacks methods the
+// renderer never uses, such as `drawFocusIfNeeded`, so its context would not type-check as one.
+/** The part of the canvas 2D API the renderer uses. */
 export type RenderContext = Pick<
   CanvasRenderingContext2D,
   | 'save'
