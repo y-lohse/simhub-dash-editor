@@ -98,16 +98,20 @@ Only these are in `src/model/defaults.ts`; any other omitted key has an unknown 
 
 Not included because the sources disagree: `TextItem.SpecialChars` — OpenDash's notes say `.,:`, its serialiser says SimHub 9.12.6's default is `.,:;`.
 
-Not included because no source records it: `Visible`. Every one of the 1,290 items in the corpus (the `.djson` files of every corpus folder, `_Backups` excluded, and of `Idle Screen.simhubdash`) writes it, and OpenDash's serialiser always writes it too, so its default never shows. The renderer draws an item without `Visible` and warns.
+Not included because no source records it: `Visible`. Every one of the 1,290 items in the corpus (the `.djson` files of every corpus folder, `_Backups` excluded, and of `Idle Screen.simhubdash`) writes it, and OpenDash's serialiser always writes it too, so its default never shows.
 
 ## Drawing
 "Thumbnail" below means `Revision Endurance.djson.png` (400 × 300, written by SimHub for the 1024 × 768 `Main` screen) in the corpus.
 
 - **Verified** (thumbnail): items are drawn in file order, so a later item is drawn over an earlier one. In the `Gear` GroupItem, the `gear` text (`N`, child 1) shows over the opaque `bg` rectangle (`#FFD9D9D9`, child 0). In the `stints view` Layer, the `stint` GradientItem (child 1) shows over the opaque `timeline bg` rectangle (`#FF1D1D1D`, child 0), and in the `DRS` Layer the `DRS` image (child 1) shows over `DRS bg` (child 0). This covers `Layer` and `GroupItem` children. **Assumed** for a screen's top-level `Items`: none of the corpus thumbnails shows two overlapping top-level items clearly. `UC-10`'s `Matrix 1` preview (`Haltech UC-10.djson.03.png`, 267 × 100) is consistent with it: its `LinearGaugeItem` (item 1) appears to be drawn over the opaque `GREY` rectangle (item 0), but the preview is too small to be sure.
-- **Verified** (thumbnail): `Rotation` turns an item about its centre. `rear aero` (ImageItem, box 782, 462, 156 × 36, `Rotation` 180) is drawn inside its own box, below the engine. Turned about its top-left corner it would cover 626–782 × 426–462, where the thumbnail shows only the timing table. `spoiler` (740, 131, 240 × 35, 180) likewise stays in its box. The direction (clockwise for positive angles) is **assumed** from OpenDash's decompile notes: the corpus only rotates by 180° or ±90° on images that look the same either way.
+- **Verified** (thumbnail and `Revision Endurance.djson.ressources`): `Rotation` turns an item about its centre. Two images are not symmetric top to bottom, and the thumbnail shows both upside down, so the rotation is applied:
+  - `rear aero` (ImageItem, box 782, 462, 156 × 36, `Rotation` 180) draws `spoiler.png`, whose two posts hang below the wing. In the thumbnail the posts stand above the wing.
+  - `spoiler` (ImageItem, box 740, 131, 240 × 35, `Rotation` 180) draws `bumper.png`, a U whose ends rise at the top and whose slots are near the bottom. In the thumbnail the ends hang down and the slots are near the top.
+
+  Both are drawn inside their own boxes (`rear aero` below the engine). Turned about the top-left corner, `rear aero` would cover 626–782 × 426–462, where the thumbnail shows only the timing table. The direction (clockwise for positive angles) is **assumed** from OpenDash's decompile notes: the corpus only rotates by 180° or ±90° on images that look the same either way.
 - **Assumed**: `Opacity` outside 0–100 is clamped, as WPF clamps `UIElement.Opacity` to 0–1. The corpus has two `Opacity` values, both inside the range: 50 (`Porsche 992 GT3 Cup/CommonItems.djson`, `FAKE_ICONS`) and 25 (`Idle Screen.simhubdash`).
 - **Assumed**: the dashboard's `BackgroundColor` is painted first and the screen's `BackgroundColor` over it. Every dashboard and screen in the corpus uses `#FF000000`, so the order cannot be seen.
-- `Screen.Background` holds an image name. **Assumed** to be a background image of the screen: it is set on 11 corpus screens (`UC-10` screens 2–5, `IC-7` screens 4–10); all 7 `IC-7` values and 1 of the 4 `UC-10` values (`classic1280x480`) are the `Name` of an `Images` descriptor of the same `.djson`. Not drawn yet; the renderer reports it.
+- `Screen.Background` holds an image name. **Assumed** to be a background image of the screen: it is set on 11 corpus screens (`UC-10` screens 2–5, `IC-7` screens 4–10); all 7 `IC-7` values and 1 of the 4 `UC-10` values (`classic1280x480`) are the `Name` of an `Images` descriptor of the same `.djson`.
 
 ## Things SimHub can't do (editor should not offer them)
 Vector paths, boolean ops, gradients on shapes (except GradientItem), drop shadows/blur, letter-spacing, image tinting, text on path, auto-layout (except GroupItem stacking), per-run text styling.
