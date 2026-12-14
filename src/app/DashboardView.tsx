@@ -19,7 +19,9 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
   const [selected, setSelected] = useState<ScreenRef>({ fileName: main.fileName, screenIndex: 0 });
   const selectedFile = files.find((file) => file.fileName === selected.fileName);
   const selectedScreen = selectedFile?.dashboard.Screens?.[selected.screenIndex];
-  const title = main.metadata?.Title ?? main.dashboard.Metadata?.Title;
+  const title = [main.metadata?.Title, main.dashboard.Metadata?.Title].find(
+    (candidate): candidate is string => typeof candidate === 'string' && candidate !== '',
+  );
   const { BaseWidth, BaseHeight } = main.dashboard;
 
   return (
@@ -116,7 +118,7 @@ function ScreenList({ file, isMain, selected, onSelect }: ScreenListProps) {
                 >
                   {screenLabel(screen.Name, screenIndex)}
                 </button>{' '}
-                ({screen.Items?.length ?? 0} items)
+                ({itemCount(screen.Items?.length ?? 0)})
               </li>
             );
           })}
@@ -124,6 +126,10 @@ function ScreenList({ file, isMain, selected, onSelect }: ScreenListProps) {
       )}
     </>
   );
+}
+
+function itemCount(count: number): string {
+  return `${String(count)} ${count === 1 ? 'item' : 'items'}`;
 }
 
 function screenLabel(name: string | undefined, index: number): string {
