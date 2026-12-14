@@ -1,18 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Dashboard, Screen } from '../model/dashboard';
 import { drawScreen } from '../renderer/draw-screen';
+import type { LoadedImage } from '../renderer/images';
 import { fitScale } from '../renderer/geometry';
 import { baseSize } from '../renderer/render-screen';
 
 interface Props {
   dashboard: Dashboard;
   screen: Screen;
+  /** The dashboard's decoded images, by name. */
+  images: ReadonlyMap<string, LoadedImage<ImageBitmap>>;
 }
 
 const MAX_HEIGHT_SHARE_OF_VIEWPORT = 0.7;
 
 /** The screen drawn at the largest size that fits the available width and most of the viewport height. */
-export function ScreenCanvas({ dashboard, screen }: Props) {
+export function ScreenCanvas({ dashboard, screen, images }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -35,7 +38,9 @@ export function ScreenCanvas({ dashboard, screen }: Props) {
         canvas.style.width = `${String(base.width * scale)}px`;
         canvas.style.height = `${String(base.height * scale)}px`;
       }
-      setWarnings(drawScreen(canvas, dashboard, screen, scale * window.devicePixelRatio).warnings);
+      setWarnings(
+        drawScreen(canvas, dashboard, screen, images, scale * window.devicePixelRatio).warnings,
+      );
     };
 
     // Drawing resizes the container, so it waits for the next frame: resizing inside the
@@ -55,7 +60,7 @@ export function ScreenCanvas({ dashboard, screen }: Props) {
       observer.disconnect();
       window.removeEventListener('resize', scheduleDraw);
     };
-  }, [dashboard, screen]);
+  }, [dashboard, screen, images]);
 
   return (
     <div ref={containerRef}>

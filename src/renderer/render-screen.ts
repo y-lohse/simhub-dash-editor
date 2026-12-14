@@ -2,6 +2,8 @@ import type { Dashboard, Item, Layer, Screen } from '../model/dashboard';
 import { effective, ITEM_DEFAULTS, LAYER_DEFAULTS } from '../model/defaults';
 import { cssColor } from './css-color';
 import { rotationAboutCentre, type Box, type Size } from './geometry';
+import { drawImageContent, imageItemBox, shownImage } from './image-item';
+import type { LoadedImage } from './images';
 import { drawItemBox } from './item-box';
 import {
   itemLabel,
@@ -11,7 +13,7 @@ import {
   type SharedProperties,
 } from './item-properties';
 import { drawPlaceholder } from './placeholder';
-import type { RenderContext } from './render-context';
+import type { ImageDrawing, RenderContext } from './render-context';
 
 export interface RenderResult {
   /** Problems in the file that change what is drawn, for the user. */
@@ -26,15 +28,20 @@ export function baseSize(dashboard: Dashboard): Size | null {
   return { width: BaseWidth, height: BaseHeight };
 }
 
+/** The context `renderScreen` draws on, with `Bitmap` the type of the decoded images. */
+export type ScreenContext<Bitmap> = RenderContext & ImageDrawing<Bitmap>;
+
 /**
  * Draws one screen of `dashboard`. `ctx` must map one unit to one base pixel, with the base area
- * (`base`) at the origin. Bindings are not evaluated: every property uses its literal value.
+ * (`base`) at the origin. `images` are the dashboard's decoded images (`loadImages`). Bindings are
+ * not evaluated: every property uses its literal value.
  */
-export function renderScreen(
-  ctx: RenderContext,
+export function renderScreen<Bitmap extends Size>(
+  ctx: ScreenContext<Bitmap>,
   base: Size,
   dashboard: Dashboard,
   screen: Screen,
+  images: ReadonlyMap<string, LoadedImage<Bitmap>>,
 ): RenderResult {
   const warnings: string[] = [];
   ctx.clearRect(0, 0, base.width, base.height);
@@ -46,7 +53,7 @@ export function renderScreen(
     );
   }
   for (const item of screen.Items ?? []) {
-    renderItem(ctx, base, item, warnings);
+    renderItem(ctx, base, item, images, warnings);
   }
   return { warnings };
 }
@@ -71,35 +78,57 @@ function fillBackground(
   ctx.fillRect(0, 0, base.width, base.height);
 }
 
-function renderItem(ctx: RenderContext, base: Size, item: Item, warnings: string[]): number {
+function renderItem<Bitmap extends Size>(
+  ctx: ScreenContext<Bitmap>,
+  base: Size,
+  item: Item,
+  images: ReadonlyMap<string, LoadedImage<Bitmap>>,
+  warnings: string[],
+): number {
   const props = sharedProperties(item);
   if (props.Visible === false) return 0;
   if (props.Visible === undefined) {
     warnings.push(`${itemLabel(item)} has no Visible; it is drawn as visible.`);
   }
   if (item.kind === 'Layer') {
-    return renderLayer(ctx, base, item, warnings);
+    return renderLayer(ctx, base, item, images, warnings);
   }
 
-  const box = ownBox(props);
-  if (!box.ok) {
-    warnings.push(`${itemLabel(item)} is not drawn: it has no ${box.missing.join(', ')}.`);
+  const written = ownBox(props);
+  if (!written.ok) {
+    warnings.push(`${itemLabel(item)} is not drawn: it has no ${written.missing.join(', ')}.`);
     return 0;
   }
+  const box =
+    item.kind === 'ImageItem'
+      ? imageItemBox(
+          item.props,
+          written.box,
+          shownImage(item.props, images),
+          itemLabel(item),
+          warnings,
+        )
+      : written.box;
 
   ctx.save();
   ctx.globalAlpha *= opacityFraction(props);
   const rotation = effective(props, ITEM_DEFAULTS, 'Rotation');
   if (rotation !== 0) {
-    const m = rotationAboutCentre(box.box, rotation);
+    const m = rotationAboutCentre(box, rotation);
     ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f);
   }
-  drawItem(ctx, base, item, box.box, warnings);
+  drawItem(ctx, base, item, box, images, warnings);
   ctx.restore();
   return 1;
 }
 
-function renderLayer(ctx: RenderContext, base: Size, layer: Layer, warnings: string[]): number {
+function renderLayer<Bitmap extends Size>(
+  ctx: ScreenContext<Bitmap>,
+  base: Size,
+  layer: Layer,
+  images: ReadonlyMap<string, LoadedImage<Bitmap>>,
+  warnings: string[],
+): number {
   const label = itemLabel(layer);
   const repetitions = effective(layer.props, LAYER_DEFAULTS, 'Repetitions');
   if (repetitions !== 0) {
@@ -117,7 +146,7 @@ function renderLayer(ctx: RenderContext, base: Size, layer: Layer, warnings: str
   ctx.globalAlpha *= opacity;
   let drawn = 0;
   for (const child of layer.props.Childrens ?? []) {
-    drawn += renderItem(ctx, base, child, warnings);
+    drawn += renderItem(ctx, base, child, images, warnings);
   }
   ctx.restore();
 
@@ -134,18 +163,26 @@ function opacityFraction(props: SharedProperties): number {
   return Math.min(1, Math.max(0, opacity / 100));
 }
 
-function drawItem(
-  ctx: RenderContext,
+function drawItem<Bitmap extends Size>(
+  ctx: ScreenContext<Bitmap>,
   base: Size,
   item: Exclude<Item, Layer>,
   box: Box,
+  images: ReadonlyMap<string, LoadedImage<Bitmap>>,
   warnings: string[],
 ): void {
   switch (item.kind) {
+    case 'ImageItem': {
+      const label = itemLabel(item);
+      drawItemBox(ctx, box, item.props, label, warnings, () => {
+        const image = shownImage(item.props, images);
+        drawImageContent(ctx, base, box, item.props, image, label, warnings);
+      });
+      return;
+    }
     case 'TextItem':
     case 'RectangleItem':
     case 'EllipseItem':
-    case 'ImageItem':
     case 'GroupItem':
     case 'GradientItem':
     case 'LinearGaugeItem':

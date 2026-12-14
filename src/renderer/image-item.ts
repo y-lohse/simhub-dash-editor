@@ -1,0 +1,70 @@
+import type { ImageItemProps } from '../model/dashboard';
+import { effective, IMAGE_ITEM_DEFAULTS } from '../model/defaults';
+import type { Box, Size } from './geometry';
+import type { LoadedImage } from './images';
+import { drawPlaceholder } from './placeholder';
+import type { ImageDrawing, RenderContext } from './render-context';
+
+/** The loaded image an ImageItem shows; undefined when it names none or it is not loaded. */
+export function shownImage<Bitmap>(
+  props: ImageItemProps,
+  images: ReadonlyMap<string, LoadedImage<Bitmap>>,
+): LoadedImage<Bitmap> | undefined {
+  return props.Image === undefined ? undefined : images.get(props.Image);
+}
+
+/**
+ * The box SimHub draws an ImageItem in: its written box, or with `AutoSize` the image's size times
+ * `AutoSizeScale` at its `Left`/`Top`. The written box is kept when there is no image to size it by.
+ */
+export function imageItemBox(
+  props: ImageItemProps,
+  written: Box,
+  image: LoadedImage<Size> | undefined,
+  label: string,
+  warnings: string[],
+): Box {
+  if (props.AutoSize !== true || image === undefined) return written;
+  let size = image.size;
+  if (size === null) {
+    warnings.push(
+      `${label} has AutoSize, but Images gives no Width and Height for "${props.Image ?? ''}"; it is sized by the image's pixels.`,
+    );
+    size = { width: image.bitmap.width, height: image.bitmap.height };
+  }
+  const scale = effective(props, IMAGE_ITEM_DEFAULTS, 'AutoSizeScale');
+  return {
+    left: written.left,
+    top: written.top,
+    width: size.width * scale,
+    height: size.height * scale,
+  };
+}
+
+/** Draws the image stretched to `box` (from `imageItemBox`), or a placeholder when it is not loaded. */
+export function drawImageContent<Bitmap>(
+  ctx: RenderContext & ImageDrawing<Bitmap>,
+  base: Size,
+  box: Box,
+  props: ImageItemProps,
+  image: LoadedImage<Bitmap> | undefined,
+  label: string,
+  warnings: string[],
+): void {
+  if (props.AutoSize === undefined) {
+    warnings.push(`${label} has no AutoSize; its image is stretched to its box.`);
+  }
+  const name = props.Image;
+  if (name === undefined || name === '') {
+    warnings.push(`${label} has no Image; only its background and border are drawn.`);
+    return;
+  }
+  if (image === undefined) {
+    warnings.push(
+      `${label} shows image "${name}", which is not loaded (see the dashboard's warnings); a placeholder is drawn.`,
+    );
+    drawPlaceholder(ctx, base, box, 'ImageItem');
+    return;
+  }
+  ctx.drawImage(image.bitmap, box.left, box.top, box.width, box.height);
+}
