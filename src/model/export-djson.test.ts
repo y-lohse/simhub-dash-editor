@@ -41,6 +41,8 @@ describe('serializeDjson', () => {
           Items: [
             {
               $type: T('GroupItem'),
+              GroupPadding: { Bindings: { PaddingLeft: { Mode: 2 } } },
+              ChildsMargin: { Bindings: { MarginTop: { Mode: 2 } } },
               Childrens: [
                 {
                   $type: T('TextItem'),
@@ -136,6 +138,8 @@ describe('serializeDjson', () => {
     ['Layer', 'BorderStyle', { Bindings: { BorderColor: { Mode: 2 } } }],
     ['RectangleItem', 'TextPadding', 'pq'],
     ['RectangleItem', 'TextPadding', { Bindings: { PaddingTop: { Mode: 2 } } }],
+    ['TextItem', 'GroupPadding', { Bindings: { PaddingTop: { Mode: 2 } } }],
+    ['Layer', 'ChildsMargin', { Bindings: { MarginTop: { Mode: 2 } } }],
     ['TextItem', 'Childrens', [{ $type: T('TextItem'), Left: 1 }]],
     ['WidgetItem', 'Childrens', 'x'],
   ])('writes back a %s with an undeclared %s (%j) unchanged', (kind, key, value) => {

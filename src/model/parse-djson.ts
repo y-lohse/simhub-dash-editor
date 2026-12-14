@@ -26,10 +26,11 @@ import {
   type JsonValue,
   type LayerProps,
   type LinearGaugeItemProps,
+  type MarginStyle,
+  type PaddingStyle,
   type RectangleItemProps,
   type Screen,
   type TextItemProps,
-  type TextPadding,
   type WidgetItemProps,
 } from './dashboard';
 
@@ -186,7 +187,8 @@ interface ValueTypes {
   formula: Formula;
   bindings: Bindings;
   borderStyle: BorderStyle;
-  textPadding: TextPadding;
+  paddingStyle: PaddingStyle;
+  marginStyle: MarginStyle;
   items: Item[];
   variables: DashboardVariables;
   variableList: DashboardVariable[];
@@ -227,7 +229,8 @@ const DESCRIPTIONS: Record<ValueName, string> = {
   formula: 'an object',
   bindings: 'an object',
   borderStyle: 'an object',
-  textPadding: 'an object',
+  paddingStyle: 'an object',
+  marginStyle: 'an object',
   items: 'a list of objects',
   variables: 'an object',
   variableList: 'a list of objects',
@@ -252,7 +255,8 @@ const CONVERTERS: {
     return value;
   },
   borderStyle: (value, ctx) => conformed<BorderStyle>(value, BORDER_STYLE_SHAPE, ctx),
-  textPadding: (value, ctx) => conformed<TextPadding>(value, TEXT_PADDING_SHAPE, ctx),
+  paddingStyle: (value, ctx) => conformed<PaddingStyle>(value, PADDING_STYLE_SHAPE, ctx),
+  marginStyle: (value, ctx) => conformed<MarginStyle>(value, MARGIN_STYLE_SHAPE, ctx),
   items: (value, ctx) =>
     listOf(value, (raw, index) => parseItem(raw, inside(ctx, label('item', raw, index)))),
   variables: (value, ctx) => conformed<DashboardVariables>(value, VARIABLES_SHAPE, ctx),
@@ -458,11 +462,19 @@ const BORDER_STYLE_SHAPE: Shape<BorderStyle> = {
   Bindings: 'bindings',
 };
 
-const TEXT_PADDING_SHAPE: Shape<TextPadding> = {
+const PADDING_STYLE_SHAPE: Shape<PaddingStyle> = {
   PaddingTop: 'number',
   PaddingBottom: 'number',
   PaddingLeft: 'number',
   PaddingRight: 'number',
+  Bindings: 'bindings',
+};
+
+const MARGIN_STYLE_SHAPE: Shape<MarginStyle> = {
+  MarginTop: 'number',
+  MarginBottom: 'number',
+  MarginLeft: 'number',
+  MarginRight: 'number',
   Bindings: 'bindings',
 };
 
@@ -497,7 +509,7 @@ const TEXT_ITEM_SHAPE: Shape<TextItemProps> = {
   FontStyle: 'string',
   HorizontalAlignment: 'number',
   VerticalAlignment: 'number',
-  TextPadding: 'textPadding',
+  TextPadding: 'paddingStyle',
   UseMonospacedText: 'boolean',
   CharWidth: 'number',
   SpecialCharsWidth: 'number',
@@ -531,6 +543,8 @@ const GROUP_ITEM_SHAPE: Shape<GroupItemProps> = {
   ...DRAWABLE_SHAPE,
   ChildsPositioning: 'number',
   ChildsPositioningAlignment: 'number',
+  GroupPadding: 'paddingStyle',
+  ChildsMargin: 'marginStyle',
   ChildAlignmentHorizontal: 'number',
   ChildAlignmentVertical: 'number',
   Childrens: 'items',

@@ -28,7 +28,8 @@ function parseCorpusDashboard(dashboard: CorpusDashboard) {
 }
 
 // Worked out independently of the renderer: the opacity of every item drawn as a placeholder, in
-// drawing order. A visible layer adds no placeholder but its items, under its opacity.
+// drawing order. A visible layer, or a GroupItem with a box, adds no placeholder but its items,
+// under its opacity (every corpus group has ChildsPositioning 0, so its items keep their boxes).
 function expectedOpacities(items: Item[], parentOpacity: number): number[] {
   return items.flatMap((item) => {
     const props = new Map<string, unknown>(Object.entries(item.props));
@@ -40,12 +41,14 @@ function expectedOpacities(items: Item[], parentOpacity: number): number[] {
     const hasBox = ['Left', 'Top', 'Width', 'Height'].every(
       (key) => typeof props.get(key) === 'number',
     );
-    return hasBox ? [opacity] : [];
+    if (!hasBox) return [];
+    if (item.kind === 'GroupItem') return expectedOpacities(item.props.Childrens ?? [], opacity);
+    return [opacity];
   });
 }
 
 describeEachCorpusDashboard('renderScreen', (corpusDashboard) => {
-  it('renders every screen of every dashboard file, each visible item in a visible layer as a placeholder', () => {
+  it('renders every screen of every dashboard file, each visible item in a visible layer or group as a placeholder', () => {
     const { main, widgets } = parseCorpusDashboard(corpusDashboard);
     for (const file of [main, ...widgets]) {
       const base = baseSize(file.dashboard);

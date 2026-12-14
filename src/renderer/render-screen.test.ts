@@ -2,6 +2,7 @@ import { createCanvas, type SKRSContext2D } from '@napi-rs/canvas';
 import { describe, expect, it, vi } from 'vitest';
 import type {
   Dashboard,
+  GroupItemProps,
   Item,
   JsonObject,
   LayerProps,
@@ -40,6 +41,23 @@ function layer(name: string, childrens: Item[], props: Partial<LayerProps> = {})
       $type: 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.Layer, SimHub.Plugins',
       Name: name,
       Visible: true,
+      Childrens: childrens,
+      ...props,
+    },
+  };
+}
+
+function groupItem(name: string, childrens: Item[], props: Partial<GroupItemProps> = {}): Item {
+  return {
+    kind: 'GroupItem',
+    props: {
+      $type: 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GroupItem, SimHub.Plugins',
+      Name: name,
+      Visible: true,
+      Left: 20,
+      Top: 10,
+      Width: 100,
+      Height: 50,
       Childrens: childrens,
       ...props,
     },
@@ -350,6 +368,146 @@ describe('renderScreen', () => {
       rectangle('out'),
     ]);
     expect(outlines(calls).map((call) => call.globalAlpha)).toEqual([0.2, 1]);
+  });
+
+  it("draws a group's background, then its items relative to it and clipped to its box", () => {
+    const { calls, warnings, pixel } = render([
+      groupItem(
+        'g',
+        [
+          rectangle('inside', { Left: 5, Top: 5, Width: 20, Height: 10 }),
+          rectangle('past the edge', { Left: 90, Top: 40, Width: 30, Height: 20 }),
+        ],
+        { BackgroundColor: '#FF0000FF' },
+      ),
+    ]);
+    expect(labels(calls)).toEqual(['RectangleItem', 'RectangleItem']);
+    expect(outlines(calls).map((call) => call.args)).toEqual([
+      [5.5, 5.5, 19, 9],
+      [90.5, 40.5, 29, 19],
+    ]);
+    expect(outlines(calls).map((call) => call.transform)).toEqual([
+      [1, 0, 0, 1, 20, 10],
+      [1, 0, 0, 1, 20, 10],
+    ]);
+    // The second item's outline, cut at the group's right (x 120) and bottom (y 60) edges.
+    expect(pixel(110, 55)).toEqual(MAGENTA);
+    expect(paintedIn(pixel, { x0: 120, y0: 50, x1: 145, y1: 75 })).toBe(false);
+    expect(paintedIn(pixel, { x0: 110, y0: 60, x1: 145, y1: 75 })).toBe(false);
+    expect(pixel(60, 30)).toEqual([0, 0, 255, 255]);
+    expect(warnings).toEqual([]);
+  });
+
+  it('places items by the group layout, skipping hidden items and layers', () => {
+    const { calls } = render([
+      groupItem(
+        'stack',
+        [
+          rectangle('a', { Left: 0, Top: 0, Width: 20, Height: 10 }),
+          rectangle('hidden', { Left: 0, Top: 0, Width: 20, Height: 30, Visible: false }),
+          layer('layer', [rectangle('in layer', { Left: 70, Top: 30, Width: 10, Height: 10 })]),
+          rectangle('b', { Left: 0, Top: 0, Width: 40, Height: 15 }),
+        ],
+        { ChildsPositioning: 1, ChildsPositioningAlignment: 1, ChildAlignmentHorizontal: 3 },
+      ),
+    ]);
+    // Stack 25 high from 12.5 (outlines half a pixel in); right-aligned in 100. The layer's item
+    // keeps its own place.
+    expect(outlines(calls).map((call) => call.args)).toEqual([
+      [80.5, 13, 19, 9],
+      [70.5, 30.5, 9, 9],
+      [60.5, 23, 39, 14],
+    ]);
+  });
+
+  it('stretches items over the group, and does not draw one without a box', () => {
+    const { calls, warnings } = render([
+      groupItem('absolute', [rectangle('no size', { Width: undefined, Height: undefined })], {
+        ChildsPositioning: 3,
+      }),
+      groupItem('stretch', [rectangle('sized')], { ChildsPositioning: 3 }),
+    ]);
+    expect(outlines(calls).map((call) => call.args)).toEqual([[0.5, 0.5, 99, 49]]);
+    expect(warnings).toEqual(['RectangleItem "no size" is not drawn: it has no Width, Height.']);
+  });
+
+  it('turns and fades a group with its items', () => {
+    const { calls } = render([
+      groupItem('turned', [rectangle('a', { Left: 0, Top: 0, Opacity: 50 })], {
+        Rotation: 90,
+        Opacity: 50,
+      }),
+    ]);
+    const m = rotationAboutCentre({ left: 20, top: 10, width: 100, height: 50 }, 90);
+    const [outline] = outlines(calls);
+    expectMatrix(outline?.transform, [
+      m.a,
+      m.b,
+      m.c,
+      m.d,
+      m.a * 20 + m.c * 10 + m.e,
+      m.b * 20 + m.d * 10 + m.f,
+    ]);
+    expect(outline?.globalAlpha).toBe(0.25);
+  });
+
+  it('clips items to a rounded border and draws the border over them', () => {
+    const { pixel } = render([
+      groupItem(
+        'rounded',
+        [
+          rectangle('corner', {
+            Left: 0,
+            Top: 0,
+            Width: 60,
+            Height: 40,
+            BackgroundColor: '#FFFF0000',
+          }),
+        ],
+        {
+          BorderStyle: {
+            BorderColor: '#FF00FF00',
+            BorderTop: 4,
+            BorderBottom: 4,
+            BorderLeft: 4,
+            BorderRight: 4,
+            RadiusTopLeft: 16,
+            RadiusTopRight: 16,
+            RadiusBottomLeft: 16,
+            RadiusBottomRight: 16,
+          },
+        },
+      ),
+    ]);
+    // Outside the rounded corner, then the band over the item, then the item's inside.
+    expect(pixel(21, 11)).toEqual(BLACK);
+    expect(pixel(22, 35)).toEqual([0, 255, 0, 255]);
+    expect(pixel(40, 35)).toEqual([255, 0, 0, 255]);
+  });
+
+  it("warns about a group's opacity only when two of its parts can overlap", () => {
+    const { warnings } = render([
+      groupItem('two items', [rectangle('a'), rectangle('b')], { Opacity: 50 }),
+      groupItem('one item', [rectangle('a'), rectangle('hidden', { Visible: false })], {
+        Opacity: 50,
+      }),
+      groupItem('background and item', [rectangle('a')], {
+        Opacity: 50,
+        BackgroundColor: '#FF3A3A3A',
+      }),
+      groupItem('border and item', [rectangle('a')], {
+        Opacity: 50,
+        BorderStyle: { BorderTop: 1 },
+      }),
+      groupItem('opaque', [rectangle('a'), rectangle('b')]),
+    ]);
+    const message = (name: string) =>
+      `GroupItem "${name}": its Opacity is applied to its background, border and each of its items separately, so where they overlap they show through each other, unlike in SimHub.`;
+    expect(warnings).toEqual([
+      message('two items'),
+      message('background and item'),
+      message('border and item'),
+    ]);
   });
 
   it('draws an item of a type the model does not know as a placeholder named after its $type', () => {
