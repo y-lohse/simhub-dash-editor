@@ -14,7 +14,6 @@ Each source is pinned to a commit in `fetch-corpus.ts`, and only the listed path
 |---|---|
 | [y-lohse/simhub-dash](https://github.com/y-lohse/simhub-dash) | `Revision Endurance` (unpacked folder, incl. widgets, sidecars, `_SHFonts`, `_Backups`, `.DS_Store`) and `Revision Endurance.simhubdash` |
 | [Blumlaut/simhub-dashes](https://github.com/Blumlaut/simhub-dashes) | `IC-7`, `UC-10`, `Porsche 992 GT3 Cup`, `Idle Screen.simhubdash` |
-| [andreasdahl1987/DahlDesignDash](https://github.com/andreasdahl1987/DahlDesignDash) | `DahlDesignDDU` (repository folder `DahlDesignDDUDev`, renamed as its release workflow does; Visual Studio `.vs/` left out) |
 
 Files are kept exactly as committed, including the oddities real dashboards have (e.g. `UC-10`'s main file is `Haltech UC-10.djson`).
 

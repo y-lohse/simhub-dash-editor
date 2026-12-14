@@ -18,8 +18,6 @@ export interface CorpusSource {
   commit: string;
   /** Corpus entry name → path inside the repository (a dashboard folder or a `.simhubdash` file). */
   dashboards: Record<string, string>;
-  /** Repository paths under `dashboards` that are left out. */
-  exclude?: string[];
 }
 
 const sources: CorpusSource[] = [
@@ -44,14 +42,6 @@ const sources: CorpusSource[] = [
       'Idle Screen.simhubdash': 'Idle Screen.simhubdash',
     },
   },
-  {
-    name: 'dahl-design-dash',
-    repository: 'https://github.com/andreasdahl1987/DahlDesignDash.git',
-    commit: 'b15725e3695ff5ee79a3b810f58c73e404dc4c54',
-    // The repository's release workflow renames DahlDesignDDUDev to DahlDesignDDU before zipping it.
-    dashboards: { DahlDesignDDU: 'DahlDesignDDUDev' },
-    exclude: ['DahlDesignDDUDev/.vs'],
-  },
 ];
 
 const stampFile = '.corpus-source.json';
@@ -62,9 +52,11 @@ function git(cwd: string, args: string[]): void {
 }
 
 function sparsePatterns(source: CorpusSource): string {
-  const included = Object.values(source.dashboards).map((path) => `/${path}`);
-  const excluded = (source.exclude ?? []).map((path) => `!/${path}/`);
-  return [...included, ...excluded].join('\n') + '\n';
+  return (
+    Object.values(source.dashboards)
+      .map((path) => `/${path}`)
+      .join('\n') + '\n'
+  );
 }
 
 function stampOf(source: CorpusSource): string {
