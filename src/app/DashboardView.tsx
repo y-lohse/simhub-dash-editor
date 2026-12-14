@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { DashboardFile, DashboardPackage } from '../model/dashboard';
 import { ItemTree } from './ItemTree';
+import { ScreenCanvas } from './ScreenCanvas';
 
 interface Props {
   dashboardPackage: DashboardPackage;
@@ -71,7 +72,11 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
           <section
             aria-label="Canvas"
             style={{ border: '1px solid gray', minHeight: '12rem', marginBottom: '1rem' }}
-          />
+          >
+            {selectedFile !== undefined && selectedScreen !== undefined && (
+              <ScreenCanvas dashboard={selectedFile.dashboard} screen={selectedScreen} />
+            )}
+          </section>
           <section aria-label="Item tree">
             <h3>
               Items of {selected.fileName} ›{' '}

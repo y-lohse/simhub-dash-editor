@@ -4,6 +4,7 @@
     { "path": "./tsconfig.app.json" },
     { "path": "./tsconfig.model.json" },
     { "path": "./tsconfig.node.json" },
+    { "path": "./tsconfig.render.json" },
     { "path": "./tsconfig.test.json" }
   ]
 }

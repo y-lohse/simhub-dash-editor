@@ -22,4 +22,5 @@ jobs:
       - run: npm test
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      - run: npm run render -- "corpus/simhub-dash/Revision Endurance"
       - run: npm run build

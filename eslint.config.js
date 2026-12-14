@@ -9,7 +9,7 @@ const noDefaultExport = {
 };
 
 export default defineConfig([
-  globalIgnores(['dist', 'test-results', 'playwright-report', 'corpus']),
+  globalIgnores(['dist', 'test-results', 'playwright-report', 'corpus', 'render-output']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [js.configs.recommended, tseslint.configs.strictTypeChecked],

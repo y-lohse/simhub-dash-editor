@@ -18,4 +18,5 @@ npm run check      # typecheck, lint, format check and unit tests
 npm run test:e2e   # Playwright smoke test (first run: npx playwright install chromium)
 npm run format     # apply Prettier
 npm run corpus     # download the real-dashboard test corpus (see scripts/corpus/README.md)
+npm run render -- <.simhubdash or folder> [screen]  # PNG of each screen in render-output/
 ```
