@@ -15,7 +15,7 @@ export interface SharedProperties {
 
 /**
  * Read from the item's props; for an opaque item, from its raw JSON, keeping only values of the
- * declared JSON type, so an item of a type we don't model still gets a placeholder in its place.
+ * declared JSON type (the exception for the renderer in decision 0005).
  */
 export function sharedProperties(item: Item): SharedProperties {
   if (item.kind !== 'Opaque') return item.props;
