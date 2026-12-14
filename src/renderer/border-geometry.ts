@@ -33,7 +33,8 @@ export interface RoundedBox {
   bottomLeft: CornerSize;
 }
 
-const NO_SIDES: Sides = { left: 0, top: 0, right: 0, bottom: 0 };
+export const NO_SIDES: Sides = { left: 0, top: 0, right: 0, bottom: 0 };
+export const NO_CORNERS: Corners = { topLeft: 0, topRight: 0, bottomRight: 0, bottomLeft: 0 };
 
 /** The outline of `box` with `radii` and no border: the background's shape. */
 export function plainShape(box: Box, radii: Corners): RoundedBox {

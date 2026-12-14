@@ -4,6 +4,8 @@ import { BORDER_STYLE_DEFAULTS, DRAWABLE_ITEM_DEFAULTS, effective } from '../mod
 import {
   deflate,
   innerShape,
+  NO_CORNERS,
+  NO_SIDES,
   outerShape,
   plainShape,
   type Corners,
@@ -15,17 +17,6 @@ import type { Box } from './geometry';
 import type { RenderContext } from './render-context';
 
 export type BoxProperties = Pick<DrawableItemProps<string>, 'BackgroundColor' | 'BorderStyle'>;
-
-const NONE: Sides & Corners = {
-  left: 0,
-  top: 0,
-  right: 0,
-  bottom: 0,
-  topLeft: 0,
-  topRight: 0,
-  bottomRight: 0,
-  bottomLeft: 0,
-};
 
 /**
  * Draws an item's `BackgroundColor` and `BorderStyle` around its content: background, then
@@ -101,7 +92,7 @@ function borderWidths(style: BorderStyle, label: string, warnings: string[]): Si
   };
   if (Object.values(widths).some((width) => width < 0)) {
     warnings.push(`${label} has a negative border width; like SimHub, no border is drawn.`);
-    return NONE;
+    return NO_SIDES;
   }
   return widths;
 }
@@ -115,7 +106,7 @@ function cornerRadii(style: BorderStyle, label: string, warnings: string[]): Cor
   };
   if (Object.values(radii).some((radius) => radius < 0)) {
     warnings.push(`${label} has a negative corner radius; like SimHub, no corner is rounded.`);
-    return NONE;
+    return NO_CORNERS;
   }
   return radii;
 }
