@@ -66,6 +66,30 @@ test('loads the bundled fonts, with their weight range, before drawing', async (
   await expect(warnings(page).getByText(/text items? ha/)).toHaveCount(0);
 });
 
+test('draws the screen only once the fonts have loaded', async ({ page }) => {
+  // Holds every FontFace.load() until the test calls window.releaseFontLoads().
+  await page.addInitScript(`(() => {
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    window.releaseFontLoads = release;
+    const load = FontFace.prototype.load;
+    FontFace.prototype.load = function () {
+      return gate.then(() => load.call(this));
+    };
+  })()`);
+  await page.goto('/');
+  await page.getByLabel('Open a .simhubdash file').setInputFiles(revisionEndurance);
+  const canvasArea = page.getByRole('region', { name: 'Canvas' });
+  const preview = page.getByRole('img', { name: 'Screen preview' });
+
+  await expect(canvasArea).toHaveText('Loading fonts…');
+  await expect(preview).toHaveCount(0);
+
+  await page.evaluate('window.releaseFontLoads()');
+  await expect(preview).toBeVisible();
+  await expect(canvasArea.getByText('Loading fonts…')).toHaveCount(0);
+});
+
 test('warns about fonts the dashboard does not bundle, and drops the previous fonts', async ({
   page,
 }) => {
