@@ -164,7 +164,7 @@ describe('parseDashboardFiles', () => {
       }),
     );
 
-    expect(paths(dashboardPackage.main.images)).toEqual(['big.png', 'extra.png']);
+    expect(paths(dashboardPackage.main.images ?? [])).toEqual(['big.png', 'extra.png']);
     expect(warnings).toEqual([
       'Dash.djson: image "gone" is missing: "Dash.djson.ressources" has no "gone.png".',
       'Dash.djson: image "big" is 4 bytes in "Dash.djson.ressources" but Images says 99.',
@@ -194,7 +194,7 @@ describe('parseDashboardFiles', () => {
     );
 
     expect(dashboardPackage.main.metadata).toBeNull();
-    expect(dashboardPackage.main.images).toEqual([]);
+    expect(dashboardPackage.main.images).toBeNull();
     expect(dashboardPackage.fonts.map((font) => font.family)).toEqual([null]);
     expect(paths(dashboardPackage.otherFiles).sort()).toEqual([
       'Dash.djson.metadata',

@@ -20,9 +20,15 @@ Corpus evidence below refers to:
 - `WidgetItem.FileName` is a file name in the dashboard folder, extension included. **Verified**: every `FileName` in the corpus (e.g. `BlumAlerts.djson` in `UC-10/Haltech UC-10.djson`) names a top-level `.djson` of its folder (ignoring case, see the next bullet). Widgets can use widgets (`Porsche 992 GT3 Cup/CommonItems.djson` uses `BrakeBias.djson`).
 - `WidgetItem.FileName` is matched without regard to case. **Assumed**: SimHub runs on Windows, whose file system ignores case.
 
+## File layout
+
+- A `.djson` is compact JSON (no whitespace between tokens), UTF-8 without a byte order mark. **Verified**: every `.djson` in both packages. The folders match, except that `source/Revision Endurance.djson` ends with a line break.
+- A `.djson.metadata` is JSON indented by two spaces, with CRLF line endings. **Verified**: the `.metadata` in both packages. The three `.metadata` files in `simhub-dashes/` folders use LF. **Assumed**: git converted their line endings.
+
 ## Images
 
 - Each `Images[]` descriptor names its `.ressources` entry `<Name><Extension>`, and `Length` is that entry's size in bytes. **Verified**: every descriptor of every `.djson` in the corpus resolves that way with a matching `Length`, and no `.ressources` holds an entry without a descriptor.
+- A `.ressources` can be an empty zip. **Verified**: `UC-10/DoubleHeroWidget.djson.ressources`, `Porsche 992 GT3 Cup/PITLIMITER_OVERLAY.djson.ressources` and `Porsche 992 GT3 Cup/FuelAlarm.djson.ressources` are 22-byte zips with no entries, and their `.djson` has `"Images": []`. Other dashboards with no images have no `.ressources` (`source/Brake Indicator.djson`). Whether SimHub needs the empty file is unknown, so it is kept.
 - `ImageItem.Image` is the `Name` of a descriptor in the same `.djson`'s `Images`; widgets use their own `Images` and `.ressources`. **Verified**: every non-empty `Image` in the corpus resolves that way (e.g. `UC-10/BlumAlerts.djson`, which has its own `.ressources`).
 
 ## Fonts

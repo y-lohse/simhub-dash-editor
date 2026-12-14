@@ -272,8 +272,11 @@ export interface DashboardFile {
   dashboard: Dashboard;
   /** The `<fileName>.metadata` sidecar. */
   metadata: DashboardMetadata | null;
-  /** Entries of the `<fileName>.ressources` sidecar; empty when there is none. */
-  images: PackageFile[];
+  /**
+   * Entries of the `<fileName>.ressources` sidecar; null when there is none, or it is not a zip
+   * (it is then kept in `otherFiles`). An empty list is an empty zip (docs/format/package.md).
+   */
+  images: PackageFile[] | null;
 }
 
 export interface DashboardPackage {
