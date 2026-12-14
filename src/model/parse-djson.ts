@@ -583,6 +583,7 @@ const SCREEN_SHAPE: Shape<Screen> = {
   PitScreen: 'boolean',
   ScreenEnabledExpression: 'formula',
   BackgroundColor: 'string',
+  Background: 'string',
   Items: 'items',
 };
 

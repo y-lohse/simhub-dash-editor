@@ -33,13 +33,13 @@ export function renderScreen(
   ctx.clearRect(0, 0, base.width, base.height);
   fillBackground(ctx, base, dashboard.BackgroundColor, 'The dashboard', warnings);
   fillBackground(ctx, base, screen.BackgroundColor, 'The screen', warnings);
-  if ('Background' in screen && typeof screen.Background === 'string' && screen.Background !== '') {
+  if (screen.Background !== undefined && screen.Background !== '') {
     warnings.push(
       `The screen's background image "${screen.Background}" (Background) is not drawn yet.`,
     );
   }
   for (const item of screen.Items ?? []) {
-    renderItem(ctx, item, warnings);
+    renderItem(ctx, base, item, warnings);
   }
   return { warnings };
 }
@@ -64,7 +64,7 @@ function fillBackground(
   ctx.fillRect(0, 0, base.width, base.height);
 }
 
-function renderItem(ctx: RenderContext, item: Item, warnings: string[]): void {
+function renderItem(ctx: RenderContext, base: Size, item: Item, warnings: string[]): void {
   const props = sharedProperties(item);
   if (props.Visible === false) return;
   if (props.Visible === undefined) {
@@ -90,18 +90,19 @@ function renderItem(ctx: RenderContext, item: Item, warnings: string[]): void {
       ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f);
     }
   }
-  drawItem(ctx, item, box.box);
+  drawItem(ctx, base, item, box.box);
   ctx.restore();
 }
 
 /**
- * The box an item is drawn in. A Layer has none in the file; its placeholder covers its children.
- * `box: null` means there is nothing to draw (a layer without children).
+ * The box an item is drawn in. A Layer has none in the file; its placeholder covers its visible
+ * children. `box: null` means there is nothing to draw (a layer without visible children).
  */
 function itemBox(item: Item): { ok: true; box: Box | null } | { ok: false; missing: string[] } {
   if (item.kind === 'Layer') {
     const boxes: Box[] = [];
     for (const child of item.props.Childrens ?? []) {
+      if (sharedProperties(child).Visible === false) continue;
       const childBox = itemBox(child);
       if (childBox.ok && childBox.box !== null) boxes.push(childBox.box);
     }
@@ -110,8 +111,7 @@ function itemBox(item: Item): { ok: true; box: Box | null } | { ok: false; missi
   return ownBox(sharedProperties(item));
 }
 
-// One case per item type; a type gets its own renderer file when it is implemented.
-function drawItem(ctx: RenderContext, item: Item, box: Box): void {
+function drawItem(ctx: RenderContext, base: Size, item: Item, box: Box): void {
   switch (item.kind) {
     case 'TextItem':
     case 'RectangleItem':
@@ -123,7 +123,10 @@ function drawItem(ctx: RenderContext, item: Item, box: Box): void {
     case 'LinearGaugeItem':
     case 'WidgetItem':
     case 'Opaque':
-      drawPlaceholder(ctx, box, typeName(item));
+      drawPlaceholder(ctx, base, box, typeName(item));
       return;
+    default:
+      // Fails to compile when the model gains a kind this switch does not draw.
+      item satisfies never;
   }
 }
