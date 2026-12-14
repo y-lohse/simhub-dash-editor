@@ -80,6 +80,36 @@ describe('plainShape', () => {
     expect(shape.topRight).toEqual({ x: 10, y: 20 });
   });
 
+  it('splits the right side between unequal radii in proportion to them', () => {
+    const shape = plainShape(
+      { left: 0, top: 0, width: 100, height: 40 },
+      { topLeft: 0, topRight: 45, bottomRight: 15, bottomLeft: 0 },
+    );
+    // Right: 45 + 15 > 40, split 3:1. Top: 45 fits 100. Bottom: 15 fits 100.
+    expect(shape.topRight).toEqual({ x: 45, y: 30 });
+    expect(shape.bottomRight).toEqual({ x: 15, y: 10 });
+  });
+
+  it('splits the bottom side between unequal radii in proportion to them', () => {
+    const shape = plainShape(
+      { left: 0, top: 0, width: 40, height: 100 },
+      { topLeft: 0, topRight: 0, bottomRight: 45, bottomLeft: 15 },
+    );
+    // Bottom: 45 + 15 > 40, split 3:1. Right: 45 fits 100. Left: 15 fits 100.
+    expect(shape.bottomRight).toEqual({ x: 30, y: 45 });
+    expect(shape.bottomLeft).toEqual({ x: 10, y: 15 });
+  });
+
+  it('splits the left side between unequal radii in proportion to them', () => {
+    const shape = plainShape(
+      { left: 0, top: 0, width: 100, height: 40 },
+      { topLeft: 45, topRight: 0, bottomRight: 0, bottomLeft: 15 },
+    );
+    // Left: 45 + 15 > 40, split 3:1. Top: 45 fits 100. Bottom: 15 fits 100.
+    expect(shape.topLeft).toEqual({ x: 45, y: 30 });
+    expect(shape.bottomLeft).toEqual({ x: 15, y: 10 });
+  });
+
   it('does not split radii that exactly fill a side', () => {
     const shape = plainShape(
       { left: 0, top: 0, width: 46, height: 46 },
