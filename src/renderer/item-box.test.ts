@@ -99,6 +99,33 @@ describe('drawItemBox', () => {
     expect(pixel(50, 39)).toEqual(BLACK);
   });
 
+  it('shows the background, not the content, under a translucent border', () => {
+    const { pixel } = draw(
+      border({ BorderColor: '#80FF0000', BorderLeft: 4, RadiusBottomRight: 10 }),
+      undefined,
+      (ctx) => {
+        ctx.fillStyle = '#00FF00';
+        ctx.fillRect(0, 0, 80, 80);
+      },
+    );
+    const [r, g, b] = pixel(11, 20);
+    expect(r).toBeGreaterThan(100);
+    expect(g).toBe(0);
+    expect(b).toBeGreaterThan(100);
+    expect(pixel(14, 20)).toEqual(GREEN);
+  });
+
+  it('rounds the background with the radii alone, not the border band', () => {
+    // Top: outer corners 80 + 40 / 2 and 80 share 80 px as 44.4 and 35.6; the background's
+    // two 80s share it as 40 and 40. At y 4.5 the background stops at x 58.4, the outer shape at 60.8.
+    const { pixel } = draw(
+      border({ BorderColor: '#80FF0000', BorderLeft: 40, RadiusTopLeft: 80, RadiusTopRight: 80 }),
+      { left: 0, top: 0, width: 80, height: 40 },
+    );
+    expect(pixel(59, 4)).toEqual(BLACK);
+    expect(pixel(56, 4)).toEqual(BLUE);
+  });
+
   it('rounds the background corners', () => {
     const { pixel } = draw({
       BackgroundColor: '#FF0000FF',
