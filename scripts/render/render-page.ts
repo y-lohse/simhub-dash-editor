@@ -1,6 +1,8 @@
 import { loadPickedFiles } from '../../src/app/load-dashboard';
 import type { Screen } from '../../src/model/dashboard';
 import { drawScreen } from '../../src/renderer/draw-screen';
+import { loadFonts } from '../../src/renderer/font-faces';
+import { fontWarnings } from '../../src/renderer/font-resolution';
 import type { RenderRequest, RenderResponse } from './protocol';
 
 declare global {
@@ -36,16 +38,18 @@ async function render(request: RenderRequest): Promise<RenderResponse> {
     })),
   );
   if (!loaded.ok) return loaded;
-  const { dashboard } = loaded.dashboardPackage.main;
+  const { dashboardPackage } = loaded;
+  const { dashboard } = dashboardPackage.main;
   const screens = dashboard.Screens ?? [];
   const selected = selectScreens(screens, request.screen);
   if (typeof selected === 'string') return { ok: false, error: selected };
+  const fonts = await loadFonts(dashboardPackage.fonts, document.fonts);
 
   const canvas = document.createElement('canvas');
   return {
     ok: true,
-    folderName: loaded.dashboardPackage.folderName,
-    loadWarnings: loaded.warnings,
+    folderName: dashboardPackage.folderName,
+    loadWarnings: [...loaded.warnings, ...fonts.warnings, ...fontWarnings(dashboardPackage, fonts)],
     screens: selected.flatMap((index) => {
       const screen = screens[index];
       if (screen === undefined) return [];

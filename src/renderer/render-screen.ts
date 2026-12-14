@@ -1,8 +1,14 @@
-import type { Dashboard, Item, Screen } from '../model/dashboard';
-import { effective, ITEM_DEFAULTS } from '../model/defaults';
+import type { Dashboard, Item, Layer, Screen } from '../model/dashboard';
+import { effective, ITEM_DEFAULTS, LAYER_DEFAULTS } from '../model/defaults';
 import { cssColor } from './css-color';
-import { rotationAboutCentre, unionBox, type Box, type Size } from './geometry';
-import { itemLabel, ownBox, sharedProperties, typeName } from './item-properties';
+import { rotationAboutCentre, type Box, type Size } from './geometry';
+import {
+  itemLabel,
+  ownBox,
+  sharedProperties,
+  typeName,
+  type SharedProperties,
+} from './item-properties';
 import { drawPlaceholder } from './placeholder';
 import type { RenderContext } from './render-context';
 
@@ -64,60 +70,75 @@ function fillBackground(
   ctx.fillRect(0, 0, base.width, base.height);
 }
 
-function renderItem(ctx: RenderContext, base: Size, item: Item, warnings: string[]): void {
+function renderItem(ctx: RenderContext, base: Size, item: Item, warnings: string[]): number {
   const props = sharedProperties(item);
-  if (props.Visible === false) return;
+  if (props.Visible === false) return 0;
   if (props.Visible === undefined) {
     warnings.push(`${itemLabel(item)} has no Visible; it is drawn as visible.`);
   }
+  if (item.kind === 'Layer') {
+    return renderLayer(ctx, base, item, warnings);
+  }
 
-  const box = itemBox(item);
+  const box = ownBox(props);
   if (!box.ok) {
     warnings.push(`${itemLabel(item)} is not drawn: it has no ${box.missing.join(', ')}.`);
-    return;
+    return 0;
   }
-  if (box.box === null) return;
 
   ctx.save();
-  const opacity = effective(props, ITEM_DEFAULTS, 'Opacity');
-  ctx.globalAlpha *= Math.min(1, Math.max(0, opacity / 100));
+  ctx.globalAlpha *= opacityFraction(props);
   const rotation = effective(props, ITEM_DEFAULTS, 'Rotation');
   if (rotation !== 0) {
-    if (item.kind === 'Layer') {
-      warnings.push(`${itemLabel(item)}: Rotation is not applied yet (a layer has no box).`);
-    } else {
-      const m = rotationAboutCentre(box.box, rotation);
-      ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f);
-    }
+    const m = rotationAboutCentre(box.box, rotation);
+    ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f);
   }
   drawItem(ctx, base, item, box.box);
   ctx.restore();
+  return 1;
 }
 
-/**
- * The box an item is drawn in. A Layer has none in the file; its placeholder covers its visible
- * children. `box: null` means there is nothing to draw (a layer without visible children).
- */
-function itemBox(item: Item): { ok: true; box: Box | null } | { ok: false; missing: string[] } {
-  if (item.kind === 'Layer') {
-    const boxes: Box[] = [];
-    for (const child of item.props.Childrens ?? []) {
-      if (sharedProperties(child).Visible === false) continue;
-      const childBox = itemBox(child);
-      if (childBox.ok && childBox.box !== null) boxes.push(childBox.box);
-    }
-    return { ok: true, box: unionBox(boxes) };
+function renderLayer(ctx: RenderContext, base: Size, layer: Layer, warnings: string[]): number {
+  const label = itemLabel(layer);
+  const repetitions = effective(layer.props, LAYER_DEFAULTS, 'Repetitions');
+  if (repetitions !== 0) {
+    warnings.push(
+      `${label} has Repetitions ${String(repetitions)}; its copies are not drawn yet, only its items once.`,
+    );
   }
-  return ownBox(sharedProperties(item));
+  const rotation = effective(layer.props, LAYER_DEFAULTS, 'Rotation');
+  if (rotation !== 0) {
+    warnings.push(`${label} has Rotation ${String(rotation)}, which SimHub ignores on layers.`);
+  }
+  const opacity = opacityFraction(layer.props);
+
+  ctx.save();
+  ctx.globalAlpha *= opacity;
+  let drawn = 0;
+  for (const child of layer.props.Childrens ?? []) {
+    drawn += renderItem(ctx, base, child, warnings);
+  }
+  ctx.restore();
+
+  if (opacity > 0 && opacity < 1 && drawn >= 2) {
+    warnings.push(
+      `${label}: its Opacity is applied to each of its items, so where they overlap they show through each other, unlike in SimHub.`,
+    );
+  }
+  return drawn;
 }
 
-function drawItem(ctx: RenderContext, base: Size, item: Item, box: Box): void {
+function opacityFraction(props: SharedProperties): number {
+  const opacity = effective(props, ITEM_DEFAULTS, 'Opacity');
+  return Math.min(1, Math.max(0, opacity / 100));
+}
+
+function drawItem(ctx: RenderContext, base: Size, item: Exclude<Item, Layer>, box: Box): void {
   switch (item.kind) {
     case 'TextItem':
     case 'RectangleItem':
     case 'EllipseItem':
     case 'ImageItem':
-    case 'Layer':
     case 'GroupItem':
     case 'GradientItem':
     case 'LinearGaugeItem':

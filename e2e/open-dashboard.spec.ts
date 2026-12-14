@@ -118,9 +118,16 @@ test('shows warnings and unsupported items (UC-10)', async ({ page }) => {
   await expect(dashboard).toContainText(/Folder\s*UC-10/);
 
   const warnings = page.getByRole('region', { name: 'Warnings' });
-  await expect(warnings.getByRole('heading')).toHaveText('Warnings (1)');
+  const dDin = (file: string, count: number) =>
+    `${file}: ${String(count)} text items have Font "D-DIN DINCondensed", which is not one of the dashboard's loaded fonts (D-DIN Condensed, New X Digital tfb); drawn with sans-serif.`;
+  await expect(warnings.getByRole('heading')).toHaveText('Warnings (6)');
   await expect(warnings.getByRole('listitem')).toHaveText([
     'Haltech UC-10.djson: 7 items of type "DialGaugeItem" cannot be edited or drawn yet; kept unchanged.',
+    dDin('Haltech UC-10.djson', 97),
+    dDin('BlumAlerts.djson', 9),
+    dDin('DoubleHeroWidget.djson', 29),
+    dDin('HeroWidgets.djson', 46),
+    dDin('TyreInfos.djson', 48),
   ]);
 
   await expect(

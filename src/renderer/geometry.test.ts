@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backingSize, fitScale, rotationAboutCentre, unionBox, type Matrix } from './geometry';
+import { backingSize, fitScale, rotationAboutCentre, type Matrix } from './geometry';
 
 function apply(m: Matrix, x: number, y: number): [number, number] {
   return [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f];
@@ -31,22 +31,6 @@ describe('rotationAboutCentre', () => {
   it('turns -90° counter-clockwise', () => {
     const m = rotationAboutCentre(box, -90);
     expectPoint(apply(m, 0, 0), [25, 75]);
-  });
-});
-
-describe('unionBox', () => {
-  it('is null for no boxes', () => {
-    expect(unionBox([])).toBeNull();
-  });
-
-  it('covers every box', () => {
-    expect(
-      unionBox([
-        { left: 10, top: 20, width: 30, height: 40 },
-        { left: 0, top: 50, width: 5, height: 20 },
-        { left: 35, top: 25, width: 20, height: 5 },
-      ]),
-    ).toEqual({ left: 0, top: 20, width: 55, height: 50 });
   });
 });
 
