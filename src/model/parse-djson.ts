@@ -48,8 +48,8 @@ export function parseDjson(bytes: Uint8Array, fileName: string): JsonFileResult<
   if (usesReferenceTracking(json)) {
     return fail(
       'legacy-format',
-      `"${fileName}" was saved by a SimHub version older than 9.9, which this editor cannot read. ` +
-        'Open the dashboard in a recent SimHub and save it to convert it.',
+      `"${fileName}" uses the format of SimHub versions before 9.9, which this editor does not ` +
+        'support.',
     );
   }
   const ctx = newContext(fileName);

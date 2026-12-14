@@ -120,7 +120,7 @@ describe('parseDjson', () => {
     expect(expectOk(parseDjson(bytes, 'Dash.djson')).BaseWidth).toBe(800);
   });
 
-  it('rejects the legacy format with a message saying how to convert it', () => {
+  it('rejects the legacy format', () => {
     const result = parseDjson(
       strToU8(JSON.stringify({ $id: '1', Screens: { $id: '2', $values: [] } })),
       'Old.djson',
@@ -128,10 +128,9 @@ describe('parseDjson', () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error.kind).toBe('legacy-format');
-    expect(result.error.message).toContain(
-      '"Old.djson" was saved by a SimHub version older than 9.9',
+    expect(result.error.message).toBe(
+      '"Old.djson" uses the format of SimHub versions before 9.9, which this editor does not support.',
     );
-    expect(result.error.message).toContain('save it to convert it');
   });
 
   it.each([['not json'], ['[1, 2]'], ['null'], ['']])('rejects %j as not a dashboard', (text) => {

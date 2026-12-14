@@ -17,8 +17,9 @@ export type ParseResult =
   | { ok: false; error: { kind: JsonFileErrorKind; message: string } };
 
 /**
- * Builds the model from the files of a dashboard. Only an unreadable main dashboard is an error;
- * any other file that cannot be read is reported and kept unchanged in `otherFiles`.
+ * Builds the model from the files of a dashboard. An unreadable main dashboard, or any `.djson` in
+ * the legacy format (decision 0003), is an error; any other file that cannot be read is reported and
+ * kept unchanged in `otherFiles`.
  */
 export function parseDashboardFiles(files: DashboardFiles): ParseResult {
   const main = parseDashboardFile(files.main);
@@ -33,13 +34,10 @@ export function parseDashboardFiles(files: DashboardFiles): ParseResult {
       widgets.push(widget.file);
       warnings.push(...widget.warnings);
       otherFiles.push(...widget.keptFiles);
+    } else if (widget.error.kind === 'legacy-format') {
+      return widget;
     } else {
-      warnings.push(
-        widget.error.kind === 'legacy-format'
-          ? `"${widgetFiles.name}.djson" uses the format of SimHub versions before 9.9, which this ` +
-              'editor cannot read; its items are not shown. It is kept unchanged.'
-          : `${widget.error.message} It is kept unchanged.`,
-      );
+      warnings.push(`${widget.error.message} It is kept unchanged.`);
       otherFiles.push(...allFilesOf(widgetFiles));
     }
   }

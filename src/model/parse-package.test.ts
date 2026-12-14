@@ -86,7 +86,7 @@ describe('parseDashboardFiles', () => {
     ]);
   });
 
-  it('fails only when the main dashboard cannot be read', () => {
+  it('fails when the main dashboard cannot be read', () => {
     const result = parsePackage({ 'Dash.djson': json({ $id: '1', Screens: { $values: [] } }) });
     expect(result.ok).toBe(false);
     if (result.ok) return;
@@ -94,27 +94,33 @@ describe('parseDashboardFiles', () => {
     expect(result.error.message).toContain('"Dash.djson"');
   });
 
-  it('keeps a widget it cannot read, with its sidecars, and says so', () => {
-    const legacy = json({ $id: '1', Screens: { $id: '2', $values: [] } });
+  it('fails when a widget uses the legacy format', () => {
+    const result = parsePackage({
+      'Dash.djson': dashboard([]),
+      'Old.djson': json({ $id: '1', Screens: { $id: '2', $values: [] } }),
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.kind).toBe('legacy-format');
+    expect(result.error.message).toContain('"Old.djson"');
+  });
+
+  it('keeps a widget that is not JSON, with its sidecars, and says so', () => {
     const { dashboardPackage, warnings } = expectOk(
       parsePackage({
-        'Dash.djson': dashboard([{ $type: T('WidgetItem'), FileName: 'Old.djson' }]),
-        'Old.djson': legacy,
-        'Old.djson.ressources': zipSync({ 'a.png': png(1) }),
+        'Dash.djson': dashboard([]),
         'Broken.djson': strToU8('{'),
+        'Broken.djson.ressources': zipSync({ 'a.png': png(1) }),
       }),
     );
 
     expect(dashboardPackage.widgets).toEqual([]);
     expect(paths(dashboardPackage.otherFiles).sort()).toEqual([
       'Broken.djson',
-      'Old.djson',
-      'Old.djson.ressources',
+      'Broken.djson.ressources',
     ]);
     expect(warnings).toEqual([
       '"Broken.djson" cannot be read: it is not a JSON object. It is kept unchanged.',
-      '"Old.djson" uses the format of SimHub versions before 9.9, which this editor cannot read; ' +
-        'its items are not shown. It is kept unchanged.',
     ]);
   });
 

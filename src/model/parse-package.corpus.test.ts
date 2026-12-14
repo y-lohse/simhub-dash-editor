@@ -45,10 +45,6 @@ function records(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value) ? value.filter(isRecord) : [];
 }
 
-function isLegacy(file: DjsonFiles): boolean {
-  return strFromU8(file.djson.bytes).includes('"$values"');
-}
-
 const modelsType = (name: string) =>
   `SimHub.Plugins.OutputPlugins.GraphicalDash.Models.${name}, SimHub.Plugins`;
 const containerTypes = [modelsType('Layer'), modelsType('GroupItem')];
@@ -112,24 +108,16 @@ const knownFamilies: Record<string, string> = {
   'JetBrainsMono-VariableFont_wght.ttf': 'JetBrains Mono',
   'JetBrainsMono-Italic-VariableFont_wght.ttf': 'JetBrains Mono',
   'New_X_Digital_tfb.ttf': 'New X Digital tfb',
-  'DroidSans.ttf': 'Droid Sans',
 };
 
 describeEachCorpusDashboard('parseDashboardFiles', (dashboard) => {
-  it('parses; the only warnings are unsupported item types and legacy widgets', () => {
-    const { files, warnings } = parseCorpusDashboard(dashboard);
-    const legacy = files.widgets.filter(isLegacy).map((widget) => `"${widget.name}.djson"`);
-
+  it('parses; the only warnings are unsupported item types', () => {
+    const { warnings } = parseCorpusDashboard(dashboard);
     for (const warning of warnings) {
       expect(warning).toMatch(
-        /: \d+ items? of type "[^"]+" cannot be edited or drawn yet; kept unchanged\.$|before 9\.9/,
+        /: \d+ items? of type "[^"]+" cannot be edited or drawn yet; kept unchanged\.$/,
       );
     }
-    expect(
-      warnings
-        .filter((warning) => warning.includes('before 9.9'))
-        .map((warning) => /^"[^"]+"/.exec(warning)?.[0]),
-    ).toEqual(legacy);
   });
 
   it('classifies every item, matching a raw walk of the JSON', () => {
@@ -200,15 +188,11 @@ describeEachCorpusDashboard('parseDashboardFiles', (dashboard) => {
     }
   });
 
-  it('parses every current-format widget and resolves every WidgetItem.FileName', () => {
+  it('parses every widget and resolves every WidgetItem.FileName', () => {
     const { files, model } = parseCorpusDashboard(dashboard);
-    const current = files.widgets.filter((widget) => !isLegacy(widget));
     expect(model.widgets.map((widget) => widget.fileName)).toEqual(
-      current.map((widget) => `${widget.name}.djson`),
+      files.widgets.map((widget) => `${widget.name}.djson`),
     );
-    for (const widget of files.widgets.filter(isLegacy)) {
-      expect(model.otherFiles).toContain(widget.djson);
-    }
 
     const widgetNames = files.widgets.map((widget) => `${widget.name}.djson`.toLowerCase());
     for (const file of parsedFiles(model)) {
