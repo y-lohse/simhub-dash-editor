@@ -6,8 +6,10 @@ import {
   type Bindings,
   type Dashboard,
   type DashboardMetadata,
+  type DrawableItemProps,
   type InvalidValue,
   type Item,
+  type ItemBaseProps,
   type JsonObject,
   type JsonValue,
   type SimHubObject,
@@ -31,17 +33,46 @@ export function serializeMetadata(metadata: DashboardMetadata): string {
   return JSON.stringify(objectJson(metadata, {}), null, 2).replaceAll('\n', '\r\n');
 }
 
+// Only the keys the item's kind declares hold model nodes; on other kinds a key with the same name
+// is undeclared and stays raw JSON.
 function itemJson(item: Item): JsonObject {
-  if (item.kind === 'Opaque') return objectJson(item.props, {});
-  const { props } = item;
-  return objectJson(props, {
-    Bindings: props.Bindings && bindingsJson(props.Bindings),
-    BorderStyle:
-      'BorderStyle' in props ? props.BorderStyle && withBindingsJson(props.BorderStyle) : undefined,
-    TextPadding:
-      'TextPadding' in props ? props.TextPadding && withBindingsJson(props.TextPadding) : undefined,
-    Childrens: 'Childrens' in props ? props.Childrens?.map(itemJson) : undefined,
-  });
+  switch (item.kind) {
+    case 'Opaque':
+      return objectJson(item.props, {});
+    case 'Layer':
+      return objectJson(item.props, {
+        ...itemBaseJson(item.props),
+        Childrens: item.props.Childrens?.map(itemJson),
+      });
+    case 'GroupItem':
+      return objectJson(item.props, {
+        ...drawableJson(item.props),
+        Childrens: item.props.Childrens?.map(itemJson),
+      });
+    case 'TextItem':
+      return objectJson(item.props, {
+        ...drawableJson(item.props),
+        TextPadding: item.props.TextPadding && withBindingsJson(item.props.TextPadding),
+      });
+    case 'RectangleItem':
+    case 'EllipseItem':
+    case 'ImageItem':
+    case 'GradientItem':
+    case 'LinearGaugeItem':
+    case 'WidgetItem':
+      return objectJson(item.props, drawableJson(item.props));
+  }
+}
+
+function itemBaseJson(props: ItemBaseProps<string>): Partial<Record<string, JsonValue>> {
+  return { Bindings: props.Bindings && bindingsJson(props.Bindings) };
+}
+
+function drawableJson(props: DrawableItemProps<string>): Partial<Record<string, JsonValue>> {
+  return {
+    ...itemBaseJson(props),
+    BorderStyle: props.BorderStyle && withBindingsJson(props.BorderStyle),
+  };
 }
 
 function withBindingsJson(value: BorderStyle | TextPadding): JsonObject {

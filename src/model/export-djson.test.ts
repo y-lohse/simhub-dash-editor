@@ -131,6 +131,18 @@ describe('serializeDjson', () => {
     );
   });
 
+  it.each([
+    ['Layer', 'BorderStyle', 'abc'],
+    ['Layer', 'BorderStyle', { Bindings: { BorderColor: { Mode: 2 } } }],
+    ['RectangleItem', 'TextPadding', 'pq'],
+    ['RectangleItem', 'TextPadding', { Bindings: { PaddingTop: { Mode: 2 } } }],
+    ['TextItem', 'Childrens', [{ $type: T('TextItem'), Left: 1 }]],
+    ['WidgetItem', 'Childrens', 'x'],
+  ])('writes back a %s with an undeclared %s (%j) unchanged', (kind, key, value) => {
+    const json = dashboardWithItems([{ $type: T(kind), Name: 'n', [key]: value }]);
+    expect(serializeDjson(parse(json))).toBe(JSON.stringify(json));
+  });
+
   it('writes $type first', () => {
     const props: TextItemProps = {
       Name: 'new',
