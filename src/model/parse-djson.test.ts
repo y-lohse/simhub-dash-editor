@@ -1,6 +1,7 @@
 import { strToU8 } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { INVALID_VALUES, type Dashboard, type Item, type TextItemProps } from './dashboard';
+import { serializeDjson } from './export-djson';
 import { parseDjson, parseMetadata, type JsonFileResult } from './parse-djson';
 
 const T = (name: string) =>
@@ -29,19 +30,6 @@ function firstItem(dashboard: Dashboard): Item {
 function textItem(item: Item | undefined): TextItemProps {
   if (item?.kind !== 'TextItem') throw new Error(`Expected a TextItem, got ${String(item?.kind)}`);
   return item.props;
-}
-
-/** The model written back as JSON: wrappers replaced by their props. */
-function asJson(dashboard: Dashboard): string {
-  return JSON.stringify(dashboard, (_key, value: unknown) =>
-    typeof value === 'object' &&
-    value !== null &&
-    'kind' in value &&
-    'props' in value &&
-    Object.keys(value).length === 2
-      ? value.props
-      : value,
-  );
 }
 
 describe('parseDjson', () => {
@@ -106,7 +94,7 @@ describe('parseDjson', () => {
       props: { Mode: 3, Odd: true },
     });
 
-    expect(asJson(dashboard)).toBe(JSON.stringify(json));
+    expect(serializeDjson(dashboard)).toBe(JSON.stringify(json));
     expect(warnings).toEqual([
       'Dash.djson: 1 item of type "DialGaugeItem" cannot be edited or drawn yet; kept unchanged.',
       'Dash.djson: 1 item with no item type cannot be edited or drawn yet; kept unchanged.',
