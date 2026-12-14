@@ -9,6 +9,7 @@ Static values only: no bindings, no blinking. Base size 1280 × 720.
 - `feature-test.djson` — the dashboard, with its `.metadata` sidecar.
 - `feature-test.djson.ressources` — zip of two images drawn for this fixture: `arrow.png` (64 × 32, opaque, points right, red square top-left) and `ring.png` (32 × 32, green ring on a transparent background).
 - `feature-widget.djson` — the widget used by the Widget screen: 240 × 120, two screens (`WIDGET 0` blue, `WIDGET 1` orange, both with a yellow square top-left).
+- `simhub-screenshots/` — the owner's screenshots of each screen in SimHub (see its README); not part of the dashboard, left out of the package. What they show is recorded in `docs/format/simhub-item-model.md` ("Seen in SimHub").
 - `_SHFonts/TurretRoad-Regular.ttf`, `_SHFonts/TurretRoad-Medium.ttf` — the bundled font (family `Turret Road`), under the SIL Open Font License in `OFL.txt`. Every label and most texts use it.
 
 The JSON is indented for diffs; SimHub reads it like its own compact files. Edit it by hand, keeping each case inside its grid cell.
@@ -36,7 +37,7 @@ On the two GroupItem layout screens, labels shorten the keys: `Pos` = `ChildsPos
 
 ## Encodings that are not certain
 
-Every `$type` is copied from real SimHub files in the corpus. So is every key and value encoding, on the same item type, except the ones below; `docs/format/simhub-item-model.md` has the sources. A wrong one is ignored by SimHub without an error, so a case that looks like its default in the screenshots points here.
+Every `$type` is copied from real SimHub files in the corpus. So is every key and value encoding, on the same item type, except the ones below; `docs/format/simhub-item-model.md` has the sources. A wrong one is ignored by SimHub without an error, so a case that looks like its default in the screenshots points here. The screenshots in `simhub-screenshots/` settle most of the list below; `docs/format/simhub-item-model.md` marks each as verified.
 
 - `FontStyle: "Italic"`, `TextPadding.Padding*` and the repetition keys (`RepeatTopOffset`, `RepeatLeftOffset`, `PrepareRepetitions`) come from OpenDash, not from the corpus.
 - `TextWrapping: 2` is the only value in the corpus; reading it as `Wrap` assumes WPF's enum order.

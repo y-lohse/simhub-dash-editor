@@ -6,7 +6,7 @@ import { featureTestFolder, packageDashboardFolder } from './package-fixture';
 describe('packageDashboardFolder', () => {
   const bytes = packageDashboardFolder(featureTestFolder);
 
-  it('puts every file under the folder name with \\ separators, without the README', () => {
+  it('puts every file under the folder name with \\ separators, without the README and screenshots', () => {
     expect(Object.keys(unzipSync(bytes)).sort()).toEqual([
       'feature-test\\OFL.txt',
       'feature-test\\_SHFonts\\TurretRoad-Medium.ttf',
