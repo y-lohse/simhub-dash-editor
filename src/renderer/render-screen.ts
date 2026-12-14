@@ -2,6 +2,7 @@ import type { Dashboard, Item, Layer, Screen } from '../model/dashboard';
 import { effective, ITEM_DEFAULTS, LAYER_DEFAULTS } from '../model/defaults';
 import { cssColor } from './css-color';
 import { rotationAboutCentre, type Box, type Size } from './geometry';
+import { drawItemBox } from './item-box';
 import {
   itemLabel,
   ownBox,
@@ -93,7 +94,7 @@ function renderItem(ctx: RenderContext, base: Size, item: Item, warnings: string
     const m = rotationAboutCentre(box.box, rotation);
     ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f);
   }
-  drawItem(ctx, base, item, box.box);
+  drawItem(ctx, base, item, box.box, warnings);
   ctx.restore();
   return 1;
 }
@@ -133,7 +134,13 @@ function opacityFraction(props: SharedProperties): number {
   return Math.min(1, Math.max(0, opacity / 100));
 }
 
-function drawItem(ctx: RenderContext, base: Size, item: Exclude<Item, Layer>, box: Box): void {
+function drawItem(
+  ctx: RenderContext,
+  base: Size,
+  item: Exclude<Item, Layer>,
+  box: Box,
+  warnings: string[],
+): void {
   switch (item.kind) {
     case 'TextItem':
     case 'RectangleItem':
@@ -143,6 +150,10 @@ function drawItem(ctx: RenderContext, base: Size, item: Exclude<Item, Layer>, bo
     case 'GradientItem':
     case 'LinearGaugeItem':
     case 'WidgetItem':
+      drawItemBox(ctx, box, item.props, itemLabel(item), warnings, () => {
+        drawPlaceholder(ctx, base, box, typeName(item));
+      });
+      return;
     case 'Opaque':
       drawPlaceholder(ctx, base, box, typeName(item));
       return;
