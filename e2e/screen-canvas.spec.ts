@@ -43,7 +43,12 @@ test('lists what the renderer could not draw', async ({ page }) => {
     .getByRole('list', { name: 'Screens of Haltech UC-10.djson' })
     .getByRole('button', { name: 'Classic' })
     .click();
-  await expect(page.getByRole('list', { name: 'Rendering warnings' })).toHaveText(
+  await expect(
+    page.getByRole('list', { name: 'Rendering warnings' }).getByRole('listitem'),
+  ).toHaveText([
     'The screen\'s background image "classic1280x480" (Background) is not drawn yet.',
-  );
+    'TextItem "FUEL_LABEL" has a text shadow (ShadowDepth, ShadowBlur), which is not drawn yet.',
+    'TextItem "ODO_LABEL" has a text shadow (ShadowDepth, ShadowBlur), which is not drawn yet.',
+    'TextItem "GEAR_LABEL" has a text shadow (ShadowDepth, ShadowBlur), which is not drawn yet.',
+  ]);
 });

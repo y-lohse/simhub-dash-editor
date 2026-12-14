@@ -1,0 +1,120 @@
+import type { TextItemProps } from '../model/dashboard';
+import { effective, TEXT_ITEM_DEFAULTS, TEXT_PADDING_DEFAULTS } from '../model/defaults';
+import { cssColor } from './css-color';
+import type { LoadedFonts } from './font-faces';
+import { cssFont, resolveFont } from './font-resolution';
+import type { Box } from './geometry';
+import type { RenderContext } from './render-context';
+import { layoutText, type Alignment, type TextWrapping } from './text-layout';
+
+/** What text drawing needs from the dashboard's loaded fonts. */
+export type TextFonts = Pick<LoadedFonts, 'families' | 'lineMetrics'>;
+
+/**
+ * Draws a TextItem's text inside `box`, with SimHub's alignment, padding and wrapping. Font
+ * problems are not reported here: `fontWarnings` reports them once per dashboard file.
+ */
+export function drawText(
+  ctx: RenderContext,
+  box: Box,
+  props: TextItemProps,
+  fonts: TextFonts,
+  label: string,
+  warnings: string[],
+): void {
+  if (props.UseMonospacedText === true) {
+    warnings.push(`${label} uses UseMonospacedText; its cells are not drawn yet, only its text.`);
+  }
+  if (
+    effective(props, TEXT_ITEM_DEFAULTS, 'ShadowDepth') !== 0 ||
+    effective(props, TEXT_ITEM_DEFAULTS, 'ShadowBlur') !== 0
+  ) {
+    warnings.push(`${label} has a text shadow (ShadowDepth, ShadowBlur), which is not drawn yet.`);
+  }
+  const size = effective(props, TEXT_ITEM_DEFAULTS, 'FontSize');
+  if (!(size > 0)) {
+    warnings.push(
+      `${label} has FontSize ${String(size)}, which is not positive; no text is drawn.`,
+    );
+    return;
+  }
+  const colorText = effective(props, TEXT_ITEM_DEFAULTS, 'TextColor');
+  const color = cssColor(colorText);
+  if (color === null) {
+    warnings.push(`${label} has an invalid TextColor "${colorText}"; no text is drawn.`);
+    return;
+  }
+
+  ctx.font = cssFont(resolveFont(props, fonts.families).font, size);
+  const metrics = fonts.lineMetrics.get(props.Font?.toLowerCase() ?? '');
+  let baseline: number;
+  let lineSpacing: number;
+  if (metrics === undefined) {
+    // The browser's fallback font: its own ascent and descent, as no tables are at hand.
+    const measured = ctx.measureText('');
+    baseline = measured.fontBoundingBoxAscent;
+    lineSpacing = measured.fontBoundingBoxAscent + measured.fontBoundingBoxDescent;
+  } else {
+    baseline = metrics.baseline * size;
+    lineSpacing = metrics.lineSpacing * size;
+  }
+
+  const area = paddedArea(box, props);
+  const layout = layoutText({
+    text: effective(props, TEXT_ITEM_DEFAULTS, 'Text'),
+    area,
+    horizontal: alignment(props, 'HorizontalAlignment', label, warnings),
+    vertical: alignment(props, 'VerticalAlignment', label, warnings),
+    wrapping: wrapping(props, label, warnings),
+    lineSpacing,
+    baseline,
+    measure: (text) => ctx.measureText(text).width,
+  });
+
+  ctx.save();
+  if (layout.overflows) {
+    ctx.beginPath();
+    ctx.rect(area.left, area.top, Math.max(0, area.width), Math.max(0, area.height));
+    ctx.clip();
+  }
+  ctx.fillStyle = color;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  for (const line of layout.lines) ctx.fillText(line.text, line.x, line.y);
+  ctx.restore();
+}
+
+function paddedArea(box: Box, props: TextItemProps): Box {
+  const padding = props.TextPadding ?? {};
+  const side = (key: keyof typeof TEXT_PADDING_DEFAULTS) =>
+    Math.max(0, effective(padding, TEXT_PADDING_DEFAULTS, key));
+  const left = side('PaddingLeft');
+  const top = side('PaddingTop');
+  return {
+    left: box.left + left,
+    top: box.top + top,
+    width: box.width - left - side('PaddingRight'),
+    height: box.height - top - side('PaddingBottom'),
+  };
+}
+
+function alignment(
+  props: TextItemProps,
+  key: 'HorizontalAlignment' | 'VerticalAlignment',
+  label: string,
+  warnings: string[],
+): Alignment {
+  const value = effective(props, TEXT_ITEM_DEFAULTS, key);
+  if (value === 0 || value === 1 || value === 2) return value;
+  warnings.push(`${label} has ${key} ${String(value)}, which is not 0, 1 or 2; drawn as 0.`);
+  return 0;
+}
+
+function wrapping(props: TextItemProps, label: string, warnings: string[]): TextWrapping {
+  const value = effective(props, TEXT_ITEM_DEFAULTS, 'TextWrapping');
+  if (value === 0 || value === 1 || value === 2) return value;
+  warnings.push(
+    `${label} has TextWrapping ${String(value)}, which is not a WPF TextWrapping; drawn without wrapping.`,
+  );
+  return 1;
+}

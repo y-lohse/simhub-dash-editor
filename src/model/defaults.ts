@@ -7,6 +7,7 @@ import type {
   ItemBaseProps,
   LayerProps,
   TextItemProps,
+  TextPadding,
 } from './dashboard';
 
 export type Defaults<T> = { readonly [K in keyof T]?: Exclude<T[K], undefined> };
@@ -26,11 +27,26 @@ export const DRAWABLE_ITEM_DEFAULTS = {
 
 export const TEXT_ITEM_DEFAULTS = {
   ...ITEM_DEFAULTS,
+  Text: '',
+  TextColor: '#FFFFFFFF',
+  FontSize: 20,
   FontWeight: 'Normal',
   FontStyle: 'Normal',
+  HorizontalAlignment: 0,
+  VerticalAlignment: 0,
+  TextWrapping: 1,
+  ShadowDepth: 0,
+  ShadowBlur: 0,
   CharWidth: 40,
   SpecialCharsWidth: 20,
 } as const satisfies Defaults<TextItemProps>;
+
+export const TEXT_PADDING_DEFAULTS = {
+  PaddingTop: 0,
+  PaddingBottom: 0,
+  PaddingLeft: 0,
+  PaddingRight: 0,
+} as const satisfies Defaults<TextPadding>;
 
 export const IMAGE_ITEM_DEFAULTS = {
   ...ITEM_DEFAULTS,

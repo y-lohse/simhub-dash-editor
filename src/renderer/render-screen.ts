@@ -12,6 +12,7 @@ import {
 } from './item-properties';
 import { drawPlaceholder } from './placeholder';
 import type { RenderContext } from './render-context';
+import { drawText, type TextFonts } from './text-item';
 
 export interface RenderResult {
   /** Problems in the file that change what is drawn, for the user. */
@@ -28,13 +29,15 @@ export function baseSize(dashboard: Dashboard): Size | null {
 
 /**
  * Draws one screen of `dashboard`. `ctx` must map one unit to one base pixel, with the base area
- * (`base`) at the origin. Bindings are not evaluated: every property uses its literal value.
+ * (`base`) at the origin, and `fonts` must already be loaded. Bindings are not evaluated: every
+ * property uses its literal value.
  */
 export function renderScreen(
   ctx: RenderContext,
   base: Size,
   dashboard: Dashboard,
   screen: Screen,
+  fonts: TextFonts,
 ): RenderResult {
   const warnings: string[] = [];
   ctx.clearRect(0, 0, base.width, base.height);
@@ -46,7 +49,7 @@ export function renderScreen(
     );
   }
   for (const item of screen.Items ?? []) {
-    renderItem(ctx, base, item, warnings);
+    renderItem(ctx, base, item, fonts, warnings);
   }
   return { warnings };
 }
@@ -71,14 +74,20 @@ function fillBackground(
   ctx.fillRect(0, 0, base.width, base.height);
 }
 
-function renderItem(ctx: RenderContext, base: Size, item: Item, warnings: string[]): number {
+function renderItem(
+  ctx: RenderContext,
+  base: Size,
+  item: Item,
+  fonts: TextFonts,
+  warnings: string[],
+): number {
   const props = sharedProperties(item);
   if (props.Visible === false) return 0;
   if (props.Visible === undefined) {
     warnings.push(`${itemLabel(item)} has no Visible; it is drawn as visible.`);
   }
   if (item.kind === 'Layer') {
-    return renderLayer(ctx, base, item, warnings);
+    return renderLayer(ctx, base, item, fonts, warnings);
   }
 
   const box = ownBox(props);
@@ -94,12 +103,18 @@ function renderItem(ctx: RenderContext, base: Size, item: Item, warnings: string
     const m = rotationAboutCentre(box.box, rotation);
     ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f);
   }
-  drawItem(ctx, base, item, box.box, warnings);
+  drawItem(ctx, base, item, box.box, fonts, warnings);
   ctx.restore();
   return 1;
 }
 
-function renderLayer(ctx: RenderContext, base: Size, layer: Layer, warnings: string[]): number {
+function renderLayer(
+  ctx: RenderContext,
+  base: Size,
+  layer: Layer,
+  fonts: TextFonts,
+  warnings: string[],
+): number {
   const label = itemLabel(layer);
   const repetitions = effective(layer.props, LAYER_DEFAULTS, 'Repetitions');
   if (repetitions !== 0) {
@@ -117,7 +132,7 @@ function renderLayer(ctx: RenderContext, base: Size, layer: Layer, warnings: str
   ctx.globalAlpha *= opacity;
   let drawn = 0;
   for (const child of layer.props.Childrens ?? []) {
-    drawn += renderItem(ctx, base, child, warnings);
+    drawn += renderItem(ctx, base, child, fonts, warnings);
   }
   ctx.restore();
 
@@ -139,10 +154,16 @@ function drawItem(
   base: Size,
   item: Exclude<Item, Layer>,
   box: Box,
+  fonts: TextFonts,
   warnings: string[],
 ): void {
+  const label = itemLabel(item);
   switch (item.kind) {
     case 'TextItem':
+      drawItemBox(ctx, box, item.props, label, warnings, () => {
+        drawText(ctx, box, item.props, fonts, label, warnings);
+      });
+      return;
     case 'RectangleItem':
     case 'EllipseItem':
     case 'ImageItem':
@@ -150,7 +171,7 @@ function drawItem(
     case 'GradientItem':
     case 'LinearGaugeItem':
     case 'WidgetItem':
-      drawItemBox(ctx, box, item.props, itemLabel(item), warnings, () => {
+      drawItemBox(ctx, box, item.props, label, warnings, () => {
         drawPlaceholder(ctx, base, box, typeName(item));
       });
       return;

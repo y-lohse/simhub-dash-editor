@@ -10,6 +10,7 @@ export type RenderContext = Pick<
   | 'fillRect'
   | 'strokeRect'
   | 'fillText'
+  | 'measureText'
   | 'beginPath'
   | 'rect'
   | 'clip'
@@ -24,4 +25,5 @@ export type RenderContext = Pick<
   | 'lineWidth'
   | 'font'
   | 'textBaseline'
+  | 'textAlign'
 >;

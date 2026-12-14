@@ -3,16 +3,19 @@ import type { Dashboard, Screen } from '../model/dashboard';
 import { drawScreen } from '../renderer/draw-screen';
 import { fitScale } from '../renderer/geometry';
 import { baseSize } from '../renderer/render-screen';
+import type { TextFonts } from '../renderer/text-item';
 
 interface Props {
   dashboard: Dashboard;
   screen: Screen;
+  /** Already loaded. */
+  fonts: TextFonts;
 }
 
 const MAX_HEIGHT_SHARE_OF_VIEWPORT = 0.7;
 
 /** The screen drawn at the largest size that fits the available width and most of the viewport height. */
-export function ScreenCanvas({ dashboard, screen }: Props) {
+export function ScreenCanvas({ dashboard, screen, fonts }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -35,7 +38,9 @@ export function ScreenCanvas({ dashboard, screen }: Props) {
         canvas.style.width = `${String(base.width * scale)}px`;
         canvas.style.height = `${String(base.height * scale)}px`;
       }
-      setWarnings(drawScreen(canvas, dashboard, screen, scale * window.devicePixelRatio).warnings);
+      setWarnings(
+        drawScreen(canvas, dashboard, screen, fonts, scale * window.devicePixelRatio).warnings,
+      );
     };
 
     // Drawing resizes the container, so it waits for the next frame: resizing inside the
@@ -55,7 +60,7 @@ export function ScreenCanvas({ dashboard, screen }: Props) {
       observer.disconnect();
       window.removeEventListener('resize', scheduleDraw);
     };
-  }, [dashboard, screen]);
+  }, [dashboard, screen, fonts]);
 
   return (
     <div ref={containerRef}>

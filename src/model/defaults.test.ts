@@ -63,8 +63,8 @@ describe('effective', () => {
 
   it('only accepts keys that have a default and belong to the props type', () => {
     const text: TextItemProps = { $type: TEXT };
-    // @ts-expect-error -- no known default for Text
-    effective(text, TEXT_ITEM_DEFAULTS, 'Text');
+    // @ts-expect-error -- no known default for Font
+    effective(text, TEXT_ITEM_DEFAULTS, 'Font');
     // @ts-expect-error -- Repetitions is a Layer property, not a TextItem one
     effective(text, LAYER_DEFAULTS, 'Repetitions');
     expect(text).toEqual({ $type: TEXT });
