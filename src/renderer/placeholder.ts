@@ -1,11 +1,16 @@
-import type { Box } from './geometry';
+import type { Box, Size } from './geometry';
 import type { RenderContext } from './render-context';
 
 const PLACEHOLDER_COLOR = '#ff00ff';
 const LABEL_FONT_SIZE = 12;
+const LABEL_INSET = 3;
 
-/** Outlined box with the item type, for items without a renderer, so nothing goes missing silently. */
-export function drawPlaceholder(ctx: RenderContext, box: Box, typeName: string): void {
+/**
+ * Outlined box with the item type, for items without a renderer, so nothing goes missing silently.
+ * The label starts at the box's top-left corner, moved into the base area when that corner is off
+ * screen (in the item's own coordinates, so only exactly for unrotated items).
+ */
+export function drawPlaceholder(ctx: RenderContext, base: Size, box: Box, typeName: string): void {
   ctx.save();
   ctx.strokeStyle = PLACEHOLDER_COLOR;
   ctx.lineWidth = 1;
@@ -22,6 +27,8 @@ export function drawPlaceholder(ctx: RenderContext, box: Box, typeName: string):
   ctx.fillStyle = PLACEHOLDER_COLOR;
   ctx.font = `${String(LABEL_FONT_SIZE)}px sans-serif`;
   ctx.textBaseline = 'top';
-  ctx.fillText(typeName, box.left + 3, box.top + 3);
+  const left = Math.min(Math.max(box.left, 0), base.width);
+  const top = Math.min(Math.max(box.top, 0), base.height);
+  ctx.fillText(typeName, left + LABEL_INSET, top + LABEL_INSET);
   ctx.restore();
 }
