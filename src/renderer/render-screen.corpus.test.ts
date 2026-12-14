@@ -27,21 +27,25 @@ function parseCorpusDashboard(dashboard: CorpusDashboard) {
   return parsed.dashboardPackage;
 }
 
-// Counted independently of the renderer: every visible item gets one placeholder, a layer only
-// when a visible item inside it has a box.
-function expectedPlaceholders(items: Item[]): number {
-  return items.filter(isDrawn).length;
-}
-
-function isDrawn(item: Item): boolean {
-  if (item.props['Visible'] === false) return false;
-  if (item.kind === 'Layer') return (item.props.Childrens ?? []).some(isDrawn);
-  const props = new Map<string, unknown>(Object.entries(item.props));
-  return ['Left', 'Top', 'Width', 'Height'].every((key) => typeof props.get(key) === 'number');
+// Worked out independently of the renderer: the opacity of every item drawn as a placeholder, in
+// drawing order. A visible layer adds no placeholder but its items, under its opacity.
+function expectedOpacities(items: Item[], parentOpacity: number): number[] {
+  return items.flatMap((item) => {
+    const props = new Map<string, unknown>(Object.entries(item.props));
+    if (props.get('Visible') === false) return [];
+    const own = props.get('Opacity');
+    const opacity =
+      parentOpacity * (typeof own === 'number' ? Math.min(1, Math.max(0, own / 100)) : 1);
+    if (item.kind === 'Layer') return expectedOpacities(item.props.Childrens ?? [], opacity);
+    const hasBox = ['Left', 'Top', 'Width', 'Height'].every(
+      (key) => typeof props.get(key) === 'number',
+    );
+    return hasBox ? [opacity] : [];
+  });
 }
 
 describeEachCorpusDashboard('renderScreen', (corpusDashboard) => {
-  it('renders every screen of every dashboard file, each visible item as a placeholder', () => {
+  it('renders every screen of every dashboard file, each visible item in a visible layer as a placeholder', () => {
     const { main, widgets } = parseCorpusDashboard(corpusDashboard);
     for (const file of [main, ...widgets]) {
       const base = baseSize(file.dashboard);
@@ -49,10 +53,17 @@ describeEachCorpusDashboard('renderScreen', (corpusDashboard) => {
       if (base === null) continue;
       for (const screen of file.dashboard.Screens ?? []) {
         const ctx = createCanvas(base.width, base.height).getContext('2d');
-        const strokeRect = vi.spyOn(ctx, 'strokeRect');
+        const opacities: number[] = [];
+        vi.spyOn(ctx, 'strokeRect').mockImplementation(() => {
+          opacities.push(ctx.globalAlpha);
+        });
         const { warnings } = renderScreen(ctx, base, file.dashboard, screen);
         const where = `${file.fileName} › ${screen.Name ?? '?'}`;
-        expect(strokeRect.mock.calls, where).toHaveLength(expectedPlaceholders(screen.Items ?? []));
+        const expected = expectedOpacities(screen.Items ?? [], 1);
+        expect(opacities, where).toHaveLength(expected.length);
+        expected.forEach((opacity, index) => {
+          expect(opacities[index], where).toBeCloseTo(opacity, 5);
+        });
         for (const warning of warnings) {
           expect(warning, where).toMatch(/^The screen's background image ".+" \(Background\)/);
         }
