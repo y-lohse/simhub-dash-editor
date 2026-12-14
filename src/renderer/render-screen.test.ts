@@ -300,6 +300,40 @@ describe('renderScreen', () => {
     expect(labels(calls)).toEqual(['DialGaugeItem', 'Some.Other.Type, Somewhere']);
     expect(warnings).toEqual(['Item without $type (unnamed) is not drawn: it has no Left.']);
   });
+
+  it("draws an item's background and border under its placeholder label, rotated with it", () => {
+    const { calls, pixel, warnings } = render([
+      rectangle('boxed', {
+        Left: 100,
+        Top: 10,
+        Width: 60,
+        Height: 20,
+        Rotation: 90,
+        BackgroundColor: '#FF0000FF',
+        BorderStyle: { BorderColor: '#FFFF0000', BorderTop: 3 },
+      }),
+    ]);
+    expect(labels(calls)).toEqual(['RectangleItem']);
+    // Turned about (130, 20): the top side is now on the right, x 137–139.
+    expect(pixel(138, 40)).toEqual([255, 0, 0, 255]);
+    expect(pixel(130, 45)).toEqual([0, 0, 255, 255]);
+    expect(warnings).toEqual([]);
+  });
+
+  it("does not read an unknown item's BackgroundColor", () => {
+    const { pixel } = render([
+      opaque({
+        $type: 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.DialGaugeItem, SimHub.Plugins',
+        Visible: true,
+        Left: 10,
+        Top: 10,
+        Width: 50,
+        Height: 50,
+        BackgroundColor: '#FF0000FF',
+      }),
+    ]);
+    expect(pixel(30, 45)).toEqual(BLACK);
+  });
 });
 
 describe('drawScreen', () => {

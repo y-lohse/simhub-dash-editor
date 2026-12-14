@@ -3,6 +3,7 @@ import { effective, ITEM_DEFAULTS } from '../model/defaults';
 import { cssColor } from './css-color';
 import { rotationAboutCentre, unionBox, type Box, type Size } from './geometry';
 import { itemLabel, ownBox, sharedProperties, typeName } from './item-properties';
+import { drawItemBox } from './item-box';
 import { drawPlaceholder } from './placeholder';
 import type { RenderContext } from './render-context';
 
@@ -90,7 +91,7 @@ function renderItem(ctx: RenderContext, base: Size, item: Item, warnings: string
       ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f);
     }
   }
-  drawItem(ctx, base, item, box.box);
+  drawItem(ctx, base, item, box.box, warnings);
   ctx.restore();
 }
 
@@ -111,17 +112,21 @@ function itemBox(item: Item): { ok: true; box: Box | null } | { ok: false; missi
   return ownBox(sharedProperties(item));
 }
 
-function drawItem(ctx: RenderContext, base: Size, item: Item, box: Box): void {
+function drawItem(ctx: RenderContext, base: Size, item: Item, box: Box, warnings: string[]): void {
   switch (item.kind) {
     case 'TextItem':
     case 'RectangleItem':
     case 'EllipseItem':
     case 'ImageItem':
-    case 'Layer':
     case 'GroupItem':
     case 'GradientItem':
     case 'LinearGaugeItem':
     case 'WidgetItem':
+      drawItemBox(ctx, box, item.props, itemLabel(item), warnings, () => {
+        drawPlaceholder(ctx, base, box, typeName(item));
+      });
+      return;
+    case 'Layer':
     case 'Opaque':
       drawPlaceholder(ctx, base, box, typeName(item));
       return;

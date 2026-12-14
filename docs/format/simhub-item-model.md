@@ -94,7 +94,9 @@ Only these are in `src/model/defaults.ts`; any other omitted key has an unknown 
 | `Layer.Repetitions`, `Layer.RepeatLeftOffset` | 0 | **assumed** — OpenDash writes them only when repeating / non-zero |
 | `Layer.RepeatTopOffset` | 30 | **assumed** — OpenDash `serialize.ts`: "SimHub's own default is 30" |
 | `ImageItem.AutoSizeScale` | 1 | **assumed** — OpenDash `serialize.ts`: "SimHub's own default" |
-| `BorderStyle` widths and radii | 0 | **assumed** — OpenDash's serialiser omits zero widths and radii |
+| `BorderStyle` widths and radii | 0 | **verified** — decompile (see "Background and BorderStyle"): `int` fields without initialiser |
+| `BorderStyle.BorderColor` | `#FFFFFFFF` | **verified** — decompile: initialised to `Colors.White`, and `ShouldSerializeBorderColor` omits it when white |
+| `BackgroundColor` (drawable items) | `#00FFFFFF` | **verified** — decompile: `DrawableItem.BackgroundColor` initialised to `Colors.Transparent` |
 
 Not included because the sources disagree: `TextItem.SpecialChars` — OpenDash's notes say `.,:`, its serialiser says SimHub 9.12.6's default is `.,:;`.
 
@@ -112,6 +114,33 @@ Not included because no source records it: `Visible`. Every one of the 1,290 ite
 - **Assumed**: `Opacity` outside 0–100 is clamped, as WPF clamps `UIElement.Opacity` to 0–1. The corpus has two `Opacity` values, both inside the range: 50 (`Porsche 992 GT3 Cup/CommonItems.djson`, `FAKE_ICONS`) and 25 (`Idle Screen.simhubdash`).
 - **Assumed**: the dashboard's `BackgroundColor` is painted first and the screen's `BackgroundColor` over it. Every dashboard and screen in the corpus uses `#FF000000`, so the order cannot be seen.
 - `Screen.Background` holds an image name. **Assumed** to be a background image of the screen: it is set on 11 corpus screens (`UC-10` screens 2–5, `IC-7` screens 4–10); all 7 `IC-7` values and 1 of the 4 `UC-10` values (`classic1280x480`) are the `Name` of an `Images` descriptor of the same `.djson`.
+
+## Background and BorderStyle
+
+Sources:
+- **Decompile**: `plugin/lib/SimHub.Plugins.dll` committed in OpenDash at `69d5b55` (SimHub 9.12.6 per OpenDash's notes; sha256 `272b163b…5b12`). C# decompiled with `ilspycmd -p`; the XAML resources `themes/generic.baml` and `outputplugins/graphicaldash/render/controlstemplates.baml` decompiled with `ICSharpCode.BamlDecompiler` 9.0 (.NET Framework 4.8 reference assemblies to resolve WPF types).
+- **WPF**: `Border.cs` in https://github.com/dotnet/wpf (`src/Microsoft.DotNet.Wpf/src/PresentationFramework/System/Windows/Controls/Border.cs`).
+
+Facts:
+- **Verified** (decompile, `controlstemplates.baml`): every item type the model knows except `Layer` is drawn inside a `ControlHost` (TextItem through its two text templates, GroupItem through `GroupBase`). A `Layer` template has none, so a layer has no background or border.
+- **Verified** (decompile, `ControlHost` template in `generic.baml`): an item is drawn as
+  1. a WPF `Border` of the item's `Width` × `Height` with `Background` = `BackgroundColor` and `CornerRadius` = the radii, and no border thickness: the background covers the whole box, under the border band too;
+  2. inside it, the item's content, clipped (`ClipToBounds`) to the box minus the border widths but laid out over the whole box (a margin of the widths, cancelled by a negative margin): a border hides the edge of the content, it does not move it;
+  3. over both, a second `Border` of the same size with `BorderThickness` = the widths, `BorderBrush` = `BorderColor` and `CornerRadius` = the radii, collapsed when every width is 0.
+  
+  Each of the two `Border`s takes the item's opacity.
+- **Verified** (decompile, `ControlHost.UpdateMask`): when any radius is above 0 (`BorderStyle.UseRadius`), the whole item gets an opacity mask: a `Border` with the same radii and widths, filled and bordered black. Background, content and border are therefore clipped to the border's outer shape (below).
+- **Verified** (decompile, class `…SubProperties.Shared.BorderSize.BorderStyle`): `CornerRadius` is `(RadiusTopLeft, RadiusTopRight, RadiusBottomRight, RadiusBottomLeft)` and `Border` is `Thickness(BorderLeft, BorderTop, BorderRight, BorderBottom)`. The widths and radii are `int`.
+- **Verified** (WPF, `ArrangeOverride`): the border band lies inside the element's bounds, from each edge inwards by that side's width. Consistent with the Porsche thumbnail (`Porsche 992 GT3 Cup.djson.png`, 780 × 300 for 1820 × 700): the left edge of `TyreWidget.djson`'s orange `RectangleItem15` (widget at `Left` 698, so x 299 in the thumbnail) is at x 299; a band centred on the edge would start at x 297.
+- **Verified** (WPF, `Radii` and `GenerateGeometry`): a radius is measured on the centre line of the band, and each corner is a quarter ellipse:
+  - the outer edge's corner is `radius + width / 2` wide, using the left or right width, and `radius + width / 2` tall, using the top or bottom width; it is square when the radius is 0;
+  - the inner edge (the box minus the widths) has corners `max(0, radius − width / 2)` wide and tall in the same way;
+  - when two corners of a side would overlap, that side is shared between them in proportion to their sizes, for each side separately: a 100 × 20 box with all radii 100 becomes an ellipse, not a pill.
+  
+  The band is the outer shape minus the inner one. Consistent with the Porsche thumbnail: `RectangleItem15` (box 420 × 220, `BorderTop` 50, the other widths 8, all radii 10) shows outer top corners clearly taller than wide (14 × 35) and square inner top corners.
+- WPF draws with that geometry when the radii differ, the radius is not 0 and the widths differ, or the brush is translucent and the widths differ. Otherwise it strokes the outline with a pen centred half a width in, or one line per side, and fills the background with `DrawRoundedRectangle`. **Assumed**: both give the same shape, including a radius too large for the box being cut to half the side. Consistent with `Revision Endurance.djson.png`: `DRS bg` (46 × 46, all radii 46) is a circle.
+- **Assumed**: a negative width or radius draws no border, respectively rounds no corner. WPF's `Border` rejects negative `BorderThickness` and `CornerRadius` (validation callbacks in `Border.cs`, verified), so the binding leaves the default; not seen in SimHub. The corpus has none.
+- **Assumed**: `BackgroundColor` and `BorderColor` become solid brushes of that colour. They go through SimHub's `BrushConverterEx` and `BrushConverter` (in `WoteverCommon`, not decompiled).
 
 ## Things SimHub can't do (editor should not offer them)
 Vector paths, boolean ops, gradients on shapes (except GradientItem), drop shadows/blur, letter-spacing, image tinting, text on path, auto-layout (except GroupItem stacking), per-run text styling.

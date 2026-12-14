@@ -2,6 +2,7 @@
 // Keys whose default is unknown are deliberately absent.
 import type {
   BorderStyle,
+  DrawableItemProps,
   ImageItemProps,
   ItemBaseProps,
   LayerProps,
@@ -17,6 +18,11 @@ export const ITEM_DEFAULTS = {
   BlinkDelay: 250,
   BlinkPhasisInverted: false,
 } as const satisfies Defaults<ItemBaseProps<string>>;
+
+export const DRAWABLE_ITEM_DEFAULTS = {
+  ...ITEM_DEFAULTS,
+  BackgroundColor: '#00FFFFFF',
+} as const satisfies Defaults<DrawableItemProps<string>>;
 
 export const TEXT_ITEM_DEFAULTS = {
   ...ITEM_DEFAULTS,
@@ -37,6 +43,7 @@ export const LAYER_DEFAULTS = {
 } as const satisfies Defaults<LayerProps>;
 
 export const BORDER_STYLE_DEFAULTS = {
+  BorderColor: '#FFFFFFFF',
   BorderTop: 0,
   BorderBottom: 0,
   BorderLeft: 0,
