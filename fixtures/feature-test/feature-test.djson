@@ -9353,6 +9353,42 @@
           "RenderingSkip": 0,
           "MinimumRefreshIntervalMS": 0,
           "Rotation": 30
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Turret Road",
+          "FontSize": 14,
+          "Text": "Ellipse, thickness 70 on a 240 x 60 box",
+          "TextColor": "#FFC8C8C8",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 0,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 22,
+          "Left": 329,
+          "Top": 494,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 305,
+          "Name": "label: Ellipse, thickness 70 on a 240 x 60 box",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.EllipseItem, SimHub.Plugins",
+          "FillColor": "#FFD43131",
+          "EllipseColor": "#FFFFFFFF",
+          "EllipseThickness": 70,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 60,
+          "Left": 359,
+          "Top": 562,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 240,
+          "Name": "Ellipse, thickness 70 on a 240 x 60 box",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
         }
       ]
     }
