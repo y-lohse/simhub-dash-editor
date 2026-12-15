@@ -79,6 +79,11 @@ describe('layoutText alignment', () => {
     const result = layout({ area: { left: 10, top: 20, width: -30, height: -5 }, horizontal: 1 });
     expect(result.lines).toEqual([{ text: 'abcd', x: 10 - 20, y: 20 + 9 }]);
     expect(result.overflows).toBe(true);
+    // Centred in a height of 0, not −5: the 12 px line box starts 6 px above the area.
+    const centred = layout({ area: { left: 10, top: 20, width: 100, height: -5 }, vertical: 1 });
+    expect(centred.lines).toEqual([{ text: 'abcd', x: 10, y: 20 - 6 + 9 }]);
+    const bottom = layout({ area: { left: 10, top: 20, width: 100, height: -5 }, vertical: 2 });
+    expect(bottom.lines).toEqual([{ text: 'abcd', x: 10, y: 20 - 12 + 9 }]);
   });
 
   it('reports whether the block fits the area', () => {
@@ -114,6 +119,14 @@ describe('layoutText line breaks and wrapping', () => {
 
   it('lets trailing spaces hang instead of pushing a word to the next line', () => {
     expect(texts({ text: 'abcd efghi   jk', wrapping: 2 })).toEqual(['abcd efghi   ', 'jk']);
+  });
+
+  it('keeps the leading spaces of a wrapped paragraph', () => {
+    expect(texts({ text: '  ab cd', wrapping: 2 })).toEqual(['  ab cd']);
+    expect(texts({ text: '  abcd efgh', wrapping: 2, area: area(70) })).toEqual([
+      '  abcd ',
+      'efgh',
+    ]);
   });
 
   it('wraps each paragraph separately', () => {

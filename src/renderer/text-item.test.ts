@@ -93,6 +93,14 @@ describe('drawText', () => {
     expect(painted(0, 0, 199, 99)).toBe(false);
   });
 
+  it('inks each line rightwards from its x (left text alignment)', () => {
+    // "WW" fits, so nothing is clipped: ink left of x 10 would show.
+    const { painted } = draw({ Text: 'WW' });
+    expect(painted(0, 0, 9, 99)).toBe(false);
+    expect(painted(10, 10, 19, 40)).toBe(true);
+    expect(painted(60, 0, 199, 99)).toBe(false);
+  });
+
   it('aligns the line box with the font’s line metrics', () => {
     // Line box 21.86 tall, baseline 17 below its top.
     const { ctx, calls } = draw({ HorizontalAlignment: 2, VerticalAlignment: 2 });

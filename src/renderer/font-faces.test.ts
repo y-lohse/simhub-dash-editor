@@ -71,19 +71,52 @@ describe('lineMetrics', () => {
 });
 
 describe('loadFonts', () => {
-  /** A copy of the font with another OS/2 sTypoAscender, so its line metrics differ. */
-  function withTypoAscender(bytes: Uint8Array, ascender: number): Uint8Array {
+  /**
+   * A copy of the font with another OS/2 sTypoAscender, so its line metrics differ, and
+   * optionally its fsSelection italic bit set.
+   */
+  function withTypoAscender(bytes: Uint8Array, ascender: number, italic = false): Uint8Array {
     const copy = new Uint8Array(bytes);
     const view = new DataView(copy.buffer);
     const tables = view.getUint16(4);
     for (let i = 0; i < tables; i++) {
       const record = 12 + i * 16;
       if (String.fromCharCode(...copy.subarray(record, record + 4)) === 'OS/2') {
-        view.setInt16(view.getUint32(record + 8) + 68, ascender);
+        const os2 = view.getUint32(record + 8);
+        view.setInt16(os2 + 68, ascender);
+        if (italic) view.setUint16(os2 + 62, view.getUint16(os2 + 62) | 1);
       }
     }
     return copy;
   }
+
+  it('prefers an upright face to an italic one of weight 400', async () => {
+    vi.stubGlobal(
+      'FontFace',
+      class {
+        load() {
+          return Promise.resolve(this);
+        }
+      },
+    );
+    const fontSet = { add: () => fontSet, delete: () => true };
+    const face = (path: string, bytes: Uint8Array) => ({ path, bytes, family: 'Turret Road' });
+    // Italic at 400 (0 from Normal by weight) against upright at 500 (100 from Normal).
+    const italic = withTypoAscender(fixture('TurretRoad-Regular.ttf'), 950, true);
+    const medium = fixture('TurretRoad-Medium.ttf');
+    try {
+      for (const fonts of [
+        [face('Italic.ttf', italic), face('Medium.ttf', medium)],
+        [face('Medium.ttf', medium), face('Italic.ttf', italic)],
+      ]) {
+        // @ts-expect-error -- the stub above is not a whole FontFaceSet
+        const loaded = await loadFonts(fonts, fontSet);
+        expect(loaded.lineMetrics.get('turret road')?.baseline).toBeCloseTo(0.85, 10);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
   it('keeps the line metrics of the face closest to Normal weight and style', async () => {
     // Only what loadFonts uses of the browser's FontFace and FontFaceSet.
