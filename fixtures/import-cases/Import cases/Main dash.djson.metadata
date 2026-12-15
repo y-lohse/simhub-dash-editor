@@ -1,0 +1,21 @@
+{
+  "ScreenCount": 1.0,
+  "InGameScreensIndexs": [
+    0
+  ],
+  "IdleScreensIndexs": [],
+  "MainPreviewIndex": 0,
+  "IsOverlay": false,
+  "OverlaySizeWarning": true,
+  "MetadataVersion": 2.0,
+  "EnableOnDashboardMessaging": true,
+  "PitScreensIndexs": [],
+  "SimHubVersion": "9.10.15",
+  "Category": null,
+  "Title": "Main dash",
+  "Description": null,
+  "Author": null,
+  "Width": 800.0,
+  "Height": 480.0,
+  "DashboardVersion": ""
+}

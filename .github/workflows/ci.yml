@@ -18,9 +18,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run format:check
-      - run: npm run corpus
       - run: npm test
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
-      - run: npm run render -- "corpus/simhub-dash/Revision Endurance"
+      - run: npm run render -- "fixtures/revision-endurance/Revision Endurance"
       - run: npm run build

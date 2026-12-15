@@ -5,7 +5,8 @@ const box = { left: 0, top: 0, width: 420, height: 220 };
 const tenEverywhere = { topLeft: 10, topRight: 10, bottomRight: 10, bottomLeft: 10 };
 
 describe('outerShape and innerShape', () => {
-  // Porsche 992 GT3 Cup/TyreWidget.djson, RectangleItem15: a thick top band with rounded corners.
+  // Blumlaut/simhub-dashes@42aac46b, Porsche 992 GT3 Cup/TyreWidget.djson, RectangleItem15:
+  // a thick top band with rounded corners.
   const widths = { left: 8, top: 50, right: 8, bottom: 8 };
 
   it('grows each corner radius by half the width of the side it meets, on the outside', () => {
@@ -29,7 +30,8 @@ describe('outerShape and innerShape', () => {
   });
 
   it('keeps a corner with radius 0 square on the outside, whatever the widths', () => {
-    // Porsche 992 GT3 Cup/RightWidget.djson: only the bottom corners are rounded.
+    // Blumlaut/simhub-dashes@42aac46b, Porsche 992 GT3 Cup/RightWidget.djson: only the bottom
+    // corners are rounded.
     const radii = { topLeft: 0, topRight: 0, bottomRight: 10, bottomLeft: 10 };
     const shape = outerShape({ left: 4, top: 185, width: 257, height: 169 }, widths, radii);
     expect(shape.topLeft).toEqual({ x: 0, y: 0 });

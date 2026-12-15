@@ -15,7 +15,7 @@ about: A unit of work small enough for one PR
 <!-- What not to touch, if it is tempting. -->
 
 ## References
-<!-- docs/format sections, corpus dashboards, external sources. -->
+<!-- docs/format sections, committed fixtures, pinned dashboards listed in docs/format, external sources. -->
 
 ## Acceptance criteria
 - [ ] 

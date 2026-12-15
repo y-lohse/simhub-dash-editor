@@ -4,12 +4,16 @@ import { basename, join, relative, sep } from 'node:path';
 import { strFromU8, unzipSync } from 'fflate';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { describeEachCorpusDashboard, type CorpusDashboard } from '../../scripts/corpus/corpus';
+import {
+  importCases,
+  revisionEndurance,
+  type FixtureDashboard,
+} from '../../scripts/fixture/fixture-dashboards';
 import { readDashboardFolder, readSimhubdash, type DashboardFiles } from './dashboard-files';
 import { writeDashboardFolder, writeSimhubdash } from './export-package';
 import { parseDashboardFiles } from './parse-package';
 
-function readCorpusDashboard(dashboard: CorpusDashboard): DashboardFiles {
+function readFixtureDashboard(dashboard: FixtureDashboard): DashboardFiles {
   const result =
     dashboard.kind === 'simhubdash'
       ? readSimhubdash(readFileSync(dashboard.path))
@@ -88,9 +92,9 @@ function expectSameFile(path: string, actual: Uint8Array, expected: Uint8Array):
   }
 }
 
-function roundTripTests(dashboard: CorpusDashboard): void {
+function roundTripTests(dashboard: FixtureDashboard): void {
   it('writes back every file of the dashboard, JSON-equal or byte-equal', () => {
-    const source = readCorpusDashboard(dashboard);
+    const source = readFixtureDashboard(dashboard);
     const exported = writeDashboardFolder(parse(source).dashboardPackage);
     const expected = filesByPath(source);
 
@@ -101,7 +105,7 @@ function roundTripTests(dashboard: CorpusDashboard): void {
   });
 
   it('parses the exported .simhubdash back into the same model, with the same warnings', () => {
-    const original = parse(readCorpusDashboard(dashboard));
+    const original = parse(readFixtureDashboard(dashboard));
     const read = readSimhubdash(writeSimhubdash(original.dashboardPackage));
     if (!read.ok) throw new Error(read.error.message);
     expect(read.warnings).toEqual([]);
@@ -112,17 +116,28 @@ function roundTripTests(dashboard: CorpusDashboard): void {
   });
 }
 
-describeEachCorpusDashboard('export round trip', roundTripTests);
+describe.each(revisionEndurance)('export round trip: $id', roundTripTests);
+
+describe('export round trip: fixtures/import-cases', () => {
+  it('imports with a warning for the unsupported item and the missing widget only', () => {
+    expect(parse(readFixtureDashboard(importCases)).warnings).toEqual([
+      'Main dash.djson: 1 item of type "DialGaugeItem" cannot be edited or drawn yet; kept unchanged.',
+      'Inner widget.djson: widget item "missing" uses "Missing widget.djson", which is not in the dashboard folder.',
+    ]);
+  });
+
+  roundTripTests(importCases);
+});
 
 describe('export round trip: fixtures/feature-test', () => {
-  const fixture: CorpusDashboard = {
+  const fixture: FixtureDashboard = {
     id: 'fixtures/feature-test',
     path: fileURLToPath(new URL('../../fixtures/feature-test', import.meta.url)),
     kind: 'folder',
   };
 
   it('imports with no warnings', () => {
-    expect(parse(readCorpusDashboard(fixture)).warnings).toEqual([]);
+    expect(parse(readFixtureDashboard(fixture)).warnings).toEqual([]);
   });
 
   roundTripTests(fixture);

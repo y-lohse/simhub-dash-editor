@@ -1,14 +1,14 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, join, relative, sep } from 'node:path';
 import { strFromU8, unzipSync } from 'fflate';
-import { expect, it } from 'vitest';
-import { describeEachCorpusDashboard, type CorpusDashboard } from '../../scripts/corpus/corpus';
+import { describe, expect, it } from 'vitest';
+import { revisionEndurance, type FixtureDashboard } from '../../scripts/fixture/fixture-dashboards';
 import type { DashboardFile, Item } from './dashboard';
 import { serializeDjson } from './export-djson';
 import { readDashboardFolder, readSimhubdash, type DjsonFiles } from './dashboard-files';
 import { parseDashboardFiles } from './parse-package';
 
-function readCorpusDashboard(dashboard: CorpusDashboard) {
+function readFixtureDashboard(dashboard: FixtureDashboard) {
   const result =
     dashboard.kind === 'simhubdash'
       ? readSimhubdash(readFileSync(dashboard.path))
@@ -25,8 +25,8 @@ function readCorpusDashboard(dashboard: CorpusDashboard) {
   return result.files;
 }
 
-function parseCorpusDashboard(dashboard: CorpusDashboard) {
-  const files = readCorpusDashboard(dashboard);
+function parseFixtureDashboard(dashboard: FixtureDashboard) {
+  const files = readFixtureDashboard(dashboard);
   const parsed = parseDashboardFiles(files);
   if (!parsed.ok) throw new Error(parsed.error.message);
   return { files, model: parsed.dashboardPackage, warnings: parsed.warnings };
@@ -98,25 +98,19 @@ function sourceOf(files: { main: DjsonFiles; widgets: DjsonFiles[] }, file: Dash
   return source;
 }
 
-// Fonts whose family the corpus dashboards use by that name in TextItem.Font.
+// The family Revision Endurance uses by that name in TextItem.Font.
 const knownFamilies: Record<string, string> = {
   'JetBrainsMono-VariableFont_wght.ttf': 'JetBrains Mono',
   'JetBrainsMono-Italic-VariableFont_wght.ttf': 'JetBrains Mono',
-  'New_X_Digital_tfb.ttf': 'New X Digital tfb',
 };
 
-describeEachCorpusDashboard('parseDashboardFiles', (dashboard) => {
-  it('parses; the only warnings are unsupported item types', () => {
-    const { warnings } = parseCorpusDashboard(dashboard);
-    for (const warning of warnings) {
-      expect(warning).toMatch(
-        /: \d+ items? of type "[^"]+" cannot be edited or drawn yet; kept unchanged\.$/,
-      );
-    }
+describe.each(revisionEndurance)('parseDashboardFiles: $id', (dashboard) => {
+  it('parses without warnings', () => {
+    expect(parseFixtureDashboard(dashboard).warnings).toEqual([]);
   });
 
   it('classifies every item, matching a raw walk of the JSON', () => {
-    const { files, model } = parseCorpusDashboard(dashboard);
+    const { files, model } = parseFixtureDashboard(dashboard);
     for (const file of parsedFiles(model)) {
       const raw = rawItems(rawJson(sourceOf(files, file)));
       const items = modelItems(file);
@@ -132,7 +126,7 @@ describeEachCorpusDashboard('parseDashboardFiles', (dashboard) => {
   });
 
   it('wraps every binding of a modelled item according to its Mode', () => {
-    const { model } = parseCorpusDashboard(dashboard);
+    const { model } = parseFixtureDashboard(dashboard);
     const kindOfMode = (mode: unknown) =>
       mode === 2 ? 'Formula' : mode === 4 ? 'ColorGradient' : 'Opaque';
     for (const file of parsedFiles(model)) {
@@ -155,7 +149,7 @@ describeEachCorpusDashboard('parseDashboardFiles', (dashboard) => {
   });
 
   it('keeps every key and value of each file, in order', () => {
-    const { files, model } = parseCorpusDashboard(dashboard);
+    const { files, model } = parseFixtureDashboard(dashboard);
     for (const file of parsedFiles(model)) {
       const source = sourceOf(files, file);
       expect(serializeDjson(file.dashboard)).toBe(JSON.stringify(rawJson(source)));
@@ -168,7 +162,7 @@ describeEachCorpusDashboard('parseDashboardFiles', (dashboard) => {
   });
 
   it('resolves every Images[] descriptor to its .ressources entry', () => {
-    const { files, model } = parseCorpusDashboard(dashboard);
+    const { files, model } = parseFixtureDashboard(dashboard);
     for (const file of parsedFiles(model)) {
       const ressources = sourceOf(files, file).ressources;
       const entries = ressources === undefined ? {} : unzipSync(ressources.bytes);
@@ -186,7 +180,7 @@ describeEachCorpusDashboard('parseDashboardFiles', (dashboard) => {
   });
 
   it('parses every widget and resolves every WidgetItem.FileName', () => {
-    const { files, model } = parseCorpusDashboard(dashboard);
+    const { files, model } = parseFixtureDashboard(dashboard);
     expect(model.widgets.map((widget) => widget.fileName)).toEqual(
       files.widgets.map((widget) => `${widget.name}.djson`),
     );
@@ -202,7 +196,7 @@ describeEachCorpusDashboard('parseDashboardFiles', (dashboard) => {
   });
 
   it('reads the family name of every font', () => {
-    const { files, model } = parseCorpusDashboard(dashboard);
+    const { files, model } = parseFixtureDashboard(dashboard);
     expect(model.fonts.map((font) => font.path)).toEqual(files.fonts.map((font) => font.path));
     for (const font of model.fonts) {
       expect(font.family, font.path).toEqual(

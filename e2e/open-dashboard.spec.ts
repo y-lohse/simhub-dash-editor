@@ -1,16 +1,10 @@
-import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-const corpus = fileURLToPath(new URL('../corpus/', import.meta.url));
-const folder = `${corpus}simhub-dash/Revision Endurance`;
-const simhubdash = `${corpus}simhub-dash/Revision Endurance.simhubdash`;
-const uc10 = `${corpus}blumlaut-simhub-dashes/UC-10`;
-
-test.skip(
-  ![folder, simhubdash, uc10].every((path) => existsSync(path)),
-  'needs the corpus: run `npm run corpus`',
-);
+const problems = fileURLToPath(new URL('./fixtures/Problems', import.meta.url));
+const fixture = fileURLToPath(new URL('../fixtures/revision-endurance/', import.meta.url));
+const folder = `${fixture}Revision Endurance`;
+const simhubdash = `${fixture}Revision Endurance.simhubdash`;
 
 const topLevelItem = (items: Locator, name: string) =>
   items.locator(':scope > li').filter({ hasText: `"${name}"` });
@@ -109,30 +103,23 @@ test('opens a .simhubdash from a drop without file system entries', async ({ pag
   await expectRevisionEndurance(page);
 });
 
-test('shows warnings and unsupported items (UC-10)', async ({ page }) => {
+test('shows warnings and unsupported items', async ({ page }) => {
   await page.goto('/');
-  await page.getByLabel('Open a dashboard folder').setInputFiles(uc10);
+  await page.getByLabel('Open a dashboard folder').setInputFiles(problems);
 
   const dashboard = page.getByRole('region', { name: 'Dashboard', exact: true });
-  await expect(dashboard.getByRole('heading', { name: 'Haltech UC-10' })).toBeVisible();
-  await expect(dashboard).toContainText(/Folder\s*UC-10/);
+  await expect(dashboard.getByRole('heading', { name: 'Problems' })).toBeVisible();
 
   const warnings = page.getByRole('region', { name: 'Warnings' });
-  const dDin = (file: string, count: number) =>
-    `${file}: ${String(count)} text items have Font "D-DIN DINCondensed", which is not one of the dashboard's loaded fonts (D-DIN Condensed, New X Digital tfb); drawn with sans-serif.`;
-  await expect(warnings.getByRole('heading')).toHaveText('Warnings (6)');
+  await expect(warnings.getByRole('heading')).toHaveText('Warnings (2)');
   await expect(warnings.getByRole('listitem')).toHaveText([
-    'Haltech UC-10.djson: 7 items of type "DialGaugeItem" cannot be edited or drawn yet; kept unchanged.',
-    dDin('Haltech UC-10.djson', 97),
-    dDin('BlumAlerts.djson', 9),
-    dDin('DoubleHeroWidget.djson', 29),
-    dDin('HeroWidgets.djson', 46),
-    dDin('TyreInfos.djson', 48),
+    'Problems.djson: 2 items of type "DialGaugeItem" cannot be edited or drawn yet; kept unchanged.',
+    `Problems.djson: 1 text item has Font "Arial", which is not one of the dashboard's loaded fonts (Turret Road); drawn with sans-serif.`,
   ]);
 
   await expect(
-    page.getByRole('list', { name: 'Screens of Haltech UC-10.djson' }).getByRole('button').first(),
-  ).toHaveText('Double Hero');
+    page.getByRole('list', { name: 'Screens of Problems.djson' }).getByRole('button').first(),
+  ).toHaveText('Main');
   const unsupported = page
     .getByRole('list', { name: 'Items' })
     .getByRole('listitem')

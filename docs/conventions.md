@@ -25,8 +25,8 @@ These are the rules PRs are reviewed against. Changing them takes a separate PR 
 ## Tests
 - Vitest, colocated as `*.test.ts`. Test behaviour through public functions, not internals.
 - Geometry and layout maths get unit tests with hand-computed expectations.
-- Real dashboards from the corpus (`npm run corpus`) are the main integration fixtures; corpus tests skip when the corpus is absent.
-- Committed fixtures are authored by us and minimal. Never commit third-party dashboards.
+- The repo owner's Revision Endurance (`fixtures/revision-endurance/`, kept byte-exact) is the real-world integration fixture. Tests never download anything and never skip for a missing fixture.
+- Committed fixtures are authored by us and minimal, or are the repo owner's own dashboards. Never commit third-party dashboards.
 - No large snapshot tests. A snapshot must be small enough to review by eye.
 - A bug fix comes with a test that fails without it.
 

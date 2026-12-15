@@ -2,9 +2,9 @@
 
 How a dashboard's files are laid out on disk and inside a `.simhubdash`. Item-level format: `simhub-item-model.md`.
 
-Corpus evidence below refers to:
-- `simhub-dash/Revision Endurance/` (https://github.com/y-lohse/simhub-dash): `Revision Endurance.simhubdash` (exported by SimHub 9.10.15, per its `.metadata`) and `source/` (the same dashboard's folder as stored in that repo).
-- `simhub-dashes/` (https://github.com/Blumlaut/simhub-dashes): the folders `ADU5`, `IC-7`, `Porsche 992 GT3`, `Porsche 992 GT3 Cup`, `UC-10`, which the repo's `mklinks.bat` junctions into `C:\Program Files (x86)\SimHub\DashTemplates\`, so they are real SimHub dashboard folders; and `Idle Screen.simhubdash`.
+Corpus evidence below refers to these repositories at the pinned commits, where it can be re-checked:
+- `simhub-dash/Revision Endurance/` (https://github.com/y-lohse/simhub-dash at commit `19c9597ec51970fd5f3e72bce62a2b14df0b6bac`; both files are committed byte-exact in `fixtures/revision-endurance/`): `Revision Endurance.simhubdash` (exported by SimHub 9.10.15, per its `.metadata`) and `source/` (the same dashboard's folder as stored in that repo).
+- `simhub-dashes/` (https://github.com/Blumlaut/simhub-dashes at commit `42aac46b6a496c2133ca2f903cafdf8db919e031`; not in this repository): the folders `ADU5`, `IC-7`, `Porsche 992 GT3`, `Porsche 992 GT3 Cup`, `UC-10`, which the repo's `mklinks.bat` junctions into `C:\Program Files (x86)\SimHub\DashTemplates\`, so they are real SimHub dashboard folders; and `Idle Screen.simhubdash`.
 
 - `.simhubdash` is a zip containing one folder. **Verified**: every entry of `Revision Endurance.simhubdash` starts with `Revision Endurance\`, every entry of `Idle Screen.simhubdash` with `Button Hub\`.
 - The `.simhubdash` file name need not match the folder inside it. **Verified**: `Idle Screen.simhubdash` contains `Button Hub\Button Hub.djson`.
