@@ -276,4 +276,25 @@ describe('layoutGroupChildren', () => {
       'GroupItem "g" has ChildAlignmentHorizontal 9, which SimHub does not know; its items keep their own position across the stack.',
     ]);
   });
+
+  it.each([
+    [1, 'ChildAlignmentHorizontal', 5],
+    [1, 'ChildAlignmentHorizontal', -1],
+    [2, 'ChildAlignmentVertical', 5],
+    [2, 'ChildAlignmentVertical', -1],
+  ] as const)(
+    'with ChildsPositioning %i, warns about %s %i and keeps the items’ own position across',
+    (positioning, key, value) => {
+      const children = positioning === 1 ? rows : columns;
+      const known = layout({ ChildsPositioning: positioning }, children).placed;
+      const { placed, warnings } = layout(
+        { ChildsPositioning: positioning, [key]: value },
+        children,
+      );
+      expect(placed).toEqual(known);
+      expect(warnings).toEqual([
+        `GroupItem "g" has ${key} ${String(value)}, which SimHub does not know; its items keep their own position across the stack.`,
+      ]);
+    },
+  );
 });
