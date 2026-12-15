@@ -99,15 +99,10 @@ function renderItem<Bitmap extends Size>(
     warnings.push(`${itemLabel(item)} is not drawn: it has no ${written.missing.join(', ')}.`);
     return 0;
   }
+  const image = item.kind === 'ImageItem' ? shownImage(item.props, images) : undefined;
   const box =
     item.kind === 'ImageItem'
-      ? imageItemBox(
-          item.props,
-          written.box,
-          shownImage(item.props, images),
-          itemLabel(item),
-          warnings,
-        )
+      ? imageItemBox(item.props, written.box, image, itemLabel(item), warnings)
       : written.box;
 
   ctx.save();
@@ -117,7 +112,7 @@ function renderItem<Bitmap extends Size>(
     const m = rotationAboutCentre(box, rotation);
     ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f);
   }
-  drawItem(ctx, base, item, box, images, warnings);
+  drawItem(ctx, base, item, box, image, warnings);
   ctx.restore();
   return 1;
 }
@@ -168,14 +163,13 @@ function drawItem<Bitmap extends Size>(
   base: Size,
   item: Exclude<Item, Layer>,
   box: Box,
-  images: ReadonlyMap<string, LoadedImage<Bitmap>>,
+  image: LoadedImage<Bitmap> | undefined,
   warnings: string[],
 ): void {
   switch (item.kind) {
     case 'ImageItem': {
       const label = itemLabel(item);
       drawItemBox(ctx, box, item.props, label, warnings, () => {
-        const image = shownImage(item.props, images);
         drawImageContent(ctx, base, box, item.props, image, label, warnings);
       });
       return;
