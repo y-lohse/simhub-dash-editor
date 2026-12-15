@@ -74,6 +74,11 @@ export function drawGaugeContent<Bitmap>(
   label: string,
   warnings: string[],
 ): void {
+  if (props.AutoSize === true) {
+    warnings.push(
+      `${label} has AutoSize, which is not supported yet; it is drawn in its written box.`,
+    );
+  }
   const name = props.GaugeImage;
   const image = name === undefined ? undefined : images.get(name);
   if (name !== undefined && name !== '' && image === undefined) {

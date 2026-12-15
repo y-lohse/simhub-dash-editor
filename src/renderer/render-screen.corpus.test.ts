@@ -8,6 +8,7 @@ import { readDashboardFolder, readSimhubdash } from '../model/dashboard-files';
 import { parseDashboardFiles } from '../model/parse-package';
 import { cssColor } from './css-color';
 import { loadImages, type LoadedImage } from './images';
+import { fillBox, fillFraction } from './linear-gauge-item';
 import { baseSize, renderScreen } from './render-screen';
 
 function parseCorpusDashboard(dashboard: CorpusDashboard) {
@@ -146,7 +147,50 @@ function expectedDrawing(
   return expected;
 }
 
+function gaugesIn(items: Item[]): LinearGaugeItemProps[] {
+  return items.flatMap((item) => {
+    if (item.kind === 'LinearGaugeItem') return [item.props];
+    if (item.kind === 'Layer' || item.kind === 'GroupItem') {
+      return gaugesIn(item.props.Childrens ?? []);
+    }
+    return [];
+  });
+}
+
 describeEachCorpusDashboard('renderScreen', (corpusDashboard) => {
+  it("fills each gauge as long as the PAW SimHub saved with it, within 1 px (docs/format/simhub-item-model.md, 'Seen in SimHub', LinearGaugeItem)", () => {
+    const { main, widgets } = parseCorpusDashboard(corpusDashboard);
+    for (const file of [main, ...widgets]) {
+      for (const screen of file.dashboard.Screens ?? []) {
+        for (const props of gaugesIn(screen.Items ?? [])) {
+          const { Value, Minimum, Maximum, Steps, GaugeOrientation, PAW, Width, Height } = props;
+          const where = `${file.fileName} › ${screen.Name ?? '?'} › ${props.Name ?? '?'}`;
+          if (
+            Value === undefined ||
+            Minimum === undefined ||
+            Maximum === undefined ||
+            Steps === undefined ||
+            PAW === undefined ||
+            Width === undefined ||
+            Height === undefined
+          ) {
+            throw new Error(`${where} lacks a key the check reads.`);
+          }
+          const vertical = GaugeOrientation === 1;
+          const fill = fillBox(
+            { left: 0, top: 0, width: Width, height: Height },
+            vertical ? 'Vertical' : 'Horizontal',
+            'LeftOrBottom',
+            fillFraction(Value, Minimum, Maximum, Steps),
+          );
+          expect(Math.abs((vertical ? fill.height : fill.width) - PAW), where).toBeLessThanOrEqual(
+            1,
+          );
+        }
+      }
+    }
+  });
+
   it('renders every screen of every dashboard file: text items as text, image items and gauges as their images, rectangles, ellipses and gauges without a placeholder, other items in a visible layer or group as placeholders', async () => {
     const { main, widgets } = parseCorpusDashboard(corpusDashboard);
     for (const file of [main, ...widgets]) {

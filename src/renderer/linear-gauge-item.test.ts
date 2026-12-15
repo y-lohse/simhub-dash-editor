@@ -485,6 +485,19 @@ describe('LinearGaugeItem', () => {
     });
   });
 
+  it('warns that AutoSize is not supported, and draws the gauge in its written box', () => {
+    const { pixel, warnings } = render([
+      gauge('auto', { AutoSize: true }),
+      gauge('not auto', { AutoSize: false, Top: 100 }),
+      gauge('unset', { Top: 150 }),
+    ]);
+    expect(warnings).toEqual([
+      'LinearGaugeItem "auto" has AutoSize, which is not supported yet; it is drawn in its written box.',
+    ]);
+    expect(pixel(149, 40)).toEqual(FILL);
+    expect(pixel(150, 40)).toEqual(TRACK);
+  });
+
   describe('keys that are missing or invalid', () => {
     it.each([
       ['Value'],

@@ -45,7 +45,7 @@ Every `$type` is copied from real SimHub files in the corpus. So is every key an
 - `TextWrapping: 2` is the only value in the corpus; reading it as `Wrap` assumes WPF's enum order.
 - `GroupItem` layouts: the corpus only has `0` for `ChildsPositioning`, `ChildsPositioningAlignment`, `ChildAlignmentHorizontal` and `ChildAlignmentVertical`, and `{}` for `GroupPadding`/`ChildsMargin`. The other numbers, the `Padding*`/`Margin*` keys and the layout maths come from decompiled SimHub 9.12.6, not from SimHub output.
 - `BorderStyle` on TextItem, EllipseItem, GroupItem and LinearGaugeItem, `Opacity` on Layer, GroupItem, WidgetItem and RectangleItem, and `Rotation` on TextItem, RectangleItem and GradientItem: the corpus has `BorderStyle` only on RectangleItem and `Opacity`/`Rotation` only on ImageItem. All three are `DrawableItem` properties in the decompile, so SimHub reads them; whether it draws them on those types is not known.
-- `LinearGaugeItem.PAW`, present on every corpus gauge, is left out: what it holds is unknown, and it looks derived from the value.
+- `LinearGaugeItem.PAW`, present on every corpus gauge, is left out: it is the fill's length as SimHub last computed it (`docs/format/simhub-item-model.md`, assumed), derived from the value.
 - `GaugeOrientation`/`GaugeAlignment` numbers are seen in the corpus, but what each number means comes from OpenDash and the decompile (`GaugeAlignment` 0 is left on a horizontal gauge and bottom on a vertical one).
 
 ## Loading it in SimHub
