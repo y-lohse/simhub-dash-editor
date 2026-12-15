@@ -17,4 +17,4 @@ SimHub's format is undocumented. Facts live in `docs/format/` (start with `docs/
 
 - Read `docs/format/` first. Most questions are already answered there.
 - Do not decompile SimHub or reverse-engineer its binaries. For a fact that isn't recorded, write down the most plausible behaviour (from `fixtures/revision-endurance/`, the pinned dashboards listed in `docs/format/`, WPF documentation or OpenDash's notes), mark it **assumed** with its source, and implement that.
-- To get a fact confirmed, add a labelled case to the feature-test dashboard (`fixtures/feature-test/`) and list it in the PR description under "Needs a SimHub screenshot". The owner checks those cases in SimHub in batches.
+- To get a fact confirmed, add a labelled case to its topic's screen of the to-confirm dashboard (`fixtures/to-confirm/`, see `docs/conventions.md`) and list it in the PR description under "Needs a SimHub screenshot". The owner checks those cases in SimHub in batches.

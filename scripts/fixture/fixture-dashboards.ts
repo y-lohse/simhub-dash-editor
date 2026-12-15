@@ -29,3 +29,9 @@ export const importCases: FixtureDashboard = {
   path: fixturePath('import-cases/Import cases'),
   kind: 'folder',
 };
+
+/** The authored visual fixtures: `fixtures/regression/` (confirmed in SimHub) and `fixtures/to-confirm/`. */
+export const regressionAndToConfirm: FixtureDashboard[] = [
+  { id: 'fixtures/regression', path: fixturePath('regression'), kind: 'folder' },
+  { id: 'fixtures/to-confirm', path: fixturePath('to-confirm'), kind: 'folder' },
+];

@@ -2,10 +2,10 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, join, relative, sep } from 'node:path';
 import { strFromU8, unzipSync } from 'fflate';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   importCases,
+  regressionAndToConfirm,
   revisionEndurance,
   type FixtureDashboard,
 } from '../../scripts/fixture/fixture-dashboards';
@@ -129,13 +129,7 @@ describe('export round trip: fixtures/import-cases', () => {
   roundTripTests(importCases);
 });
 
-describe('export round trip: fixtures/feature-test', () => {
-  const fixture: FixtureDashboard = {
-    id: 'fixtures/feature-test',
-    path: fileURLToPath(new URL('../../fixtures/feature-test', import.meta.url)),
-    kind: 'folder',
-  };
-
+describe.each(regressionAndToConfirm)('export round trip: $id', (fixture) => {
   it('imports with no warnings', () => {
     expect(parse(readFixtureDashboard(fixture)).warnings).toEqual([]);
   });

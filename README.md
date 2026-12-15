@@ -18,5 +18,5 @@ npm run check      # typecheck, lint, format check and unit tests
 npm run test:e2e   # Playwright smoke test (first run: npx playwright install chromium)
 npm run format     # apply Prettier
 npm run render -- <.simhubdash or folder> [screen]  # PNG of each screen in render-output/
-npm run fixture:package  # zip fixtures/feature-test into fixtures/feature-test.simhubdash
+npm run fixture:package  # zip fixtures/to-confirm into fixtures/to-confirm.simhubdash
 ```

@@ -41,6 +41,18 @@ describe('layoutText alignment', () => {
     },
   );
 
+  it.each([
+    [0, 0, 10, 20 + 9],
+    [2, 0, 10 + 60, 20 + 9],
+    [0, 2, 10, 20 + 38 + 9],
+    [2, 2, 10 + 60, 20 + 38 + 9],
+  ] as const)(
+    'places each axis on its own for HorizontalAlignment %i with VerticalAlignment %i',
+    (horizontal, vertical, x, y) => {
+      expect(layout({ horizontal, vertical }).lines).toEqual([{ text: 'abcd', x, y }]);
+    },
+  );
+
   it('aligns several lines as one block, left-aligned with each other', () => {
     // Block 60 × 24: x = 10 + (100 − 60) / 2, top = 20 + (50 − 24) / 2.
     expect(layout({ text: 'ab\r\nabcdef', horizontal: 1, vertical: 1 }).lines).toEqual([

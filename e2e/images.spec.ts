@@ -1,13 +1,13 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 
-const featureTest = fileURLToPath(new URL('../fixtures/feature-test', import.meta.url));
+const regression = fileURLToPath(new URL('../fixtures/regression', import.meta.url));
 
 async function openImagesScreen(page: Page) {
   await page.goto('/');
-  await page.getByLabel('Open a dashboard folder').setInputFiles(featureTest);
+  await page.getByLabel('Open a dashboard folder').setInputFiles(regression);
   await page
-    .getByRole('list', { name: 'Screens of feature-test.djson' })
+    .getByRole('list', { name: 'Screens of regression.djson' })
     .getByRole('button', { name: 'Images' })
     .click();
 }
@@ -24,13 +24,13 @@ const pixel = (page: Page, x: number, y: number) =>
 test("draws the dashboard's images", async ({ page }) => {
   await openImagesScreen(page);
   await expect(page.getByRole('img', { name: 'Screen preview' })).toBeVisible();
-  // "ring (transparent), BackgroundColor": box 1053, 307, 100 × 100, BackgroundColor #2060E0.
+  // "ring (transparent), BackgroundColor": box 736, 307, 100 × 100, BackgroundColor #2060E0.
   // The centre is the background through the ring's hole; near the top edge is the green ring.
   // Polled: the first draw, which sizes the canvas, waits for an animation frame.
   await expect
-    .poll(async () => (await pixel(page, 1103, 357)).slice(0, 3))
+    .poll(async () => (await pixel(page, 786, 357)).slice(0, 3))
     .toEqual([0x20, 0x60, 0xe0]);
-  const [ringR = 0, ringG = 0, ringB = 0] = await pixel(page, 1103, 318);
+  const [ringR = 0, ringG = 0, ringB = 0] = await pixel(page, 786, 318);
   expect(ringG).toBeGreaterThan(150);
   expect(Math.max(ringR, ringB)).toBeLessThan(120);
   await expect(page.getByRole('list', { name: 'Rendering warnings' })).toHaveCount(0);
@@ -46,7 +46,7 @@ test('draws the screen only once the images are decoded', async ({ page }) => {
     window.createImageBitmap = (...args) => gate.then(() => decode(...args));
   })()`);
   await page.goto('/');
-  await page.getByLabel('Open a dashboard folder').setInputFiles(featureTest);
+  await page.getByLabel('Open a dashboard folder').setInputFiles(regression);
   const canvasArea = page.getByRole('region', { name: 'Canvas' });
   const preview = page.getByRole('img', { name: 'Screen preview' });
 
