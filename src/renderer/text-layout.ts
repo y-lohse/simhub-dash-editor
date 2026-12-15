@@ -81,7 +81,7 @@ function wrapParagraph(
       line = candidate;
     } else {
       lines.push(line);
-      line = word.trimStart();
+      line = word;
     }
     if (wrapping === 2) {
       while (Array.from(line.trimEnd()).length > 1 && measure(line.trimEnd()) > width) {
