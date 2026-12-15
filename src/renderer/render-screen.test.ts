@@ -2,6 +2,7 @@ import { createCanvas, type SKRSContext2D } from '@napi-rs/canvas';
 import { describe, expect, it, vi } from 'vitest';
 import type {
   Dashboard,
+  EllipseItemProps,
   GroupItemProps,
   Item,
   JsonObject,
@@ -47,6 +48,22 @@ function rectangle(name: string, props: Partial<RectangleItemProps> = {}): Item 
     kind: 'RectangleItem',
     props: {
       $type: 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins',
+      Name: name,
+      Visible: true,
+      Left: 10,
+      Top: 20,
+      Width: 30,
+      Height: 40,
+      ...props,
+    },
+  };
+}
+
+function ellipse(name: string, props: Partial<EllipseItemProps> = {}): Item {
+  return {
+    kind: 'EllipseItem',
+    props: {
+      $type: 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.EllipseItem, SimHub.Plugins',
       Name: name,
       Visible: true,
       Left: 10,
@@ -590,7 +607,7 @@ describe('renderScreen', () => {
 
   it('draws an item of a type the model does not know as a placeholder named after its $type', () => {
     const dialGauge = {
-      $type: 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.DialGaugeItem, SimHub.Plugins',
+      $type: DIAL_GAUGE,
       Visible: true,
       Left: 1,
       Top: 2,
@@ -605,6 +622,25 @@ describe('renderScreen', () => {
     ]);
     expect(labels(calls)).toEqual(['DialGaugeItem', 'Some.Other.Type, Somewhere']);
     expect(warnings).toEqual(['Item without $type (unnamed) is not drawn: it has no Left.']);
+  });
+
+  it("draws a placeholder item's background and border under its label, rotated with it", () => {
+    const { calls, pixel, warnings } = render([
+      ellipse('boxed', {
+        Left: 100,
+        Top: 10,
+        Width: 60,
+        Height: 20,
+        Rotation: 90,
+        BackgroundColor: '#FF0000FF',
+        BorderStyle: { BorderColor: '#FFFF0000', BorderTop: 3 },
+      }),
+    ]);
+    expect(labels(calls)).toEqual(['EllipseItem']);
+    // Turned about (130, 20): the top side is now on the right, x 137–139.
+    expect(pixel(138, 40)).toEqual([255, 0, 0, 255]);
+    expect(pixel(130, 45)).toEqual([0, 0, 255, 255]);
+    expect(warnings).toEqual([]);
   });
 
   it("draws a RectangleItem's background and border, rotated with it, and no placeholder", () => {
@@ -715,7 +751,7 @@ describe('renderScreen', () => {
   it("does not read an unknown item's BackgroundColor", () => {
     const { pixel } = render([
       opaque({
-        $type: 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.DialGaugeItem, SimHub.Plugins',
+        $type: DIAL_GAUGE,
         Visible: true,
         Left: 10,
         Top: 10,
