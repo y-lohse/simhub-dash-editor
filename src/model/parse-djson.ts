@@ -560,6 +560,8 @@ const GRADIENT_ITEM_SHAPE: Shape<GradientItemProps> = {
 
 const LINEAR_GAUGE_ITEM_SHAPE: Shape<LinearGaugeItemProps> = {
   ...DRAWABLE_SHAPE,
+  AutoSize: 'boolean',
+  PAW: 'number',
   Value: 'number',
   Minimum: 'number',
   Maximum: 'number',
@@ -568,6 +570,7 @@ const LINEAR_GAUGE_ITEM_SHAPE: Shape<LinearGaugeItemProps> = {
   UseAlternateStyle: 'boolean',
   GaugeOrientation: 'number',
   GaugeAlignment: 'number',
+  GaugeImage: 'string',
   Steps: 'number',
 };
 

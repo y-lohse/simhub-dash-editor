@@ -33,6 +33,7 @@ The JSON is indented for diffs; SimHub reads it like its own compact files. Edit
 | Linear gauge | `GaugeOrientation` 0/1 × `GaugeAlignment` 0/1/2, `Steps` 10 and 5, `UseAlternateStyle`, values 0, above `Maximum`, below `Minimum`, a shifted and a reversed range, half-alpha `GaugeColor` with `BorderStyle` |
 | Widget | `InitialScreenIndex` 0 and 1, a box twice the widget's size, `AutoSize` false with a box of another aspect, `Opacity` 50 |
 | Ellipse details | translucent `EllipseColor` over the fill, `Opacity` 50 with a stroke, `EllipseThickness` 70 and 130 on a 120 box, 70 on a 240 × 60 box, −12, `EllipseColor` / `EllipseThickness` / `FillColor` left out, `Rotation` 30 on a 240 × 60 box |
+| Linear gauge details | `Maximum` equal to `Minimum`, `Steps` with `GaugeAlignment` 1 and 2, `GaugeImage` (`arrow` at 50 % from either end and vertical, `ring` over the gauge colour, `arrow` with `Steps`), `Opacity` 50 on a gauge, `BorderStyle` with radii, a one-sided border of 40, an inverted range with `Steps` |
 
 On the two GroupItem layout screens, labels shorten the keys: `Pos` = `ChildsPositioning`, `Align` = `ChildsPositioningAlignment`, `ChildH` = `ChildAlignmentHorizontal`, `ChildV` = `ChildAlignmentVertical`, `Padding` = `GroupPadding`, `Margin` = `ChildsMargin` (T/B/L/R = top/bottom/left/right). Every group is 240 × 110 and holds red, blue and green rectangles in that order. Their `Left`/`Top` are written as 0 unless the label says otherwise, so they are not where the layout would put them: SimHub computes the layout itself when it loads the dashboard (`docs/format/simhub-item-model.md`). If the children pile up in the group's top-left corner, it doesn't.
 
@@ -44,7 +45,7 @@ Every `$type` is copied from real SimHub files in the corpus. So is every key an
 - `TextWrapping: 2` is the only value in the corpus; reading it as `Wrap` assumes WPF's enum order.
 - `GroupItem` layouts: the corpus only has `0` for `ChildsPositioning`, `ChildsPositioningAlignment`, `ChildAlignmentHorizontal` and `ChildAlignmentVertical`, and `{}` for `GroupPadding`/`ChildsMargin`. The other numbers, the `Padding*`/`Margin*` keys and the layout maths come from decompiled SimHub 9.12.6, not from SimHub output.
 - `BorderStyle` on TextItem, EllipseItem, GroupItem and LinearGaugeItem, `Opacity` on Layer, GroupItem, WidgetItem and RectangleItem, and `Rotation` on TextItem, RectangleItem and GradientItem: the corpus has `BorderStyle` only on RectangleItem and `Opacity`/`Rotation` only on ImageItem. All three are `DrawableItem` properties in the decompile, so SimHub reads them; whether it draws them on those types is not known.
-- `LinearGaugeItem.PAW`, present on every corpus gauge, is left out: what it holds is unknown, and it looks derived from the value.
+- `LinearGaugeItem.PAW`, present on every corpus gauge, is left out: it is the fill's length as SimHub last computed it (`docs/format/simhub-item-model.md`, assumed), derived from the value.
 - `GaugeOrientation`/`GaugeAlignment` numbers are seen in the corpus, but what each number means comes from OpenDash and the decompile (`GaugeAlignment` 0 is left on a horizontal gauge and bottom on a vertical one).
 
 ## Loading it in SimHub

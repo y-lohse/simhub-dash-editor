@@ -15,6 +15,7 @@ import { layoutGroupChildren } from './group-layout';
 import { drawImageContent, imageItemBox, shownImage } from './image-item';
 import type { LoadedImage } from './images';
 import { drawItemBox } from './item-box';
+import { drawGaugeContent } from './linear-gauge-item';
 import {
   itemLabel,
   ownBox,
@@ -216,8 +217,12 @@ function drawItem<Bitmap extends Size>(
         drawEllipseContent(ctx, box, item.props, label, warnings);
       });
       return 1;
-    case 'GradientItem':
     case 'LinearGaugeItem':
+      drawItemBox(ctx, box, item.props, label, warnings, () => {
+        drawGaugeContent(ctx, box, item.props, assets.images, label, warnings);
+      });
+      return 1;
+    case 'GradientItem':
     case 'WidgetItem':
       drawItemBox(ctx, box, item.props, label, warnings, () => {
         drawPlaceholder(ctx, base, box, typeName(item));

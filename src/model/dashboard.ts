@@ -168,6 +168,9 @@ export interface GradientItemProps extends DrawableItemProps<'GradientItem'> {
 }
 
 export interface LinearGaugeItemProps extends DrawableItemProps<'LinearGaugeItem'> {
+  AutoSize?: boolean;
+  /** Length of the fill in px, as SimHub saved it; see docs/format/simhub-item-model.md. */
+  PAW?: number;
   Value?: number;
   Minimum?: number;
   Maximum?: number;
@@ -176,6 +179,8 @@ export interface LinearGaugeItemProps extends DrawableItemProps<'LinearGaugeItem
   UseAlternateStyle?: boolean;
   GaugeOrientation?: number;
   GaugeAlignment?: number;
+  /** The `Name` of an `Images` descriptor. */
+  GaugeImage?: string;
   Steps?: number;
 }
 
