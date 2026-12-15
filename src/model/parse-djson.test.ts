@@ -48,6 +48,14 @@ describe('parseDjson', () => {
               Childrens: [
                 {
                   $type: T('GroupItem'),
+                  GroupPadding: {
+                    PaddingLeft: 3,
+                    Bindings: { PaddingLeft: { Formula: { Expression: '3' }, Mode: 2 } },
+                  },
+                  ChildsMargin: {
+                    MarginTop: 4,
+                    Bindings: { MarginTop: { Formula: { Expression: '4' }, Mode: 2 } },
+                  },
                   Childrens: [
                     {
                       $type: T('TextItem'),
@@ -81,6 +89,8 @@ describe('parseDjson', () => {
     if (layer?.kind !== 'Layer') throw new Error('Expected a Layer');
     const group = layer.props.Childrens?.[0];
     if (group?.kind !== 'GroupItem') throw new Error('Expected a GroupItem');
+    expect(group.props.GroupPadding?.Bindings?.['PaddingLeft']?.kind).toBe('Formula');
+    expect(group.props.ChildsMargin?.Bindings?.['MarginTop']?.kind).toBe('Formula');
     const text = textItem(group.props.Childrens?.[0]);
     expect(text.Bindings?.['Text']?.kind).toBe('Formula');
     expect(text.BorderStyle?.Bindings?.['BorderColor']?.kind).toBe('ColorGradient');

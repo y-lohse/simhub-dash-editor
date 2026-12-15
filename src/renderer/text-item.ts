@@ -1,5 +1,5 @@
 import type { TextItemProps } from '../model/dashboard';
-import { effective, TEXT_ITEM_DEFAULTS, TEXT_PADDING_DEFAULTS } from '../model/defaults';
+import { effective, PADDING_STYLE_DEFAULTS, TEXT_ITEM_DEFAULTS } from '../model/defaults';
 import { cssColor } from './css-color';
 import type { LoadedFonts } from './font-faces';
 import { cssFont, resolveFont } from './font-resolution';
@@ -86,8 +86,8 @@ export function drawText(
 
 function paddedArea(box: Box, props: TextItemProps): Box {
   const padding = props.TextPadding ?? {};
-  const side = (key: keyof typeof TEXT_PADDING_DEFAULTS) =>
-    Math.max(0, effective(padding, TEXT_PADDING_DEFAULTS, key));
+  const side = (key: keyof typeof PADDING_STYLE_DEFAULTS) =>
+    Math.max(0, effective(padding, PADDING_STYLE_DEFAULTS, key));
   const left = side('PaddingLeft');
   const top = side('PaddingTop');
   return {

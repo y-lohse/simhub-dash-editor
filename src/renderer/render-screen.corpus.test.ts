@@ -36,8 +36,9 @@ interface Expected {
   texts: string[];
 }
 
-// Worked out independently of the renderer. A visible layer adds nothing but its items, under its
-// opacity; a TextItem draws its text instead of a placeholder.
+// Worked out independently of the renderer. A visible layer, or a GroupItem with a box, adds
+// nothing but its items, under its opacity (every corpus group has ChildsPositioning 0, so its
+// items keep their boxes); a TextItem draws its text instead of a placeholder.
 function expectedDrawing(items: Item[], parentOpacity: number): Expected {
   const expected: Expected = { placeholders: [], texts: [] };
   for (const item of items) {
@@ -56,6 +57,12 @@ function expectedDrawing(items: Item[], parentOpacity: number): Expected {
       (key) => typeof props.get(key) === 'number',
     );
     if (!hasBox) continue;
+    if (item.kind === 'GroupItem') {
+      const inner = expectedDrawing(item.props.Childrens ?? [], opacity);
+      expected.placeholders.push(...inner.placeholders);
+      expected.texts.push(...inner.texts);
+      continue;
+    }
     if (item.kind !== 'TextItem') {
       expected.placeholders.push(opacity);
       continue;
@@ -67,7 +74,7 @@ function expectedDrawing(items: Item[], parentOpacity: number): Expected {
 }
 
 describeEachCorpusDashboard('renderScreen', (corpusDashboard) => {
-  it('renders every screen of every dashboard file: text items as text, other items as placeholders', () => {
+  it('renders every screen of every dashboard file: text items as text, other items in a visible layer or group as placeholders', () => {
     const { main, widgets } = parseCorpusDashboard(corpusDashboard);
     for (const file of [main, ...widgets]) {
       const base = baseSize(file.dashboard);

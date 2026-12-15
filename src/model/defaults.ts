@@ -3,11 +3,13 @@
 import type {
   BorderStyle,
   DrawableItemProps,
+  GroupItemProps,
   ImageItemProps,
   ItemBaseProps,
   LayerProps,
+  MarginStyle,
+  PaddingStyle,
   TextItemProps,
-  TextPadding,
 } from './dashboard';
 
 export type Defaults<T> = { readonly [K in keyof T]?: Exclude<T[K], undefined> };
@@ -41,13 +43,6 @@ export const TEXT_ITEM_DEFAULTS = {
   SpecialCharsWidth: 20,
 } as const satisfies Defaults<TextItemProps>;
 
-export const TEXT_PADDING_DEFAULTS = {
-  PaddingTop: 0,
-  PaddingBottom: 0,
-  PaddingLeft: 0,
-  PaddingRight: 0,
-} as const satisfies Defaults<TextPadding>;
-
 export const IMAGE_ITEM_DEFAULTS = {
   ...ITEM_DEFAULTS,
   AutoSizeScale: 1,
@@ -59,6 +54,28 @@ export const LAYER_DEFAULTS = {
   RepeatTopOffset: 30,
   RepeatLeftOffset: 0,
 } as const satisfies Defaults<LayerProps>;
+
+export const GROUP_ITEM_DEFAULTS = {
+  ...DRAWABLE_ITEM_DEFAULTS,
+  ChildsPositioning: 0,
+  ChildsPositioningAlignment: 0,
+  ChildAlignmentHorizontal: 0,
+  ChildAlignmentVertical: 0,
+} as const satisfies Defaults<GroupItemProps>;
+
+export const PADDING_STYLE_DEFAULTS = {
+  PaddingTop: 0,
+  PaddingBottom: 0,
+  PaddingLeft: 0,
+  PaddingRight: 0,
+} as const satisfies Defaults<PaddingStyle>;
+
+export const MARGIN_STYLE_DEFAULTS = {
+  MarginTop: 0,
+  MarginBottom: 0,
+  MarginLeft: 0,
+  MarginRight: 0,
+} as const satisfies Defaults<MarginStyle>;
 
 export const BORDER_STYLE_DEFAULTS = {
   BorderColor: '#FFFFFFFF',

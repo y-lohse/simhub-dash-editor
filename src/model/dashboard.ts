@@ -73,11 +73,19 @@ export interface BorderStyle extends SimHubObject {
   Bindings?: Bindings;
 }
 
-export interface TextPadding extends SimHubObject {
+export interface PaddingStyle extends SimHubObject {
   PaddingTop?: number;
   PaddingBottom?: number;
   PaddingLeft?: number;
   PaddingRight?: number;
+  Bindings?: Bindings;
+}
+
+export interface MarginStyle extends SimHubObject {
+  MarginTop?: number;
+  MarginBottom?: number;
+  MarginLeft?: number;
+  MarginRight?: number;
   Bindings?: Bindings;
 }
 
@@ -111,7 +119,7 @@ export interface TextItemProps extends DrawableItemProps<'TextItem'> {
   FontStyle?: string;
   HorizontalAlignment?: number;
   VerticalAlignment?: number;
-  TextPadding?: TextPadding;
+  TextPadding?: PaddingStyle;
   TextWrapping?: number;
   ShadowDepth?: number;
   ShadowBlur?: number;
@@ -147,6 +155,8 @@ export interface LayerProps extends ItemBaseProps<'Layer'> {
 export interface GroupItemProps extends DrawableItemProps<'GroupItem'> {
   ChildsPositioning?: number;
   ChildsPositioningAlignment?: number;
+  GroupPadding?: PaddingStyle;
+  ChildsMargin?: MarginStyle;
   ChildAlignmentHorizontal?: number;
   ChildAlignmentVertical?: number;
   Childrens?: Item[];
