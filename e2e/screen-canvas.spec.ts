@@ -15,14 +15,21 @@ test.use({ deviceScaleFactor: 2, viewport: { width: 1000, height: 900 } });
 test('draws the selected screen scaled to fit, at device resolution', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('Open a .simhubdash file').setInputFiles(simhubdash);
+  const canvasArea = page.getByRole('region', { name: 'Canvas' });
   const canvas = page.getByRole('img', { name: 'Screen preview' });
-  await expect(canvas).toBeVisible();
+  // Revision Endurance is 1024 × 768: wider than tall, so at this viewport the width limits it.
+  // The section has a 1 px border on each side. The canvas is sized by its first draw, which
+  // waits for an animation frame, so it shows at its default size first.
+  await expect
+    .poll(async () => {
+      const [section, box] = await Promise.all([canvasArea.boundingBox(), canvas.boundingBox()]);
+      return section === null || box === null ? null : section.width - 2 - box.width;
+    })
+    .toBeCloseTo(0, 0);
 
-  const section = await page.getByRole('region', { name: 'Canvas' }).boundingBox();
+  const section = await canvasArea.boundingBox();
   const box = await canvas.boundingBox();
   if (section === null || box === null) throw new Error('The canvas is not laid out');
-  // Revision Endurance is 1024 × 768: wider than tall, so at this viewport the width limits it.
-  // The section has a 1 px border on each side.
   expect(box.width).toBeCloseTo(section.width - 2, 0);
   expect(box.width / box.height).toBeCloseTo(1024 / 768, 2);
   // Two device pixels per CSS pixel.
