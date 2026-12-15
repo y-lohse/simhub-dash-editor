@@ -12,8 +12,9 @@ import {
   type ItemBaseProps,
   type JsonObject,
   type JsonValue,
+  type MarginStyle,
+  type PaddingStyle,
   type SimHubObject,
-  type TextPadding,
 } from './dashboard';
 
 /** The text of a `.djson` file, in SimHub's layout (docs/format/package.md). */
@@ -47,6 +48,8 @@ function itemJson(item: Item): JsonObject {
     case 'GroupItem':
       return objectJson(item.props, {
         ...drawableJson(item.props),
+        GroupPadding: item.props.GroupPadding && withBindingsJson(item.props.GroupPadding),
+        ChildsMargin: item.props.ChildsMargin && withBindingsJson(item.props.ChildsMargin),
         Childrens: item.props.Childrens?.map(itemJson),
       });
     case 'TextItem':
@@ -75,7 +78,7 @@ function drawableJson(props: DrawableItemProps<string>): Partial<Record<string, 
   };
 }
 
-function withBindingsJson(value: BorderStyle | TextPadding): JsonObject {
+function withBindingsJson(value: BorderStyle | PaddingStyle | MarginStyle): JsonObject {
   return objectJson(value, { Bindings: value.Bindings && bindingsJson(value.Bindings) });
 }
 

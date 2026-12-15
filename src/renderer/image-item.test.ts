@@ -71,7 +71,7 @@ function render(items: Item[]) {
     { width: 200, height: 100 },
     { BaseWidth: 200, BaseHeight: 100, BackgroundColor: '#FF000000' },
     { BackgroundColor: '#FF000000', Items: items },
-    images,
+    { fonts: { families: new Map(), lineMetrics: new Map() }, images },
   );
   const pixel = (x: number, y: number) => [...ctx.getImageData(x, y, 1, 1).data];
   return { drawn, placeholders: placeholders.mock.calls, warnings, pixel };

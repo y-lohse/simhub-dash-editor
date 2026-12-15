@@ -99,6 +99,7 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
                   dashboard={selectedFile.dashboard}
                   screen={selectedScreen}
                   images={images.get(selectedFile.fileName)?.images ?? NO_IMAGES}
+                  fonts={fonts}
                 />
               )
             )}

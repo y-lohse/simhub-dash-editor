@@ -60,7 +60,13 @@ async function render(request: RenderRequest): Promise<RenderResponse> {
     screens: selected.flatMap((index) => {
       const screen = screens[index];
       if (screen === undefined) return [];
-      const { warnings } = drawScreen(canvas, dashboard, screen, images.images, 1);
+      const { warnings } = drawScreen(
+        canvas,
+        dashboard,
+        screen,
+        { fonts, images: images.images },
+        1,
+      );
       const pngBase64 = canvas.toDataURL('image/png').replace(/^data:image\/png;base64,/, '');
       return [{ index, name: screen.Name ?? '', pngBase64, warnings }];
     }),

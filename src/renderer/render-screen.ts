@@ -1,7 +1,16 @@
-import type { Dashboard, Item, Layer, Screen } from '../model/dashboard';
-import { effective, ITEM_DEFAULTS, LAYER_DEFAULTS } from '../model/defaults';
+import { parseColor } from '../model/color';
+import type { Dashboard, GroupItem, Item, Layer, Screen } from '../model/dashboard';
+import {
+  BORDER_STYLE_DEFAULTS,
+  DRAWABLE_ITEM_DEFAULTS,
+  effective,
+  GROUP_ITEM_DEFAULTS,
+  ITEM_DEFAULTS,
+  LAYER_DEFAULTS,
+} from '../model/defaults';
 import { cssColor } from './css-color';
 import { rotationAboutCentre, type Box, type Size } from './geometry';
+import { layoutGroupChildren } from './group-layout';
 import { drawImageContent, imageItemBox, shownImage } from './image-item';
 import type { LoadedImage } from './images';
 import { drawItemBox } from './item-box';
@@ -14,6 +23,7 @@ import {
 } from './item-properties';
 import { drawPlaceholder } from './placeholder';
 import type { ImageDrawing, RenderContext } from './render-context';
+import { drawText, type TextFonts } from './text-item';
 
 export interface RenderResult {
   /** Problems in the file that change what is drawn, for the user. */
@@ -31,17 +41,23 @@ export function baseSize(dashboard: Dashboard): Size | null {
 /** The context `renderScreen` draws on, with `Bitmap` the type of the decoded images. */
 export type ScreenContext<Bitmap> = RenderContext & ImageDrawing<Bitmap>;
 
+/** What a screen is drawn with, loaded beforehand: fonts (`loadFonts`) and images (`loadImages`). */
+export interface ScreenAssets<Bitmap> {
+  fonts: TextFonts;
+  images: ReadonlyMap<string, LoadedImage<Bitmap>>;
+}
+
 /**
  * Draws one screen of `dashboard`. `ctx` must map one unit to one base pixel, with the base area
- * (`base`) at the origin. `images` are the dashboard's decoded images (`loadImages`). Bindings are
- * not evaluated: every property uses its literal value.
+ * (`base`) at the origin, and `assets` must already be loaded. Bindings are not evaluated: every
+ * property uses its literal value.
  */
 export function renderScreen<Bitmap extends Size>(
   ctx: ScreenContext<Bitmap>,
   base: Size,
   dashboard: Dashboard,
   screen: Screen,
-  images: ReadonlyMap<string, LoadedImage<Bitmap>>,
+  assets: ScreenAssets<Bitmap>,
 ): RenderResult {
   const warnings: string[] = [];
   ctx.clearRect(0, 0, base.width, base.height);
@@ -53,7 +69,7 @@ export function renderScreen<Bitmap extends Size>(
     );
   }
   for (const item of screen.Items ?? []) {
-    renderItem(ctx, base, item, images, warnings);
+    renderItem(ctx, base, item, assets, warnings);
   }
   return { warnings };
 }
@@ -78,12 +94,17 @@ function fillBackground(
   ctx.fillRect(0, 0, base.width, base.height);
 }
 
+/**
+ * Draws `item` and returns how many separately blended parts it drew, for the opacity warnings.
+ * `placed` is the box a parent GroupItem's layout gives the item, instead of its own.
+ */
 function renderItem<Bitmap extends Size>(
   ctx: ScreenContext<Bitmap>,
   base: Size,
   item: Item,
-  images: ReadonlyMap<string, LoadedImage<Bitmap>>,
+  assets: ScreenAssets<Bitmap>,
   warnings: string[],
+  placed?: Box,
 ): number {
   const props = sharedProperties(item);
   if (props.Visible === false) return 0;
@@ -91,19 +112,23 @@ function renderItem<Bitmap extends Size>(
     warnings.push(`${itemLabel(item)} has no Visible; it is drawn as visible.`);
   }
   if (item.kind === 'Layer') {
-    return renderLayer(ctx, base, item, images, warnings);
+    return renderLayer(ctx, base, item, assets, warnings);
   }
 
-  const written = ownBox(props);
-  if (!written.ok) {
-    warnings.push(`${itemLabel(item)} is not drawn: it has no ${written.missing.join(', ')}.`);
-    return 0;
+  let written = placed;
+  if (written === undefined) {
+    const own = ownBox(props);
+    if (!own.ok) {
+      warnings.push(`${itemLabel(item)} is not drawn: it has no ${own.missing.join(', ')}.`);
+      return 0;
+    }
+    written = own.box;
   }
-  const image = item.kind === 'ImageItem' ? shownImage(item.props, images) : undefined;
+  const image = item.kind === 'ImageItem' ? shownImage(item.props, assets.images) : undefined;
   const box =
     item.kind === 'ImageItem'
-      ? imageItemBox(item.props, written.box, image, itemLabel(item), warnings)
-      : written.box;
+      ? imageItemBox(item.props, written, image, itemLabel(item), warnings)
+      : written;
 
   ctx.save();
   ctx.globalAlpha *= opacityFraction(props);
@@ -112,16 +137,16 @@ function renderItem<Bitmap extends Size>(
     const m = rotationAboutCentre(box, rotation);
     ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f);
   }
-  drawItem(ctx, base, item, box, image, warnings);
+  const drawn = drawItem(ctx, base, item, box, image, assets, warnings);
   ctx.restore();
-  return 1;
+  return drawn;
 }
 
 function renderLayer<Bitmap extends Size>(
   ctx: ScreenContext<Bitmap>,
   base: Size,
   layer: Layer,
-  images: ReadonlyMap<string, LoadedImage<Bitmap>>,
+  assets: ScreenAssets<Bitmap>,
   warnings: string[],
 ): number {
   const label = itemLabel(layer);
@@ -141,7 +166,7 @@ function renderLayer<Bitmap extends Size>(
   ctx.globalAlpha *= opacity;
   let drawn = 0;
   for (const child of layer.props.Childrens ?? []) {
-    drawn += renderItem(ctx, base, child, images, warnings);
+    drawn += renderItem(ctx, base, child, assets, warnings);
   }
   ctx.restore();
 
@@ -158,38 +183,107 @@ function opacityFraction(props: SharedProperties): number {
   return Math.min(1, Math.max(0, opacity / 100));
 }
 
+/** Returns how many separately blended parts it drew (see renderItem). */
 function drawItem<Bitmap extends Size>(
   ctx: ScreenContext<Bitmap>,
   base: Size,
   item: Exclude<Item, Layer>,
   box: Box,
   image: LoadedImage<Bitmap> | undefined,
+  assets: ScreenAssets<Bitmap>,
   warnings: string[],
-): void {
+): number {
+  const label = itemLabel(item);
   switch (item.kind) {
-    case 'ImageItem': {
-      const label = itemLabel(item);
+    case 'ImageItem':
       drawItemBox(ctx, box, item.props, label, warnings, () => {
         drawImageContent(ctx, base, box, item.props, image, label, warnings);
       });
-      return;
-    }
+      return 1;
+    case 'GroupItem':
+      return drawGroup(ctx, base, item, box, assets, warnings);
     case 'TextItem':
+      drawItemBox(ctx, box, item.props, label, warnings, () => {
+        drawText(ctx, box, item.props, assets.fonts, label, warnings);
+      });
+      return 1;
     case 'RectangleItem':
     case 'EllipseItem':
-    case 'GroupItem':
     case 'GradientItem':
     case 'LinearGaugeItem':
     case 'WidgetItem':
-      drawItemBox(ctx, box, item.props, itemLabel(item), warnings, () => {
+      drawItemBox(ctx, box, item.props, label, warnings, () => {
         drawPlaceholder(ctx, base, box, typeName(item));
       });
-      return;
+      return 1;
     case 'Opaque':
       drawPlaceholder(ctx, base, box, typeName(item));
-      return;
+      return 1;
     default:
       // Fails to compile when the model gains a kind this switch does not draw.
       item satisfies never;
+      return 0;
   }
+}
+
+function drawGroup<Bitmap extends Size>(
+  ctx: ScreenContext<Bitmap>,
+  base: Size,
+  group: GroupItem,
+  box: Box,
+  assets: ScreenAssets<Bitmap>,
+  warnings: string[],
+): number {
+  const label = itemLabel(group);
+  const children = group.props.Childrens ?? [];
+  const placed = layoutGroupChildren(group.props, box, children.map(layoutBox), label, warnings);
+  const positioning = effective(group.props, GROUP_ITEM_DEFAULTS, 'ChildsPositioning');
+  if (positioning === 1 || positioning === 2) {
+    for (const child of children) {
+      if (!skippedByLayout(child) && layoutBox(child) === null) {
+        warnings.push(
+          `${label} stacks its items, but ${itemLabel(child)} has no box and is left out, so its other items may be placed differently from SimHub.`,
+        );
+      }
+    }
+  }
+  let drawn = 0;
+  drawItemBox(ctx, box, group.props, label, warnings, () => {
+    // Children's Left/Top are relative to the group.
+    ctx.transform(1, 0, 0, 1, box.left, box.top);
+    children.forEach((child, index) => {
+      drawn += renderItem(ctx, base, child, assets, warnings, placed[index] ?? undefined);
+    });
+  });
+
+  const parts = drawn + (paintsBox(group) ? 1 : 0);
+  const opacity = opacityFraction(group.props);
+  if (opacity > 0 && opacity < 1 && parts >= 2) {
+    warnings.push(
+      `${label}: its Opacity is applied to its background, border and each of its items separately, so where they overlap they show through each other, unlike in SimHub.`,
+    );
+  }
+  return Math.max(1, parts);
+}
+
+/** A child's box for its group's layout; null for the children the layout skips. */
+function layoutBox(child: Item): Box | null {
+  if (skippedByLayout(child)) return null;
+  const box = ownBox(sharedProperties(child));
+  return box.ok ? box.box : null;
+}
+
+/** The children SimHub's layout leaves out on purpose: hidden ones and Layers. */
+function skippedByLayout(child: Item): boolean {
+  return child.kind === 'Layer' || sharedProperties(child).Visible === false;
+}
+
+/** Whether the group's own background or border can show. */
+function paintsBox(group: GroupItem): boolean {
+  const background = parseColor(effective(group.props, DRAWABLE_ITEM_DEFAULTS, 'BackgroundColor'));
+  if (background !== null && background.a > 0) return true;
+  const style = group.props.BorderStyle ?? {};
+  return (['BorderLeft', 'BorderTop', 'BorderRight', 'BorderBottom'] as const).some(
+    (key) => effective(style, BORDER_STYLE_DEFAULTS, key) > 0,
+  );
 }

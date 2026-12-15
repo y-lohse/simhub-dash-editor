@@ -10,6 +10,7 @@ export type RenderContext = Pick<
   | 'fillRect'
   | 'strokeRect'
   | 'fillText'
+  | 'measureText'
   | 'beginPath'
   | 'rect'
   | 'clip'
@@ -24,6 +25,7 @@ export type RenderContext = Pick<
   | 'lineWidth'
   | 'font'
   | 'textBaseline'
+  | 'textAlign'
 >;
 
 // Generic because the browser draws `ImageBitmap`s and the test canvas only its own image type;

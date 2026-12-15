@@ -1,7 +1,12 @@
 import type { Dashboard, Screen } from '../model/dashboard';
 import { backingSize, type Size } from './geometry';
-import type { LoadedImage } from './images';
-import { baseSize, renderScreen, type RenderResult, type ScreenContext } from './render-screen';
+import {
+  baseSize,
+  renderScreen,
+  type RenderResult,
+  type ScreenAssets,
+  type ScreenContext,
+} from './render-screen';
 
 /** An `HTMLCanvasElement`, or the test canvas (see render-context.ts). */
 export interface DrawTarget<Bitmap> {
@@ -21,7 +26,7 @@ export function drawScreen<Bitmap extends Size>(
   canvas: DrawTarget<NoInfer<Bitmap>>,
   dashboard: Dashboard,
   screen: Screen,
-  images: ReadonlyMap<string, LoadedImage<Bitmap>>,
+  assets: ScreenAssets<Bitmap>,
   pixelRatio: number,
 ): RenderResult {
   const base = baseSize(dashboard);
@@ -36,5 +41,5 @@ export function drawScreen<Bitmap extends Size>(
   const ctx = canvas.getContext('2d');
   if (ctx === null) throw new Error('The browser gave no 2D context for the canvas');
   ctx.setTransform(size.width / base.width, 0, 0, size.height / base.height, 0, 0);
-  return renderScreen(ctx, base, dashboard, screen, images);
+  return renderScreen(ctx, base, dashboard, screen, assets);
 }
