@@ -20,7 +20,7 @@ The JSON is indented for diffs; SimHub reads it like its own compact files. Edit
 
 | Screen | Cases | Open question |
 |---|---|---|
-| Text alignment and padding | `HorizontalAlignment` 0–2 with `VerticalAlignment` 1, `VerticalAlignment` 0–2 with `HorizontalAlignment` 1, `TextPadding` on each side and all four, box smaller than its text, text with `BorderStyle` | Placement with the real font's line metrics |
+| Text alignment and padding | `HorizontalAlignment` 0–2 with `VerticalAlignment` 1 (first row), `VerticalAlignment` 0–2 with `HorizontalAlignment` 1 (second row), `TextPadding` on each side and all four, box smaller than its text, text with `BorderStyle` | Placement with the real font's line metrics |
 | Text fonts and wrapping | Bundled font with no weight, `Medium`, `Bold`, `Thin`, `Italic`; sizes 12/20/48; half-alpha `TextColor`; `\r\n` in `Text`; long text without `TextWrapping`, with `TextWrapping` 2, centred, overflowing the box | Bundled font never seen drawn; faces it lacks; lines below the box |
 | Monospaced text | Proportional reference, `UseMonospacedText` with `CharWidth`/`SpecialCharsWidth`, explicit `SpecialChars`, alignments, cells narrower than glyphs, letters, padding | Cells with the real font |
 | Rectangle and Ellipse | Translucent `EllipseColor` over the fill, `Opacity` 50 with a stroke, `EllipseThickness` 70 and 130 on a 120 box, 70 on a 240 × 60 box, −12, `EllipseColor`/`EllipseThickness`/`FillColor` left out, `Rotation` 30 on a 240 × 60 box | Stroke geometry, missing keys, whole-item opacity |
@@ -39,7 +39,10 @@ Every `$type`, key and value encoding is copied from real SimHub files or from c
 3. Restart SimHub, so the bundled Turret Road font is drawn (SimHub only reads new fonts at start-up). Check that the labels are in Turret Road, not a default sans, before taking screenshots.
 4. Open it in Dash Studio and report on the pull request whether it loaded without errors.
 
-## Capturing the screenshots
+## Confirming cases
 
-- One image per screen, at the full base resolution of 1280 × 720 (no scaling, no window frame).
-- Name each file `NN <Screen>` (the screen names are in the table above, and in the title at the top of each screen). Add them to `fixtures/simhub-screenshots/` in a new folder per batch (e.g. `to-confirm-2027-01/`), so they don't collide with the first batch.
+1. The owner sends screenshots of the screens, for example attached to the pull request or issue that asked for them. There is no naming to follow: each screen is identified by the title drawn at its top.
+2. The reviewer identifies each screen by its title and compares every case with what `docs/format/` says SimHub does.
+3. In one PR, the confirmed cases move to `fixtures/regression/`, and `docs/format/` marks each fact verified, citing the pull request or issue where the screenshots were posted. A case SimHub contradicts gets its fact corrected first.
+
+Screenshots are not committed. Once a behaviour is confirmed, `docs/format/` and the regression dashboard carry it.
