@@ -2,6 +2,7 @@ import { createCanvas, type SKRSContext2D } from '@napi-rs/canvas';
 import { describe, expect, it, vi } from 'vitest';
 import type {
   Dashboard,
+  EllipseItemProps,
   GroupItemProps,
   Item,
   JsonObject,
@@ -11,6 +12,7 @@ import type {
 } from '../model/dashboard';
 import { drawScreen } from './draw-screen';
 import { rotationAboutCentre } from './geometry';
+import type { SharedProperties } from './item-properties';
 import { baseSize, renderScreen } from './render-screen';
 
 const base = { width: 200, height: 100 };
@@ -19,11 +21,49 @@ const NO_ASSETS = { fonts: { families: new Map(), lineMetrics: new Map() }, imag
 const MAGENTA = [255, 0, 255, 255];
 const BLACK = [0, 0, 0, 255];
 
+const DIAL_GAUGE =
+  'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.DialGaugeItem, SimHub.Plugins';
+
+/** An item the renderer has no drawing for, so it is always a placeholder. */
+function placeholder(name: string, overrides: Partial<SharedProperties> = {}): Item {
+  const raw: Record<string, string | number | boolean | undefined> = {
+    $type: DIAL_GAUGE,
+    Name: name,
+    Visible: true,
+    Left: 10,
+    Top: 20,
+    Width: 30,
+    Height: 40,
+    ...overrides,
+  };
+  const props: JsonObject = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (value !== undefined) props[key] = value;
+  }
+  return { kind: 'Opaque', props };
+}
+
 function rectangle(name: string, props: Partial<RectangleItemProps> = {}): Item {
   return {
     kind: 'RectangleItem',
     props: {
       $type: 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins',
+      Name: name,
+      Visible: true,
+      Left: 10,
+      Top: 20,
+      Width: 30,
+      Height: 40,
+      ...props,
+    },
+  };
+}
+
+function ellipse(name: string, props: Partial<EllipseItemProps> = {}): Item {
+  return {
+    kind: 'EllipseItem',
+    props: {
+      $type: 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.EllipseItem, SimHub.Plugins',
       Name: name,
       Visible: true,
       Left: 10,
@@ -185,14 +225,14 @@ describe('renderScreen', () => {
 
   it('draws items in file order, later items on top, as labelled placeholders', () => {
     const { calls, pixel } = render([
-      rectangle('back', { Left: 0, Top: 0, Width: 200, Height: 100 }),
-      rectangle('front', { Left: 10, Top: 20, Width: 30, Height: 40 }),
+      placeholder('back', { Left: 0, Top: 0, Width: 200, Height: 100 }),
+      placeholder('front', { Left: 10, Top: 20, Width: 30, Height: 40 }),
     ]);
     expect(outlines(calls).map((call) => call.args)).toEqual([
       [0.5, 0.5, 199, 99],
       [10.5, 20.5, 29, 39],
     ]);
-    expect(labels(calls)).toEqual(['RectangleItem', 'RectangleItem']);
+    expect(labels(calls)).toEqual(['DialGaugeItem', 'DialGaugeItem']);
     // The outline covers exactly the box's edge pixels.
     expect(pixel(10, 40)).toEqual(MAGENTA);
     expect(pixel(39, 40)).toEqual(MAGENTA);
@@ -202,27 +242,27 @@ describe('renderScreen', () => {
 
   it('skips items with Visible false, including whole layers', () => {
     const { calls, warnings } = render([
-      rectangle('hidden', { Visible: false }),
-      layer('hidden layer', [rectangle('child')], { Visible: false }),
+      placeholder('hidden', { Visible: false }),
+      layer('hidden layer', [placeholder('child')], { Visible: false }),
     ]);
     expect(outlines(calls)).toEqual([]);
     expect(warnings).toEqual([]);
   });
 
   it('draws an item without Visible and warns, since the default is unknown', () => {
-    const { calls, warnings } = render([rectangle('no visible', { Visible: undefined })]);
+    const { calls, warnings } = render([placeholder('no visible', { Visible: undefined })]);
     expect(outlines(calls)).toHaveLength(1);
     expect(warnings).toEqual([
-      'RectangleItem "no visible" has no Visible; it is drawn as visible.',
+      'DialGaugeItem "no visible" has no Visible; it is drawn as visible.',
     ]);
   });
 
   it('applies Opacity as a percentage, 100 when absent, clamped to 0–100', () => {
     const { calls, pixel } = render([
-      rectangle('default'),
-      rectangle('half', { Left: 50, Opacity: 50 }),
-      rectangle('over', { Opacity: 150 }),
-      rectangle('under', { Opacity: -20 }),
+      placeholder('default'),
+      placeholder('half', { Left: 50, Opacity: 50 }),
+      placeholder('over', { Opacity: 150 }),
+      placeholder('under', { Opacity: -20 }),
     ]);
     expect(outlines(calls).map((call) => call.globalAlpha)).toEqual([1, 0.5, 1, 0]);
     // Magenta at half opacity over black.
@@ -231,9 +271,9 @@ describe('renderScreen', () => {
 
   it('rotates about the item centre, and only when Rotation is not 0', () => {
     const { calls, pixel } = render([
-      rectangle('turned', { Left: 100, Top: 10, Width: 60, Height: 20, Rotation: 90 }),
-      rectangle('straight', { Rotation: 0 }),
-      rectangle('absent'),
+      placeholder('turned', { Left: 100, Top: 10, Width: 60, Height: 20, Rotation: 90 }),
+      placeholder('straight', { Rotation: 0 }),
+      placeholder('absent'),
     ]);
     const m = rotationAboutCentre({ left: 100, top: 10, width: 60, height: 20 }, 90);
     const [turned, straight, absent] = outlines(calls);
@@ -247,7 +287,7 @@ describe('renderScreen', () => {
   });
 
   it('restores the state after each item', () => {
-    const { calls } = render([rectangle('a', { Opacity: 50, Rotation: 45 }), rectangle('b')]);
+    const { calls } = render([placeholder('a', { Opacity: 50, Rotation: 45 }), placeholder('b')]);
     const [, second] = outlines(calls);
     expect(second?.globalAlpha).toBe(1);
     expect(second?.transform).toEqual(IDENTITY);
@@ -255,24 +295,24 @@ describe('renderScreen', () => {
 
   it('does not draw an item lacking box keys, and says which', () => {
     const { calls, warnings } = render([
-      rectangle('no box', { Left: undefined, Height: undefined }),
+      placeholder('no box', { Left: undefined, Height: undefined }),
     ]);
     expect(outlines(calls)).toEqual([]);
-    expect(warnings).toEqual(['RectangleItem "no box" is not drawn: it has no Left, Height.']);
+    expect(warnings).toEqual(['DialGaugeItem "no box" is not drawn: it has no Left, Height.']);
   });
 
   it('keeps the label inside the box', () => {
-    const { pixel } = render([rectangle('tiny', { Left: 50, Top: 50, Width: 8, Height: 8 })]);
+    const { pixel } = render([placeholder('tiny', { Left: 50, Top: 50, Width: 8, Height: 8 })]);
     expect(paintedIn(pixel, { x0: 51, y0: 51, x1: 56, y1: 56 })).toBe(true);
     expect(paintedIn(pixel, { x0: 58, y0: 40, x1: 199, y1: 99 })).toBe(false);
   });
 
   it('moves the label on screen when the box starts above or left of it', () => {
     const { calls, pixel } = render([
-      rectangle('off', { Left: -50, Top: -40, Width: 150, Height: 100 }),
+      placeholder('off', { Left: -50, Top: -40, Width: 150, Height: 100 }),
     ]);
     expect(calls.filter((call) => call.op === 'fillText').map((call) => call.args)).toEqual([
-      ['RectangleItem', 3, 3],
+      ['DialGaugeItem', 3, 3],
     ]);
     // Inside the outline, which runs along x = 99 and y = 59.
     expect(paintedIn(pixel, { x0: 1, y0: 1, x1: 98, y1: 20 })).toBe(true);
@@ -281,10 +321,10 @@ describe('renderScreen', () => {
   it("draws a layer's visible items at their own coordinates, nested layers included", () => {
     const { calls, warnings, pixel } = render([
       layer('outer', [
-        rectangle('a', { Left: 10, Top: 20, Width: 30, Height: 40 }),
-        layer('inner', [rectangle('b', { Left: 100, Top: 5, Width: 50, Height: 10 })]),
-        rectangle('hidden', { Left: 0, Top: 0, Width: 200, Height: 100, Visible: false }),
-        layer('hidden inner', [rectangle('c', { Left: 160, Top: 60, Width: 20, Height: 20 })], {
+        placeholder('a', { Left: 10, Top: 20, Width: 30, Height: 40 }),
+        layer('inner', [placeholder('b', { Left: 100, Top: 5, Width: 50, Height: 10 })]),
+        placeholder('hidden', { Left: 0, Top: 0, Width: 200, Height: 100, Visible: false }),
+        layer('hidden inner', [placeholder('c', { Left: 160, Top: 60, Width: 20, Height: 20 })], {
           Visible: false,
         }),
       ]),
@@ -296,7 +336,7 @@ describe('renderScreen', () => {
       [10.5, 20.5, 29, 39],
       [100.5, 5.5, 49, 9],
     ]);
-    expect(labels(calls)).toEqual(['RectangleItem', 'RectangleItem']);
+    expect(labels(calls)).toEqual(['DialGaugeItem', 'DialGaugeItem']);
     expect(outlines(calls).map((call) => call.transform)).toEqual([IDENTITY, IDENTITY]);
     expect(pixel(10, 40)).toEqual(MAGENTA);
     expect(pixel(100, 10)).toEqual(MAGENTA);
@@ -309,13 +349,15 @@ describe('renderScreen', () => {
       layer(
         'half',
         [
-          rectangle('plain', { Left: 50 }),
-          layer('quarter', [rectangle('half itself', { Left: 100, Opacity: 50 })], { Opacity: 50 }),
+          placeholder('plain', { Left: 50 }),
+          layer('quarter', [placeholder('half itself', { Left: 100, Opacity: 50 })], {
+            Opacity: 50,
+          }),
         ],
         { Opacity: 50 },
       ),
-      layer('over', [rectangle('clamped')], { Opacity: 150 }),
-      rectangle('after', { Left: 150 }),
+      layer('over', [placeholder('clamped')], { Opacity: 150 }),
+      placeholder('after', { Left: 150 }),
     ]);
     expect(outlines(calls).map((call) => call.globalAlpha)).toEqual([0.5, 0.125, 1, 1]);
     // Magenta at half opacity over black.
@@ -328,11 +370,11 @@ describe('renderScreen', () => {
 
   it("warns about a layer's opacity only when it draws at least two items", () => {
     const { warnings } = render([
-      layer('one drawn', [rectangle('a'), rectangle('hidden', { Visible: false })], {
+      layer('one drawn', [placeholder('a'), placeholder('hidden', { Visible: false })], {
         Opacity: 50,
       }),
-      layer('two drawn', [rectangle('a'), layer('inner', [rectangle('b')])], { Opacity: 50 }),
-      layer('opaque', [rectangle('a'), rectangle('b')]),
+      layer('two drawn', [placeholder('a'), layer('inner', [placeholder('b')])], { Opacity: 50 }),
+      layer('opaque', [placeholder('a'), placeholder('b')]),
     ]);
     expect(warnings).toEqual([
       'Layer "two drawn": its Opacity is applied to each of its items, so where they overlap they show through each other, unlike in SimHub.',
@@ -342,7 +384,9 @@ describe('renderScreen', () => {
   it("does not turn a layer's items by the layer's Rotation, and says so", () => {
     const turned = { Left: 100, Top: 10, Width: 60, Height: 20, Rotation: 90 };
     const { calls, warnings } = render([
-      layer('turned layer', [rectangle('straight'), rectangle('turned', turned)], { Rotation: 30 }),
+      layer('turned layer', [placeholder('straight'), placeholder('turned', turned)], {
+        Rotation: 30,
+      }),
     ]);
     const m = rotationAboutCentre({ left: 100, top: 10, width: 60, height: 20 }, 90);
     const [straight, own] = outlines(calls);
@@ -355,8 +399,8 @@ describe('renderScreen', () => {
 
   it("draws a repeated layer's items once and warns that the copies are missing", () => {
     const { calls, warnings } = render([
-      layer('rows', [rectangle('row')], { Repetitions: 3, RepeatTopOffset: 40 }),
-      layer('not repeated', [rectangle('row')], { Repetitions: 0 }),
+      layer('rows', [placeholder('row')], { Repetitions: 3, RepeatTopOffset: 40 }),
+      layer('not repeated', [placeholder('row')], { Repetitions: 0 }),
     ]);
     expect(outlines(calls)).toHaveLength(2);
     expect(warnings).toEqual([
@@ -366,8 +410,8 @@ describe('renderScreen', () => {
 
   it('restores the state after a layer', () => {
     const { calls } = render([
-      layer('faded', [rectangle('in')], { Opacity: 20 }),
-      rectangle('out'),
+      layer('faded', [placeholder('in')], { Opacity: 20 }),
+      placeholder('out'),
     ]);
     expect(outlines(calls).map((call) => call.globalAlpha)).toEqual([0.2, 1]);
   });
@@ -377,13 +421,13 @@ describe('renderScreen', () => {
       groupItem(
         'g',
         [
-          rectangle('inside', { Left: 5, Top: 5, Width: 20, Height: 10 }),
-          rectangle('past the edge', { Left: 90, Top: 40, Width: 30, Height: 20 }),
+          placeholder('inside', { Left: 5, Top: 5, Width: 20, Height: 10 }),
+          placeholder('past the edge', { Left: 90, Top: 40, Width: 30, Height: 20 }),
         ],
         { BackgroundColor: '#FF0000FF' },
       ),
     ]);
-    expect(labels(calls)).toEqual(['RectangleItem', 'RectangleItem']);
+    expect(labels(calls)).toEqual(['DialGaugeItem', 'DialGaugeItem']);
     expect(outlines(calls).map((call) => call.args)).toEqual([
       [5.5, 5.5, 19, 9],
       [90.5, 40.5, 29, 19],
@@ -407,14 +451,14 @@ describe('renderScreen', () => {
       groupItem(
         'stack',
         [
-          rectangle('a', { Left: 0, Top: 0, Width: 20, Height: 10 }),
-          rectangle('hidden', { Left: 0, Top: 0, Width: 20, Height: 30, Visible: false }),
+          placeholder('a', { Left: 0, Top: 0, Width: 20, Height: 10 }),
+          placeholder('hidden', { Left: 0, Top: 0, Width: 20, Height: 30, Visible: false }),
           layer(
             'layer',
-            [rectangle('in layer', { Left: 70, Top: 30, Width: 10, Height: 10 })],
+            [placeholder('in layer', { Left: 70, Top: 30, Width: 10, Height: 10 })],
             layerWithBox,
           ),
-          rectangle('b', { Left: 0, Top: 0, Width: 40, Height: 15 }),
+          placeholder('b', { Left: 0, Top: 0, Width: 40, Height: 15 }),
         ],
         { ChildsPositioning: 1, ChildsPositioningAlignment: 1, ChildAlignmentHorizontal: 3 },
       ),
@@ -434,24 +478,24 @@ describe('renderScreen', () => {
     const { calls, warnings } = render([
       groupItem(
         'stretch, item without a box',
-        [rectangle('no size', { Width: undefined, Height: undefined })],
+        [placeholder('no size', { Width: undefined, Height: undefined })],
         { ChildsPositioning: 3 },
       ),
-      groupItem('stretch', [rectangle('sized')], { ChildsPositioning: 3 }),
+      groupItem('stretch', [placeholder('sized')], { ChildsPositioning: 3 }),
     ]);
     expect(outlines(calls).map((call) => call.args)).toEqual([[0.5, 0.5, 99, 49]]);
-    expect(warnings).toEqual(['RectangleItem "no size" is not drawn: it has no Width, Height.']);
+    expect(warnings).toEqual(['DialGaugeItem "no size" is not drawn: it has no Width, Height.']);
   });
 
   it('warns when a stacked group leaves out an item without a box', () => {
-    const noBox = rectangle('no size', { Width: undefined, Height: undefined });
+    const noBox = placeholder('no size', { Width: undefined, Height: undefined });
     const { calls, warnings } = render([
       groupItem(
         'vertical',
         [
           noBox,
-          rectangle('hidden, no size', { Width: undefined, Height: undefined, Visible: false }),
-          rectangle('a', { Left: 0, Top: 0 }),
+          placeholder('hidden, no size', { Width: undefined, Height: undefined, Visible: false }),
+          placeholder('a', { Left: 0, Top: 0 }),
         ],
         { ChildsPositioning: 1 },
       ),
@@ -459,9 +503,9 @@ describe('renderScreen', () => {
       groupItem('absolute', [noBox], { ChildsPositioning: 0 }),
     ]);
     expect(outlines(calls).map((call) => call.args)).toEqual([[0.5, 0.5, 29, 39]]);
-    const notDrawn = 'RectangleItem "no size" is not drawn: it has no Width, Height.';
+    const notDrawn = 'DialGaugeItem "no size" is not drawn: it has no Width, Height.';
     const stacked = (name: string) =>
-      `GroupItem "${name}" stacks its items, but RectangleItem "no size" has no box and is left out, so its other items may be placed differently from SimHub.`;
+      `GroupItem "${name}" stacks its items, but DialGaugeItem "no size" has no box and is left out, so its other items may be placed differently from SimHub.`;
     expect(warnings).toEqual([
       stacked('vertical'),
       notDrawn,
@@ -473,8 +517,8 @@ describe('renderScreen', () => {
 
   it('reports overlapping group items to a faded parent layer', () => {
     const { warnings } = render([
-      layer('faded', [groupItem('inside', [rectangle('a'), rectangle('b')])], { Opacity: 50 }),
-      layer('faded, one item', [groupItem('inside', [rectangle('a')])], { Opacity: 50 }),
+      layer('faded', [groupItem('inside', [placeholder('a'), placeholder('b')])], { Opacity: 50 }),
+      layer('faded, one item', [groupItem('inside', [placeholder('a')])], { Opacity: 50 }),
     ]);
     expect(warnings).toEqual([
       'Layer "faded": its Opacity is applied to each of its items, so where they overlap they show through each other, unlike in SimHub.',
@@ -483,7 +527,7 @@ describe('renderScreen', () => {
 
   it('turns and fades a group with its items', () => {
     const { calls } = render([
-      groupItem('turned', [rectangle('a', { Left: 0, Top: 0, Opacity: 50 })], {
+      groupItem('turned', [placeholder('a', { Left: 0, Top: 0, Opacity: 50 })], {
         Rotation: 90,
         Opacity: 50,
       }),
@@ -537,20 +581,20 @@ describe('renderScreen', () => {
 
   it("warns about a group's opacity only when two of its parts can overlap", () => {
     const { warnings } = render([
-      groupItem('two items', [rectangle('a'), rectangle('b')], { Opacity: 50 }),
-      groupItem('one item', [rectangle('a'), rectangle('hidden', { Visible: false })], {
+      groupItem('two items', [placeholder('a'), placeholder('b')], { Opacity: 50 }),
+      groupItem('one item', [placeholder('a'), placeholder('hidden', { Visible: false })], {
         Opacity: 50,
       }),
-      groupItem('background and item', [rectangle('a')], {
+      groupItem('background and item', [placeholder('a')], {
         Opacity: 50,
         BackgroundColor: '#FF3A3A3A',
       }),
-      groupItem('border and item', [rectangle('a')], {
+      groupItem('border and item', [placeholder('a')], {
         Opacity: 50,
         BorderStyle: { BorderTop: 1 },
       }),
-      groupItem('opaque', [rectangle('a'), rectangle('b')]),
-      groupItem('invisible', [rectangle('a'), rectangle('b')], { Opacity: 0 }),
+      groupItem('opaque', [placeholder('a'), placeholder('b')]),
+      groupItem('invisible', [placeholder('a'), placeholder('b')], { Opacity: 0 }),
     ]);
     const message = (name: string) =>
       `GroupItem "${name}": its Opacity is applied to its background, border and each of its items separately, so where they overlap they show through each other, unlike in SimHub.`;
@@ -563,7 +607,7 @@ describe('renderScreen', () => {
 
   it('draws an item of a type the model does not know as a placeholder named after its $type', () => {
     const dialGauge = {
-      $type: 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.DialGaugeItem, SimHub.Plugins',
+      $type: DIAL_GAUGE,
       Visible: true,
       Left: 1,
       Top: 2,
@@ -580,7 +624,26 @@ describe('renderScreen', () => {
     expect(warnings).toEqual(['Item without $type (unnamed) is not drawn: it has no Left.']);
   });
 
-  it("draws an item's background and border under its placeholder label, rotated with it", () => {
+  it("draws a placeholder item's background and border under its label, rotated with it", () => {
+    const { calls, pixel, warnings } = render([
+      ellipse('boxed', {
+        Left: 100,
+        Top: 10,
+        Width: 60,
+        Height: 20,
+        Rotation: 90,
+        BackgroundColor: '#FF0000FF',
+        BorderStyle: { BorderColor: '#FFFF0000', BorderTop: 3 },
+      }),
+    ]);
+    expect(labels(calls)).toEqual(['EllipseItem']);
+    // Turned about (130, 20): the top side is now on the right, x 137–139.
+    expect(pixel(138, 40)).toEqual([255, 0, 0, 255]);
+    expect(pixel(130, 45)).toEqual([0, 0, 255, 255]);
+    expect(warnings).toEqual([]);
+  });
+
+  it("draws a RectangleItem's background and border, rotated with it, and no placeholder", () => {
     const { calls, pixel, warnings } = render([
       rectangle('boxed', {
         Left: 100,
@@ -592,17 +655,103 @@ describe('renderScreen', () => {
         BorderStyle: { BorderColor: '#FFFF0000', BorderTop: 3 },
       }),
     ]);
-    expect(labels(calls)).toEqual(['RectangleItem']);
+    expect(outlines(calls)).toEqual([]);
+    expect(labels(calls)).toEqual([]);
     // Turned about (130, 20): the top side is now on the right, x 137–139.
     expect(pixel(138, 40)).toEqual([255, 0, 0, 255]);
     expect(pixel(130, 45)).toEqual([0, 0, 255, 255]);
     expect(warnings).toEqual([]);
   });
 
+  it("paints a RectangleItem's background over the whole box, under the border, and nothing outside", () => {
+    const { pixel, warnings } = render([
+      rectangle('framed', {
+        Left: 20,
+        Top: 10,
+        Width: 40,
+        Height: 30,
+        BackgroundColor: '#FF0000FF',
+        BorderStyle: { BorderColor: '#FFFF0000', BorderLeft: 4, BorderTop: 2 },
+      }),
+    ]);
+    expect(pixel(20, 25)).toEqual([255, 0, 0, 255]);
+    expect(pixel(23, 25)).toEqual([255, 0, 0, 255]);
+    expect(pixel(24, 25)).toEqual([0, 0, 255, 255]);
+    expect(pixel(40, 10)).toEqual([255, 0, 0, 255]);
+    expect(pixel(40, 11)).toEqual([255, 0, 0, 255]);
+    expect(pixel(40, 12)).toEqual([0, 0, 255, 255]);
+    expect(pixel(59, 39)).toEqual([0, 0, 255, 255]);
+    expect(pixel(19, 25)).toEqual(BLACK);
+    expect(pixel(60, 25)).toEqual(BLACK);
+    expect(pixel(40, 40)).toEqual(BLACK);
+    expect(warnings).toEqual([]);
+  });
+
+  it('draws a RectangleItem with all radii at half its height as a pill', () => {
+    const radii = {
+      RadiusTopLeft: 20,
+      RadiusTopRight: 20,
+      RadiusBottomRight: 20,
+      RadiusBottomLeft: 20,
+    };
+    const { pixel } = render([
+      rectangle('pill', {
+        Left: 10,
+        Top: 10,
+        Width: 100,
+        Height: 40,
+        BackgroundColor: '#FF00FF00',
+        BorderStyle: radii,
+      }),
+    ]);
+    const GREEN = [0, 255, 0, 255];
+    // The ends are half circles of radius 20 about (30, 30) and (90, 30).
+    expect(pixel(60, 10)).toEqual(GREEN);
+    expect(pixel(11, 30)).toEqual(GREEN);
+    expect(pixel(10, 10)).toEqual(BLACK);
+    expect(pixel(12, 14)).toEqual(BLACK);
+    expect(pixel(109, 49)).toEqual(BLACK);
+  });
+
+  it('draws a RectangleItem with a transparent background and a border as the border only', () => {
+    const { pixel } = render([
+      rectangle('outline', {
+        BackgroundColor: '#00FFFFFF',
+        BorderStyle: {
+          BorderColor: '#FFFFFFFF',
+          BorderLeft: 2,
+          BorderTop: 2,
+          BorderRight: 2,
+          BorderBottom: 2,
+        },
+      }),
+    ]);
+    expect(pixel(10, 40)).toEqual([255, 255, 255, 255]);
+    expect(pixel(25, 20)).toEqual([255, 255, 255, 255]);
+    expect(pixel(25, 40)).toEqual(BLACK);
+  });
+
+  it('fades a RectangleItem with its Opacity and draws it in file order', () => {
+    const { pixel } = render([
+      rectangle('back', { Left: 0, Top: 0, Width: 60, Height: 60, BackgroundColor: '#FFFE0000' }),
+      rectangle('front', {
+        Left: 30,
+        Top: 30,
+        Width: 60,
+        Height: 60,
+        Opacity: 50,
+        BackgroundColor: '#FF0000FE',
+      }),
+    ]);
+    expect(pixel(10, 10)).toEqual([254, 0, 0, 255]);
+    expect(pixel(40, 40)).toEqual([127, 0, 127, 255]);
+    expect(pixel(80, 80)).toEqual([0, 0, 127, 255]);
+  });
+
   it("does not read an unknown item's BackgroundColor", () => {
     const { pixel } = render([
       opaque({
-        $type: 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.DialGaugeItem, SimHub.Plugins',
+        $type: DIAL_GAUGE,
         Visible: true,
         Left: 10,
         Top: 10,
@@ -618,7 +767,7 @@ describe('renderScreen', () => {
 describe('drawScreen', () => {
   const screen: Screen = {
     BackgroundColor: '#FF000000',
-    Items: [rectangle('bottom right', { Left: 150, Top: 50, Width: 50, Height: 50 })],
+    Items: [placeholder('bottom right', { Left: 150, Top: 50, Width: 50, Height: 50 })],
   };
 
   it('scales the base area to the whole backing store', () => {

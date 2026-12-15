@@ -208,6 +208,8 @@ function drawItem<Bitmap extends Size>(
       });
       return 1;
     case 'RectangleItem':
+      drawItemBox(ctx, box, item.props, label, warnings, () => {});
+      return 1;
     case 'EllipseItem':
     case 'GradientItem':
     case 'LinearGaugeItem':
