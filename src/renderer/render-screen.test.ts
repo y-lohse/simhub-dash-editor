@@ -399,13 +399,19 @@ describe('renderScreen', () => {
   });
 
   it('places items by the group layout, skipping hidden items and layers', () => {
+    // With box keys, so only the Layer check keeps it out of the stack.
+    const layerWithBox = { Name: 'layer', Left: 0, Top: 0, Width: 20, Height: 30 };
     const { calls } = render([
       groupItem(
         'stack',
         [
           rectangle('a', { Left: 0, Top: 0, Width: 20, Height: 10 }),
           rectangle('hidden', { Left: 0, Top: 0, Width: 20, Height: 30, Visible: false }),
-          layer('layer', [rectangle('in layer', { Left: 70, Top: 30, Width: 10, Height: 10 })]),
+          layer(
+            'layer',
+            [rectangle('in layer', { Left: 70, Top: 30, Width: 10, Height: 10 })],
+            layerWithBox,
+          ),
           rectangle('b', { Left: 0, Top: 0, Width: 40, Height: 15 }),
         ],
         { ChildsPositioning: 1, ChildsPositioningAlignment: 1, ChildAlignmentHorizontal: 3 },
@@ -422,13 +428,45 @@ describe('renderScreen', () => {
 
   it('stretches items over the group, and does not draw one without a box', () => {
     const { calls, warnings } = render([
-      groupItem('absolute', [rectangle('no size', { Width: undefined, Height: undefined })], {
-        ChildsPositioning: 3,
-      }),
+      groupItem(
+        'stretch, item without a box',
+        [rectangle('no size', { Width: undefined, Height: undefined })],
+        { ChildsPositioning: 3 },
+      ),
       groupItem('stretch', [rectangle('sized')], { ChildsPositioning: 3 }),
     ]);
     expect(outlines(calls).map((call) => call.args)).toEqual([[0.5, 0.5, 99, 49]]);
     expect(warnings).toEqual(['RectangleItem "no size" is not drawn: it has no Width, Height.']);
+  });
+
+  it('warns when a stacked group leaves out an item without a box', () => {
+    const noBox = rectangle('no size', { Width: undefined, Height: undefined });
+    const { calls, warnings } = render([
+      groupItem('vertical', [noBox, rectangle('a', { Left: 0, Top: 0 })], { ChildsPositioning: 1 }),
+      groupItem('horizontal', [noBox], { ChildsPositioning: 2 }),
+      groupItem('absolute', [noBox], { ChildsPositioning: 0 }),
+    ]);
+    expect(outlines(calls).map((call) => call.args)).toEqual([[0.5, 0.5, 29, 39]]);
+    const notDrawn = 'RectangleItem "no size" is not drawn: it has no Width, Height.';
+    const stacked = (name: string) =>
+      `GroupItem "${name}" stacks its items, but RectangleItem "no size" has no box and is left out, so its other items may be placed differently from SimHub.`;
+    expect(warnings).toEqual([
+      stacked('vertical'),
+      notDrawn,
+      stacked('horizontal'),
+      notDrawn,
+      notDrawn,
+    ]);
+  });
+
+  it('reports overlapping group items to a faded parent layer', () => {
+    const { warnings } = render([
+      layer('faded', [groupItem('inside', [rectangle('a'), rectangle('b')])], { Opacity: 50 }),
+      layer('faded, one item', [groupItem('inside', [rectangle('a')])], { Opacity: 50 }),
+    ]);
+    expect(warnings).toEqual([
+      'Layer "faded": its Opacity is applied to each of its items, so where they overlap they show through each other, unlike in SimHub.',
+    ]);
   });
 
   it('turns and fades a group with its items', () => {
@@ -500,6 +538,7 @@ describe('renderScreen', () => {
         BorderStyle: { BorderTop: 1 },
       }),
       groupItem('opaque', [rectangle('a'), rectangle('b')]),
+      groupItem('invisible', [rectangle('a'), rectangle('b')], { Opacity: 0 }),
     ]);
     const message = (name: string) =>
       `GroupItem "${name}": its Opacity is applied to its background, border and each of its items separately, so where they overlap they show through each other, unlike in SimHub.`;

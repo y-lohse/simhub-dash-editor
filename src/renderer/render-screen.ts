@@ -4,6 +4,7 @@ import {
   BORDER_STYLE_DEFAULTS,
   DRAWABLE_ITEM_DEFAULTS,
   effective,
+  GROUP_ITEM_DEFAULTS,
   ITEM_DEFAULTS,
   LAYER_DEFAULTS,
 } from '../model/defaults';
@@ -198,6 +199,17 @@ function drawGroup(
   const label = itemLabel(group);
   const children = group.props.Childrens ?? [];
   const placed = layoutGroupChildren(group.props, box, children.map(layoutBox), label, warnings);
+  const positioning = effective(group.props, GROUP_ITEM_DEFAULTS, 'ChildsPositioning');
+  if (positioning === 1 || positioning === 2) {
+    for (const child of children) {
+      if (child.kind === 'Layer' || sharedProperties(child).Visible === false) continue;
+      if (layoutBox(child) === null) {
+        warnings.push(
+          `${label} stacks its items, but ${itemLabel(child)} has no box and is left out, so its other items may be placed differently from SimHub.`,
+        );
+      }
+    }
+  }
   let drawn = 0;
   drawItemBox(ctx, box, group.props, label, warnings, () => {
     // Children's Left/Top are relative to the group.
