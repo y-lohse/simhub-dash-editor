@@ -26,7 +26,7 @@ The JSON is indented for diffs; SimHub reads it like its own compact files. Edit
 | Rectangle and Ellipse | Translucent `EllipseColor` over the fill, `Opacity` 50 with a stroke, `EllipseThickness` 70 and 130 on a 120 box, 70 on a 240 × 60 box, −12, `EllipseColor`/`EllipseThickness`/`FillColor` left out, `Rotation` 30 on a 240 × 60 box | Stroke geometry, missing keys, whole-item opacity |
 | Images | `arrow72` with `AutoSize` and scale 2; `AutoSize` with a written 120 × 120 box (grey outline) and `Rotation` 90 | Described size vs pixels; rotation centre of an `AutoSize` image |
 | Linear gauge | `Maximum` equal to `Minimum`, `Steps` with `GaugeAlignment` 1 and 2, `GaugeImage` (`arrow` at 50 % from either end and vertical, `ring` over the gauge colour, `arrow` with `Steps`), `Opacity` 50, `BorderStyle` with radii, a one-sided border of 40, an inverted range with `Steps` | Every case is assumed |
-| Widget | `AutoSize` false with a 160 × 200 box (narrower and taller than the widget) | Placement for another box size |
+| Widget | `AutoSize` false with a 160 × 200 box (grey outline; narrower and taller than the widget) | Placement for another box size |
 
 ## Encodings that are not certain
 
