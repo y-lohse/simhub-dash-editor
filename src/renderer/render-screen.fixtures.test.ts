@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, join, relative, sep } from 'node:path';
 import { createCanvas, loadImage, type Image } from '@napi-rs/canvas';
 import { describe, expect, it, vi } from 'vitest';
-import { revisionEndurance, type FixtureDashboard } from '../../scripts/fixture/revision-endurance';
+import { revisionEndurance, type FixtureDashboard } from '../../scripts/fixture/fixture-dashboards';
 import type { Item } from '../model/dashboard';
 import { readDashboardFolder, readSimhubdash } from '../model/dashboard-files';
 import { parseDashboardFiles } from '../model/parse-package';

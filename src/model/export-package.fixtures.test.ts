@@ -4,7 +4,11 @@ import { basename, join, relative, sep } from 'node:path';
 import { strFromU8, unzipSync } from 'fflate';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { revisionEndurance, type FixtureDashboard } from '../../scripts/fixture/revision-endurance';
+import {
+  importCases,
+  revisionEndurance,
+  type FixtureDashboard,
+} from '../../scripts/fixture/fixture-dashboards';
 import { readDashboardFolder, readSimhubdash, type DashboardFiles } from './dashboard-files';
 import { writeDashboardFolder, writeSimhubdash } from './export-package';
 import { parseDashboardFiles } from './parse-package';
@@ -113,6 +117,17 @@ function roundTripTests(dashboard: FixtureDashboard): void {
 }
 
 describe.each(revisionEndurance)('export round trip: $id', roundTripTests);
+
+describe('export round trip: fixtures/import-cases', () => {
+  it('imports with a warning for the unsupported item and the missing widget only', () => {
+    expect(parse(readFixtureDashboard(importCases)).warnings).toEqual([
+      'Main dash.djson: 1 item of type "DialGaugeItem" cannot be edited or drawn yet; kept unchanged.',
+      'Inner widget.djson: widget item "missing" uses "Missing widget.djson", which is not in the dashboard folder.',
+    ]);
+  });
+
+  roundTripTests(importCases);
+});
 
 describe('export round trip: fixtures/feature-test', () => {
   const fixture: FixtureDashboard = {

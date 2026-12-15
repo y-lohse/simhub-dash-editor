@@ -2,7 +2,11 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, join, relative, sep } from 'node:path';
 import { unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { revisionEndurance, type FixtureDashboard } from '../../scripts/fixture/revision-endurance';
+import {
+  importCases,
+  revisionEndurance,
+  type FixtureDashboard,
+} from '../../scripts/fixture/fixture-dashboards';
 import { readDashboardFolder, readSimhubdash, type DjsonFiles } from './dashboard-files';
 
 function listFiles(dir: string): string[] {
@@ -41,7 +45,7 @@ function outputPaths(dash: DjsonFiles): string[] {
   );
 }
 
-describe.each(revisionEndurance)('dashboard files: $id', (dashboard) => {
+describe.each([...revisionEndurance, importCases])('dashboard files: $id', (dashboard) => {
   it('reads every file into the right place', () => {
     const input = inputFiles(dashboard);
     const result =
@@ -76,5 +80,21 @@ describe.each(revisionEndurance)('dashboard files: $id', (dashboard) => {
     if (inputPaths.some((path) => /^[^/]+\.djson\.metadata$/.test(path))) {
       expect(main.metadata).toBeDefined();
     }
+  });
+});
+
+describe('dashboard files: Import cases', () => {
+  it('finds the main dashboard by its .metadata when it is not named after its folder', () => {
+    const result = readDashboardFolder(
+      inputFiles(importCases).map((file) => ({ ...file, path: `Import cases/${file.path}` })),
+    );
+    if (!result.ok) throw new Error(result.error.message);
+
+    expect(result.files.folderName).toBe('Import cases');
+    expect(result.files.main.name).toBe('Main dash');
+    expect(result.files.widgets.map((widget) => widget.name).sort()).toEqual([
+      'Inner widget',
+      'Outer widget',
+    ]);
   });
 });

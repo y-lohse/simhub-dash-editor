@@ -1,0 +1,84 @@
+{
+  "Variables": {
+    "DashboardVariables": []
+  },
+  "DashboardDebugManager": {},
+  "Version": 2,
+  "Id": "6f0c1a52-6c33-4d5e-9b1a-1d3b9f0e0a02",
+  "BaseHeight": 300,
+  "BaseWidth": 360,
+  "BackgroundColor": "#FF000000",
+  "Screens": [
+    {
+      "RenderingSkip": 0,
+      "Name": "Screen",
+      "InGameScreen": true,
+      "IdleScreen": false,
+      "PitScreen": false,
+      "ScreenId": "00000000-0000-4000-8000-000000000016",
+      "AllowOverlays": true,
+      "IsForegroundLayer": false,
+      "IsOverlayLayer": false,
+      "OverlayTriggerExpression": {
+        "Expression": ""
+      },
+      "ScreenEnabledExpression": {
+        "Expression": ""
+      },
+      "OverlayMaxDuration": 0,
+      "OverlayMinDuration": 0,
+      "IsBackgroundLayer": false,
+      "BackgroundColor": "#FF000000",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.ImageItem, SimHub.Plugins",
+          "Image": "dot",
+          "AutoSize": false,
+          "BackgroundColor": "#00FFFFFF",
+          "Name": "dot",
+          "Left": 0,
+          "Top": 0,
+          "Width": 40,
+          "Height": 20,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0.0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.WidgetItem, SimHub.Plugins",
+          "Variables": {
+            "DashboardVariables": []
+          },
+          "NextScreenCommand": 0,
+          "PreviousScreenCommand": 0,
+          "AutoSize": false,
+          "FileName": "Inner widget.djson",
+          "InitialScreenIndex": 0,
+          "BackgroundColor": "#00FFFFFF",
+          "Name": "inner",
+          "Left": 0,
+          "Top": 100,
+          "Width": 360,
+          "Height": 200,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0.0
+        }
+      ]
+    }
+  ],
+  "Images": [
+    {
+      "Name": "dot",
+      "Extension": ".png",
+      "Modified": false,
+      "Optimized": false,
+      "Width": 4,
+      "Height": 2,
+      "Length": 113,
+      "MD5": "4e94e578af13b03c9762bd029cda956d"
+    }
+  ]
+}

@@ -1,2 +1,5 @@
-# The committed Revision Endurance dashboard must stay byte-exact: no line-ending conversion.
-fixtures/revision-endurance/** -text
+# Committed dashboards must stay byte-exact: no line-ending conversion.
+fixtures/revision-endurance/Revision?Endurance/** -text
+fixtures/revision-endurance/Revision?Endurance.simhubdash -text
+fixtures/import-cases/Import?cases/** -text
+e2e/fixtures/** -text

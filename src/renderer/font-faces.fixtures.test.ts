@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { revisionEndurance, type FixtureDashboard } from '../../scripts/fixture/revision-endurance';
+import { revisionEndurance, type FixtureDashboard } from '../../scripts/fixture/fixture-dashboards';
 import { readDashboardFolder, readSimhubdash } from '../model/dashboard-files';
 import { parseDashboardFiles } from '../model/parse-package';
 import { faceDescriptors, type LoadedFonts } from './font-faces';
