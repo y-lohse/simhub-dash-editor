@@ -1,0 +1,2 @@
+# The committed Revision Endurance dashboard must stay byte-exact: no line-ending conversion.
+fixtures/revision-endurance/** -text
