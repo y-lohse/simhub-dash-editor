@@ -1,8 +1,8 @@
 # Regression dashboard
 
-A SimHub dashboard authored for this project. It holds the cases whose SimHub behaviour has been confirmed by an owner screenshot (`fixtures/simhub-screenshots/`, recorded in `docs/format/simhub-item-model.md`, "Seen in SimHub"). It is never loaded into SimHub. Its renders are the reference for spotting changes in our own renderer. Rules for what goes here: `docs/conventions.md`, "Authored visual fixtures".
+A SimHub dashboard authored for this project. It holds the cases whose SimHub behaviour has been confirmed by an owner screenshot (recorded in `docs/format/simhub-item-model.md`, "Seen in SimHub", which says where each screenshot is). It is never loaded into SimHub. Its renders are the reference for spotting changes in our own renderer. Rules for what goes here: `docs/conventions.md`, "Authored visual fixtures".
 
-Every screen covers one topic. Each case is labelled by a grey text item above it, naming the input (not the expected result). The labels match the ones in the screenshots. Static values only: no bindings, no blinking. Base size 1280 × 720.
+Every screen covers one topic. Each case is labelled by a grey text item above it, naming the input (not the expected result). The labels match the ones in the owner screenshots that `docs/format/` cites. Static values only: no bindings, no blinking. Base size 1280 × 720.
 
 ## Files
 
@@ -44,4 +44,4 @@ On the GroupItem layout screen, the labels shorten the keys:
 
 T/B/L/R mean top/bottom/left/right. Every group is 240 × 110 and holds red, blue and green rectangles in that order. Their `Left`/`Top` are written as 0 unless the label says otherwise: SimHub computes the layout itself when it loads the dashboard, and so does the editor (`docs/format/simhub-item-model.md`).
 
-The behaviours no case shows any more are covered by unit tests: the GroupItem layout cells without padding or margin (`group-layout.test.ts`), the text alignment cells (`text-layout.test.ts`), the FontWeight/FontStyle names (`font-resolution.test.ts`) and a gauge at its minimum (`linear-gauge-item.test.ts`).
+The behaviours no case shows any more are covered by unit tests: the GroupItem layout cells without padding or margin (`group-layout.test.ts`), the text alignment cells (`text-layout.test.ts`) and a gauge at its minimum (`linear-gauge-item.test.ts`).
