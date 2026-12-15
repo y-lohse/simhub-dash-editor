@@ -208,7 +208,7 @@ function drawItem<Bitmap extends Size>(
       });
       return 1;
     case 'RectangleItem':
-      drawItemBox(ctx, box, item.props, label, warnings, noContent);
+      drawItemBox(ctx, box, item.props, label, warnings, () => {});
       return 1;
     case 'EllipseItem':
     case 'GradientItem':
@@ -226,10 +226,6 @@ function drawItem<Bitmap extends Size>(
       item satisfies never;
       return 0;
   }
-}
-
-function noContent(): void {
-  // A RectangleItem is only its background and border.
 }
 
 function drawGroup<Bitmap extends Size>(
