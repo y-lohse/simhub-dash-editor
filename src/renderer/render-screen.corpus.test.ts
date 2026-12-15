@@ -1,11 +1,12 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, join, relative, sep } from 'node:path';
-import { createCanvas } from '@napi-rs/canvas';
+import { createCanvas, loadImage, type Image } from '@napi-rs/canvas';
 import { expect, it, vi } from 'vitest';
 import { describeEachCorpusDashboard, type CorpusDashboard } from '../../scripts/corpus/corpus';
 import type { Item } from '../model/dashboard';
 import { readDashboardFolder, readSimhubdash } from '../model/dashboard-files';
 import { parseDashboardFiles } from '../model/parse-package';
+import { loadImages, type LoadedImage } from './images';
 import { baseSize, renderScreen } from './render-screen';
 
 function parseCorpusDashboard(dashboard: CorpusDashboard) {
@@ -32,15 +33,22 @@ const NO_FONTS = { families: new Map(), lineMetrics: new Map() };
 interface Expected {
   /** Opacity of every item drawn as a placeholder, in drawing order. */
   placeholders: number[];
+  /** Opacity of every ImageItem drawn as its loaded image, in drawing order. */
+  images: number[];
   /** Text of every TextItem that has some. */
   texts: string[];
 }
 
 // Worked out independently of the renderer. A visible layer, or a GroupItem with a box, adds
 // nothing but its items, under its opacity (every corpus group has ChildsPositioning 0, so its
-// items keep their boxes); a TextItem draws its text instead of a placeholder.
-function expectedDrawing(items: Item[], parentOpacity: number): Expected {
-  const expected: Expected = { placeholders: [], texts: [] };
+// items keep their boxes); a TextItem draws its text instead of a placeholder; an ImageItem draws
+// its image when loaded, a placeholder when not, and neither when it names no image.
+function expectedDrawing(
+  items: Item[],
+  parentOpacity: number,
+  images: ReadonlyMap<string, LoadedImage<Image>>,
+): Expected {
+  const expected: Expected = { placeholders: [], images: [], texts: [] };
   for (const item of items) {
     const props = new Map<string, unknown>(Object.entries(item.props));
     if (props.get('Visible') === false) continue;
@@ -48,8 +56,9 @@ function expectedDrawing(items: Item[], parentOpacity: number): Expected {
     const opacity =
       parentOpacity * (typeof own === 'number' ? Math.min(1, Math.max(0, own / 100)) : 1);
     if (item.kind === 'Layer') {
-      const inner = expectedDrawing(item.props.Childrens ?? [], opacity);
+      const inner = expectedDrawing(item.props.Childrens ?? [], opacity, images);
       expected.placeholders.push(...inner.placeholders);
+      expected.images.push(...inner.images);
       expected.texts.push(...inner.texts);
       continue;
     }
@@ -58,9 +67,16 @@ function expectedDrawing(items: Item[], parentOpacity: number): Expected {
     );
     if (!hasBox) continue;
     if (item.kind === 'GroupItem') {
-      const inner = expectedDrawing(item.props.Childrens ?? [], opacity);
+      const inner = expectedDrawing(item.props.Childrens ?? [], opacity, images);
       expected.placeholders.push(...inner.placeholders);
+      expected.images.push(...inner.images);
       expected.texts.push(...inner.texts);
+      continue;
+    }
+    if (item.kind === 'ImageItem') {
+      const name = item.props.Image;
+      if (name === undefined || name === '') continue;
+      (images.has(name) ? expected.images : expected.placeholders).push(opacity);
       continue;
     }
     if (item.kind !== 'TextItem') {
@@ -74,17 +90,28 @@ function expectedDrawing(items: Item[], parentOpacity: number): Expected {
 }
 
 describeEachCorpusDashboard('renderScreen', (corpusDashboard) => {
-  it('renders every screen of every dashboard file: text items as text, other items in a visible layer or group as placeholders', () => {
+  it('renders every screen of every dashboard file: text items as text, image items as their images, other items in a visible layer or group as placeholders', async () => {
     const { main, widgets } = parseCorpusDashboard(corpusDashboard);
     for (const file of [main, ...widgets]) {
+      const images = await loadImages(file, (bytes) => loadImage(bytes));
+      expect(images.warnings, file.fileName).toEqual([]);
+      expect([...images.images.keys()].sort(), file.fileName).toEqual(
+        (file.dashboard.Images ?? []).map((image) => image.Name).sort(),
+      );
       const base = baseSize(file.dashboard);
       expect(base, file.fileName).not.toBeNull();
       if (base === null) continue;
       for (const screen of file.dashboard.Screens ?? []) {
         const ctx = createCanvas(base.width, base.height).getContext('2d');
-        const opacities: number[] = [];
+        const opacities: Record<'placeholders' | 'images', number[]> = {
+          placeholders: [],
+          images: [],
+        };
         vi.spyOn(ctx, 'strokeRect').mockImplementation(() => {
-          opacities.push(ctx.globalAlpha);
+          opacities.placeholders.push(ctx.globalAlpha);
+        });
+        vi.spyOn(ctx, 'drawImage').mockImplementation(() => {
+          opacities.images.push(ctx.globalAlpha);
         });
         const drawnTexts: string[] = [];
         const fillText = ctx.fillText.bind(ctx);
@@ -92,13 +119,18 @@ describeEachCorpusDashboard('renderScreen', (corpusDashboard) => {
           drawnTexts.push(text);
           fillText(text, x, y);
         });
-        const { warnings } = renderScreen(ctx, base, file.dashboard, screen, NO_FONTS);
-        const where = `${file.fileName} › ${screen.Name ?? '?'}`;
-        const expected = expectedDrawing(screen.Items ?? [], 1);
-        expect(opacities, where).toHaveLength(expected.placeholders.length);
-        expected.placeholders.forEach((opacity, index) => {
-          expect(opacities[index], where).toBeCloseTo(opacity, 5);
+        const { warnings } = renderScreen(ctx, base, file.dashboard, screen, {
+          fonts: NO_FONTS,
+          images: images.images,
         });
+        const where = `${file.fileName} › ${screen.Name ?? '?'}`;
+        const expected = expectedDrawing(screen.Items ?? [], 1, images.images);
+        for (const drawn of ['placeholders', 'images'] as const) {
+          expect(opacities[drawn], `${where}: ${drawn}`).toHaveLength(expected[drawn].length);
+          expected[drawn].forEach((opacity, index) => {
+            expect(opacities[drawn][index], where).toBeCloseTo(opacity, 5);
+          });
+        }
         const drawn = drawnTexts.join('');
         for (const text of expected.texts) {
           // Its first word, as wrapping may split the rest over several lines.
@@ -106,7 +138,7 @@ describeEachCorpusDashboard('renderScreen', (corpusDashboard) => {
         }
         for (const warning of warnings) {
           expect(warning, where).toMatch(
-            /^The screen's background image ".+" \(Background\)|has a text shadow|uses UseMonospacedText/,
+            /^The screen's background image ".+" \(Background\)|^ImageItem ".+" has no Image;|has a text shadow|uses UseMonospacedText/,
           );
         }
       }

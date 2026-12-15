@@ -3,6 +3,7 @@ import type { Screen } from '../../src/model/dashboard';
 import { drawScreen } from '../../src/renderer/draw-screen';
 import { loadFonts } from '../../src/renderer/font-faces';
 import { fontWarnings } from '../../src/renderer/font-resolution';
+import { decodeImageBitmap, loadImages } from '../../src/renderer/images';
 import type { RenderRequest, RenderResponse } from './protocol';
 
 declare global {
@@ -44,16 +45,28 @@ async function render(request: RenderRequest): Promise<RenderResponse> {
   const selected = selectScreens(screens, request.screen);
   if (typeof selected === 'string') return { ok: false, error: selected };
   const fonts = await loadFonts(dashboardPackage.fonts, document.fonts);
+  const images = await loadImages(dashboardPackage.main, decodeImageBitmap);
 
   const canvas = document.createElement('canvas');
   return {
     ok: true,
     folderName: dashboardPackage.folderName,
-    loadWarnings: [...loaded.warnings, ...fonts.warnings, ...fontWarnings(dashboardPackage, fonts)],
+    loadWarnings: [
+      ...loaded.warnings,
+      ...fonts.warnings,
+      ...fontWarnings(dashboardPackage, fonts),
+      ...images.warnings,
+    ],
     screens: selected.flatMap((index) => {
       const screen = screens[index];
       if (screen === undefined) return [];
-      const { warnings } = drawScreen(canvas, dashboard, screen, fonts, 1);
+      const { warnings } = drawScreen(
+        canvas,
+        dashboard,
+        screen,
+        { fonts, images: images.images },
+        1,
+      );
       const pngBase64 = canvas.toDataURL('image/png').replace(/^data:image\/png;base64,/, '');
       return [{ index, name: screen.Name ?? '', pngBase64, warnings }];
     }),

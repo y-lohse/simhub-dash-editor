@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Dashboard, Screen } from '../model/dashboard';
 import { drawScreen } from '../renderer/draw-screen';
+import type { LoadedImage } from '../renderer/images';
 import { fitScale } from '../renderer/geometry';
 import { baseSize } from '../renderer/render-screen';
 import type { TextFonts } from '../renderer/text-item';
@@ -8,6 +9,8 @@ import type { TextFonts } from '../renderer/text-item';
 interface Props {
   dashboard: Dashboard;
   screen: Screen;
+  /** The dashboard's decoded images, by name. */
+  images: ReadonlyMap<string, LoadedImage<ImageBitmap>>;
   /** Already loaded. */
   fonts: TextFonts;
 }
@@ -15,7 +18,7 @@ interface Props {
 const MAX_HEIGHT_SHARE_OF_VIEWPORT = 0.7;
 
 /** The screen drawn at the largest size that fits the available width and most of the viewport height. */
-export function ScreenCanvas({ dashboard, screen, fonts }: Props) {
+export function ScreenCanvas({ dashboard, screen, images, fonts }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -39,7 +42,8 @@ export function ScreenCanvas({ dashboard, screen, fonts }: Props) {
         canvas.style.height = `${String(base.height * scale)}px`;
       }
       setWarnings(
-        drawScreen(canvas, dashboard, screen, fonts, scale * window.devicePixelRatio).warnings,
+        drawScreen(canvas, dashboard, screen, { fonts, images }, scale * window.devicePixelRatio)
+          .warnings,
       );
     };
 
@@ -60,7 +64,7 @@ export function ScreenCanvas({ dashboard, screen, fonts }: Props) {
       observer.disconnect();
       window.removeEventListener('resize', scheduleDraw);
     };
-  }, [dashboard, screen, fonts]);
+  }, [dashboard, screen, images, fonts]);
 
   return (
     <div ref={containerRef}>

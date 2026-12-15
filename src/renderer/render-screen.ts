@@ -11,6 +11,8 @@ import {
 import { cssColor } from './css-color';
 import { rotationAboutCentre, type Box, type Size } from './geometry';
 import { layoutGroupChildren } from './group-layout';
+import { drawImageContent, imageItemBox, shownImage } from './image-item';
+import type { LoadedImage } from './images';
 import { drawItemBox } from './item-box';
 import {
   itemLabel,
@@ -20,7 +22,7 @@ import {
   type SharedProperties,
 } from './item-properties';
 import { drawPlaceholder } from './placeholder';
-import type { RenderContext } from './render-context';
+import type { ImageDrawing, RenderContext } from './render-context';
 import { drawText, type TextFonts } from './text-item';
 
 export interface RenderResult {
@@ -36,17 +38,26 @@ export function baseSize(dashboard: Dashboard): Size | null {
   return { width: BaseWidth, height: BaseHeight };
 }
 
+/** The context `renderScreen` draws on, with `Bitmap` the type of the decoded images. */
+export type ScreenContext<Bitmap> = RenderContext & ImageDrawing<Bitmap>;
+
+/** What a screen is drawn with, loaded beforehand: fonts (`loadFonts`) and images (`loadImages`). */
+export interface ScreenAssets<Bitmap> {
+  fonts: TextFonts;
+  images: ReadonlyMap<string, LoadedImage<Bitmap>>;
+}
+
 /**
  * Draws one screen of `dashboard`. `ctx` must map one unit to one base pixel, with the base area
- * (`base`) at the origin, and `fonts` must already be loaded. Bindings are not evaluated: every
+ * (`base`) at the origin, and `assets` must already be loaded. Bindings are not evaluated: every
  * property uses its literal value.
  */
-export function renderScreen(
-  ctx: RenderContext,
+export function renderScreen<Bitmap extends Size>(
+  ctx: ScreenContext<Bitmap>,
   base: Size,
   dashboard: Dashboard,
   screen: Screen,
-  fonts: TextFonts,
+  assets: ScreenAssets<Bitmap>,
 ): RenderResult {
   const warnings: string[] = [];
   ctx.clearRect(0, 0, base.width, base.height);
@@ -58,7 +69,7 @@ export function renderScreen(
     );
   }
   for (const item of screen.Items ?? []) {
-    renderItem(ctx, base, item, fonts, warnings);
+    renderItem(ctx, base, item, assets, warnings);
   }
   return { warnings };
 }
@@ -87,11 +98,11 @@ function fillBackground(
  * Draws `item` and returns how many separately blended parts it drew, for the opacity warnings.
  * `placed` is the box a parent GroupItem's layout gives the item, instead of its own.
  */
-function renderItem(
-  ctx: RenderContext,
+function renderItem<Bitmap extends Size>(
+  ctx: ScreenContext<Bitmap>,
   base: Size,
   item: Item,
-  fonts: TextFonts,
+  assets: ScreenAssets<Bitmap>,
   warnings: string[],
   placed?: Box,
 ): number {
@@ -101,18 +112,23 @@ function renderItem(
     warnings.push(`${itemLabel(item)} has no Visible; it is drawn as visible.`);
   }
   if (item.kind === 'Layer') {
-    return renderLayer(ctx, base, item, fonts, warnings);
+    return renderLayer(ctx, base, item, assets, warnings);
   }
 
-  let box = placed;
-  if (box === undefined) {
+  let written = placed;
+  if (written === undefined) {
     const own = ownBox(props);
     if (!own.ok) {
       warnings.push(`${itemLabel(item)} is not drawn: it has no ${own.missing.join(', ')}.`);
       return 0;
     }
-    box = own.box;
+    written = own.box;
   }
+  const image = item.kind === 'ImageItem' ? shownImage(item.props, assets.images) : undefined;
+  const box =
+    item.kind === 'ImageItem'
+      ? imageItemBox(item.props, written, image, itemLabel(item), warnings)
+      : written;
 
   ctx.save();
   ctx.globalAlpha *= opacityFraction(props);
@@ -121,16 +137,16 @@ function renderItem(
     const m = rotationAboutCentre(box, rotation);
     ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f);
   }
-  const drawn = drawItem(ctx, base, item, box, fonts, warnings);
+  const drawn = drawItem(ctx, base, item, box, image, assets, warnings);
   ctx.restore();
   return drawn;
 }
 
-function renderLayer(
-  ctx: RenderContext,
+function renderLayer<Bitmap extends Size>(
+  ctx: ScreenContext<Bitmap>,
   base: Size,
   layer: Layer,
-  fonts: TextFonts,
+  assets: ScreenAssets<Bitmap>,
   warnings: string[],
 ): number {
   const label = itemLabel(layer);
@@ -150,7 +166,7 @@ function renderLayer(
   ctx.globalAlpha *= opacity;
   let drawn = 0;
   for (const child of layer.props.Childrens ?? []) {
-    drawn += renderItem(ctx, base, child, fonts, warnings);
+    drawn += renderItem(ctx, base, child, assets, warnings);
   }
   ctx.restore();
 
@@ -168,26 +184,31 @@ function opacityFraction(props: SharedProperties): number {
 }
 
 /** Returns how many separately blended parts it drew (see renderItem). */
-function drawItem(
-  ctx: RenderContext,
+function drawItem<Bitmap extends Size>(
+  ctx: ScreenContext<Bitmap>,
   base: Size,
   item: Exclude<Item, Layer>,
   box: Box,
-  fonts: TextFonts,
+  image: LoadedImage<Bitmap> | undefined,
+  assets: ScreenAssets<Bitmap>,
   warnings: string[],
 ): number {
   const label = itemLabel(item);
   switch (item.kind) {
+    case 'ImageItem':
+      drawItemBox(ctx, box, item.props, label, warnings, () => {
+        drawImageContent(ctx, base, box, item.props, image, label, warnings);
+      });
+      return 1;
     case 'GroupItem':
-      return drawGroup(ctx, base, item, box, fonts, warnings);
+      return drawGroup(ctx, base, item, box, assets, warnings);
     case 'TextItem':
       drawItemBox(ctx, box, item.props, label, warnings, () => {
-        drawText(ctx, box, item.props, fonts, label, warnings);
+        drawText(ctx, box, item.props, assets.fonts, label, warnings);
       });
       return 1;
     case 'RectangleItem':
     case 'EllipseItem':
-    case 'ImageItem':
     case 'GradientItem':
     case 'LinearGaugeItem':
     case 'WidgetItem':
@@ -205,12 +226,12 @@ function drawItem(
   }
 }
 
-function drawGroup(
-  ctx: RenderContext,
+function drawGroup<Bitmap extends Size>(
+  ctx: ScreenContext<Bitmap>,
   base: Size,
   group: GroupItem,
   box: Box,
-  fonts: TextFonts,
+  assets: ScreenAssets<Bitmap>,
   warnings: string[],
 ): number {
   const label = itemLabel(group);
@@ -231,7 +252,7 @@ function drawGroup(
     // Children's Left/Top are relative to the group.
     ctx.transform(1, 0, 0, 1, box.left, box.top);
     children.forEach((child, index) => {
-      drawn += renderItem(ctx, base, child, fonts, warnings, placed[index] ?? undefined);
+      drawn += renderItem(ctx, base, child, assets, warnings, placed[index] ?? undefined);
     });
   });
 
