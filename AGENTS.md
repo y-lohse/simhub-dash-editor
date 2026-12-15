@@ -13,4 +13,8 @@ Read this file, `docs/conventions.md` and the issue in full before writing anyth
 If a convention gets in the way, follow it anyway and describe the problem in a comment on the issue. Changing a convention takes its own PR using the convention-change template (`gh pr create --template convention-change.md`), approved by the repo owner.
 
 ## SimHub knowledge
-SimHub's format is undocumented. Facts live in `docs/format/` (start with `docs/format/simhub-item-model.md`), each marked verified or assumed, with a source. When you establish a new fact, add it there; code and comments never re-explain it.
+SimHub's format is undocumented. Facts live in `docs/format/` (start with `docs/format/simhub-item-model.md`), each marked verified or assumed, with a source. Code and comments never re-explain them.
+
+- Read `docs/format/` first. Most questions are already answered there.
+- Do not decompile SimHub or reverse-engineer its binaries. For a fact that isn't recorded, write down the most plausible behaviour (from the corpus, WPF documentation or OpenDash's notes), mark it **assumed** with its source, and implement that.
+- To get a fact confirmed, add a labelled case to the feature-test dashboard (`fixtures/feature-test/`) and list it in the PR description under "Needs a SimHub screenshot". The owner checks those cases in SimHub in batches.
