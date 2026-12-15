@@ -9,6 +9,7 @@ import {
   LAYER_DEFAULTS,
 } from '../model/defaults';
 import { cssColor } from './css-color';
+import { drawEllipseContent } from './ellipse-item';
 import { rotationAboutCentre, type Box, type Size } from './geometry';
 import { layoutGroupChildren } from './group-layout';
 import { drawImageContent, imageItemBox, shownImage } from './image-item';
@@ -211,6 +212,10 @@ function drawItem<Bitmap extends Size>(
       drawItemBox(ctx, box, item.props, label, warnings, () => {});
       return 1;
     case 'EllipseItem':
+      drawItemBox(ctx, box, item.props, label, warnings, () => {
+        drawEllipseContent(ctx, box, item.props, label, warnings);
+      });
+      return 1;
     case 'GradientItem':
     case 'LinearGaugeItem':
     case 'WidgetItem':
