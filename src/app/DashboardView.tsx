@@ -85,7 +85,11 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
             ) : (
               selectedFile !== undefined &&
               selectedScreen !== undefined && (
-                <ScreenCanvas dashboard={selectedFile.dashboard} screen={selectedScreen} />
+                <ScreenCanvas
+                  dashboard={selectedFile.dashboard}
+                  screen={selectedScreen}
+                  fonts={fonts}
+                />
               )
             )}
           </section>

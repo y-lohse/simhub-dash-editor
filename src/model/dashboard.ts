@@ -120,6 +120,9 @@ export interface TextItemProps extends DrawableItemProps<'TextItem'> {
   HorizontalAlignment?: number;
   VerticalAlignment?: number;
   TextPadding?: PaddingStyle;
+  TextWrapping?: number;
+  ShadowDepth?: number;
+  ShadowBlur?: number;
   UseMonospacedText?: boolean;
   CharWidth?: number;
   SpecialCharsWidth?: number;
