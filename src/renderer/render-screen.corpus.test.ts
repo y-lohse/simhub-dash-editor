@@ -40,19 +40,28 @@ interface Expected {
   texts: string[];
   /** `BackgroundColor` of every RectangleItem. */
   rectangles: string[];
+  /** Every EllipseItem: its fill, its stroke colour and thickness, and its opacity. */
+  ellipses: { fill: string; stroke: string; thickness: number; opacity: number }[];
 }
 
 // Worked out independently of the renderer. A visible layer, or a GroupItem with a box, adds
 // nothing but its items, under its opacity (every corpus group has ChildsPositioning 0, so its
 // items keep their boxes); a TextItem draws its text instead of a placeholder; a RectangleItem
-// paints its background instead of one; an ImageItem draws its image when loaded, a placeholder when not,
-// and neither when it names no image.
+// paints its background instead of one; an EllipseItem fills its ellipse and strokes it when its
+// thickness is above 0; an ImageItem draws its image when loaded, a placeholder when not, and neither
+// when it names no image.
 function expectedDrawing(
   items: Item[],
   parentOpacity: number,
   images: ReadonlyMap<string, LoadedImage<Image>>,
 ): Expected {
-  const expected: Expected = { placeholders: [], images: [], texts: [], rectangles: [] };
+  const expected: Expected = {
+    placeholders: [],
+    images: [],
+    texts: [],
+    rectangles: [],
+    ellipses: [],
+  };
   for (const item of items) {
     const props = new Map<string, unknown>(Object.entries(item.props));
     if (props.get('Visible') === false) continue;
@@ -65,6 +74,7 @@ function expectedDrawing(
       expected.images.push(...inner.images);
       expected.texts.push(...inner.texts);
       expected.rectangles.push(...inner.rectangles);
+      expected.ellipses.push(...inner.ellipses);
       continue;
     }
     const hasBox = ['Left', 'Top', 'Width', 'Height'].every(
@@ -77,6 +87,7 @@ function expectedDrawing(
       expected.images.push(...inner.images);
       expected.texts.push(...inner.texts);
       expected.rectangles.push(...inner.rectangles);
+      expected.ellipses.push(...inner.ellipses);
       continue;
     }
     if (item.kind === 'ImageItem') {
@@ -87,6 +98,21 @@ function expectedDrawing(
     }
     if (item.kind === 'RectangleItem') {
       expected.rectangles.push(item.props.BackgroundColor ?? '#00FFFFFF');
+      continue;
+    }
+    if (item.kind === 'EllipseItem') {
+      const { FillColor, EllipseColor, EllipseThickness } = item.props;
+      if (FillColor === undefined || EllipseColor === undefined || EllipseThickness === undefined) {
+        throw new Error(
+          `Corpus EllipseItem "${item.props.Name ?? '?'}" lacks one of its three keys.`,
+        );
+      }
+      expected.ellipses.push({
+        fill: FillColor,
+        stroke: EllipseColor,
+        thickness: EllipseThickness,
+        opacity,
+      });
       continue;
     }
     if (item.kind !== 'TextItem') {
@@ -100,7 +126,7 @@ function expectedDrawing(
 }
 
 describeEachCorpusDashboard('renderScreen', (corpusDashboard) => {
-  it('renders every screen of every dashboard file: text items as text, image items as their images, rectangles without a placeholder, other items in a visible layer or group as placeholders', async () => {
+  it('renders every screen of every dashboard file: text items as text, image items as their images, rectangles and ellipses without a placeholder, other items in a visible layer or group as placeholders', async () => {
     const { main, widgets } = parseCorpusDashboard(corpusDashboard);
     for (const file of [main, ...widgets]) {
       const images = await loadImages(file, (bytes) => loadImage(bytes));
@@ -129,6 +155,16 @@ describeEachCorpusDashboard('renderScreen', (corpusDashboard) => {
           fills.push(typeof ctx.fillStyle === 'string' ? ctx.fillStyle : '');
           fill(...args);
         });
+        const strokes: { style: string; width: number; opacity: number }[] = [];
+        const stroke = ctx.stroke.bind(ctx);
+        vi.spyOn(ctx, 'stroke').mockImplementation((...args: Parameters<typeof ctx.stroke>) => {
+          strokes.push({
+            style: typeof ctx.strokeStyle === 'string' ? ctx.strokeStyle : '',
+            width: ctx.lineWidth,
+            opacity: ctx.globalAlpha,
+          });
+          stroke(...args);
+        });
         const drawnTexts: string[] = [];
         const fillText = ctx.fillText.bind(ctx);
         vi.spyOn(ctx, 'fillText').mockImplementation((text, x, y) => {
@@ -153,14 +189,23 @@ describeEachCorpusDashboard('renderScreen', (corpusDashboard) => {
           scratch.fillStyle = cssColor(color) ?? '';
           return scratch.fillStyle;
         };
-        for (const color of new Set(expected.rectangles)) {
-          const wanted = expected.rectangles.filter((c) => c === color).length;
+        const filled = [...expected.rectangles, ...expected.ellipses.map((e) => e.fill)];
+        for (const color of new Set(filled)) {
+          const wanted = filled.filter((c) => c === color).length;
           const style = asFillStyle(color);
           expect(
             fills.filter((f) => f === style).length,
             `${where}: ${color}`,
           ).toBeGreaterThanOrEqual(wanted);
         }
+        // Exactly: only an ellipse strokes a path.
+        const stroked = expected.ellipses.filter((e) => e.thickness > 0);
+        expect(strokes, `${where}: strokes`).toHaveLength(stroked.length);
+        stroked.forEach((e, index) => {
+          expect(strokes[index]?.style, where).toBe(asFillStyle(e.stroke));
+          expect(strokes[index]?.width, where).toBe(e.thickness);
+          expect(strokes[index]?.opacity, where).toBeCloseTo(e.opacity, 5);
+        });
         const drawn = drawnTexts.join('');
         for (const text of expected.texts) {
           // Its first word, as wrapping may split the rest over several lines.

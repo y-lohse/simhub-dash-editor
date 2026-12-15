@@ -19,6 +19,7 @@ export type RenderContext = Pick<
   | 'ellipse'
   | 'closePath'
   | 'fill'
+  | 'stroke'
   | 'globalAlpha'
   | 'fillStyle'
   | 'strokeStyle'

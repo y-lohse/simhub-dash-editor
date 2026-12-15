@@ -625,8 +625,12 @@ describe('renderScreen', () => {
   });
 
   it("draws a placeholder item's background and border under its label, rotated with it", () => {
-    const { calls, pixel, warnings } = render([
-      ellipse('boxed', {
+    const gradient: Item = {
+      kind: 'GradientItem',
+      props: {
+        $type: 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GradientItem, SimHub.Plugins',
+        Name: 'boxed',
+        Visible: true,
         Left: 100,
         Top: 10,
         Width: 60,
@@ -634,9 +638,10 @@ describe('renderScreen', () => {
         Rotation: 90,
         BackgroundColor: '#FF0000FF',
         BorderStyle: { BorderColor: '#FFFF0000', BorderTop: 3 },
-      }),
-    ]);
-    expect(labels(calls)).toEqual(['EllipseItem']);
+      },
+    };
+    const { calls, pixel, warnings } = render([gradient]);
+    expect(labels(calls)).toEqual(['GradientItem']);
     // Turned about (130, 20): the top side is now on the right, x 137–139.
     expect(pixel(138, 40)).toEqual([255, 0, 0, 255]);
     expect(pixel(130, 45)).toEqual([0, 0, 255, 255]);
@@ -800,5 +805,224 @@ describe('baseSize', () => {
   it('is null when missing or not positive', () => {
     expect(baseSize({ BaseWidth: 1024 })).toBeNull();
     expect(baseSize({ BaseWidth: 0, BaseHeight: 768 })).toBeNull();
+  });
+});
+
+describe('renderScreen: EllipseItem', () => {
+  const RED = [255, 0, 0, 255];
+  const BLUE = [0, 0, 255, 255];
+  const WHITE = [255, 255, 255, 255];
+  const painted = (props: Partial<EllipseItemProps> = {}) =>
+    ellipse('e', {
+      Left: 20,
+      Top: 20,
+      Width: 60,
+      Height: 60,
+      FillColor: '#FFFF0000',
+      EllipseColor: '#FFFFFFFF',
+      EllipseThickness: 0,
+      ...props,
+    });
+
+  it('fills an ellipse that touches the middle of each side of its box, and draws no placeholder', () => {
+    const { calls, pixel, warnings } = render([painted()]);
+    expect(outlines(calls)).toEqual([]);
+    expect(labels(calls)).toEqual([]);
+    // Centre (50, 50), radius 30. A thickness of 0 draws no stroke, so the fill stays unmixed.
+    expect(pixel(50, 50)).toEqual(RED);
+    expect(pixel(77, 50)).toEqual(RED);
+    expect(pixel(23, 50)).toEqual(RED);
+    expect(pixel(50, 23)).toEqual(RED);
+    expect(pixel(50, 76)).toEqual(RED);
+    // The corners of the box are 42 from the centre.
+    expect(pixel(21, 21)).toEqual(BLACK);
+    expect(pixel(78, 78)).toEqual(BLACK);
+    expect(pixel(80, 50)).toEqual(BLACK);
+    expect(warnings).toEqual([]);
+  });
+
+  it('fits the ellipse to a box that is not square', () => {
+    const { pixel } = render([painted({ Left: 10, Top: 10, Width: 180, Height: 80 })]);
+    expect(pixel(100, 50)).toEqual(RED);
+    expect(pixel(12, 50)).toEqual(RED);
+    expect(pixel(187, 50)).toEqual(RED);
+    expect(pixel(100, 12)).toEqual(RED);
+    expect(pixel(100, 87)).toEqual(RED);
+    // (30, 12) is outside: ((30.5 − 100) / 90)² + ((12.5 − 50) / 40)² is about 1.47.
+    expect(pixel(30, 12)).toEqual(BLACK);
+  });
+
+  it('strokes inside the box: thickness 10 on a 60 box spans radius 20 to 30', () => {
+    const { pixel } = render([painted({ EllipseThickness: 10 })]);
+    // Centre (50, 50): the stroke is the ring from radius 20 to 30, and the pixels below lie wholly in it, inside it or outside it.
+    expect(pixel(50, 22)).toEqual(WHITE);
+    expect(pixel(50, 28)).toEqual(WHITE);
+    expect(pixel(22, 50)).toEqual(WHITE);
+    expect(pixel(77, 50)).toEqual(WHITE);
+    expect(pixel(50, 31)).toEqual(RED);
+    expect(pixel(50, 50)).toEqual(RED);
+    expect(pixel(50, 19)).toEqual(BLACK);
+    expect(pixel(80, 50)).toEqual(BLACK);
+    // The inner edge along the x axis, which an ellipse not inset horizontally would put at radius 25.
+    expect(pixel(74, 50)).toEqual(WHITE);
+    expect(pixel(26, 50)).toEqual(WHITE);
+    expect(pixel(68, 50)).toEqual(RED);
+    expect(pixel(31, 50)).toEqual(RED);
+  });
+
+  it('strokes a band when only one axis collapses, as the canvas strokes a flat ellipse', () => {
+    // Box 20–180 × 20–60, thickness 50: the ellipse is 110 wide (x 45–155) and flat.
+    const { pixel } = render([
+      painted({ Left: 20, Top: 20, Width: 160, Height: 40, EllipseThickness: 50 }),
+    ]);
+    expect(pixel(100, 40)).toEqual(WHITE);
+    expect(pixel(46, 40)).toEqual(WHITE);
+    expect(pixel(153, 40)).toEqual(WHITE);
+    expect(pixel(100, 21)).toEqual(WHITE);
+    expect(pixel(100, 58)).toEqual(WHITE);
+    expect(pixel(43, 40)).toEqual(BLACK);
+    expect(pixel(157, 40)).toEqual(BLACK);
+  });
+
+  it('draws a translucent stroke over the fill, and over the background only outside the fill', () => {
+    const { pixel } = render([painted({ EllipseColor: '#80FFFFFF', EllipseThickness: 10 })]);
+    // The fill reaches the middle of the stroke (radius 25): its inner half is over red, its outer half over black.
+    expect(pixel(50, 27)).toEqual([255, 128, 128, 255]);
+    expect(pixel(50, 22)).toEqual([128, 128, 128, 255]);
+  });
+
+  it('draws only the stroke when the fill is transparent', () => {
+    const { pixel } = render([
+      painted({ FillColor: '#00FFFFFF', EllipseThickness: 4, EllipseColor: '#FFFFCB31' }),
+    ]);
+    expect(pixel(50, 21)).toEqual([255, 203, 49, 255]);
+    expect(pixel(50, 50)).toEqual(BLACK);
+  });
+
+  it('takes the absolute value of a negative thickness, as WPF does', () => {
+    const { pixel, warnings } = render([painted({ EllipseThickness: -10 })]);
+    expect(pixel(50, 22)).toEqual(WHITE);
+    expect(pixel(50, 31)).toEqual(RED);
+    expect(warnings).toEqual([]);
+  });
+
+  it('draws nothing outside the box when the thickness exceeds it', () => {
+    const { pixel, warnings } = render([painted({ EllipseThickness: 100 })]);
+    expect(pixel(10, 50)).toEqual(BLACK);
+    expect(pixel(90, 50)).toEqual(BLACK);
+    expect(pixel(50, 10)).toEqual(BLACK);
+    expect(warnings).toEqual([]);
+  });
+
+  it('paints the background over the whole box, the ellipse over it and the border over both', () => {
+    const { pixel, warnings } = render([
+      painted({
+        Left: 20,
+        Top: 10,
+        BackgroundColor: '#FF0000FF',
+        BorderStyle: {
+          BorderColor: '#FFFFFFFF',
+          BorderLeft: 3,
+          BorderTop: 3,
+          BorderRight: 3,
+          BorderBottom: 3,
+        },
+      }),
+    ]);
+    // Centre (50, 40), radius 30.
+    expect(pixel(50, 40)).toEqual(RED);
+    expect(pixel(50, 13)).toEqual(RED);
+    // The ellipse reaches the box's edge, where the border covers it.
+    expect(pixel(50, 11)).toEqual(WHITE);
+    expect(pixel(21, 40)).toEqual(WHITE);
+    // The background shows in the corners, inside the border: (23.5, 13.5) is 37.5 from the centre.
+    expect(pixel(23, 13)).toEqual(BLUE);
+    expect(pixel(21, 11)).toEqual(WHITE);
+    expect(warnings).toEqual([]);
+  });
+
+  it('fades the fill and the stroke with Opacity, each over what is below it', () => {
+    const { pixel } = render([
+      painted({
+        FillColor: '#FFFE0000',
+        EllipseColor: '#FFFEFEFE',
+        EllipseThickness: 10,
+        Opacity: 50,
+      }),
+    ]);
+    // The stroke's outer half (radius 25 to 30), over black only.
+    expect(pixel(50, 22)).toEqual([127, 127, 127, 255]);
+    expect(pixel(77, 50)).toEqual([127, 127, 127, 255]);
+    // The fill, inside the stroke.
+    expect(pixel(50, 50)).toEqual([127, 0, 0, 255]);
+    // The stroke's inner half (radius 20 to 25), over the faded fill: half of 254 over 127 is 190.5.
+    const inner = pixel(72, 50);
+    [190.5, 127, 127, 255].forEach((value, index) => {
+      expect(Math.abs((inner[index] ?? 0) - value)).toBeLessThanOrEqual(1);
+    });
+  });
+
+  it('turns about the centre of the box and fades with its Opacity', () => {
+    const { pixel } = render([
+      painted({
+        Left: 100,
+        Top: 10,
+        Width: 60,
+        Height: 20,
+        FillColor: '#FFFE0000',
+        Rotation: 90,
+        Opacity: 50,
+      }),
+    ]);
+    // Turned about (130, 20) it is 20 wide and 60 tall.
+    expect(pixel(130, 45)).toEqual([127, 0, 0, 255]);
+
+    expect(pixel(110, 20)).toEqual(BLACK);
+    expect(pixel(150, 20)).toEqual(BLACK);
+  });
+
+  it('draws over an earlier item, leaving the corners of its box see-through', () => {
+    const { pixel } = render([
+      rectangle('back', {
+        Left: 0,
+        Top: 0,
+        Width: 100,
+        Height: 100,
+        BackgroundColor: '#FF0000FF',
+      }),
+      painted({ Left: 50, Top: 20, Width: 100, Height: 60 }),
+    ]);
+    expect(pixel(100, 50)).toEqual(RED);
+    expect(pixel(51, 21)).toEqual(BLUE);
+    expect(pixel(51, 78)).toEqual(BLUE);
+    expect(pixel(151, 21)).toEqual(BLACK);
+  });
+
+  it('says which of its three keys is missing and draws what it can', () => {
+    const { pixel, warnings } = render([
+      painted({ FillColor: undefined, EllipseColor: undefined, EllipseThickness: undefined }),
+      painted({ Left: 100, EllipseColor: undefined, EllipseThickness: 10 }),
+    ]);
+    expect(pixel(50, 50)).toEqual(BLACK);
+    expect(pixel(130, 50)).toEqual(RED);
+    expect(pixel(130, 22)).toEqual(RED);
+    expect(warnings).toEqual([
+      'EllipseItem "e" has no FillColor; no fill is drawn.',
+      'EllipseItem "e" has no EllipseColor; no stroke is drawn.',
+      'EllipseItem "e" has no EllipseThickness; no stroke is drawn.',
+      'EllipseItem "e" has no EllipseColor; no stroke is drawn.',
+    ]);
+  });
+
+  it('says when a colour is not a colour, and does not draw that part', () => {
+    const { pixel, warnings } = render([
+      painted({ FillColor: 'red', EllipseColor: '#FFF', EllipseThickness: 10 }),
+    ]);
+    expect(pixel(50, 50)).toEqual(BLACK);
+    expect(pixel(50, 22)).toEqual(BLACK);
+    expect(warnings).toEqual([
+      'EllipseItem "e" has an invalid FillColor "red"; no fill is drawn.',
+      'EllipseItem "e" has an invalid EllipseColor "#FFF"; no stroke is drawn.',
+    ]);
   });
 });

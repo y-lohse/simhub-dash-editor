@@ -32,6 +32,7 @@ The JSON is indented for diffs; SimHub reads it like its own compact files. Edit
 | GradientItem | horizontal, vertical, diagonal, three stops, `StartPoint` 0.6 (pad), brush `@Opacity`, transparent stop, `Rotation` 45 |
 | Linear gauge | `GaugeOrientation` 0/1 × `GaugeAlignment` 0/1/2, `Steps` 10 and 5, `UseAlternateStyle`, values 0, above `Maximum`, below `Minimum`, a shifted and a reversed range, half-alpha `GaugeColor` with `BorderStyle` |
 | Widget | `InitialScreenIndex` 0 and 1, a box twice the widget's size, `AutoSize` false with a box of another aspect, `Opacity` 50 |
+| Ellipse details | translucent `EllipseColor` over the fill, `Opacity` 50 with a stroke, `EllipseThickness` 70 and 130 on a 120 box, 70 on a 240 × 60 box, −12, `EllipseColor` / `EllipseThickness` / `FillColor` left out, `Rotation` 30 on a 240 × 60 box |
 
 On the two GroupItem layout screens, labels shorten the keys: `Pos` = `ChildsPositioning`, `Align` = `ChildsPositioningAlignment`, `ChildH` = `ChildAlignmentHorizontal`, `ChildV` = `ChildAlignmentVertical`, `Padding` = `GroupPadding`, `Margin` = `ChildsMargin` (T/B/L/R = top/bottom/left/right). Every group is 240 × 110 and holds red, blue and green rectangles in that order. Their `Left`/`Top` are written as 0 unless the label says otherwise, so they are not where the layout would put them: SimHub computes the layout itself when it loads the dashboard (`docs/format/simhub-item-model.md`). If the children pile up in the group's top-left corner, it doesn't.
 
