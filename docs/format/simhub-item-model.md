@@ -169,7 +169,7 @@ Facts:
   1. a WPF `Border` of the item's `Width` × `Height` with `Background` = `BackgroundColor` and `CornerRadius` = the radii, and no border thickness: the background covers the whole box, under the border band too;
   2. inside it, the item's content, clipped (`ClipToBounds`) to the box minus the border widths but laid out over the whole box (a margin of the widths, cancelled by a negative margin): a border hides the edge of the content, it does not move it;
   3. over both, a second `Border` of the same size with `BorderThickness` = the widths, `BorderBrush` = `BorderColor` and `CornerRadius` = the radii, collapsed when every width is 0.
-  
+
   Each of the two `Border`s takes the item's opacity.
 - **Verified** (decompile, `ControlHost.UpdateMask`): when any radius is above 0 (`BorderStyle.UseRadius`), the whole item gets an opacity mask: a `Border` with the same radii and widths, filled and bordered black. Background, content and border are therefore clipped to the border's outer shape (below).
 - **Verified** (decompile, class `…SubProperties.Shared.BorderSize.BorderStyle`): `CornerRadius` is `(RadiusTopLeft, RadiusTopRight, RadiusBottomRight, RadiusBottomLeft)` and `Border` is `Thickness(BorderLeft, BorderTop, BorderRight, BorderBottom)`. The widths and radii are `int`.
@@ -178,7 +178,7 @@ Facts:
   - the outer edge's corner is `radius + width / 2` wide, using the left or right width, and `radius + width / 2` tall, using the top or bottom width; it is square when the radius is 0;
   - the inner edge (the box minus the widths) has corners `max(0, radius − width / 2)` wide and tall in the same way;
   - when two corners of a side would overlap, that side is shared between them in proportion to their sizes, for each side separately: a 100 × 20 box with all radii 100 becomes an ellipse, not a pill.
-  
+
   The band is the outer shape minus the inner one. Consistent with the Porsche thumbnail: `RectangleItem15` (box 420 × 220, `BorderTop` 50, the other widths 8, all radii 10) shows outer top corners clearly taller than wide (14 × 35) and square inner top corners.
 - WPF draws with that geometry when the radii differ, the radius is not 0 and the widths differ, or the brush is translucent and the widths differ. Otherwise it strokes the outline with a pen centred half a width in, or one line per side, and fills the background with `DrawRoundedRectangle`. **Assumed**: both give the same shape. **Verified** that a radius too large for the box is cut to half the side per axis: a 240 × 60 rectangle with all radii 60 has ends 60 wide and 30 tall, not a pill (owner SimHub screenshot, fixtures/feature-test/simhub-screenshots/01 Rectangle and Ellipse.jpg). Consistent with `Revision Endurance.djson.png`: `DRS bg` (46 × 46, all radii 46) is a circle.
 - **Assumed**: a negative width or radius draws no border, respectively rounds no corner. WPF's `Border` rejects negative `BorderThickness` and `CornerRadius` (validation callbacks in `Border.cs`, verified), so the binding leaves the default; not seen in SimHub. The corpus has none.
@@ -219,6 +219,7 @@ Shared
 
 RectangleItem, EllipseItem
 - **Verified**: a 240 × 60 rectangle with radii 30 is a pill. (owner SimHub screenshot, fixtures/feature-test/simhub-screenshots/01 Rectangle and Ellipse.jpg)
+- **Verified**: a RectangleItem draws nothing but the background and border of its box: an opaque fill, a half-alpha fill, and a transparent fill with a border show no other mark. None of the 100 RectangleItems in the corpus has a key beyond the common ones (see "Common properties") and `IsRectangleItem`, whose meaning is unknown. (owner SimHub screenshot, fixtures/feature-test/simhub-screenshots/01 Rectangle and Ellipse.jpg)
 - **Verified**: the `EllipseThickness` stroke lies inside the box: thickness 12 on a 120 × 120 box has an outer diameter of 120. Thickness 0 draws no stroke; a `#00…` `FillColor` draws the stroke only. (owner SimHub screenshot, fixtures/feature-test/simhub-screenshots/01 Rectangle and Ellipse.jpg)
 
 TextItem
