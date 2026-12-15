@@ -12,7 +12,17 @@ declare module 'opentype.js' {
   }
 
   export interface FontTables {
-    os2?: { usWeightClass: number; fsSelection: number };
+    head?: { unitsPerEm: number };
+    hhea?: { ascender: number; descender: number; lineGap: number };
+    os2?: {
+      usWeightClass: number;
+      fsSelection: number;
+      sTypoAscender: number;
+      sTypoDescender: number;
+      sTypoLineGap: number;
+      usWinAscent: number;
+      usWinDescent: number;
+    };
     fvar?: { axes: { tag: string; minValue: number; maxValue: number }[] };
   }
 

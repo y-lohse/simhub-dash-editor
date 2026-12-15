@@ -14,6 +14,7 @@ import { baseSize, renderScreen } from './render-screen';
 
 const base = { width: 200, height: 100 };
 const dashboard: Dashboard = { BaseWidth: 200, BaseHeight: 100, BackgroundColor: '#FF000000' };
+const NO_FONTS = { families: new Map(), lineMetrics: new Map() };
 const MAGENTA = [255, 0, 255, 255];
 const BLACK = [0, 0, 0, 255];
 
@@ -99,7 +100,7 @@ function pixelReader(ctx: SKRSContext2D) {
 function render(items: Item[], screen: Screen = { BackgroundColor: '#FF000000' }) {
   const ctx = createCanvas(base.width, base.height).getContext('2d');
   const calls = recordCalls(ctx);
-  const result = renderScreen(ctx, base, dashboard, { ...screen, Items: items });
+  const result = renderScreen(ctx, base, dashboard, { ...screen, Items: items }, NO_FONTS);
   return { calls, warnings: result.warnings, pixel: pixelReader(ctx) };
 }
 
@@ -149,6 +150,7 @@ describe('renderScreen', () => {
       base,
       { BaseWidth: 200, BaseHeight: 100 },
       { BackgroundColor: 'red', Items: [] },
+      NO_FONTS,
     );
     expect(pixelReader(ctx)(100, 50)).toEqual([0, 0, 0, 0]);
     expect(result.warnings).toEqual([
@@ -414,7 +416,7 @@ describe('drawScreen', () => {
 
   it('scales the base area to the whole backing store', () => {
     const canvas = createCanvas(1, 1);
-    const result = drawScreen(canvas, dashboard, screen, 3);
+    const result = drawScreen(canvas, dashboard, screen, NO_FONTS, 3);
     expect([canvas.width, canvas.height]).toEqual([600, 300]);
     const pixel = pixelReader(canvas.getContext('2d'));
     // The base area's far corner is the outline's corner: base pixel (199, 99), device 597–599.
@@ -427,7 +429,7 @@ describe('drawScreen', () => {
 
   it('draws nothing and says why without a base size', () => {
     const canvas = createCanvas(10, 10);
-    expect(drawScreen(canvas, {}, screen, 1).warnings).toEqual([
+    expect(drawScreen(canvas, {}, screen, NO_FONTS, 1).warnings).toEqual([
       'The dashboard has no valid BaseWidth and BaseHeight; nothing is drawn.',
     ]);
     expect([canvas.width, canvas.height]).toEqual([0, 0]);

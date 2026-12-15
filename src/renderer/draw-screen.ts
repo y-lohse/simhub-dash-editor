@@ -2,6 +2,7 @@ import type { Dashboard, Screen } from '../model/dashboard';
 import { backingSize } from './geometry';
 import type { RenderContext } from './render-context';
 import { baseSize, renderScreen, type RenderResult } from './render-screen';
+import type { TextFonts } from './text-item';
 
 /** An `HTMLCanvasElement`, or the test canvas (see render-context.ts). */
 export interface DrawTarget {
@@ -21,6 +22,7 @@ export function drawScreen(
   canvas: DrawTarget,
   dashboard: Dashboard,
   screen: Screen,
+  fonts: TextFonts,
   pixelRatio: number,
 ): RenderResult {
   const base = baseSize(dashboard);
@@ -35,5 +37,5 @@ export function drawScreen(
   const ctx = canvas.getContext('2d');
   if (ctx === null) throw new Error('The browser gave no 2D context for the canvas');
   ctx.setTransform(size.width / base.width, 0, 0, size.height / base.height, 0, 0);
-  return renderScreen(ctx, base, dashboard, screen);
+  return renderScreen(ctx, base, dashboard, screen, fonts);
 }

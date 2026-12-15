@@ -10,20 +10,29 @@ export interface FaceDescriptors {
 
 // OS/2 fsSelection bits.
 const ITALIC = 1 << 0;
+const USE_TYPO_METRICS = 1 << 7;
 const OBLIQUE = 1 << 9;
+
+/** Null when the bytes are not a font opentype.js can read. */
+function readTables(bytes: Uint8Array): FontTables | null {
+  try {
+    // A copy, so the buffer holds exactly these bytes (a view's `.buffer` can be larger).
+    return parse(new Uint8Array(bytes).buffer).tables;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * The weight and style the browser should match this face by, read from the font's tables;
  * null when the bytes are not a readable font.
  */
 export function faceDescriptors(bytes: Uint8Array): FaceDescriptors | null {
-  let tables: FontTables;
-  try {
-    // A copy, so the buffer holds exactly these bytes (a view's `.buffer` can be larger).
-    tables = parse(new Uint8Array(bytes).buffer).tables;
-  } catch {
-    return null;
-  }
+  const tables = readTables(bytes);
+  return tables === null ? null : descriptorsOf(tables);
+}
+
+function descriptorsOf(tables: FontTables): FaceDescriptors {
   const wght = tables.fvar?.axes.find((axis) => axis.tag === 'wght');
   const weight =
     wght === undefined
@@ -35,9 +44,40 @@ export function faceDescriptors(bytes: Uint8Array): FaceDescriptors | null {
   return { weight, style };
 }
 
+/** WPF's line metrics for a font, in ems: docs/format/simhub-item-model.md ("TextItem layout"). */
+export interface LineMetrics {
+  /** From the top of a line to its baseline. */
+  baseline: number;
+  /** The height of a line. */
+  lineSpacing: number;
+}
+
+/** The line metrics WPF derives from a face's tables; null when a table it needs is missing. */
+export function lineMetrics(tables: FontTables): LineMetrics | null {
+  const { head, hhea, os2 } = tables;
+  if (head === undefined || hhea === undefined || os2 === undefined || head.unitsPerEm <= 0) {
+    return null;
+  }
+  const useTypo = (os2.fsSelection & USE_TYPO_METRICS) !== 0;
+  const ascent = useTypo ? os2.sTypoAscender : os2.usWinAscent;
+  const descent = useTypo ? -os2.sTypoDescender : os2.usWinDescent;
+  const lineGap = useTypo
+    ? os2.sTypoLineGap
+    : Math.max(0, hhea.ascender - hhea.descender + hhea.lineGap - (ascent + descent));
+  return {
+    baseline: (ascent + lineGap / 2) / head.unitsPerEm,
+    lineSpacing: (ascent + descent + lineGap) / head.unitsPerEm,
+  };
+}
+
 export interface LoadedFonts {
   /** Families with at least one face loaded: lower-cased name → name as in the font file. */
   families: ReadonlyMap<string, string>;
+  /**
+   * Lower-cased family name → the line metrics of its face closest to Normal weight and style,
+   * which WPF uses for every face of the family; absent when that face's tables cannot be read.
+   */
+  lineMetrics: ReadonlyMap<string, LineMetrics>;
   /** Added to the font set; `unloadFonts` removes them. */
   faces: FontFace[];
   /** Fonts the browser could not load. */
@@ -51,6 +91,7 @@ export interface LoadedFonts {
  */
 export async function loadFonts(fonts: FontFile[], fontSet: FontFaceSet): Promise<LoadedFonts> {
   const families = new Map<string, string>();
+  const regularFaces = new Map<string, LoadedFace>();
   const faces: FontFace[] = [];
   const warnings: string[] = [];
   const results = await Promise.all(fonts.map(loadFace));
@@ -62,9 +103,31 @@ export async function loadFonts(fonts: FontFile[], fontSet: FontFaceSet): Promis
     }
     fontSet.add(result.face);
     faces.push(result.face);
-    families.set(result.family.toLowerCase(), result.family);
+    const key = result.family.toLowerCase();
+    families.set(key, result.family);
+    const regular = regularFaces.get(key);
+    if (regular === undefined || distanceFromRegular(result) < distanceFromRegular(regular)) {
+      regularFaces.set(key, result);
+    }
   }
-  return { families, faces, warnings };
+  const metrics = new Map<string, LineMetrics>();
+  for (const [key, face] of regularFaces) {
+    if (face.lineMetrics !== null) {
+      metrics.set(key, face.lineMetrics);
+    } else {
+      warnings.push(
+        `${face.family} has no line metrics SimHub would read (head, hhea and OS/2 tables); its text uses the browser's line height.`,
+      );
+    }
+  }
+  return { families, lineMetrics: metrics, faces, warnings };
+}
+
+// Upright before italic or oblique, then the weight nearest to 400.
+function distanceFromRegular({ descriptors }: LoadedFace): number {
+  const [min = 400, max = min] = descriptors.weight.split(' ').map(Number);
+  const weightDistance = 400 < min ? min - 400 : 400 > max ? 400 - max : 0;
+  return (descriptors.style === 'normal' ? 0 : 1000) + weightDistance;
 }
 
 /** Removes the faces `loadFonts` added. */
@@ -72,7 +135,15 @@ export function unloadFonts(fonts: LoadedFonts, fontSet: FontFaceSet): void {
   for (const face of fonts.faces) fontSet.delete(face);
 }
 
-type FaceResult = { ok: true; family: string; face: FontFace } | { ok: false; warning: string };
+interface LoadedFace {
+  ok: true;
+  family: string;
+  face: FontFace;
+  descriptors: FaceDescriptors;
+  lineMetrics: LineMetrics | null;
+}
+
+type FaceResult = LoadedFace | { ok: false; warning: string };
 
 async function loadFace(font: FontFile): Promise<FaceResult | null> {
   const { family } = font;
@@ -81,12 +152,13 @@ async function loadFace(font: FontFile): Promise<FaceResult | null> {
     ok: false,
     warning: `"${font.path}" (${family}) cannot be loaded: ${reason}. Text using it is drawn with ${FALLBACK_FONT_FAMILY}.`,
   });
-  const descriptors = faceDescriptors(font.bytes);
-  if (descriptors === null) return failed('its tables cannot be read');
+  const tables = readTables(font.bytes);
+  if (tables === null) return failed('its tables cannot be read');
+  const descriptors = descriptorsOf(tables);
   try {
     const face = new FontFace(family, new Uint8Array(font.bytes), descriptors);
     await face.load();
-    return { ok: true, family, face };
+    return { ok: true, family, face, descriptors, lineMetrics: lineMetrics(tables) };
   } catch (error) {
     return failed(`the browser rejected it (${String(error)})`);
   }

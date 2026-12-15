@@ -27,25 +27,47 @@ function parseCorpusDashboard(dashboard: CorpusDashboard) {
   return parsed.dashboardPackage;
 }
 
-// Worked out independently of the renderer: the opacity of every item drawn as a placeholder, in
-// drawing order. A visible layer adds no placeholder but its items, under its opacity.
-function expectedOpacities(items: Item[], parentOpacity: number): number[] {
-  return items.flatMap((item) => {
+const NO_FONTS = { families: new Map(), lineMetrics: new Map() };
+
+interface Expected {
+  /** Opacity of every item drawn as a placeholder, in drawing order. */
+  placeholders: number[];
+  /** Text of every TextItem that has some. */
+  texts: string[];
+}
+
+// Worked out independently of the renderer. A visible layer adds nothing but its items, under its
+// opacity; a TextItem draws its text instead of a placeholder.
+function expectedDrawing(items: Item[], parentOpacity: number): Expected {
+  const expected: Expected = { placeholders: [], texts: [] };
+  for (const item of items) {
     const props = new Map<string, unknown>(Object.entries(item.props));
-    if (props.get('Visible') === false) return [];
+    if (props.get('Visible') === false) continue;
     const own = props.get('Opacity');
     const opacity =
       parentOpacity * (typeof own === 'number' ? Math.min(1, Math.max(0, own / 100)) : 1);
-    if (item.kind === 'Layer') return expectedOpacities(item.props.Childrens ?? [], opacity);
+    if (item.kind === 'Layer') {
+      const inner = expectedDrawing(item.props.Childrens ?? [], opacity);
+      expected.placeholders.push(...inner.placeholders);
+      expected.texts.push(...inner.texts);
+      continue;
+    }
     const hasBox = ['Left', 'Top', 'Width', 'Height'].every(
       (key) => typeof props.get(key) === 'number',
     );
-    return hasBox ? [opacity] : [];
-  });
+    if (!hasBox) continue;
+    if (item.kind !== 'TextItem') {
+      expected.placeholders.push(opacity);
+      continue;
+    }
+    const text = props.get('Text');
+    if (typeof text === 'string' && text.trim() !== '') expected.texts.push(text);
+  }
+  return expected;
 }
 
 describeEachCorpusDashboard('renderScreen', (corpusDashboard) => {
-  it('renders every screen of every dashboard file, each visible item in a visible layer as a placeholder', () => {
+  it('renders every screen of every dashboard file: text items as text, other items as placeholders', () => {
     const { main, widgets } = parseCorpusDashboard(corpusDashboard);
     for (const file of [main, ...widgets]) {
       const base = baseSize(file.dashboard);
@@ -57,15 +79,28 @@ describeEachCorpusDashboard('renderScreen', (corpusDashboard) => {
         vi.spyOn(ctx, 'strokeRect').mockImplementation(() => {
           opacities.push(ctx.globalAlpha);
         });
-        const { warnings } = renderScreen(ctx, base, file.dashboard, screen);
+        const drawnTexts: string[] = [];
+        const fillText = ctx.fillText.bind(ctx);
+        vi.spyOn(ctx, 'fillText').mockImplementation((text, x, y) => {
+          drawnTexts.push(text);
+          fillText(text, x, y);
+        });
+        const { warnings } = renderScreen(ctx, base, file.dashboard, screen, NO_FONTS);
         const where = `${file.fileName} › ${screen.Name ?? '?'}`;
-        const expected = expectedOpacities(screen.Items ?? [], 1);
-        expect(opacities, where).toHaveLength(expected.length);
-        expected.forEach((opacity, index) => {
+        const expected = expectedDrawing(screen.Items ?? [], 1);
+        expect(opacities, where).toHaveLength(expected.placeholders.length);
+        expected.placeholders.forEach((opacity, index) => {
           expect(opacities[index], where).toBeCloseTo(opacity, 5);
         });
+        const drawn = drawnTexts.join('');
+        for (const text of expected.texts) {
+          // Its first word, as wrapping may split the rest over several lines.
+          expect(drawn, where).toContain(text.trim().split(/\s+/)[0]);
+        }
         for (const warning of warnings) {
-          expect(warning, where).toMatch(/^The screen's background image ".+" \(Background\)/);
+          expect(warning, where).toMatch(
+            /^The screen's background image ".+" \(Background\)|has a text shadow|uses UseMonospacedText/,
+          );
         }
       }
     }
