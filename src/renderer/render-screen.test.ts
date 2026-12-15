@@ -863,6 +863,25 @@ describe('renderScreen: EllipseItem', () => {
     expect(pixel(50, 50)).toEqual(RED);
     expect(pixel(50, 19)).toEqual(BLACK);
     expect(pixel(80, 50)).toEqual(BLACK);
+    // The inner edge along the x axis, which an ellipse not inset horizontally would put at radius 25.
+    expect(pixel(74, 50)).toEqual(WHITE);
+    expect(pixel(26, 50)).toEqual(WHITE);
+    expect(pixel(68, 50)).toEqual(RED);
+    expect(pixel(31, 50)).toEqual(RED);
+  });
+
+  it('strokes a band when only one axis collapses, as the canvas strokes a flat ellipse', () => {
+    // Box 20–180 × 20–60, thickness 50: the ellipse is 110 wide (x 45–155) and flat.
+    const { pixel } = render([
+      painted({ Left: 20, Top: 20, Width: 160, Height: 40, EllipseThickness: 50 }),
+    ]);
+    expect(pixel(100, 40)).toEqual(WHITE);
+    expect(pixel(46, 40)).toEqual(WHITE);
+    expect(pixel(153, 40)).toEqual(WHITE);
+    expect(pixel(100, 21)).toEqual(WHITE);
+    expect(pixel(100, 58)).toEqual(WHITE);
+    expect(pixel(43, 40)).toEqual(BLACK);
+    expect(pixel(157, 40)).toEqual(BLACK);
   });
 
   it('draws a translucent stroke over the fill, and over the background only outside the fill', () => {
@@ -920,6 +939,27 @@ describe('renderScreen: EllipseItem', () => {
     expect(pixel(23, 13)).toEqual(BLUE);
     expect(pixel(21, 11)).toEqual(WHITE);
     expect(warnings).toEqual([]);
+  });
+
+  it('fades the fill and the stroke with Opacity, each over what is below it', () => {
+    const { pixel } = render([
+      painted({
+        FillColor: '#FFFE0000',
+        EllipseColor: '#FFFEFEFE',
+        EllipseThickness: 10,
+        Opacity: 50,
+      }),
+    ]);
+    // The stroke's outer half (radius 25 to 30), over black only.
+    expect(pixel(50, 22)).toEqual([127, 127, 127, 255]);
+    expect(pixel(77, 50)).toEqual([127, 127, 127, 255]);
+    // The fill, inside the stroke.
+    expect(pixel(50, 50)).toEqual([127, 0, 0, 255]);
+    // The stroke's inner half (radius 20 to 25), over the faded fill: half of 254 over 127 is 190.5.
+    const inner = pixel(72, 50);
+    [190.5, 127, 127, 255].forEach((value, index) => {
+      expect(Math.abs((inner[index] ?? 0) - value)).toBeLessThanOrEqual(1);
+    });
   });
 
   it('turns about the centre of the box and fades with its Opacity', () => {

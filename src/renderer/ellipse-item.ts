@@ -20,7 +20,7 @@ export function drawEllipseContent(
   if (props.EllipseThickness === undefined) {
     warnings.push(`${label} has no EllipseThickness; no stroke is drawn.`);
   }
-  // Without a stroke WPF does not inset the ellipse either (docs/format/simhub-item-model.md).
+  // docs/format/simhub-item-model.md, "Seen in SimHub": RectangleItem, EllipseItem.
   const thickness = stroke === null ? 0 : Math.abs(props.EllipseThickness ?? 0);
 
   const radiusX = Math.max(0, box.width - thickness) / 2;
