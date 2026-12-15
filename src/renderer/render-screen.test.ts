@@ -401,7 +401,7 @@ describe('renderScreen', () => {
   it('places items by the group layout, skipping hidden items and layers', () => {
     // With box keys, so only the Layer check keeps it out of the stack.
     const layerWithBox = { Name: 'layer', Left: 0, Top: 0, Width: 20, Height: 30 };
-    const { calls } = render([
+    const { calls, warnings } = render([
       groupItem(
         'stack',
         [
@@ -424,6 +424,8 @@ describe('renderScreen', () => {
       [70.5, 30.5, 9, 9],
       [60.5, 23, 39, 14],
     ]);
+    // Skipped on purpose, so not reported as left out.
+    expect(warnings).toEqual([]);
   });
 
   it('stretches items over the group, and does not draw one without a box', () => {
@@ -442,7 +444,15 @@ describe('renderScreen', () => {
   it('warns when a stacked group leaves out an item without a box', () => {
     const noBox = rectangle('no size', { Width: undefined, Height: undefined });
     const { calls, warnings } = render([
-      groupItem('vertical', [noBox, rectangle('a', { Left: 0, Top: 0 })], { ChildsPositioning: 1 }),
+      groupItem(
+        'vertical',
+        [
+          noBox,
+          rectangle('hidden, no size', { Width: undefined, Height: undefined, Visible: false }),
+          rectangle('a', { Left: 0, Top: 0 }),
+        ],
+        { ChildsPositioning: 1 },
+      ),
       groupItem('horizontal', [noBox], { ChildsPositioning: 2 }),
       groupItem('absolute', [noBox], { ChildsPositioning: 0 }),
     ]);

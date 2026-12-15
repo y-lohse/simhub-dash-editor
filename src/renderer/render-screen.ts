@@ -202,8 +202,7 @@ function drawGroup(
   const positioning = effective(group.props, GROUP_ITEM_DEFAULTS, 'ChildsPositioning');
   if (positioning === 1 || positioning === 2) {
     for (const child of children) {
-      if (child.kind === 'Layer' || sharedProperties(child).Visible === false) continue;
-      if (layoutBox(child) === null) {
+      if (!skippedByLayout(child) && layoutBox(child) === null) {
         warnings.push(
           `${label} stacks its items, but ${itemLabel(child)} has no box and is left out, so its other items may be placed differently from SimHub.`,
         );
@@ -231,11 +230,14 @@ function drawGroup(
 
 /** A child's box for its group's layout; null for the children the layout skips. */
 function layoutBox(child: Item): Box | null {
-  if (child.kind === 'Layer') return null;
-  const props = sharedProperties(child);
-  if (props.Visible === false) return null;
-  const box = ownBox(props);
+  if (skippedByLayout(child)) return null;
+  const box = ownBox(sharedProperties(child));
   return box.ok ? box.box : null;
+}
+
+/** The children SimHub's layout leaves out on purpose: hidden ones and Layers. */
+function skippedByLayout(child: Item): boolean {
+  return child.kind === 'Layer' || sharedProperties(child).Visible === false;
 }
 
 /** Whether the group's own background or border can show. */
