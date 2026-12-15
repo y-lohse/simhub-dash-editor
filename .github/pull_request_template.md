@@ -14,4 +14,7 @@ Closes #
 <!-- None, or what and why. -->
 
 ## New SimHub facts
-<!-- Facts added to docs/format/, each marked verified (how) or assumed. -->
+<!-- Facts added to docs/format/, each marked verified (how) or assumed (source). -->
+
+## Needs a SimHub screenshot
+<!-- Feature-test cases added for the owner to check in SimHub, or none. -->
