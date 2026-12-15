@@ -1,15 +1,11 @@
-import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
+import { problemsDashboard } from './problems-dashboard';
 
-const corpus = fileURLToPath(new URL('../corpus/', import.meta.url));
-const simhubdash = `${corpus}simhub-dash/Revision Endurance.simhubdash`;
-const uc10 = `${corpus}blumlaut-simhub-dashes/UC-10`;
-
-test.skip(
-  ![simhubdash, uc10].every((path) => existsSync(path)),
-  'needs the corpus: run `npm run corpus`',
+const simhubdash = fileURLToPath(
+  new URL('../fixtures/revision-endurance/Revision Endurance.simhubdash', import.meta.url),
 );
+
 test.use({ deviceScaleFactor: 2, viewport: { width: 1000, height: 900 } });
 
 test('draws the selected screen scaled to fit, at device resolution', async ({ page }) => {
@@ -45,17 +41,15 @@ test('draws the selected screen scaled to fit, at device resolution', async ({ p
 
 test('lists what the renderer could not draw', async ({ page }) => {
   await page.goto('/');
-  await page.getByLabel('Open a dashboard folder').setInputFiles(uc10);
+  await page.getByLabel('Open a .simhubdash file').setInputFiles(problemsDashboard);
   await page
-    .getByRole('list', { name: 'Screens of Haltech UC-10.djson' })
-    .getByRole('button', { name: 'Classic' })
+    .getByRole('list', { name: 'Screens of Problems.djson' })
+    .getByRole('button', { name: 'Main' })
     .click();
   await expect(
     page.getByRole('list', { name: 'Rendering warnings' }).getByRole('listitem'),
   ).toHaveText([
-    'The screen\'s background image "classic1280x480" (Background) is not drawn yet.',
-    'TextItem "FUEL_LABEL" has a text shadow (ShadowDepth, ShadowBlur), which is not drawn yet.',
-    'TextItem "ODO_LABEL" has a text shadow (ShadowDepth, ShadowBlur), which is not drawn yet.',
-    'TextItem "GEAR_LABEL" has a text shadow (ShadowDepth, ShadowBlur), which is not drawn yet.',
+    'The screen\'s background image "track-map" (Background) is not drawn yet.',
+    'TextItem "label" has a text shadow (ShadowDepth, ShadowBlur), which is not drawn yet.',
   ]);
 });

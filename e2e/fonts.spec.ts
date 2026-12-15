@@ -1,14 +1,9 @@
-import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { problemsDashboard } from './problems-dashboard';
 
-const corpus = fileURLToPath(new URL('../corpus/', import.meta.url));
-const revisionEndurance = `${corpus}simhub-dash/Revision Endurance.simhubdash`;
-const uc10 = `${corpus}blumlaut-simhub-dashes/UC-10`;
-
-test.skip(
-  ![revisionEndurance, uc10].every((path) => existsSync(path)),
-  'needs the corpus: run `npm run corpus`',
+const revisionEndurance = fileURLToPath(
+  new URL('../fixtures/revision-endurance/Revision Endurance.simhubdash', import.meta.url),
 );
 
 interface Face {
@@ -97,13 +92,13 @@ test('warns about fonts the dashboard does not bundle, and drops the previous fo
   await page.getByLabel('Open a .simhubdash file').setInputFiles(revisionEndurance);
   await expect(page.getByRole('img', { name: 'Screen preview' })).toBeVisible();
 
-  await page.getByLabel('Open a dashboard folder').setInputFiles(uc10);
-  await expect(page.getByRole('heading', { name: 'Haltech UC-10', exact: true })).toBeVisible();
+  await page.getByLabel('Open a .simhubdash file').setInputFiles(problemsDashboard);
+  await expect(page.getByRole('heading', { name: 'Problems', exact: true })).toBeVisible();
   await expect(page.getByRole('img', { name: 'Screen preview' })).toBeVisible();
   await expect(warnings(page)).toContainText(
-    `Haltech UC-10.djson: 97 text items have Font "D-DIN DINCondensed", which is not one of the dashboard's loaded fonts (D-DIN Condensed, New X Digital tfb); drawn with sans-serif.`,
+    `Problems.djson: 1 text item has Font "Arial", which is not one of the dashboard's loaded fonts (Turret Road); drawn with sans-serif.`,
   );
   const families = (await faces(page)).map((face) => face.family);
   expect(families).not.toContain('JetBrains Mono');
-  expect(families).toContain('D-DIN Condensed');
+  expect(families).toContain('Turret Road');
 });

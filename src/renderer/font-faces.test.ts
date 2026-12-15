@@ -6,7 +6,7 @@ import { faceDescriptors, lineMetrics, loadFonts } from './font-faces';
 const fixture = (name: string) =>
   new Uint8Array(readFileSync(new URL(`../model/test-fixtures/${name}`, import.meta.url)));
 
-// Variable and italic fonts are covered by font-faces.corpus.test.ts (Revision Endurance).
+// Variable and italic fonts are covered by font-faces.fixtures.test.ts (Revision Endurance).
 describe('faceDescriptors', () => {
   it('reads the weight class of a static font', () => {
     expect(faceDescriptors(fixture('TurretRoad-Regular.ttf'))).toEqual({

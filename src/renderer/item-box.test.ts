@@ -148,7 +148,8 @@ describe('drawItemBox', () => {
   });
 
   it('rounds a corner between a thick and a thin side as an ellipse, square inside', () => {
-    // Porsche 992 GT3 Cup/TyreWidget.djson, RectangleItem15. Outer top-left corner: 14 wide, 35 tall.
+    // Blumlaut/simhub-dashes@42aac46b, Porsche 992 GT3 Cup/TyreWidget.djson, RectangleItem15.
+    // Outer top-left corner: 14 wide, 35 tall.
     const { pixel } = draw(
       border({
         BorderColor: '#FFFF0000',

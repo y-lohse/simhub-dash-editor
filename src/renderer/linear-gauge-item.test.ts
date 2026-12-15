@@ -119,6 +119,41 @@ describe('fillBox', () => {
   });
 });
 
+// The distinct gauges of github.com/Blumlaut/simhub-dashes at commit 42aac46b (full hash in
+// docs/format/package.md): the 44 gauges of the folders IC-7, UC-10 and Porsche 992 GT3 Cup hold
+// these 15 combinations, as SimHub saved them (docs/format/simhub-item-model.md, LinearGaugeItem).
+describe('fillFraction and fillBox against the PAW SimHub saved', () => {
+  it.each([
+    ['IC-7/IC-7.djson › Classic › ODO_PRESS', 6, 0, 100, 0, 0, 171, 33, 10],
+    ['IC-7/IC-7.djson › IQC7 1 › LinearGaugeItem', 4, 0, 12, 50, 0, 1280, 720, 435],
+    ['IC-7/IC-7.djson › Matrix 1 › LinearGaugeItem', 5300, 0, 10000, 100, 0, 1279, 124, 678],
+    ['IC-7/IC-7.djson › Basic Race › LinearGaugeItem', 4, 0, 8, 0, 0, 1223, 27, 612],
+    ['IC-7/HeroWidgets.djson › FUEL_GAUGE', 50, 0, 100, 10, 1, 54, 122, 61],
+    ['IC-7/HeroWidgets.djson › ODO_GAUGE', 0, 0, 240, 10, 1, 54, 122, 0],
+    ['IC-7/HeroWidgets.djson › BATT_GAUGE', 13.1, 9, 16, 10, 1, 54, 122, 73],
+    ['IC-7/HeroWidgets.djson › THROT_GAUGE', 0, 0, 100, 10, 1, 54, 122, 0],
+    ['IC-7/HeroWidgets.djson › AIRTEMP_GAUGE', 21, 0, 100, 10, 1, 54, 122, 24],
+    ['IC-7/HeroWidgets.djson › WATER_GAUGE', 85, 0, 120, 10, 1, 54, 122, 85],
+    ['IC-7/HeroWidgets.djson › GAUGE_BOTTOM', 0.3, 0, 1, 10, 1, 54, 60, 18],
+    ['IC-7/HeroWidgets.djson › GAUGE', -0.3, 0, -1, 10, 1, 54, 60, 18],
+    ['Porsche 992 GT3 Cup/BrakeBias.djson › LinearGaugeItem', 100, 0, 100, 0, 1, 150, 122, 122],
+    ['Porsche 992 GT3 Cup/RightWidget.djson › GaugeRight', 2.5, 0, 2.5, 0, 0, 250, 104, 250],
+    ['Porsche 992 GT3 Cup/RightWidget.djson › GaugeLeft', -2.5, 0, -2.5, 0, 0, 250, 104, 250],
+  ])(
+    '%s: the fill is as long as PAW, within 1 px',
+    (_where, value, minimum, maximum, steps, orientation, width, height, paw) => {
+      const vertical = orientation === 1;
+      const fill = fillBox(
+        { left: 0, top: 0, width, height },
+        vertical ? 'Vertical' : 'Horizontal',
+        'LeftOrBottom',
+        fillFraction(value, minimum, maximum, steps),
+      );
+      expect(Math.abs((vertical ? fill.height : fill.width) - paw)).toBeLessThanOrEqual(1);
+    },
+  );
+});
+
 const GAUGE = 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.LinearGaugeItem, SimHub.Plugins';
 const FILL = [255, 203, 49, 255];
 const ALTERNATE = [0, 128, 0, 255];

@@ -1,8 +1,8 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, join, relative, sep } from 'node:path';
 import { unzipSync } from 'fflate';
-import { expect, it } from 'vitest';
-import { describeEachCorpusDashboard, type CorpusDashboard } from '../../scripts/corpus/corpus';
+import { describe, expect, it } from 'vitest';
+import { revisionEndurance, type FixtureDashboard } from '../../scripts/fixture/revision-endurance';
 import { readDashboardFolder, readSimhubdash, type DjsonFiles } from './dashboard-files';
 
 function listFiles(dir: string): string[] {
@@ -12,7 +12,7 @@ function listFiles(dir: string): string[] {
 }
 
 /** The dashboard's files, with paths relative to its folder, listed without the reader. */
-function inputFiles(dashboard: CorpusDashboard): { path: string; bytes: Uint8Array }[] {
+function inputFiles(dashboard: FixtureDashboard): { path: string; bytes: Uint8Array }[] {
   if (dashboard.kind === 'simhubdash') {
     return Object.entries(unzipSync(readFileSync(dashboard.path)))
       .map(([path, bytes]) => ({ path: path.replaceAll('\\', '/'), bytes }))
@@ -41,7 +41,7 @@ function outputPaths(dash: DjsonFiles): string[] {
   );
 }
 
-describeEachCorpusDashboard('dashboard files', (dashboard) => {
+describe.each(revisionEndurance)('dashboard files: $id', (dashboard) => {
   it('reads every file into the right place', () => {
     const input = inputFiles(dashboard);
     const result =

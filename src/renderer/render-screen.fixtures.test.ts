@@ -1,17 +1,16 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, join, relative, sep } from 'node:path';
 import { createCanvas, loadImage, type Image } from '@napi-rs/canvas';
-import { expect, it, vi } from 'vitest';
-import { describeEachCorpusDashboard, type CorpusDashboard } from '../../scripts/corpus/corpus';
-import type { Item, LinearGaugeItemProps } from '../model/dashboard';
+import { describe, expect, it, vi } from 'vitest';
+import { revisionEndurance, type FixtureDashboard } from '../../scripts/fixture/revision-endurance';
+import type { Item } from '../model/dashboard';
 import { readDashboardFolder, readSimhubdash } from '../model/dashboard-files';
 import { parseDashboardFiles } from '../model/parse-package';
 import { cssColor } from './css-color';
 import { loadImages, type LoadedImage } from './images';
-import { fillBox, fillFraction } from './linear-gauge-item';
 import { baseSize, renderScreen } from './render-screen';
 
-function parseCorpusDashboard(dashboard: CorpusDashboard) {
+function parseFixtureDashboard(dashboard: FixtureDashboard) {
   const read =
     dashboard.kind === 'simhubdash'
       ? readSimhubdash(new Uint8Array(readFileSync(dashboard.path)))
@@ -35,7 +34,7 @@ const NO_FONTS = { families: new Map(), lineMetrics: new Map() };
 interface Expected {
   /** Opacity of every item drawn as a placeholder, in drawing order. */
   placeholders: number[];
-  /** Opacity of every ImageItem or LinearGaugeItem drawn as its loaded image, in drawing order. */
+  /** Opacity of every ImageItem drawn as its loaded image, in drawing order. */
   images: number[];
   /** Text of every TextItem that has some. */
   texts: string[];
@@ -45,24 +44,12 @@ interface Expected {
   ellipses: { fill: string; stroke: string; thickness: number; opacity: number }[];
 }
 
-/**
- * Whether the fill of a gauge is above 0: its value lies beyond the minimum, towards the maximum.
- * Steps are ignored: no corpus gauge has a value within half a step of its minimum.
- */
-function gaugeIsFilled({ Value, Minimum, Maximum }: LinearGaugeItemProps): boolean {
-  if (Value === undefined || Minimum === undefined || Maximum === undefined) {
-    throw new Error('A corpus LinearGaugeItem lacks Value, Minimum or Maximum.');
-  }
-  return Minimum < Maximum ? Value > Minimum : Maximum < Minimum && Value < Minimum;
-}
-
 // Worked out independently of the renderer. A visible layer, or a GroupItem with a box, adds
-// nothing but its items, under its opacity (every corpus group has ChildsPositioning 0, so its
-// items keep their boxes); a TextItem draws its text instead of a placeholder; a RectangleItem
-// paints its background instead of one; a LinearGaugeItem draws its image, when it names one that is
-// loaded and its fill is above 0, instead of a placeholder; an EllipseItem fills its ellipse and strokes it when its
+// nothing but its items, under its opacity (every group of the fixture has ChildsPositioning 0, so
+// its items keep their boxes); a TextItem draws its text instead of a placeholder; a RectangleItem
+// paints its background instead of one; an EllipseItem fills its ellipse and strokes it when its
 // thickness is above 0; an ImageItem draws its image when loaded, a placeholder when not, and neither
-// when it names no image.
+// when it names no image. The fixture has no LinearGaugeItem.
 function expectedDrawing(
   items: Item[],
   parentOpacity: number,
@@ -117,7 +104,7 @@ function expectedDrawing(
       const { FillColor, EllipseColor, EllipseThickness } = item.props;
       if (FillColor === undefined || EllipseColor === undefined || EllipseThickness === undefined) {
         throw new Error(
-          `Corpus EllipseItem "${item.props.Name ?? '?'}" lacks one of its three keys.`,
+          `Fixture EllipseItem "${item.props.Name ?? '?'}" lacks one of its three keys.`,
         );
       }
       expected.ellipses.push({
@@ -126,15 +113,6 @@ function expectedDrawing(
         thickness: EllipseThickness,
         opacity,
       });
-      continue;
-    }
-    if (item.kind === 'LinearGaugeItem') {
-      const name = item.props.GaugeImage;
-      if (name !== undefined && name !== '' && gaugeIsFilled(item.props)) {
-        // Every corpus gauge image is described by its dashboard file's Images.
-        if (!images.has(name)) throw new Error(`Corpus gauge image "${name}" is not loaded.`);
-        expected.images.push(opacity);
-      }
       continue;
     }
     if (item.kind !== 'TextItem') {
@@ -147,52 +125,9 @@ function expectedDrawing(
   return expected;
 }
 
-function gaugesIn(items: Item[]): LinearGaugeItemProps[] {
-  return items.flatMap((item) => {
-    if (item.kind === 'LinearGaugeItem') return [item.props];
-    if (item.kind === 'Layer' || item.kind === 'GroupItem') {
-      return gaugesIn(item.props.Childrens ?? []);
-    }
-    return [];
-  });
-}
-
-describeEachCorpusDashboard('renderScreen', (corpusDashboard) => {
-  it("fills each gauge as long as the PAW SimHub saved with it, within 1 px (docs/format/simhub-item-model.md, 'Seen in SimHub', LinearGaugeItem)", () => {
-    const { main, widgets } = parseCorpusDashboard(corpusDashboard);
-    for (const file of [main, ...widgets]) {
-      for (const screen of file.dashboard.Screens ?? []) {
-        for (const props of gaugesIn(screen.Items ?? [])) {
-          const { Value, Minimum, Maximum, Steps, GaugeOrientation, PAW, Width, Height } = props;
-          const where = `${file.fileName} › ${screen.Name ?? '?'} › ${props.Name ?? '?'}`;
-          if (
-            Value === undefined ||
-            Minimum === undefined ||
-            Maximum === undefined ||
-            Steps === undefined ||
-            PAW === undefined ||
-            Width === undefined ||
-            Height === undefined
-          ) {
-            throw new Error(`${where} lacks a key the check reads.`);
-          }
-          const vertical = GaugeOrientation === 1;
-          const fill = fillBox(
-            { left: 0, top: 0, width: Width, height: Height },
-            vertical ? 'Vertical' : 'Horizontal',
-            'LeftOrBottom',
-            fillFraction(Value, Minimum, Maximum, Steps),
-          );
-          expect(Math.abs((vertical ? fill.height : fill.width) - PAW), where).toBeLessThanOrEqual(
-            1,
-          );
-        }
-      }
-    }
-  });
-
-  it('renders every screen of every dashboard file: text items as text, image items and gauges as their images, rectangles, ellipses and gauges without a placeholder, other items in a visible layer or group as placeholders', async () => {
-    const { main, widgets } = parseCorpusDashboard(corpusDashboard);
+describe.each(revisionEndurance)('renderScreen: $id', (fixtureDashboard) => {
+  it('renders every screen of every dashboard file: text items as text, image items as their images, rectangles and ellipses without a placeholder, other items in a visible layer or group as placeholders', async () => {
+    const { main, widgets } = parseFixtureDashboard(fixtureDashboard);
     for (const file of [main, ...widgets]) {
       const images = await loadImages(file, (bytes) => loadImage(bytes));
       expect(images.warnings, file.fileName).toEqual([]);
@@ -276,11 +211,7 @@ describeEachCorpusDashboard('renderScreen', (corpusDashboard) => {
           // Its first word, as wrapping may split the rest over several lines.
           expect(drawn, where).toContain(text.trim().split(/\s+/)[0]);
         }
-        for (const warning of warnings) {
-          expect(warning, where).toMatch(
-            /^The screen's background image ".+" \(Background\)|^ImageItem ".+" has no Image;|has a text shadow|uses UseMonospacedText/,
-          );
-        }
+        expect(warnings, where).toEqual([]);
       }
     }
   });
