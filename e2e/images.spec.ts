@@ -26,8 +26,10 @@ test("draws the dashboard's images", async ({ page }) => {
   await expect(page.getByRole('img', { name: 'Screen preview' })).toBeVisible();
   // "ring (transparent), BackgroundColor": box 1053, 307, 100 × 100, BackgroundColor #2060E0.
   // The centre is the background through the ring's hole; near the top edge is the green ring.
-  const [r, g, b] = await pixel(page, 1103, 357);
-  expect([r, g, b]).toEqual([0x20, 0x60, 0xe0]);
+  // Polled: the first draw, which sizes the canvas, waits for an animation frame.
+  await expect
+    .poll(async () => (await pixel(page, 1103, 357)).slice(0, 3))
+    .toEqual([0x20, 0x60, 0xe0]);
   const [ringR = 0, ringG = 0, ringB = 0] = await pixel(page, 1103, 318);
   expect(ringG).toBeGreaterThan(150);
   expect(Math.max(ringR, ringB)).toBeLessThan(120);
