@@ -176,6 +176,8 @@ export interface LinearGaugeItemProps extends DrawableItemProps<'LinearGaugeItem
   UseAlternateStyle?: boolean;
   GaugeOrientation?: number;
   GaugeAlignment?: number;
+  /** The `Name` of an `Images` descriptor. */
+  GaugeImage?: string;
   Steps?: number;
 }
 

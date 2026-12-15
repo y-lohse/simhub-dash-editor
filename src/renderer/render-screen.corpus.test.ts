@@ -3,7 +3,7 @@ import { basename, join, relative, sep } from 'node:path';
 import { createCanvas, loadImage, type Image } from '@napi-rs/canvas';
 import { expect, it, vi } from 'vitest';
 import { describeEachCorpusDashboard, type CorpusDashboard } from '../../scripts/corpus/corpus';
-import type { Item } from '../model/dashboard';
+import type { Item, LinearGaugeItemProps } from '../model/dashboard';
 import { readDashboardFolder, readSimhubdash } from '../model/dashboard-files';
 import { parseDashboardFiles } from '../model/parse-package';
 import { cssColor } from './css-color';
@@ -34,7 +34,7 @@ const NO_FONTS = { families: new Map(), lineMetrics: new Map() };
 interface Expected {
   /** Opacity of every item drawn as a placeholder, in drawing order. */
   placeholders: number[];
-  /** Opacity of every ImageItem drawn as its loaded image, in drawing order. */
+  /** Opacity of every ImageItem or LinearGaugeItem drawn as its loaded image, in drawing order. */
   images: number[];
   /** Text of every TextItem that has some. */
   texts: string[];
@@ -44,10 +44,22 @@ interface Expected {
   ellipses: { fill: string; stroke: string; thickness: number; opacity: number }[];
 }
 
+/**
+ * Whether the fill of a gauge is above 0: its value lies beyond the minimum, towards the maximum.
+ * Steps are ignored: no corpus gauge has a value within half a step of its minimum.
+ */
+function gaugeIsFilled({ Value, Minimum, Maximum }: LinearGaugeItemProps): boolean {
+  if (Value === undefined || Minimum === undefined || Maximum === undefined) {
+    throw new Error('A corpus LinearGaugeItem lacks Value, Minimum or Maximum.');
+  }
+  return Minimum < Maximum ? Value > Minimum : Maximum < Minimum && Value < Minimum;
+}
+
 // Worked out independently of the renderer. A visible layer, or a GroupItem with a box, adds
 // nothing but its items, under its opacity (every corpus group has ChildsPositioning 0, so its
 // items keep their boxes); a TextItem draws its text instead of a placeholder; a RectangleItem
-// paints its background instead of one; an EllipseItem fills its ellipse and strokes it when its
+// paints its background instead of one; a LinearGaugeItem draws its image, when it names one that is
+// loaded and its fill is above 0, instead of a placeholder; an EllipseItem fills its ellipse and strokes it when its
 // thickness is above 0; an ImageItem draws its image when loaded, a placeholder when not, and neither
 // when it names no image.
 function expectedDrawing(
@@ -115,6 +127,15 @@ function expectedDrawing(
       });
       continue;
     }
+    if (item.kind === 'LinearGaugeItem') {
+      const name = item.props.GaugeImage;
+      if (name !== undefined && name !== '' && gaugeIsFilled(item.props)) {
+        // Every corpus gauge image is described by its dashboard file's Images.
+        if (!images.has(name)) throw new Error(`Corpus gauge image "${name}" is not loaded.`);
+        expected.images.push(opacity);
+      }
+      continue;
+    }
     if (item.kind !== 'TextItem') {
       expected.placeholders.push(opacity);
       continue;
@@ -126,7 +147,7 @@ function expectedDrawing(
 }
 
 describeEachCorpusDashboard('renderScreen', (corpusDashboard) => {
-  it('renders every screen of every dashboard file: text items as text, image items as their images, rectangles and ellipses without a placeholder, other items in a visible layer or group as placeholders', async () => {
+  it('renders every screen of every dashboard file: text items as text, image items and gauges as their images, rectangles, ellipses and gauges without a placeholder, other items in a visible layer or group as placeholders', async () => {
     const { main, widgets } = parseCorpusDashboard(corpusDashboard);
     for (const file of [main, ...widgets]) {
       const images = await loadImages(file, (bytes) => loadImage(bytes));
