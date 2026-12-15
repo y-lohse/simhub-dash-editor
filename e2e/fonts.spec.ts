@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { problemsDashboard } from './problems-dashboard';
 
+const problems = fileURLToPath(new URL('./fixtures/Problems', import.meta.url));
 const revisionEndurance = fileURLToPath(
   new URL('../fixtures/revision-endurance/Revision Endurance.simhubdash', import.meta.url),
 );
@@ -92,7 +92,7 @@ test('warns about fonts the dashboard does not bundle, and drops the previous fo
   await page.getByLabel('Open a .simhubdash file').setInputFiles(revisionEndurance);
   await expect(page.getByRole('img', { name: 'Screen preview' })).toBeVisible();
 
-  await page.getByLabel('Open a .simhubdash file').setInputFiles(problemsDashboard);
+  await page.getByLabel('Open a dashboard folder').setInputFiles(problems);
   await expect(page.getByRole('heading', { name: 'Problems', exact: true })).toBeVisible();
   await expect(page.getByRole('img', { name: 'Screen preview' })).toBeVisible();
   await expect(warnings(page)).toContainText(

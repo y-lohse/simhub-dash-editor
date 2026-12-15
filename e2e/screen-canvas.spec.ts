@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import { problemsDashboard } from './problems-dashboard';
 
+const problems = fileURLToPath(new URL('./fixtures/Problems', import.meta.url));
 const simhubdash = fileURLToPath(
   new URL('../fixtures/revision-endurance/Revision Endurance.simhubdash', import.meta.url),
 );
@@ -41,7 +41,7 @@ test('draws the selected screen scaled to fit, at device resolution', async ({ p
 
 test('lists what the renderer could not draw', async ({ page }) => {
   await page.goto('/');
-  await page.getByLabel('Open a .simhubdash file').setInputFiles(problemsDashboard);
+  await page.getByLabel('Open a dashboard folder').setInputFiles(problems);
   await page
     .getByRole('list', { name: 'Screens of Problems.djson' })
     .getByRole('button', { name: 'Main' })

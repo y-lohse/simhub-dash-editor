@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { problemsDashboard } from './problems-dashboard';
 
+const problems = fileURLToPath(new URL('./fixtures/Problems', import.meta.url));
 const fixture = fileURLToPath(new URL('../fixtures/revision-endurance/', import.meta.url));
 const folder = `${fixture}Revision Endurance`;
 const simhubdash = `${fixture}Revision Endurance.simhubdash`;
@@ -105,7 +105,7 @@ test('opens a .simhubdash from a drop without file system entries', async ({ pag
 
 test('shows warnings and unsupported items', async ({ page }) => {
   await page.goto('/');
-  await page.getByLabel('Open a .simhubdash file').setInputFiles(problemsDashboard);
+  await page.getByLabel('Open a dashboard folder').setInputFiles(problems);
 
   const dashboard = page.getByRole('region', { name: 'Dashboard', exact: true });
   await expect(dashboard.getByRole('heading', { name: 'Problems' })).toBeVisible();
