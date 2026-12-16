@@ -1,9 +1,11 @@
-// What `render.ts` (Node) and `render-page.ts` (browser) exchange through Playwright.
+// What the CLI and visual tests exchange with the render page through Playwright.
 
 export interface RenderRequest {
   /** The files of the dashboard, paths as the app gets them from a file picker. */
   files: { path: string; base64: string }[];
-  /** A screen name or 0-based index of the main dashboard; null for every screen. */
+  /** A widget's file name; null for the main dashboard. */
+  widget: string | null;
+  /** A screen name or 0-based index; null for every screen. */
   screen: string | null;
 }
 

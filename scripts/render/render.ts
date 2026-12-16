@@ -1,27 +1,15 @@
 // Renders the screens of a dashboard to PNG files in a headless browser:
 //   npm run render -- <.simhubdash file or dashboard folder> [screen name or 0-based index]
-import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { basename, join, relative, resolve, sep } from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 import type { RenderRequest, RenderResponse } from './protocol';
+import { readInput } from './read-input.ts';
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 const outputRoot = join(repoRoot, 'render-output');
-
-/** The files as the app's pickers give them: a lone file by name, a folder's files under its name. */
-function readInput(path: string): RenderRequest['files'] {
-  const encode = (file: string) => readFileSync(file).toString('base64');
-  if (statSync(path).isFile()) return [{ path: basename(path), base64: encode(path) }];
-  return readdirSync(path, { recursive: true, encoding: 'utf8' })
-    .map((entry) => join(path, entry))
-    .filter((file) => statSync(file).isFile())
-    .map((file) => ({
-      path: [basename(path), ...relative(path, file).split(sep)].join('/'),
-      base64: encode(file),
-    }));
-}
 
 function safeFileName(text: string): string {
   return text.replace(/[^\w .-]+/g, '_').trim();
@@ -62,6 +50,7 @@ async function main(args: string[]): Promise<number> {
   }
   const response = await renderInBrowser({
     files: readInput(resolve(input)),
+    widget: null,
     screen: screen ?? null,
   });
   if (!response.ok) {

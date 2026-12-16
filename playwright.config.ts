@@ -4,6 +4,7 @@ const port = '5174';
 
 export default defineConfig({
   testDir: 'e2e',
+  updateSnapshots: 'none',
   use: { baseURL: `http://localhost:${port}` },
   projects: [{ name: 'chromium', use: devices['Desktop Chrome'] }],
   webServer: {

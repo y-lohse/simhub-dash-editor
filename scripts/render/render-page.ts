@@ -8,7 +8,6 @@ import type { RenderRequest, RenderResponse } from './protocol';
 
 declare global {
   interface Window {
-    // Exposed by render.ts through Playwright.
     renderRequest: () => Promise<RenderRequest>;
     renderResponse: (response: RenderResponse) => Promise<void>;
   }
@@ -40,14 +39,18 @@ async function render(request: RenderRequest): Promise<RenderResponse> {
   );
   if (!loaded.ok) return loaded;
   const { dashboardPackage } = loaded;
-  const { dashboard } = dashboardPackage.main;
+  const file =
+    request.widget === null
+      ? dashboardPackage.main
+      : dashboardPackage.widgets.find((widget) => widget.fileName === request.widget);
+  if (file === undefined) return { ok: false, error: `No widget "${request.widget ?? ''}".` };
+  const { dashboard } = file;
   const screens = dashboard.Screens ?? [];
   const selected = selectScreens(screens, request.screen);
   if (typeof selected === 'string') return { ok: false, error: selected };
   const fonts = await loadFonts(dashboardPackage.fonts, document.fonts);
-  const images = await loadImages(dashboardPackage.main, decodeImageBitmap);
-
-  const canvas = document.createElement('canvas');
+  const images = await loadImages(file, decodeImageBitmap);
+  await document.fonts.ready;
   return {
     ok: true,
     folderName: dashboardPackage.folderName,
@@ -60,6 +63,7 @@ async function render(request: RenderRequest): Promise<RenderResponse> {
     screens: selected.flatMap((index) => {
       const screen = screens[index];
       if (screen === undefined) return [];
+      const canvas = document.createElement('canvas');
       const { warnings } = drawScreen(
         canvas,
         dashboard,
@@ -67,6 +71,8 @@ async function render(request: RenderRequest): Promise<RenderResponse> {
         { fonts, images: images.images },
         1,
       );
+      canvas.dataset['screenIndex'] = String(index);
+      document.body.append(canvas);
       const pngBase64 = canvas.toDataURL('image/png').replace(/^data:image\/png;base64,/, '');
       return [{ index, name: screen.Name ?? '', pngBase64, warnings }];
     }),
