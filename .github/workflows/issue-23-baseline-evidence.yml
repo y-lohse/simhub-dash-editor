@@ -1,0 +1,29 @@
+name: Issue 23 tolerance evidence
+
+on:
+  push:
+    branches: [issue-23-render-baselines]
+
+jobs:
+  verify-tolerance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Show a one-level RGB change passes at the committed tolerance
+        run: |
+          sed -i 's/#ff00ff/#fe00ff/' src/renderer/placeholder.ts
+          npm run test:e2e -- e2e/render-baselines.spec.ts --workers=2
+      - name: Show the same mutation is detectable at zero tolerance
+        run: |
+          sed -i 's/threshold: 0.01/threshold: 0/' e2e/render-baselines.spec.ts
+          status=0
+          npm run test:e2e -- e2e/render-baselines.spec.ts --grep GradientItem || status=$?
+          git restore src/renderer/placeholder.ts e2e/render-baselines.spec.ts
+          test "$status" -eq 1
+          test -n "$(find test-results -name '*-diff.png' -print -quit)"
