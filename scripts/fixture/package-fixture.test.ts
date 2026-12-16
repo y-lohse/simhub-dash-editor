@@ -1,7 +1,11 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { readSimhubdash } from '../../src/model/dashboard-files';
-import { packageDashboardFolder, toConfirmFolder } from './package-fixture';
+import { packageDashboardFolder, toConfirmFolder, toConfirmPackage } from './package-fixture';
+
+const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
 describe('packageDashboardFolder', () => {
   const bytes = packageDashboardFolder(toConfirmFolder);
@@ -26,5 +30,12 @@ describe('packageDashboardFolder', () => {
     expect(read.files.folderName).toBe('to-confirm');
     expect(read.files.main.name).toBe('to-confirm');
     expect(read.files.widgets.map((widget) => widget.name)).toEqual(['feature-widget']);
+  });
+
+  it('matches the committed fixtures/to-confirm.simhubdash', () => {
+    expect(
+      sha256(new Uint8Array(readFileSync(toConfirmPackage))),
+      'fixtures/to-confirm.simhubdash is out of date: run `npm run fixture:package` and commit it',
+    ).toBe(sha256(bytes));
   });
 });

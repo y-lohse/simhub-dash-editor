@@ -34,10 +34,15 @@ Every `$type`, key and value encoding is copied from real SimHub files or from c
 
 ## Loading it in SimHub
 
-1. Build the package: `npm run fixture:package` writes `fixtures/to-confirm.simhubdash`.
-2. On the SimHub machine, double-click the file to import it with SimHub's importer. It is listed as **To confirm**, probably without a preview image: it has no `.djson.png` thumbnail or `.NN.png` screen previews. That is not an import failure.
-3. Restart SimHub, so the bundled Turret Road font is drawn (SimHub only reads new fonts at start-up). Check that the labels are in Turret Road, not a default sans, before taking screenshots.
-4. Open it in Dash Studio and report on the pull request whether it loaded without errors.
+No development tools are needed on the SimHub machine:
+
+1. On github.com, open `fixtures/to-confirm.simhubdash` in the branch of the pull request (or `main`) and click **Download raw file**.
+2. Double-click the downloaded file to import it with SimHub's importer. It is listed as **To confirm**, probably without a preview image: it has no `.djson.png` thumbnail or `.NN.png` screen previews. That is not an import failure.
+3. Restart SimHub, so the bundled Turret Road font is drawn (SimHub only reads new fonts at start-up).
+4. Open it in Dash Studio and check that the labels are in Turret Road, not a default sans, before taking screenshots.
+5. Post the screenshots on the pull request or issue that asked for them, and say whether the dashboard loaded without errors.
+
+For developers: `fixtures/to-confirm.simhubdash` is built from this folder by `npm run fixture:package` and committed. After editing anything here, run it and commit the package with the change; a test fails while the committed package is out of date.
 
 ## Confirming cases
 

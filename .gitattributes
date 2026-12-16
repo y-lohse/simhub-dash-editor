@@ -3,3 +3,6 @@ fixtures/revision-endurance/Revision?Endurance/** -text
 fixtures/revision-endurance/Revision?Endurance.simhubdash -text
 fixtures/import-cases/Import?cases/** -text
 e2e/fixtures/** -text
+fixtures/to-confirm/** -text
+fixtures/regression/** -text
+fixtures/to-confirm.simhubdash binary
