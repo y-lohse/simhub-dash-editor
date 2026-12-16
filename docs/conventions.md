@@ -27,7 +27,7 @@ These are the rules PRs are reviewed against. Changing them takes a separate PR 
 - Geometry and layout maths get unit tests with hand-computed expectations.
 - The repo owner's Revision Endurance (`fixtures/revision-endurance/`, kept byte-exact) is the real-world integration fixture. Tests never download anything and never skip for a missing fixture.
 - Committed fixtures are authored by us and minimal, or are the repo owner's own dashboards. Never commit third-party dashboards.
-- No large snapshot tests. A snapshot must be small enough to review by eye.
+- Keep text snapshots small enough to review by eye. Screen PNG baselines are allowed and reviewed visually.
 - A bug fix comes with a test that fails without it.
 
 ## Authored visual fixtures
