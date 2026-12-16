@@ -1,5 +1,5 @@
 import { parseColor } from '../model/color';
-import type { Dashboard, GroupItem, Item, Layer, Screen } from '../model/dashboard';
+import type { Dashboard, GroupItem, Item, Layer, Screen, WidgetItem } from '../model/dashboard';
 import {
   BORDER_STYLE_DEFAULTS,
   DRAWABLE_ITEM_DEFAULTS,
@@ -36,7 +36,13 @@ export interface RenderResult {
 export function baseSize(dashboard: Dashboard): Size | null {
   const { BaseWidth, BaseHeight } = dashboard;
   if (BaseWidth === undefined || BaseHeight === undefined) return null;
-  if (BaseWidth <= 0 || BaseHeight <= 0) return null;
+  if (
+    !Number.isFinite(BaseWidth) ||
+    !Number.isFinite(BaseHeight) ||
+    BaseWidth <= 0 ||
+    BaseHeight <= 0
+  )
+    return null;
   return { width: BaseWidth, height: BaseHeight };
 }
 
@@ -47,6 +53,19 @@ export type ScreenContext<Bitmap> = RenderContext & ImageDrawing<Bitmap>;
 export interface ScreenAssets<Bitmap> {
   fonts: TextFonts;
   images: ReadonlyMap<string, LoadedImage<Bitmap>>;
+  widgets?: {
+    files: ReadonlyMap<string, WidgetAssets<Bitmap>>;
+    createSurface(width: number, height: number): { ctx: ScreenContext<Bitmap>; bitmap: Bitmap };
+  };
+}
+
+export interface WidgetAssets<Bitmap> {
+  dashboard: Dashboard;
+  images: ScreenAssets<Bitmap>['images'];
+}
+
+interface ActiveAssets<Bitmap> extends ScreenAssets<Bitmap> {
+  activeScreens: Set<Screen>;
 }
 
 /**
@@ -63,6 +82,25 @@ export function renderScreen<Bitmap extends Size>(
 ): RenderResult {
   const warnings: string[] = [];
   ctx.clearRect(0, 0, base.width, base.height);
+  drawScreenContents(
+    ctx,
+    base,
+    dashboard,
+    screen,
+    { ...assets, activeScreens: new Set([screen]) },
+    warnings,
+  );
+  return { warnings };
+}
+
+function drawScreenContents<Bitmap extends Size>(
+  ctx: ScreenContext<Bitmap>,
+  base: Size,
+  dashboard: Dashboard,
+  screen: Screen,
+  assets: ActiveAssets<Bitmap>,
+  warnings: string[],
+): void {
   fillBackground(ctx, base, dashboard.BackgroundColor, 'The dashboard', warnings);
   fillBackground(ctx, base, screen.BackgroundColor, 'The screen', warnings);
   if (screen.Background !== undefined && screen.Background !== '') {
@@ -73,7 +111,6 @@ export function renderScreen<Bitmap extends Size>(
   for (const item of screen.Items ?? []) {
     renderItem(ctx, base, item, assets, warnings);
   }
-  return { warnings };
 }
 
 function fillBackground(
@@ -104,7 +141,7 @@ function renderItem<Bitmap extends Size>(
   ctx: ScreenContext<Bitmap>,
   base: Size,
   item: Item,
-  assets: ScreenAssets<Bitmap>,
+  assets: ActiveAssets<Bitmap>,
   warnings: string[],
   placed?: Box,
 ): number {
@@ -119,7 +156,11 @@ function renderItem<Bitmap extends Size>(
 
   let written = placed;
   if (written === undefined) {
-    const own = ownBox(props);
+    const own = ownBox(
+      item.kind === 'WidgetItem' && item.props.AutoSize === true
+        ? { ...props, Width: props.Width ?? 0, Height: props.Height ?? 0 }
+        : props,
+    );
     if (!own.ok) {
       warnings.push(`${itemLabel(item)} is not drawn: it has no ${own.missing.join(', ')}.`);
       return 0;
@@ -134,11 +175,7 @@ function renderItem<Bitmap extends Size>(
 
   ctx.save();
   ctx.globalAlpha *= opacityFraction(props);
-  const rotation = effective(props, ITEM_DEFAULTS, 'Rotation');
-  if (rotation !== 0) {
-    const m = rotationAboutCentre(box, rotation);
-    ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f);
-  }
+  if (item.kind !== 'WidgetItem') rotateItem(ctx, box, props);
   const drawn = drawItem(ctx, base, item, box, image, assets, warnings);
   ctx.restore();
   return drawn;
@@ -148,7 +185,7 @@ function renderLayer<Bitmap extends Size>(
   ctx: ScreenContext<Bitmap>,
   base: Size,
   layer: Layer,
-  assets: ScreenAssets<Bitmap>,
+  assets: ActiveAssets<Bitmap>,
   warnings: string[],
 ): number {
   const label = itemLabel(layer);
@@ -180,6 +217,14 @@ function renderLayer<Bitmap extends Size>(
   return drawn;
 }
 
+function rotateItem(ctx: RenderContext, box: Box, props: SharedProperties): void {
+  const rotation = effective(props, ITEM_DEFAULTS, 'Rotation');
+  if (rotation !== 0) {
+    const m = rotationAboutCentre(box, rotation);
+    ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f);
+  }
+}
+
 function opacityFraction(props: SharedProperties): number {
   const opacity = effective(props, ITEM_DEFAULTS, 'Opacity');
   return Math.min(1, Math.max(0, opacity / 100));
@@ -192,7 +237,7 @@ function drawItem<Bitmap extends Size>(
   item: Exclude<Item, Layer>,
   box: Box,
   image: LoadedImage<Bitmap> | undefined,
-  assets: ScreenAssets<Bitmap>,
+  assets: ActiveAssets<Bitmap>,
   warnings: string[],
 ): number {
   const label = itemLabel(item);
@@ -222,8 +267,10 @@ function drawItem<Bitmap extends Size>(
         drawGaugeContent(ctx, box, item.props, assets.images, label, warnings);
       });
       return 1;
-    case 'GradientItem':
     case 'WidgetItem':
+      drawWidget(ctx, base, item, box, assets, warnings);
+      return 1;
+    case 'GradientItem':
       drawItemBox(ctx, box, item.props, label, warnings, () => {
         drawPlaceholder(ctx, base, box, typeName(item));
       });
@@ -238,12 +285,86 @@ function drawItem<Bitmap extends Size>(
   }
 }
 
+function drawWidget<Bitmap extends Size>(
+  ctx: ScreenContext<Bitmap>,
+  parentBase: Size,
+  item: WidgetItem,
+  written: Box,
+  assets: ActiveAssets<Bitmap>,
+  warnings: string[],
+): void {
+  const { FileName, InitialScreenIndex, AutoSize } = item.props;
+  const label = itemLabel(item);
+  const widgets = assets.widgets;
+  const widget = FileName === undefined ? undefined : widgets?.files.get(FileName.toLowerCase());
+  const missing = (reason: string) => {
+    warnings.push(`${label}: ${reason}; a placeholder is drawn.`);
+    rotateItem(ctx, written, item.props);
+    drawItemBox(ctx, written, item.props, label, warnings, () => {
+      drawPlaceholder(ctx, parentBase, written, item.kind);
+    });
+  };
+  if (!FileName || widget === undefined || widgets === undefined) {
+    missing(FileName ? `widget file "${FileName}" is missing` : 'no widget FileName');
+    return;
+  }
+  const base = baseSize(widget.dashboard);
+  if (base === null) {
+    missing(`"${FileName}" has no valid BaseWidth and BaseHeight`);
+    return;
+  }
+  const screen =
+    InitialScreenIndex === undefined ? undefined : widget.dashboard.Screens?.[InitialScreenIndex];
+  if (screen === undefined) {
+    missing(
+      `InitialScreenIndex ${String(InitialScreenIndex ?? '(missing)')} does not select a screen in "${FileName}"`,
+    );
+    return;
+  }
+  if (assets.activeScreens.has(screen)) {
+    missing(`widget cycle at "${FileName}" screen ${String(InitialScreenIndex)}`);
+    return;
+  }
+  if (AutoSize === undefined) warnings.push(`${label} has no AutoSize; its written box is used.`);
+  const box = AutoSize === true ? { ...written, ...base } : written;
+  rotateItem(ctx, box, item.props);
+
+  const paint = (target: ScreenContext<Bitmap>, area: Box) => {
+    drawItemBox(target, area, item.props, label, warnings, () => {
+      const x = area.left + (area.width - base.width) / 2;
+      target.transform(1, 0, 0, 1, x, area.top);
+      target.beginPath();
+      target.rect(0, 0, base.width, base.height);
+      target.clip();
+      assets.activeScreens.add(screen);
+      drawScreenContents(
+        target,
+        base,
+        widget.dashboard,
+        screen,
+        { ...assets, images: widget.images },
+        warnings,
+      );
+      assets.activeScreens.delete(screen);
+    });
+  };
+  if (ctx.globalAlpha > 0 && ctx.globalAlpha < 1 && box.width > 0 && box.height > 0) {
+    const width = Math.ceil(box.width);
+    const height = Math.ceil(box.height);
+    const surface = widgets.createSurface(width, height);
+    paint(surface.ctx, { ...box, left: 0, top: 0 });
+    ctx.drawImage(surface.bitmap, box.left, box.top, width, height);
+  } else {
+    paint(ctx, box);
+  }
+}
+
 function drawGroup<Bitmap extends Size>(
   ctx: ScreenContext<Bitmap>,
   base: Size,
   group: GroupItem,
   box: Box,
-  assets: ScreenAssets<Bitmap>,
+  assets: ActiveAssets<Bitmap>,
   warnings: string[],
 ): number {
   const label = itemLabel(group);

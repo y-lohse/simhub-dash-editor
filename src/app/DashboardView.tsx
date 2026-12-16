@@ -2,12 +2,8 @@ import { useEffect, useState } from 'react';
 import type { DashboardFile, DashboardPackage } from '../model/dashboard';
 import { loadFonts, unloadFonts, type LoadedFonts } from '../renderer/font-faces';
 import { fontWarnings } from '../renderer/font-resolution';
-import {
-  decodeImageBitmap,
-  loadImages,
-  type LoadedImage,
-  type LoadedImages,
-} from '../renderer/images';
+import { decodeImageBitmap, loadDashboardImages, type LoadedImages } from '../renderer/images';
+import { browserScreenAssets } from '../renderer/browser-screen-assets';
 import { ItemTree } from './ItemTree';
 import { ScreenCanvas } from './ScreenCanvas';
 
@@ -98,8 +94,7 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
                 <ScreenCanvas
                   dashboard={selectedFile.dashboard}
                   screen={selectedScreen}
-                  images={images.get(selectedFile.fileName)?.images ?? NO_IMAGES}
-                  fonts={fonts}
+                  assets={browserScreenAssets(dashboardPackage, selectedFile, fonts, images)}
                 />
               )
             )}
@@ -140,8 +135,6 @@ function useDashboardFonts(dashboardPackage: DashboardPackage): LoadedFonts | nu
   return state?.owner === dashboardPackage ? state.fonts : null;
 }
 
-const NO_IMAGES: ReadonlyMap<string, LoadedImage<ImageBitmap>> = new Map();
-
 /** Each dashboard file's decoded images, by file name; null until they are all decoded. */
 function useDashboardImages(
   dashboardPackage: DashboardPackage,
@@ -153,13 +146,7 @@ function useDashboardImages(
   useEffect(() => {
     let current: ReadonlyMap<string, LoadedImages<ImageBitmap>> = new Map();
     let cancelled = false;
-    const files = [dashboardPackage.main, ...dashboardPackage.widgets];
-    void Promise.all(
-      files.map(
-        async (file) => [file.fileName, await loadImages(file, decodeImageBitmap)] as const,
-      ),
-    ).then((entries) => {
-      const images = new Map(entries);
+    void loadDashboardImages(dashboardPackage, decodeImageBitmap).then((images) => {
       if (cancelled) {
         closeImages(images);
         return;

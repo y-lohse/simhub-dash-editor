@@ -1,14 +1,18 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, join, relative, sep } from 'node:path';
-import { createCanvas, loadImage, type Image } from '@napi-rs/canvas';
+import { createCanvas, loadImage, type Canvas, type Image } from '@napi-rs/canvas';
 import { describe, expect, it, vi } from 'vitest';
-import { revisionEndurance, type FixtureDashboard } from '../../scripts/fixture/fixture-dashboards';
-import type { Item } from '../model/dashboard';
+import {
+  importCases,
+  revisionEndurance,
+  type FixtureDashboard,
+} from '../../scripts/fixture/fixture-dashboards';
+import type { DashboardFile, DashboardPackage, Item } from '../model/dashboard';
 import { readDashboardFolder, readSimhubdash } from '../model/dashboard-files';
 import { parseDashboardFiles } from '../model/parse-package';
 import { cssColor } from './css-color';
-import { loadImages, type LoadedImage } from './images';
-import { baseSize, renderScreen } from './render-screen';
+import { loadDashboardImages, type LoadedImages } from './images';
+import { baseSize, renderScreen, type ScreenAssets } from './render-screen';
 
 function parseFixtureDashboard(dashboard: FixtureDashboard) {
   const read =
@@ -30,6 +34,29 @@ function parseFixtureDashboard(dashboard: FixtureDashboard) {
 }
 
 const NO_FONTS = { families: new Map(), lineMetrics: new Map() };
+
+function fixtureAssets(
+  dashboardPackage: DashboardPackage,
+  file: DashboardFile,
+  images: ReadonlyMap<string, LoadedImages<Image>>,
+): ScreenAssets<Image | Canvas> {
+  return {
+    fonts: NO_FONTS,
+    images: images.get(file.fileName)?.images ?? new Map(),
+    widgets: {
+      files: new Map(
+        dashboardPackage.widgets.map(({ fileName, dashboard }) => [
+          fileName.toLowerCase(),
+          { dashboard, images: images.get(fileName)?.images ?? new Map() },
+        ]),
+      ),
+      createSurface(width, height) {
+        const bitmap = createCanvas(width, height);
+        return { bitmap, ctx: bitmap.getContext('2d') };
+      },
+    },
+  };
+}
 
 interface Expected {
   /** Opacity of every item drawn as a placeholder, in drawing order. */
@@ -53,7 +80,7 @@ interface Expected {
 function expectedDrawing(
   items: Item[],
   parentOpacity: number,
-  images: ReadonlyMap<string, LoadedImage<Image>>,
+  assets: ScreenAssets<Image | Canvas>,
 ): Expected {
   const expected: Expected = {
     placeholders: [],
@@ -68,8 +95,19 @@ function expectedDrawing(
     const own = props.get('Opacity');
     const opacity =
       parentOpacity * (typeof own === 'number' ? Math.min(1, Math.max(0, own / 100)) : 1);
-    if (item.kind === 'Layer') {
-      const inner = expectedDrawing(item.props.Childrens ?? [], opacity, images);
+    if (item.kind === 'Layer' || item.kind === 'WidgetItem') {
+      // Revision Endurance uses visible, opaque widgets at their native size, always on page 0.
+      const widget =
+        item.kind === 'WidgetItem'
+          ? assets.widgets?.files.get(item.props.FileName?.toLowerCase() ?? '')
+          : undefined;
+      const inner =
+        item.kind === 'Layer'
+          ? expectedDrawing(item.props.Childrens ?? [], opacity, assets)
+          : expectedDrawing(widget?.dashboard.Screens?.[0]?.Items ?? [], opacity, {
+              ...assets,
+              images: widget?.images ?? new Map(),
+            });
       expected.placeholders.push(...inner.placeholders);
       expected.images.push(...inner.images);
       expected.texts.push(...inner.texts);
@@ -82,7 +120,7 @@ function expectedDrawing(
     );
     if (!hasBox) continue;
     if (item.kind === 'GroupItem') {
-      const inner = expectedDrawing(item.props.Childrens ?? [], opacity, images);
+      const inner = expectedDrawing(item.props.Childrens ?? [], opacity, assets);
       expected.placeholders.push(...inner.placeholders);
       expected.images.push(...inner.images);
       expected.texts.push(...inner.texts);
@@ -93,7 +131,7 @@ function expectedDrawing(
     if (item.kind === 'ImageItem') {
       const name = item.props.Image;
       if (name === undefined || name === '') continue;
-      (images.has(name) ? expected.images : expected.placeholders).push(opacity);
+      (assets.images.has(name) ? expected.images : expected.placeholders).push(opacity);
       continue;
     }
     if (item.kind === 'RectangleItem') {
@@ -126,12 +164,14 @@ function expectedDrawing(
 }
 
 describe.each(revisionEndurance)('renderScreen: $id', (fixtureDashboard) => {
-  it('renders every screen of every dashboard file: text items as text, image items as their images, rectangles and ellipses without a placeholder, other items in a visible layer or group as placeholders', async () => {
-    const { main, widgets } = parseFixtureDashboard(fixtureDashboard);
+  it('renders every screen of every dashboard file: text items as text, image items as their images, rectangles and ellipses without a placeholder, embedded widgets inline, and unsupported items as placeholders', async () => {
+    const dashboardPackage = parseFixtureDashboard(fixtureDashboard);
+    const { main, widgets } = dashboardPackage;
+    const images = await loadDashboardImages(dashboardPackage, (bytes) => loadImage(bytes));
     for (const file of [main, ...widgets]) {
-      const images = await loadImages(file, (bytes) => loadImage(bytes));
-      expect(images.warnings, file.fileName).toEqual([]);
-      expect([...images.images.keys()].sort(), file.fileName).toEqual(
+      const assets = fixtureAssets(dashboardPackage, file, images);
+      expect(images.get(file.fileName)?.warnings, file.fileName).toEqual([]);
+      expect([...assets.images.keys()].sort(), file.fileName).toEqual(
         (file.dashboard.Images ?? []).map((image) => image.Name).sort(),
       );
       const base = baseSize(file.dashboard);
@@ -171,12 +211,9 @@ describe.each(revisionEndurance)('renderScreen: $id', (fixtureDashboard) => {
           drawnTexts.push(text);
           fillText(text, x, y);
         });
-        const { warnings } = renderScreen(ctx, base, file.dashboard, screen, {
-          fonts: NO_FONTS,
-          images: images.images,
-        });
+        const { warnings } = renderScreen(ctx, base, file.dashboard, screen, assets);
         const where = `${file.fileName} › ${screen.Name ?? '?'}`;
-        const expected = expectedDrawing(screen.Items ?? [], 1, images.images);
+        const expected = expectedDrawing(screen.Items ?? [], 1, assets);
         for (const drawn of ['placeholders', 'images'] as const) {
           expect(opacities[drawn], `${where}: ${drawn}`).toHaveLength(expected[drawn].length);
           expected[drawn].forEach((opacity, index) => {
@@ -214,5 +251,31 @@ describe.each(revisionEndurance)('renderScreen: $id', (fixtureDashboard) => {
         expect(warnings, where).toEqual([]);
       }
     }
+  });
+});
+
+describe('renderScreen: Import cases', () => {
+  it('draws the outer widget’s own .ressources image and reaches the inner widget', async () => {
+    const dashboardPackage = parseFixtureDashboard(importCases);
+    const { main } = dashboardPackage;
+    const images = await loadDashboardImages(dashboardPackage, (bytes) => loadImage(bytes));
+    const base = baseSize(main.dashboard);
+    const screen = main.dashboard.Screens?.[0];
+    if (base === null || screen === undefined) throw new Error('Import cases needs a main screen');
+    const ctx = createCanvas(base.width, base.height).getContext('2d');
+    const { warnings } = renderScreen(
+      ctx,
+      base,
+      main.dashboard,
+      screen,
+      fixtureAssets(dashboardPackage, main, images),
+    );
+    const pixel = (x: number, y: number) => [...ctx.getImageData(x, y, 1, 1).data];
+    // The .ressources PNG has a red top-left pixel and blue top-right pixel.
+    expect(pixel(20, 40)).toEqual([255, 0, 0, 255]);
+    expect(pixel(59, 40)).toEqual([0, 0, 255, 255]);
+    expect(pixel(60, 40)).toEqual([0, 0, 0, 255]);
+    expect(pixel(20, 140)).toEqual([255, 0, 255, 255]);
+    expect(warnings).toEqual([expect.stringMatching(/Missing widget\.djson.*missing/)]);
   });
 });

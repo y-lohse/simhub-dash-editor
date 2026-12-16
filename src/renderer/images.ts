@@ -1,4 +1,4 @@
-import type { DashboardFile } from '../model/dashboard';
+import type { DashboardFile, DashboardPackage } from '../model/dashboard';
 import type { Size } from './geometry';
 
 export interface LoadedImage<Bitmap> {
@@ -49,6 +49,18 @@ export async function loadImages<Bitmap>(
     else warnings.push(result.warning);
   }
   return { images, warnings };
+}
+
+export async function loadDashboardImages<Bitmap>(
+  dashboardPackage: DashboardPackage,
+  decode: (bytes: Uint8Array) => Promise<Bitmap>,
+): Promise<ReadonlyMap<string, LoadedImages<Bitmap>>> {
+  const files = [dashboardPackage.main, ...dashboardPackage.widgets];
+  return new Map(
+    await Promise.all(
+      files.map(async (file) => [file.fileName, await loadImages(file, decode)] as const),
+    ),
+  );
 }
 
 /** The browser's decoder for `loadImages`. */

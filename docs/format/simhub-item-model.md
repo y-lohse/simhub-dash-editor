@@ -55,7 +55,7 @@ Sources (Dec 2026):
 | **ImageItem** | Image (name of embedded asset, string → swappable by binding), AutoSize/AutoSizeScale. Stretches to box. No tint. | core |
 | **Layer** | Visible/Opacity/Blink for the group (its Rotation is ignored, see Layers below); Repetitions + RepeatTopOffset/RepeatLeftOffset, children use `repeatindex()` | core (group + repeater) |
 | **LinearGaugeItem** | Value, Minimum, Maximum, GaugeColor, AlternateGaugeColor, UseAlternateStyle; orientation, alignment, Steps (segments), optional GaugeImage | core |
-| **WidgetItem** | FileName (another .djson), InitialScreenIndex (bound = live page switch), Variables passed in | phase 2 (components) |
+| **WidgetItem** | FileName (another .djson), InitialScreenIndex (bound = live page switch), Variables passed in | core (literal index in M1) |
 | **ChartItem** | CurrentValue, ChartEnabled, LineColor; Min/Max, PointsCount | phase 2 |
 | **ImageFromFileItem / ImageFromUrlItem** | ImagePath / ImageUrl (string) | phase 2 |
 | **DialGaugeItem**, Arc gauge, Shift light, LEDs (IntegratedLedItem), Outlined text, Toggle image, Linear gradient (GradientItem), GroupItem (stacking layout), Button | not yet mapped in detail | later / mostly replicable with core items |
@@ -292,6 +292,8 @@ WidgetItem
 - **Verified**: the widget is never scaled to the box. With `AutoSize` true and a 360 × 180 box, the 240 × 120 widget is drawn at its own size at `Left`/`Top`. (owner SimHub screenshot "13 Widget", in git at `2bbe079`: `fixtures/feature-test/simhub-screenshots/13 Widget.jpg`)
 - **Verified**: with `AutoSize` false and a 360 × 90 box, the widget is drawn at its own size, centred across (60 px in), top-aligned, and cut off at the box bottom. **Assumed** for other box sizes; this is the only case seen. `AutoSize false, box 160x200` on the `Widget` screen of `fixtures/to-confirm/` checks a box narrower and taller than the widget. (owner SimHub screenshot "13 Widget", in git at `2bbe079`: `fixtures/feature-test/simhub-screenshots/13 Widget.jpg`)
 - **Verified**: a widget's `Opacity` fades it as a whole: its yellow corner marker over its own blue frame shows as 50 % yellow over black (125,102,26), with no blue mixed in. (owner SimHub screenshot "13 Widget", in git at `2bbe079`: `fixtures/feature-test/simhub-screenshots/13 Widget.jpg`)
+- **Assumed**: an embedded screen paints its dashboard and screen backgrounds in the same order as a standalone screen (dashboard first). This is consistent with the black backgrounds of the Revision Endurance widgets as seen in `Revision Endurance.djson.png`, but neither that preview nor the opaque frames in the owner screenshot distinguish the layers. `Widget dashboard blue, screen half green` on the `Widget` screen of `fixtures/to-confirm/` distinguishes them.
+- **Assumed**: an `AutoSize` widget rotates about the centre of its native-size box, following the shared rotation rule (see “Drawing”) and the verified native-size placement above. `AutoSize true, box 360x180, Rotation 90` on the `Widget` screen of `fixtures/to-confirm/` distinguishes that centre from the written box's centre.
 
 ## Things SimHub can't do (editor should not offer them)
 Vector paths, boolean ops, gradients on shapes (except GradientItem), drop shadows/blur, letter-spacing, image tinting, text on path, auto-layout (except GroupItem stacking), per-run text styling.
