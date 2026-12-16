@@ -30,6 +30,13 @@ These are the rules PRs are reviewed against. Changing them takes a separate PR 
 - No large snapshot tests. A snapshot must be small enough to review by eye.
 - A bug fix comes with a test that fails without it.
 
+## Authored visual fixtures
+- `fixtures/to-confirm/` holds only cases whose SimHub behaviour still needs confirming (assumed facts, new features). It is the only dashboard the owner loads into SimHub, and it may be nearly empty.
+- `fixtures/regression/` holds cases confirmed in SimHub. It is never loaded into SimHub.
+- A confirmed case moves from `to-confirm` to `regression` in one PR. That PR also marks the fact verified in `docs/format/`, citing the pull request or issue where the owner posted the screenshots. Screenshots are not committed.
+- One screen per topic in each dashboard. A topic is split into a second screen only when it would overflow the 1280 × 720 screen; never add a "details" screen.
+- A new case goes to its topic's screen in `to-confirm`. A case earns its place only by needing SimHub confirmation (`to-confirm`) or by being confirmed SimHub behaviour (`regression`); renderer logic is covered by unit tests, not by fixture cases.
+
 ## Comments
 - Comments are rare and low-level: they explain *why* a specific piece of code is the way it is, when the code cannot say it. They never restate *what* the code does.
 - Comments never duplicate anything documented in a more permanent place (`docs/format/`, `docs/decisions/`, conventions). A short pointer to the doc is allowed only where the code would otherwise look wrong.

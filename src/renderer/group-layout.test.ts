@@ -16,7 +16,8 @@ function box(left: number, top: number, width: number, height: number): Box {
   return { left, top, width, height };
 }
 
-// The children of the feature-test screens: tall ones for vertical stacking, wide ones across.
+// The children of the regression fixture's GroupItem layout screen: tall ones for vertical
+// stacking, wide ones across.
 const rows = [box(0, 0, 60, 20), box(30, 0, 100, 25), box(60, 0, 140, 30)];
 const columns = [box(0, 0, 40, 30), box(0, 20, 50, 50), box(0, 40, 60, 70)];
 

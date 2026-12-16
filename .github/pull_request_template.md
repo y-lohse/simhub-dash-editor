@@ -17,4 +17,4 @@ Closes #
 <!-- Facts added to docs/format/, each marked verified (how) or assumed (source). -->
 
 ## Needs a SimHub screenshot
-<!-- Feature-test cases added for the owner to check in SimHub, or none. -->
+<!-- Cases added to fixtures/to-confirm/ for the owner to check in SimHub, or none. -->

@@ -1,4 +1,4 @@
-// Zips the authored feature-test dashboard folder into a .simhubdash SimHub can import:
+// Zips the to-confirm dashboard folder, the only fixture loaded into SimHub, into a .simhubdash:
 //   npm run fixture:package
 import { readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, sep } from 'node:path';
@@ -7,8 +7,7 @@ import { zipSync } from 'fflate';
 
 /**
  * The bytes of a `.simhubdash` holding `folder` (layout: docs/format/package.md). The folder's
- * README.md and simhub-screenshots/ are left out: they document the fixture and are not part of
- * the dashboard.
+ * README.md is left out: it documents the fixture and is not part of the dashboard.
  */
 export function packageDashboardFolder(folder: string): Uint8Array {
   const name = basename(folder);
@@ -16,7 +15,6 @@ export function packageDashboardFolder(folder: string): Uint8Array {
   for (const path of readdirSync(folder, { recursive: true, encoding: 'utf8' }).sort()) {
     const file = join(folder, path);
     if (!statSync(file).isFile() || path === 'README.md') continue;
-    if (path.split(sep)[0] === 'simhub-screenshots') continue;
     entries[[name, ...relative(folder, file).split(sep)].join('\\')] = new Uint8Array(
       readFileSync(file),
     );
@@ -25,11 +23,11 @@ export function packageDashboardFolder(folder: string): Uint8Array {
 }
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
-export const featureTestFolder = join(repoRoot, 'fixtures', 'feature-test');
+export const toConfirmFolder = join(repoRoot, 'fixtures', 'to-confirm');
 
 function main(): void {
-  const output = join(repoRoot, 'fixtures', 'feature-test.simhubdash');
-  writeFileSync(output, packageDashboardFolder(featureTestFolder));
+  const output = join(repoRoot, 'fixtures', 'to-confirm.simhubdash');
+  writeFileSync(output, packageDashboardFolder(toConfirmFolder));
   console.log(relative(process.cwd(), output));
 }
 
