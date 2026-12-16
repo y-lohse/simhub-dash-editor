@@ -7,6 +7,10 @@ The initial baselines freeze today's output, including placeholders for
 Gradient and Widget items, undrawn layer repetitions and per-primitive opacity.
 They are not pixel comparisons with SimHub.
 
+Five Linux runs per screen found no differences at threshold zero, so we allow
+no above-threshold pixels and use a `0.01` color threshold only for tiny
+anti-aliasing variation.
+
 ## Check or update on Linux
 
 Agents use Linux (prefer the same Ubuntu version as CI) and the Chromium build
