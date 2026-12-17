@@ -32,12 +32,35 @@ function localizedName(records: FontNames['windows'], nameId: string): string | 
 }
 
 const REGULAR = /(?:[ ._-]+|^)(?:book|normal|regular|roman|upright)$/i;
-const STYLE =
-  /^(?:italic|ital|ita|cursive|kursiv|oblique|inclined|backslanted|backslant|slanted)$/i;
-const STRETCH =
-  /^(?:(?:ultra|extra|ext|semi)?[ ._-]*(?:condensed|cond|compressed|expanded|extended)|narrow|compact|wide)$/i;
-const WEIGHT =
-  /^(?:(?:ultra|extra|ext|semi|demi)?[ ._-]*(?:thin|light|bold|black|heavy)|medium|demi|nord)$/i;
+const STYLE = [
+  /^(?:italic|ital|ita|cursive|kursiv)$/i,
+  /^(?:oblique|inclined|backslanted|backslant|slanted)$/i,
+];
+const STRETCH = [
+  /^(?:(?:extra|ext)[ ._-]*compressed|ultra[ ._-]*(?:compressed|condensed|cond))$/i,
+  /^(?:compressed|(?:extra|ext)[ ._-]*(?:condensed|cond))$/i,
+  /^(?:narrow|compact|semi[ ._-]*(?:condensed|cond))$/i,
+  /^(?:wide|semi[ ._-]*(?:expanded|extended))$/i,
+  /^(?:extra|ext)[ ._-]*(?:expanded|extended)$/i,
+  /^ultra[ ._-]*(?:expanded|extended)$/i,
+  /^(?:condensed|cond)$/i,
+  /^(?:expanded|extended)$/i,
+];
+const WEIGHT = [
+  /^(?:extra|ext|ultra)[ ._-]*thin$/i,
+  /^(?:extra|ext|ultra)[ ._-]*light$/i,
+  /^semi[ ._-]*light$/i,
+  /^(?:semi|demi)[ ._-]*bold$/i,
+  /^(?:extra|ext|ultra)[ ._-]*bold$/i,
+  /^(?:extra|ext|ultra)[ ._-]*black$/i,
+  /^bold$/i,
+  /^thin$/i,
+  /^light$/i,
+  /^medium$/i,
+  /^(?:black|heavy|nord)$/i,
+  /^demi$/i,
+  /^ultra$/i,
+];
 
 /** A distinct WWS alias for a legacy family, if one is needed (docs/format/package.md). */
 export function deriveWwsFamily(names: FontNames): string | null {
@@ -58,8 +81,8 @@ export function deriveWwsFamily(names: FontNames): string | null {
         ? `${family} ${subfamily}`
         : family;
     const tokens = combined.match(/[^ ._-]+[ ._-]*/g) ?? [];
-    for (const pattern of [STYLE, STRETCH, WEIGHT]) {
-      stripNameToken(tokens, pattern);
+    for (const patterns of [STYLE, STRETCH, WEIGHT]) {
+      patterns.some((pattern) => stripNameToken(tokens, pattern));
     }
     const derived = tokens.join('').replace(/[ ._-]+$/, '');
     return derived && derived.toLowerCase() !== family.toLowerCase() ? derived : null;
@@ -67,17 +90,18 @@ export function deriveWwsFamily(names: FontNames): string | null {
   return null;
 }
 
-function stripNameToken(tokens: string[], pattern: RegExp): void {
+function stripNameToken(tokens: string[], pattern: RegExp): boolean {
   for (let i = tokens.length - 1; i >= 0; i--) {
     const token = tokens[i]?.replace(/[ ._-]+$/, '') ?? '';
     const previous = tokens[i - 1];
     if (previous !== undefined && pattern.test(previous + token)) {
       tokens.splice(i - 1, 2);
-      return;
+      return true;
     }
     if (pattern.test(token)) {
       tokens.splice(i, 1);
-      return;
+      return true;
     }
   }
+  return false;
 }

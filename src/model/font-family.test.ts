@@ -15,6 +15,27 @@ describe('deriveWwsFamily', () => {
   ])('derives the WWS alias of %s', (file, expected) => {
     expect(deriveWwsFamily(parse(fixture(file).buffer).names)).toBe(expected);
   });
+
+  it('does not derive an alias when ID 21 already supplies a WWS family', () => {
+    const { names } = parse(fixture('D-DINCondensed-Bold.ttf').buffer);
+    expect(
+      deriveWwsFamily({ ...names, windows: { ...names.windows, wwsFamily: { en: 'D-DIN' } } }),
+    ).toBeNull();
+  });
+
+  it('strips a compound stretch before a standalone one and removes only one stretch', () => {
+    const { names } = parse(fixture('D-DINCondensed-Bold.ttf').buffer);
+    expect(
+      deriveWwsFamily({
+        ...names,
+        windows: {
+          ...names.windows,
+          fontFamily: { en: 'D-DIN Extra Condensed' },
+          fontSubfamily: { en: 'Condensed-Bold' },
+        },
+      }),
+    ).toBe('D-DIN Condensed');
+  });
 });
 
 describe('readFontFamily', () => {
