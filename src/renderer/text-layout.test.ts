@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { layoutText, type TextLayoutInput } from './text-layout';
+import { TEXT_ITEM_DEFAULTS } from '../model/defaults';
+import { layoutMonospacedText, layoutText, type TextLayoutInput } from './text-layout';
 
 // Every character is 10 px wide, so widths can be worked out by hand.
 const measure = (text: string) => Array.from(text).length * 10;
@@ -168,6 +169,104 @@ describe('layoutText line breaks and wrapping', () => {
       ['ijkl', 33],
     ]);
     expect(result.overflows).toBe(true);
+  });
+});
+
+function layoutCells(input: Partial<Parameters<typeof layoutMonospacedText>[0]>) {
+  return layoutMonospacedText({
+    text: 'A.',
+    area: { left: 10, top: 20, width: 100, height: 50 },
+    horizontal: 0,
+    vertical: 0,
+    lineSpacing: 12,
+    baseline: 9,
+    measure,
+    charWidth: 30,
+    specialCharsWidth: 12,
+    specialChars: TEXT_ITEM_DEFAULTS.SpecialChars,
+    ...input,
+  });
+}
+
+describe('layoutMonospacedText', () => {
+  const positions = (result: ReturnType<typeof layoutCells>) =>
+    result.glyphs.map(({ text, x }) => [text, x]);
+
+  it('uses the default punctuation set and counts a space as a full cell', () => {
+    const result = layoutCells({
+      text: 'A. ,:;B',
+      area: { left: 10, top: 20, width: 240, height: 50 },
+      charWidth: TEXT_ITEM_DEFAULTS.CharWidth,
+      specialCharsWidth: TEXT_ITEM_DEFAULTS.SpecialCharsWidth,
+    });
+    expect(positions(result)).toEqual([
+      ['A', 25],
+      ['.', 55],
+      [' ', 85],
+      [',', 115],
+      [':', 135],
+      [';', 155],
+      ['B', 185],
+    ]);
+    expect(result.overflows).toBe(false);
+  });
+
+  it('replaces the default set with the explicit set, including an empty one', () => {
+    expect(positions(layoutCells({ text: '.: ', specialChars: '. ' }))).toEqual([
+      ['.', 11],
+      [':', 32],
+      [' ', 62],
+    ]);
+    expect(positions(layoutCells({ text: '.:', specialChars: '' }))).toEqual([
+      ['.', 20],
+      [':', 50],
+    ]);
+  });
+
+  it.each([
+    [0, 20, 41],
+    [1, 49, 70],
+    [2, 78, 99],
+  ] as const)('aligns the 42 px row within the padded area for H %i', (horizontal, a, dot) => {
+    expect(layoutCells({ horizontal }).glyphs).toEqual([
+      { text: 'A', x: a, y: 29 },
+      { text: '.', x: dot, y: 29 },
+    ]);
+  });
+
+  it('keeps glyphs full size when their advances exceed the cell width', () => {
+    const result = layoutCells({ text: 'WW', charWidth: 4 });
+    expect(positions(result)).toEqual([
+      ['W', 7],
+      ['W', 11],
+    ]);
+    expect(result.overflows).toBe(false);
+  });
+
+  it('returns no glyphs for empty text', () => {
+    expect(layoutCells({ text: '', area: area(0) })).toEqual({ glyphs: [], overflows: false });
+  });
+
+  it('counts an emoji as a single character and counts a trailing space for alignment', () => {
+    expect(positions(layoutCells({ text: '😀A ', horizontal: 2 }))).toEqual([
+      ['😀', 30],
+      ['A', 60],
+      [' ', 90],
+    ]);
+  });
+
+  it('aligns each explicit row and keeps blank rows in the vertical block', () => {
+    expect(layoutCells({ text: 'A\r\n\r\nB.', horizontal: 2, vertical: 2 }).glyphs).toEqual([
+      { text: 'A', x: 90, y: 43 },
+      { text: 'B', x: 78, y: 67 },
+      { text: '.', x: 99, y: 67 },
+    ]);
+  });
+
+  it('reports cell row and line box overflow', () => {
+    expect(layoutCells({ area: area(42) }).overflows).toBe(false);
+    expect(layoutCells({ area: area(41) }).overflows).toBe(true);
+    expect(layoutCells({ area: { ...area(42), height: 11 } }).overflows).toBe(true);
   });
 });
 

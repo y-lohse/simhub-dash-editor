@@ -20,7 +20,6 @@ The JSON is indented for diffs; SimHub reads it like its own compact files. Edit
 |---|---|---|
 | Text alignment and padding | `VerticalAlignment` 2 with `HorizontalAlignment` 1 | Placement with the real font's line metrics |
 | Text fonts and wrapping | Long text with `TextWrapping` 2 | Wrap points and line spacing with the bundled font |
-| Monospaced text | `UseMonospacedText` with `CharWidth` 30 and `SpecialCharsWidth` 12, the same with `SpecialChars` `"."`, `HorizontalAlignment` 2, `CharWidth` 16 (cells narrower than the glyphs) | Cells with the real font |
 | Linear gauge | `GaugeImage` `arrow` at 50 %, `GaugeImage` `ring` (transparent) at 70 % over the gauge colour | How the image is drawn on the fill |
 
 ## Encodings

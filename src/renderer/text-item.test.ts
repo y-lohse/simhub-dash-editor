@@ -27,6 +27,8 @@ interface TextCall {
   y: number;
   font: string;
   fillStyle: unknown;
+  textAlign: string;
+  transform: number[];
 }
 
 function draw(props: Partial<TextItemProps>, fonts: TextFonts = TURRET_ROAD) {
@@ -35,9 +37,19 @@ function draw(props: Partial<TextItemProps>, fonts: TextFonts = TURRET_ROAD) {
   ctx.fillRect(0, 0, 200, 100);
   const calls: TextCall[] = [];
   const fillText = ctx.fillText.bind(ctx);
-  vi.spyOn(ctx, 'fillText').mockImplementation((text, x, y) => {
-    calls.push({ text, x, y, font: ctx.font, fillStyle: ctx.fillStyle });
-    fillText(text, x, y);
+  vi.spyOn(ctx, 'fillText').mockImplementation((text, x, y, maxWidth) => {
+    const { a, b, c, d, e, f } = ctx.getTransform();
+    calls.push({
+      text,
+      x,
+      y,
+      font: ctx.font,
+      fillStyle: ctx.fillStyle,
+      textAlign: ctx.textAlign,
+      transform: [a, b, c, d, e, f],
+    });
+    if (maxWidth === undefined) fillText(text, x, y);
+    else fillText(text, x, y, maxWidth);
   });
   const warnings: string[] = [];
   drawText(
@@ -76,6 +88,8 @@ describe('drawText', () => {
         y: 10 + 17,
         font: 'bold 20px "Turret Road", sans-serif',
         fillStyle: '#2060e0',
+        textAlign: 'left',
+        transform: [1, 0, 0, 1, 0, 0],
       },
     ]);
     expect(warnings).toEqual([]);
@@ -200,9 +214,61 @@ describe('drawText', () => {
     ]);
   });
 
+  it('centres each glyph at its cell centre and applies padding, alignment and styling', () => {
+    const { ctx, calls, warnings } = draw({
+      UseMonospacedText: true,
+      Text: 'W.:',
+      TextPadding: { PaddingLeft: 30, PaddingTop: 5, PaddingRight: 40, PaddingBottom: 15 },
+      HorizontalAlignment: 2,
+      VerticalAlignment: 2,
+      TextColor: '#FF2060E0',
+      FontWeight: 'Bold',
+    });
+    // The 80 px row ends at x=150 and the 21.86 px line box ends at y=75.
+    expect(calls.map(({ text }) => text)).toEqual(['W', '.', ':']);
+    for (const [index, call] of calls.entries()) {
+      expect(call).toMatchObject({
+        textAlign: 'left',
+        transform: [1, 0, 0, 1, 0, 0],
+        font: 'bold 20px "Turret Road", sans-serif',
+        fillStyle: '#2060e0',
+      });
+      expect(call.x + width(ctx, call.text) / 2).toBe([90, 120, 140][index]);
+      expect(call.y).toBeCloseTo(70.14, 5);
+    }
+    expect(warnings).toEqual([]);
+  });
+
+  it('paints beyond narrow cell boundaries without squeezing or clipping glyphs', () => {
+    const { painted } = draw({
+      UseMonospacedText: true,
+      Text: 'WW',
+      CharWidth: 4,
+      TextPadding: { PaddingLeft: 30 },
+    });
+    expect(painted(30, 10, 39, 39)).toBe(true);
+    expect(painted(48, 10, 60, 39)).toBe(true);
+  });
+
+  it.each([0, 2])(
+    'warns for TextWrapping %i and draws only explicit rows of cells',
+    (TextWrapping) => {
+      const { calls, warnings } = draw({
+        UseMonospacedText: true,
+        TextWrapping,
+        Text: 'WWWWW\r\nW',
+      });
+      expect(calls.map(({ text }) => text)).toEqual(['W', 'W', 'W', 'W', 'W', 'W']);
+      expect(calls.slice(0, 5).map(({ y }) => y)).toEqual([27, 27, 27, 27, 27]);
+      expect(calls[5]?.y).toBeCloseTo(48.86, 5);
+      expect(warnings).toEqual([
+        'TextItem "t" uses TextWrapping with UseMonospacedText; drawn without wrapping.',
+      ]);
+    },
+  );
+
   it('warns about what is not drawn yet', () => {
     expect(draw({ UseMonospacedText: true, ShadowDepth: 3 }).warnings).toEqual([
-      'TextItem "t" uses UseMonospacedText; its cells are not drawn yet, only its text.',
       'TextItem "t" has a text shadow (ShadowDepth, ShadowBlur), which is not drawn yet.',
     ]);
     expect(draw({ ShadowBlur: 2 }).warnings).toHaveLength(1);
@@ -210,7 +276,7 @@ describe('drawText', () => {
 });
 
 describe('renderScreen with a TextItem', () => {
-  it('draws its BackgroundColor and border under and over the text', () => {
+  it.each([false, true])('draws the background and border with UseMonospacedText %s', (mono) => {
     const ctx = createCanvas(200, 100).getContext('2d');
     const { warnings } = renderScreen(
       ctx,
@@ -231,6 +297,7 @@ describe('renderScreen with a TextItem', () => {
               Height: box.height,
               Font: 'Turret Road',
               Text: 'WWWW',
+              UseMonospacedText: mono,
               FontSize: 60,
               BackgroundColor: '#FF3A3A3A',
               BorderStyle: { BorderColor: '#FFFFCB31', BorderLeft: 10 },

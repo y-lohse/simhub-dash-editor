@@ -112,6 +112,7 @@ Only these are in `src/model/defaults.ts`; any other omitted key has an unknown 
 | `BlinkDelay` | 250 | **assumed** — same |
 | `TextItem.CharWidth` | 40 | **assumed** — same |
 | `TextItem.SpecialCharsWidth` | 20 | **assumed** — same |
+| `TextItem.SpecialChars` | `.,:;` | `.` and `:` **verified** (owner SimHub screenshot "04 Monospaced text", in git at `2bbe079`: `fixtures/feature-test/simhub-screenshots/04 Monospaced text.jpg`); `,` and `;` **assumed** from OpenDash's `serialize.ts` for SimHub 9.12.6 (its notes instead give `.,:`) |
 | `TextItem.FontWeight`, `TextItem.FontStyle` | `Normal` | **verified** for Arial: without the keys it is drawn upright, not bold (owner SimHub screenshot "03 Text fonts and wrapping", in git at `2bbe079`: `fixtures/feature-test/simhub-screenshots/03 Text fonts and wrapping.jpg`); WPF's default for both |
 | `Rotation` | 0 | **verified** — items without the key are drawn upright (owner SimHub screenshot "00 Shared properties", in git at `2bbe079`: `fixtures/feature-test/simhub-screenshots/00 Shared properties.jpg`); source: OpenDash `serialize.ts` |
 | `BlinkEnabled`, `BlinkPhasisInverted` | false | **assumed** — OpenDash writes them only when true; corpus writes `BlinkEnabled` only as `true` |
@@ -131,7 +132,6 @@ Only these are in `src/model/defaults.ts`; any other omitted key has an unknown 
 | `TextItem.ShadowDepth`, `TextItem.ShadowBlur` | 0 | **verified** — decompile: `int` without initialiser |
 | `TextPadding.Padding*` | 0 | **verified** — decompile: `int` fields of `PaddingStyle` without initialiser |
 
-Not included because the sources disagree: `TextItem.SpecialChars` — OpenDash's notes say `.,:`, its serialiser says SimHub 9.12.6's default is `.,:;`. **Verified** that the default holds `.` and `:` (owner SimHub screenshot "04 Monospaced text", in git at `2bbe079`: `fixtures/feature-test/simhub-screenshots/04 Monospaced text.jpg`); `,` and `;` are not tested.
 
 Not included because no source records it: `Visible`. Every one of the 1,290 items in the corpus (the `.djson` files of every corpus folder, `_Backups` excluded, and of `Idle Screen.simhubdash`) writes it, and OpenDash's serialiser always writes it too, so its default never shows.
 
@@ -209,12 +209,15 @@ Facts:
 - **Assumed**: ascent, descent and line gap are DirectWrite's (WPF gets them from DirectWrite, which is not open source): the OS/2 `sTypoAscender`, `−sTypoDescender` and `sTypoLineGap` when `fsSelection` bit 7 (`USE_TYPO_METRICS`) is set; otherwise `usWinAscent`, `usWinDescent` and `max(0, hhea ascender − hhea descender + hhea lineGap − usWinAscent − usWinDescent)`, the "external leading" of the OpenType specification (OS/2, `usWinAscent`).
 - **Assumed** (WPF's `Wrap`): lines break after spaces; a word wider than the line is broken between characters with `Wrap` and overflows with `WrapWithOverflow`. `\r\n` starts a new line (**verified**, "Seen in SimHub"); so do `\r` and `\n` alone.
 
+- **Assumed** for `UseMonospacedText` (the owner screenshots "03 Text fonts and wrapping" and "04 Monospaced text" show explicit line breaks in proportional text and cell placement for single rows, respectively): explicit line breaks make one independently aligned row of cells per line, including blank lines. The rows use the same font line height, vertical block alignment and overflow clipping as proportional text. Since each glyph is placed independently, no automatic wrapping is assumed for `TextWrapping` 0 or 2; the editor warns and honours explicit breaks only. No `UseMonospacedText` appears in the committed Revision Endurance dashboard, widgets or package.
+- Editor policy, not a SimHub fact: negative or non-finite cell widths use the defaults with a warning.
+
 How the editor differs (known; not SimHub facts):
 - WPF breaks lines by the Unicode line-breaking rules (after hyphens too, around CJK characters); the editor breaks only after spaces, or between characters for a word that does not fit.
 - Glyph shapes, kerning and advance widths come from the browser's text shaping, not DirectWrite's, so widths can differ by a fraction of a pixel per glyph.
 - The face whose line metrics a family uses is picked by an approximation of DirectWrite's `GetFirstMatchingFont(Normal, Normal, Normal)`: upright before italic or oblique, then the weight nearest to 400 (a variable font's `wght` range counts as 0 when it holds 400), ties going to the first face by file path. DirectWrite also weighs stretch and, for Normal, prefers 500 over lighter weights, then lighter weights before heavier ones (e.g. it picks 500 out of 300 and 500, where the editor ties and takes the first by path). No corpus family has faces where these differ.
 - A font that is not one of the dashboard's loaded fonts is drawn in the browser's `sans-serif` (`package.md`, "Fonts"), with that font's ascent + descent as the line height and no line gap.
-- `UseMonospacedText` cells, the text shadow (`ShadowDepth`, `ShadowBlur`, `ShadowColor`, `ShadowDirection`) and `TextMask` are not drawn yet; cells and shadow are reported as warnings.
+- The text shadow (`ShadowDepth`, `ShadowBlur`, `ShadowColor`, `ShadowDirection`) and `TextMask` are not drawn yet; the shadow is reported as a warning.
 - An EllipseItem's `Opacity` is applied to its fill and to its stroke separately, so where the stroke lies over the fill (its inner half) the fill shows through it. SimHub fades the item as a whole: the content is drawn inside the item's first `Border` ("Background and BorderStyle"), so an opaque stroke hides the fill and is then faded over the background. Not reported by a warning.
 
 ## Seen in SimHub: owner screenshots
