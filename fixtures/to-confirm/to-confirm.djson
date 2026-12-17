@@ -3566,6 +3566,170 @@
         }
       ],
       "MinimumRefreshIntervalMS": 0
+    },
+    {
+      "RenderingSkip": 0,
+      "Name": "Layer repetitions",
+      "InGameScreen": true,
+      "IdleScreen": true,
+      "PitScreen": false,
+      "ScreenId": "c4dee531-c353-418a-848a-02eb58c4879d",
+      "AllowOverlays": true,
+      "IsForegroundLayer": false,
+      "IsOverlayLayer": false,
+      "OverlayTriggerExpression": {
+        "Expression": ""
+      },
+      "ScreenEnabledExpression": {
+        "Expression": ""
+      },
+      "OverlayMaxDuration": 0,
+      "OverlayMinDuration": 0,
+      "IsBackgroundLayer": false,
+      "BackgroundColor": "#FF000000",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Turret Road",
+          "FontWeight": "Medium",
+          "FontSize": 24,
+          "Text": "Layer repetitions",
+          "TextColor": "#FFFFFFFF",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 0,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 32,
+          "Left": 12,
+          "Top": 6,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 1000,
+          "Name": "title",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Turret Road",
+          "FontSize": 14,
+          "Text": "Repetitions 2, direct WidgetItem",
+          "TextColor": "#FFC8C8C8",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 0,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 22,
+          "Left": 12,
+          "Top": 44,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 850,
+          "Name": "label: Repetitions 2, direct WidgetItem",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.Layer, SimHub.Plugins",
+          "Name": "Repeated layer",
+          "Group": true,
+          "Visible": true,
+          "Repetitions": 2,
+          "PrepareRepetitions": true,
+          "RepeatLeftOffset": 300,
+          "RepeatTopOffset": 0,
+          "Childrens": [
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+              "Name": "Copy marker",
+              "Left": 12,
+              "Top": 72,
+              "Width": 240,
+              "Height": 6,
+              "BackgroundColor": "#FF31D46A",
+              "IsRectangleItem": true,
+              "Visible": true
+            },
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.WidgetItem, SimHub.Plugins",
+              "Name": "Widget",
+              "Left": 12,
+              "Top": 82,
+              "Width": 240,
+              "Height": 120,
+              "FileName": "feature-widget.djson",
+              "InitialScreenIndex": 0,
+              "AutoSize": true,
+              "Visible": true
+            }
+          ]
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Turret Road",
+          "FontSize": 14,
+          "Text": "Repetitions 2, WidgetItem in a nested layer",
+          "TextColor": "#FFC8C8C8",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 0,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 22,
+          "Left": 12,
+          "Top": 220,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 850,
+          "Name": "label: Repetitions 2, WidgetItem in a nested layer",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.Layer, SimHub.Plugins",
+          "Name": "Repeated layer",
+          "Group": true,
+          "Visible": true,
+          "Repetitions": 2,
+          "PrepareRepetitions": true,
+          "RepeatLeftOffset": 300,
+          "RepeatTopOffset": 0,
+          "Childrens": [
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+              "Name": "Copy marker",
+              "Left": 12,
+              "Top": 248,
+              "Width": 240,
+              "Height": 6,
+              "BackgroundColor": "#FF31D46A",
+              "IsRectangleItem": true,
+              "Visible": true
+            },
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.Layer, SimHub.Plugins",
+              "Name": "Nested layer",
+              "Group": true,
+              "Visible": true,
+              "Repetitions": 0,
+              "Childrens": [
+                {
+                  "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.WidgetItem, SimHub.Plugins",
+                  "Name": "Widget",
+                  "Left": 12,
+                  "Top": 258,
+                  "Width": 240,
+                  "Height": 120,
+                  "FileName": "feature-widget.djson",
+                  "InitialScreenIndex": 0,
+                  "AutoSize": true,
+                  "Visible": true
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "MinimumRefreshIntervalMS": 0
     }
   ],
   "SnapToGrid": false,
@@ -3609,7 +3773,7 @@
     }
   ],
   "Metadata": {
-    "ScreenCount": 8,
+    "ScreenCount": 9,
     "InGameScreensIndexs": [
       0,
       1,
@@ -3618,7 +3782,8 @@
       4,
       5,
       6,
-      7
+      7,
+      8
     ],
     "IdleScreensIndexs": [
       0,
@@ -3628,7 +3793,8 @@
       4,
       5,
       6,
-      7
+      7,
+      8
     ],
     "MainPreviewIndex": 0,
     "IsOverlay": false,
