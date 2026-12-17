@@ -11,7 +11,7 @@ Every screen covers one topic. Each case is labelled by a grey text item above i
   - `arrow.png`: 64 × 32, opaque, points right, red square top-left.
   - `ring.png`: 32 × 32, green ring on a transparent background.
   - `arrow72.png`: `arrow.png` with a 72 dpi `pHYs` chunk, so it is described as 85 × 42 (`docs/format/package.md`, "Images").
-- `feature-widget.djson`: the widget used by the Widget screen, 240 × 120. It has two screens: `WIDGET 0` blue and `WIDGET 1` orange, both with a yellow square top-left.
+- `feature-widget.djson`: the widget used by the Widget screen, 240 × 120. Its first two screens are `WIDGET 0` blue and `WIDGET 1` orange. The third uses a half-green screen background over the blue dashboard background. All have a yellow square top-left.
 - `_SHFonts/TurretRoad-Regular.ttf`, `_SHFonts/TurretRoad-Medium.ttf`: the bundled font (family `Turret Road`), under the SIL Open Font License in `OFL.txt`. Every label and most texts use it.
 
 The JSON is indented for diffs; SimHub reads it like its own compact files. Edit it by hand, keeping each case inside its grid cell.
@@ -26,7 +26,7 @@ The JSON is indented for diffs; SimHub reads it like its own compact files. Edit
 | Rectangle and Ellipse | Translucent `EllipseColor` over the fill, `Opacity` 50 with a stroke, `EllipseThickness` 70 and 130 on a 120 box, 70 on a 240 × 60 box, −12, `EllipseColor`/`EllipseThickness`/`FillColor` left out, `Rotation` 30 on a 240 × 60 box | Stroke geometry, missing keys, whole-item opacity |
 | Images | `arrow72` with `AutoSize` and scale 2; `AutoSize` with a written 120 × 120 box (grey outline) and `Rotation` 90 | Described size vs pixels; rotation centre of an `AutoSize` image |
 | Linear gauge | `Maximum` equal to `Minimum`, `Steps` with `GaugeAlignment` 1 and 2, `GaugeImage` (`arrow` at 50 % from either end and vertical, `ring` over the gauge colour, `arrow` with `Steps`), `Opacity` 50, `BorderStyle` with radii, a one-sided border of 40, an inverted range with `Steps` | Every case is assumed |
-| Widget | `AutoSize` false with a 160 × 200 box (grey outline; narrower and taller than the widget) | Placement for another box size |
+| Widget | `AutoSize` false with a 160 × 200 box (grey outline; narrower and taller than the widget); `AutoSize` true with a written 360 × 180 box and `Rotation` 90 (grey outline); a widget with distinct dashboard and screen background colours | Placement for another box size, rotation centre, embedded background painting |
 
 ## Encodings that are not certain
 

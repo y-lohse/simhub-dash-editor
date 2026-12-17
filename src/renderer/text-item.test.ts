@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { TextItemProps } from '../model/dashboard';
 import { renderScreen } from './render-screen';
 import { drawText, type TextFonts } from './text-item';
+import { NO_WIDGETS } from './test-fixtures/no-widgets';
 
 const TEXT = 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins';
 // TurretRoad-Regular.ttf: baseline 0.85 em, line spacing 1.093 em (font-faces.test.ts).
@@ -237,7 +238,7 @@ describe('renderScreen with a TextItem', () => {
           },
         ],
       },
-      { fonts: TURRET_ROAD, images: new Map() },
+      { fonts: TURRET_ROAD, images: new Map(), widgets: NO_WIDGETS },
     );
     const pixel = (x: number, y: number) => [...ctx.getImageData(x, y, 1, 1).data];
     expect(pixel(185, 85)).toEqual([0x3a, 0x3a, 0x3a, 255]);

@@ -1,9 +1,10 @@
 import { loadPickedFiles } from '../../src/app/load-dashboard';
 import type { Screen } from '../../src/model/dashboard';
+import { browserScreenAssets } from '../../src/renderer/browser-screen-assets';
 import { drawScreen } from '../../src/renderer/draw-screen';
 import { loadFonts } from '../../src/renderer/font-faces';
 import { fontWarnings } from '../../src/renderer/font-resolution';
-import { decodeImageBitmap, loadImages } from '../../src/renderer/images';
+import { decodeImageBitmap, loadDashboardImages } from '../../src/renderer/images';
 import type { RenderRequest, RenderResponse } from './protocol';
 
 declare global {
@@ -49,8 +50,9 @@ async function render(request: RenderRequest): Promise<RenderResponse> {
   const selected = selectScreens(screens, request.screen);
   if (typeof selected === 'string') return { ok: false, error: selected };
   const fonts = await loadFonts(dashboardPackage.fonts, document.fonts);
-  const images = await loadImages(file, decodeImageBitmap);
+  const images = await loadDashboardImages(dashboardPackage, decodeImageBitmap);
   await document.fonts.ready;
+  const assets = browserScreenAssets(dashboardPackage, file, fonts, images);
   return {
     ok: true,
     folderName: dashboardPackage.folderName,
@@ -58,19 +60,13 @@ async function render(request: RenderRequest): Promise<RenderResponse> {
       ...loaded.warnings,
       ...fonts.warnings,
       ...fontWarnings(dashboardPackage, fonts),
-      ...images.warnings,
+      ...[...images.values()].flatMap((loaded) => loaded.warnings),
     ],
     screens: selected.flatMap((index) => {
       const screen = screens[index];
       if (screen === undefined) return [];
       const canvas = document.createElement('canvas');
-      const { warnings } = drawScreen(
-        canvas,
-        dashboard,
-        screen,
-        { fonts, images: images.images },
-        1,
-      );
+      const { warnings } = drawScreen(canvas, dashboard, screen, assets, 1);
       canvas.dataset['screenIndex'] = String(index);
       document.body.append(canvas);
       const pngBase64 = canvas.toDataURL('image/png').replace(/^data:image\/png;base64,/, '');

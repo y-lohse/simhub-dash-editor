@@ -27,7 +27,9 @@ export type RenderContext = Pick<
   | 'font'
   | 'textBaseline'
   | 'textAlign'
->;
+> & {
+  getTransform(): Pick<DOMMatrixReadOnly, 'a' | 'b' | 'c' | 'd'>;
+};
 
 // Generic because the browser draws `ImageBitmap`s and the test canvas only its own image type;
 // neither context's `drawImage` accepts the other's images.

@@ -1,13 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { DashboardFile, DashboardPackage } from '../model/dashboard';
 import { loadFonts, unloadFonts, type LoadedFonts } from '../renderer/font-faces';
 import { fontWarnings } from '../renderer/font-resolution';
-import {
-  decodeImageBitmap,
-  loadImages,
-  type LoadedImage,
-  type LoadedImages,
-} from '../renderer/images';
+import { decodeImageBitmap, loadDashboardImages, type LoadedImages } from '../renderer/images';
+import { browserScreenAssets } from '../renderer/browser-screen-assets';
 import { ItemTree } from './ItemTree';
 import { ScreenCanvas } from './ScreenCanvas';
 
@@ -35,6 +31,13 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
   ];
   const selectedFile = files.find((file) => file.fileName === selected.fileName);
   const selectedScreen = selectedFile?.dashboard.Screens?.[selected.screenIndex];
+  const assets = useMemo(
+    () =>
+      selectedFile === undefined || fonts === null || images === null
+        ? null
+        : browserScreenAssets(dashboardPackage, selectedFile, fonts, images),
+    [dashboardPackage, selectedFile, fonts, images],
+  );
   const title = [main.metadata?.Title, main.dashboard.Metadata?.Title].find(
     (candidate): candidate is string => typeof candidate === 'string' && candidate !== '',
   );
@@ -94,12 +97,12 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
               <p>Loading images…</p>
             ) : (
               selectedFile !== undefined &&
-              selectedScreen !== undefined && (
+              selectedScreen !== undefined &&
+              assets !== null && (
                 <ScreenCanvas
                   dashboard={selectedFile.dashboard}
                   screen={selectedScreen}
-                  images={images.get(selectedFile.fileName)?.images ?? NO_IMAGES}
-                  fonts={fonts}
+                  assets={assets}
                 />
               )
             )}
@@ -140,8 +143,6 @@ function useDashboardFonts(dashboardPackage: DashboardPackage): LoadedFonts | nu
   return state?.owner === dashboardPackage ? state.fonts : null;
 }
 
-const NO_IMAGES: ReadonlyMap<string, LoadedImage<ImageBitmap>> = new Map();
-
 /** Each dashboard file's decoded images, by file name; null until they are all decoded. */
 function useDashboardImages(
   dashboardPackage: DashboardPackage,
@@ -153,13 +154,7 @@ function useDashboardImages(
   useEffect(() => {
     let current: ReadonlyMap<string, LoadedImages<ImageBitmap>> = new Map();
     let cancelled = false;
-    const files = [dashboardPackage.main, ...dashboardPackage.widgets];
-    void Promise.all(
-      files.map(
-        async (file) => [file.fileName, await loadImages(file, decodeImageBitmap)] as const,
-      ),
-    ).then((entries) => {
-      const images = new Map(entries);
+    void loadDashboardImages(dashboardPackage, decodeImageBitmap).then((images) => {
       if (cancelled) {
         closeImages(images);
         return;
