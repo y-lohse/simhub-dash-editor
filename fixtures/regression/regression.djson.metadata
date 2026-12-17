@@ -1,5 +1,5 @@
 {
-  "ScreenCount": 16,
+  "ScreenCount": 17,
   "InGameScreensIndexs": [
     0,
     1,
@@ -16,7 +16,8 @@
     12,
     13,
     14,
-    15
+    15,
+    16
   ],
   "IdleScreensIndexs": [
     0,
@@ -34,7 +35,8 @@
     12,
     13,
     14,
-    15
+    15,
+    16
   ],
   "MainPreviewIndex": 0,
   "IsOverlay": false,

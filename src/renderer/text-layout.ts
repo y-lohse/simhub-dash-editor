@@ -35,6 +35,12 @@ export interface TextLayout {
   overflows: boolean;
 }
 
+interface MonospacedTextLayoutInput extends Omit<TextLayoutInput, 'wrapping'> {
+  charWidth: number;
+  specialCharsWidth: number;
+  specialChars: string;
+}
+
 const LINE_BREAK = /\r\n|[\r\n\u2028\u2029]/;
 
 export function layoutText(input: TextLayoutInput): TextLayout {
@@ -58,6 +64,42 @@ export function layoutText(input: TextLayoutInput): TextLayout {
     })),
     overflows: blockWidth > width || blockHeight > height,
   };
+}
+
+export function layoutMonospacedText(input: MonospacedTextLayoutInput): {
+  glyphs: LaidOutLine[];
+  overflows: boolean;
+} {
+  const { text, area, horizontal, vertical, lineSpacing, baseline, measure } = input;
+  if (text === '') return { glyphs: [], overflows: false };
+
+  const width = Math.max(0, area.width);
+  const height = Math.max(0, area.height);
+  const rows = text.split(LINE_BREAK);
+  const blockHeight = rows.length * lineSpacing;
+  const top = area.top + alignmentOffset(height, blockHeight, vertical);
+  const specialChars = new Set(input.specialChars);
+  let overflows = blockHeight > height;
+
+  const glyphs = rows.flatMap((row, index) => {
+    let rowWidth = 0;
+    const cells = Array.from(row, (char) => {
+      const cellWidth =
+        char !== ' ' && specialChars.has(char) ? input.specialCharsWidth : input.charWidth;
+      const center = rowWidth + cellWidth / 2;
+      rowWidth += cellWidth;
+      return { char, center };
+    });
+    if (rowWidth > width) overflows = true;
+    const left = area.left + alignmentOffset(width, rowWidth, horizontal);
+    const y = top + index * lineSpacing + baseline;
+    return cells.map(({ char, center }) => ({
+      text: char,
+      x: left + center - measure(char) / 2,
+      y,
+    }));
+  });
+  return { glyphs, overflows };
 }
 
 function alignmentOffset(available: number, size: number, alignment: Alignment): number {

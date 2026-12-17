@@ -41,6 +41,7 @@ export const TEXT_ITEM_DEFAULTS = {
   ShadowBlur: 0,
   CharWidth: 40,
   SpecialCharsWidth: 20,
+  SpecialChars: '.,:;',
 } as const satisfies Defaults<TextItemProps>;
 
 export const IMAGE_ITEM_DEFAULTS = {

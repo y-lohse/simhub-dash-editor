@@ -5,7 +5,7 @@ import type { LoadedFonts } from './font-faces';
 import { cssFont, resolveFont } from './font-resolution';
 import type { Box } from './geometry';
 import type { RenderContext } from './render-context';
-import { layoutText, type Alignment, type TextWrapping } from './text-layout';
+import { layoutMonospacedText, layoutText, type Alignment, type TextWrapping } from './text-layout';
 
 /** What text drawing needs from the dashboard's loaded fonts. */
 export type TextFonts = Pick<LoadedFonts, 'families' | 'lineMetrics'>;
@@ -22,9 +22,6 @@ export function drawText(
   label: string,
   warnings: string[],
 ): void {
-  if (props.UseMonospacedText === true) {
-    warnings.push(`${label} uses UseMonospacedText; its cells are not drawn yet, only its text.`);
-  }
   if (
     effective(props, TEXT_ITEM_DEFAULTS, 'ShadowDepth') !== 0 ||
     effective(props, TEXT_ITEM_DEFAULTS, 'ShadowBlur') !== 0
@@ -60,16 +57,28 @@ export function drawText(
   }
 
   const area = paddedArea(box, props);
-  const layout = layoutText({
+  const input = {
     text: effective(props, TEXT_ITEM_DEFAULTS, 'Text'),
     area,
     horizontal: alignment(props, 'HorizontalAlignment', label, warnings),
     vertical: alignment(props, 'VerticalAlignment', label, warnings),
-    wrapping: wrapping(props, label, warnings),
     lineSpacing,
     baseline,
-    measure: (text) => ctx.measureText(text).width,
-  });
+    measure: (text: string) => ctx.measureText(text).width,
+  };
+  const wrap = wrapping(props, label, warnings);
+  if (props.UseMonospacedText === true && wrap !== 1) {
+    warnings.push(`${label} uses TextWrapping with UseMonospacedText; drawn without wrapping.`);
+  }
+  const layout =
+    props.UseMonospacedText === true
+      ? layoutMonospacedText({
+          ...input,
+          charWidth: cellWidth(props, 'CharWidth', label, warnings),
+          specialCharsWidth: cellWidth(props, 'SpecialCharsWidth', label, warnings),
+          specialChars: effective(props, TEXT_ITEM_DEFAULTS, 'SpecialChars'),
+        })
+      : layoutText({ ...input, wrapping: wrap });
 
   ctx.save();
   if (layout.overflows) {
@@ -80,8 +89,23 @@ export function drawText(
   ctx.fillStyle = color;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  for (const line of layout.lines) ctx.fillText(line.text, line.x, line.y);
+  for (const run of 'glyphs' in layout ? layout.glyphs : layout.lines) {
+    ctx.fillText(run.text, run.x, run.y);
+  }
   ctx.restore();
+}
+
+function cellWidth(
+  props: TextItemProps,
+  key: 'CharWidth' | 'SpecialCharsWidth',
+  label: string,
+  warnings: string[],
+): number {
+  const width = effective(props, TEXT_ITEM_DEFAULTS, key);
+  if (Number.isFinite(width) && width >= 0) return width;
+  const fallback = TEXT_ITEM_DEFAULTS[key];
+  warnings.push(`${label} has invalid ${key} ${String(width)}; drawn with ${String(fallback)}.`);
+  return fallback;
 }
 
 function paddedArea(box: Box, props: TextItemProps): Box {
