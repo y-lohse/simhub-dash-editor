@@ -8,6 +8,7 @@ export type RenderContext = Pick<
   | 'transform'
   | 'clearRect'
   | 'fillRect'
+  | 'createLinearGradient'
   | 'strokeRect'
   | 'fillText'
   | 'measureText'

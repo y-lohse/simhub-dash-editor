@@ -650,7 +650,9 @@ describe('renderScreen', () => {
     // Turned about (130, 20): the top side is now on the right, x 137–139.
     expect(pixel(138, 40)).toEqual([255, 0, 0, 255]);
     expect(pixel(130, 45)).toEqual([0, 0, 255, 255]);
-    expect(warnings).toEqual([]);
+    expect(warnings).toEqual([
+      'GradientItem "boxed" has an unsupported Color: missing or invalid brush.',
+    ]);
   });
 
   it("draws a RectangleItem's background and border, rotated with it, and no placeholder", () => {

@@ -27,10 +27,11 @@ The JSON is indented for diffs; SimHub reads it like its own compact files. Edit
 | Images | `arrow72` with `AutoSize` and scale 2; `AutoSize` with a written 120 × 120 box (grey outline) and `Rotation` 90 | Described size vs pixels; rotation centre of an `AutoSize` image |
 | Linear gauge | `Maximum` equal to `Minimum`, `Steps` with `GaugeAlignment` 1 and 2, `GaugeImage` (`arrow` at 50 % from either end and vertical, `ring` over the gauge colour, `arrow` with `Steps`), `Opacity` 50, `BorderStyle` with radii, a one-sided border of 40, an inverted range with `Steps` | Every case is assumed |
 | Widget | `AutoSize` false with a 160 × 200 box (grey outline; narrower and taller than the widget); `AutoSize` true with a written 360 × 180 box and `Rotation` 90 (grey outline); a widget with distinct dashboard and screen background colours | Placement for another box size, rotation centre, embedded background painting |
+| GradientItem | Absolute points, Pad on both sides, omitted attributes, zero/one stop, unsorted stops, solid brush, one-sided border over a fading gradient, Reflect/Repeat and radial brush | Brush defaults and geometry, which encodings SimHub accepts, and behaviour outside the verified Pad cases |
 
 ## Encodings that are not certain
 
-Every `$type`, key and value encoding is copied from real SimHub files or from cases already confirmed in `fixtures/regression/`. `PrepareRepetitions` is the exception: it is written on repeating layers (OpenDash `serialize.ts`), and what it does is not known. A wrong encoding is ignored by SimHub without an error, so if a case looks like its default in a screenshot, the encoding may be the cause.
+Encodings come from real SimHub files or from cases already confirmed in `fixtures/regression/`, except for `PrepareRepetitions` (written on repeating layers by OpenDash's `serialize.ts`, purpose unknown) and the unconfirmed brush encodings from WPF on the `GradientItem` screen (see `docs/format/simhub-item-model.md`). A wrong encoding is ignored by SimHub without an error, so if a case looks like its default in a screenshot, the encoding may be the cause.
 
 ## Loading it in SimHub
 
