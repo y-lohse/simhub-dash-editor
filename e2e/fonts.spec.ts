@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 
+const regression = fileURLToPath(new URL('../fixtures/regression', import.meta.url));
 const problems = fileURLToPath(new URL('./fixtures/Problems', import.meta.url));
 const revisionEndurance = fileURLToPath(
   new URL('../fixtures/revision-endurance/Revision Endurance.simhubdash', import.meta.url),
@@ -59,6 +60,35 @@ test('loads the bundled fonts, with their weight range, before drawing', async (
   expect(await ink(page, `700 ${mono}`, 'Lap 12')).toBeGreaterThan(normal * 1.3);
   expect(await ink(page, `100 ${mono}`, 'Lap 12')).toBeLessThan(normal * 0.7);
   await expect(warnings(page).getByText(/text items? ha/)).toHaveCount(0);
+});
+
+test('draws the derived D-DIN family with the bundled ink and no font warning', async ({
+  page,
+}) => {
+  const text = 'D-DIN 0123456789';
+  await page.addInitScript(`(() => {
+    const fillText = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+      if (text === ${JSON.stringify(text)}) window.dinWidth = this.measureText(text).width;
+      return fillText.call(this, text, ...args);
+    };
+  })()`);
+  await page.goto('/');
+  await page.getByLabel('Open a dashboard folder').setInputFiles(regression);
+  await page.getByRole('button', { name: 'Text fonts and wrapping', exact: true }).click();
+  await expect(page.getByRole('img', { name: 'Screen preview' })).toBeVisible();
+
+  const bundledWidth = await width(page, '700 32px "D-DIN Condensed"', text);
+  const fallbackWidth = await width(page, '700 32px sans-serif', text);
+  expect(Math.abs(bundledWidth - fallbackWidth)).toBeGreaterThan(10);
+  await expect.poll(() => page.evaluate<number>('window.dinWidth')).toBeCloseTo(bundledWidth, 3);
+  expect(
+    await page.evaluate<string>(`[...document.fonts].find(face =>
+    face.family === 'D-DIN DINCondensed' && face.weight === '700' &&
+    face.style === 'normal' && face.status === 'loaded')?.stretch`),
+  ).toBe('75%');
+  await expect(warnings(page)).not.toContainText('Font "D-DIN DINCondensed"');
+  await expect(warnings(page)).toContainText('Font "Arial"');
 });
 
 test('draws the screen only once the fonts have loaded', async ({ page }) => {

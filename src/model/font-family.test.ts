@@ -1,9 +1,21 @@
 import { readFileSync } from 'node:fs';
+import { parse } from 'opentype.js';
 import { describe, expect, it } from 'vitest';
-import { readFontFamily } from './font-family';
+import { deriveWwsFamily, readFontFamily } from './font-family';
 
 const fixture = (name: string) =>
   new Uint8Array(readFileSync(new URL(`./test-fixtures/${name}`, import.meta.url)));
+
+describe('deriveWwsFamily', () => {
+  it.each([
+    ['D-DINCondensed-Bold.ttf', 'D-DIN DINCondensed'],
+    ['TurretRoad-Medium.ttf', null],
+    ['TurretRoad-Regular.ttf', null],
+    ['D-DINExp-Italic.ttf', 'D-DIN Exp DINExp'],
+  ])('derives the WWS alias of %s', (file, expected) => {
+    expect(deriveWwsFamily(parse(fixture(file).buffer).names)).toBe(expected);
+  });
+});
 
 describe('readFontFamily', () => {
   it('reads the family name (name ID 1)', () => {

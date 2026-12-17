@@ -1,5 +1,6 @@
-import { parse, type FontTables } from 'opentype.js';
+import { parse, type Font, type FontTables } from 'opentype.js';
 import type { FontFile } from '../model/dashboard';
+import { deriveWwsFamily } from '../model/font-family';
 import { FALLBACK_FONT_FAMILY } from './font-resolution';
 
 export interface FaceDescriptors {
@@ -14,10 +15,10 @@ const USE_TYPO_METRICS = 1 << 7;
 const OBLIQUE = 1 << 9;
 
 /** Null when the bytes are not a font opentype.js can read. */
-function readTables(bytes: Uint8Array): FontTables | null {
+function readFace(bytes: Uint8Array): Font | null {
   try {
     // A copy, so the buffer holds exactly these bytes (a view's `.buffer` can be larger).
-    return parse(new Uint8Array(bytes).buffer).tables;
+    return parse(new Uint8Array(bytes).buffer);
   } catch {
     return null;
   }
@@ -28,8 +29,8 @@ function readTables(bytes: Uint8Array): FontTables | null {
  * null when the bytes are not a readable font.
  */
 export function faceDescriptors(bytes: Uint8Array): FaceDescriptors | null {
-  const tables = readTables(bytes);
-  return tables === null ? null : descriptorsOf(tables);
+  const font = readFace(bytes);
+  return font === null ? null : descriptorsOf(font.tables);
 }
 
 function descriptorsOf(tables: FontTables): FaceDescriptors {
@@ -71,7 +72,7 @@ export function lineMetrics(tables: FontTables): LineMetrics | null {
 }
 
 export interface LoadedFonts {
-  /** Families with at least one face loaded: lower-cased name → name as in the font file. */
+  /** Families with at least one face loaded: lower-cased name → CSS family name. */
   families: ReadonlyMap<string, string>;
   /**
    * Lower-cased family name → the line metrics of its face closest to Normal weight and style,
@@ -94,12 +95,18 @@ export async function loadFonts(fonts: FontFile[], fontSet: FontFaceSet): Promis
   const regularFaces = new Map<string, LoadedFace>();
   const faces: FontFace[] = [];
   const warnings: string[] = [];
-  const results = await Promise.all(fonts.map(loadFace));
-  for (const result of results) {
-    if (result === null) continue;
+  const loaded = await Promise.all(fonts.map(loadFace));
+  const names = new Set(
+    loaded.flatMap(({ direct }) => (direct?.ok ? [direct.family.toLowerCase()] : [])),
+  );
+  for (const { direct, derived } of loaded) {
+    if (direct !== null) register(direct);
+    if (derived !== null && !names.has(derived.family.toLowerCase())) register(derived.result);
+  }
+  function register(result: FaceResult): void {
     if (!result.ok) {
       warnings.push(result.warning);
-      continue;
+      return;
     }
     fontSet.add(result.face);
     faces.push(result.face);
@@ -145,18 +152,42 @@ interface LoadedFace {
 
 type FaceResult = LoadedFace | { ok: false; warning: string };
 
-async function loadFace(font: FontFile): Promise<FaceResult | null> {
-  const { family } = font;
-  if (family === null) return null;
+const STRETCH_PERCENT = [50, 62.5, 75, 87.5, 100, 112.5, 125, 150, 200];
+
+async function loadFace(font: FontFile): Promise<{
+  direct: FaceResult | null;
+  derived: { family: string; result: FaceResult } | null;
+}> {
+  if (font.family === null) return { direct: null, derived: null };
+  const parsed = readFace(font.bytes);
+  const direct = await loadNamedFace(font, font.family, parsed, false);
+  if (!direct.ok || parsed === null) return { direct, derived: null };
+  const family = deriveWwsFamily(parsed.names);
+  const derived =
+    family === null ? null : { family, result: await loadNamedFace(font, family, parsed, true) };
+  return { direct, derived };
+}
+
+async function loadNamedFace(
+  font: FontFile,
+  family: string,
+  parsed: Font | null,
+  derived: boolean,
+): Promise<FaceResult> {
   const failed = (reason: string): FaceResult => ({
     ok: false,
     warning: `"${font.path}" (${family}) cannot be loaded: ${reason}. Text using it is drawn with ${FALLBACK_FONT_FAMILY}.`,
   });
-  const tables = readTables(font.bytes);
-  if (tables === null) return failed('its tables cannot be read');
+  if (parsed === null) return failed('its tables cannot be read');
+  const { tables } = parsed;
   const descriptors = descriptorsOf(tables);
+  const width = STRETCH_PERCENT[(tables.os2?.usWidthClass ?? 5) - 1] ?? 100;
   try {
-    const face = new FontFace(family, new Uint8Array(font.bytes), descriptors);
+    const face = new FontFace(
+      family,
+      new Uint8Array(font.bytes),
+      derived ? { ...descriptors, stretch: `${String(width)}%` } : descriptors,
+    );
     await face.load();
     return { ok: true, family, face, descriptors, lineMetrics: lineMetrics(tables) };
   } catch (error) {

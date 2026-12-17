@@ -13,6 +13,7 @@ Every screen covers one topic. Each case is labelled by a grey text item above i
   - `arrow72.png`: `arrow.png` with a 72 dpi `pHYs` chunk, so it is described as 85 × 42 (`docs/format/package.md`, "Images").
 - `feature-widget.djson`: the widget used by the Widget and Layer repetitions screens, 240 × 120. Its first two screens are `WIDGET 0` blue and `WIDGET 1` orange. The third uses a half-green screen background over the blue dashboard background. All have a yellow square top-left.
 - `_SHFonts/TurretRoad-Regular.ttf`, `_SHFonts/TurretRoad-Medium.ttf`: the bundled font (family `Turret Road`), under the SIL Open Font License in `OFL.txt`. Every label and most texts use it.
+- `_SHFonts/D-DINCondensed-Bold.ttf`: unmodified [Datto D-DIN](https://github.com/amcchord/datto-d-din/tree/e199c8441e758d6e492cd01ef52c3c67ba4bae26), under the SIL Open Font License in `_SHFonts/OFL.txt`. The same upstream font and `D-DINExp-Italic.ttf` are used in `src/model/test-fixtures/`.
 
 The JSON is indented for diffs; SimHub reads it like its own compact files. Edit it by hand, keeping each case inside its grid cell.
 
@@ -24,7 +25,7 @@ The JSON is indented for diffs; SimHub reads it like its own compact files. Edit
 | Rectangle and Ellipse | Fills: opaque, half alpha. Border-only rectangle. Pill and over-large radii. Ellipse with thickness 0, 1 and 12, stroke only, non-square, with `BorderStyle`. Draw order |
 | Rectangle and Ellipse 2 | Translucent `EllipseColor` over the fill, `Opacity` 50 with a stroke, `EllipseThickness` 70 and 130 on a 120 box, 70 on a 240 × 60 box, −12, `EllipseColor`/`EllipseThickness`/`FillColor` left out, `Rotation` 30 on a 240 × 60 box |
 | Text alignment and padding | `HorizontalAlignment` 0–2 with `VerticalAlignment` 1 (first row), `VerticalAlignment` 0 and 1 with `HorizontalAlignment` 1 (second row), `TextPadding` on each side and all four, box smaller than its text, text with `BorderStyle` |
-| Text fonts and wrapping | `Arial` regular, and bold + italic. Bundled font with no weight, `Medium`, `Bold`, `Thin`, `Italic`; sizes 12/20/48; half-alpha `TextColor`; `\r\n` in `Text`; long text without `TextWrapping`, with `TextWrapping` 2 centred, and overflowing the box |
+| Text fonts and wrapping | `Arial` regular, and bold + italic. Bundled font with no weight, `Medium`, `Bold`, `Thin`, `Italic`; derived family `D-DIN DINCondensed` at `Bold`; sizes 12/20/48; half-alpha `TextColor`; `\r\n` in `Text`; long text without `TextWrapping`, with `TextWrapping` 2 centred, and overflowing the box |
 | Images | Native size, stretched, squashed. `AutoSize` with `AutoSizeScale` 2.5, with the key absent, and with a box that does not match the image. Transparent image over `BackgroundColor`. `Rotation` 90/180. `Opacity` 50. `arrow72` with `AutoSize` and scale 2; `AutoSize` with a written 120 × 120 box (grey outline) and `Rotation` 90 |
 | Layers | Draw order inside a layer. Three nested levels. Layer `Opacity` 50 with a half-opaque child, and with overlapping children. Hidden layer, hidden child |
 | Layer repetitions | `Repetitions` 0, 4 across, 2 diagonal, a repeated layer inside a repeated layer, `RepeatTopOffset` left out |

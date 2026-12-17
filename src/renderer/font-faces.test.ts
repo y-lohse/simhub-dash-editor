@@ -30,6 +30,7 @@ describe('lineMetrics', () => {
     hhea: { ascender: 1854, descender: -434, lineGap },
     os2: {
       usWeightClass: 400,
+      usWidthClass: 5,
       fsSelection: 0,
       sTypoAscender: 1491,
       sTypoDescender: -431,
