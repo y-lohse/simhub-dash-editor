@@ -5,6 +5,7 @@ import type { ImageItemProps, Item } from '../model/dashboard';
 import { rotationAboutCentre } from './geometry';
 import type { LoadedImage } from './images';
 import { renderScreen } from './render-screen';
+import { NO_WIDGETS } from './test-fixtures/no-widgets';
 
 // 4 × 2: the left half is red over green, the right half blue over transparent.
 const RED = [255, 0, 0, 255];
@@ -71,7 +72,7 @@ function render(items: Item[]) {
     { width: 200, height: 100 },
     { BaseWidth: 200, BaseHeight: 100, BackgroundColor: '#FF000000' },
     { BackgroundColor: '#FF000000', Items: items },
-    { fonts: { families: new Map(), lineMetrics: new Map() }, images },
+    { fonts: { families: new Map(), lineMetrics: new Map() }, images, widgets: NO_WIDGETS },
   );
   const pixel = (x: number, y: number) => [...ctx.getImageData(x, y, 1, 1).data];
   return { drawn, placeholders: placeholders.mock.calls, warnings, pixel };

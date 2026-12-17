@@ -14,10 +14,15 @@ import { drawScreen } from './draw-screen';
 import { rotationAboutCentre } from './geometry';
 import type { SharedProperties } from './item-properties';
 import { baseSize, renderScreen } from './render-screen';
+import { NO_WIDGETS } from './test-fixtures/no-widgets';
 
 const base = { width: 200, height: 100 };
 const dashboard: Dashboard = { BaseWidth: 200, BaseHeight: 100, BackgroundColor: '#FF000000' };
-const NO_ASSETS = { fonts: { families: new Map(), lineMetrics: new Map() }, images: new Map() };
+const NO_ASSETS = {
+  fonts: { families: new Map(), lineMetrics: new Map() },
+  images: new Map(),
+  widgets: NO_WIDGETS,
+};
 const MAGENTA = [255, 0, 255, 255];
 const BLACK = [0, 0, 0, 255];
 

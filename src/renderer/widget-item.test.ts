@@ -1,13 +1,13 @@
 import { createCanvas, type Canvas, type Image } from '@napi-rs/canvas';
 import { describe, expect, it } from 'vitest';
 import type { Dashboard, Item, Screen, WidgetItemProps } from '../model/dashboard';
-import { renderScreen, type ScreenAssets } from './render-screen';
+import { drawScreen } from './draw-screen';
+import type { ScreenAssets } from './render-screen';
 
 const BLACK = [0, 0, 0, 255];
 const RED = [255, 0, 0, 255];
 const GREEN = [0, 255, 0, 255];
 const MAGENTA = [255, 0, 255, 255];
-const base = { width: 120, height: 100 };
 const dashboard = { BaseWidth: 120, BaseHeight: 100, BackgroundColor: '#FF000000' };
 const fonts = { families: new Map(), lineMetrics: new Map() };
 
@@ -53,8 +53,8 @@ function screen(...items: Item[]): Screen {
   return { BackgroundColor: '#00000000', Items: items };
 }
 
-function draw(items: Item[], files: Record<string, Dashboard>) {
-  const ctx = createCanvas(base.width, base.height).getContext('2d');
+function draw(items: Item[], files: Record<string, Dashboard>, pixelRatio = 1) {
+  const canvas = createCanvas(1, 1);
   const assets: ScreenAssets<Image | Canvas> = {
     fonts,
     images: new Map(),
@@ -68,7 +68,8 @@ function draw(items: Item[], files: Record<string, Dashboard>) {
       },
     },
   };
-  const { warnings } = renderScreen(ctx, base, dashboard, screen(...items), assets);
+  const { warnings } = drawScreen(canvas, dashboard, screen(...items), assets, pixelRatio);
+  const ctx = canvas.getContext('2d');
   return { warnings, pixel: (x: number, y: number) => [...ctx.getImageData(x, y, 1, 1).data] };
 }
 
@@ -122,6 +123,33 @@ describe('WidgetItem', () => {
     expect(pixel(40, 40)).toEqual(BLACK);
   });
 
+  it('clips overflowing widget content to its base even inside a larger fixed box', () => {
+    const overflowing = child(screen(rectangle('#FFFF0000', -5, -5, 50, 40)));
+    const { pixel, warnings } = draw([widget({ AutoSize: false })], { 'child.djson': overflowing });
+    expect(warnings).toEqual([]);
+    expect(pixel(29, 20)).toEqual(BLACK);
+    expect(pixel(30, 20)).toEqual(RED);
+    expect(pixel(69, 20)).toEqual(RED);
+    expect(pixel(70, 20)).toEqual(BLACK);
+    expect(pixel(40, 39)).toEqual(RED);
+    expect(pixel(40, 40)).toEqual(BLACK);
+  });
+
+  it('rotates an AutoSize widget around the centre of its native box', () => {
+    const { pixel, warnings } = draw([widget({ Rotation: 90 })], { 'child.djson': redChild });
+    expect(warnings).toEqual([]);
+    // Native centre (40, 25) gives bounds [25, 55) × [5, 45).
+    // The written centre (50, 35) would move the rotated widget 20 px right.
+    expect(pixel(24, 20)).toEqual(BLACK);
+    expect(pixel(25, 20)).toEqual(RED);
+    expect(pixel(54, 20)).toEqual(RED);
+    expect(pixel(55, 20)).toEqual(BLACK);
+    expect(pixel(35, 4)).toEqual(BLACK);
+    expect(pixel(35, 5)).toEqual(RED);
+    expect(pixel(35, 44)).toEqual(RED);
+    expect(pixel(35, 45)).toEqual(BLACK);
+  });
+
   it('centres the native widget before cropping it on both axes in a smaller fixed box', () => {
     const striped = child(
       screen(rectangle('#FFFF0000', 0, 0, 40, 30), rectangle('#FF00FF00', 10, 0, 3, 30)),
@@ -154,6 +182,18 @@ describe('WidgetItem', () => {
     expect(red).toBeLessThanOrEqual(64);
     expect([green, blue, alpha]).toEqual([0, 64, 255]);
     expect(pixel(60, 20)).toEqual(BLACK);
+  });
+
+  it('draws a faded one-base-pixel line two sharp device pixels wide at 2×', () => {
+    const line = child(screen(rectangle('#FFFF0000', 5.5, 0, 1, 30)));
+    const { pixel, warnings } = draw([widget({ Opacity: 50 })], { 'child.djson': line }, 2);
+    expect(warnings).toEqual([]);
+    expect([50, 51, 52, 53].map((x) => pixel(x, 30))).toEqual([
+      BLACK,
+      [128, 0, 0, 255],
+      [128, 0, 0, 255],
+      BLACK,
+    ]);
   });
 
   it('draws nested widgets and does not treat sibling instances as cycles', () => {

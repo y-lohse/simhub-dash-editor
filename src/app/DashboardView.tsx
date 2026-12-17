@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { DashboardFile, DashboardPackage } from '../model/dashboard';
 import { loadFonts, unloadFonts, type LoadedFonts } from '../renderer/font-faces';
 import { fontWarnings } from '../renderer/font-resolution';
@@ -31,6 +31,13 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
   ];
   const selectedFile = files.find((file) => file.fileName === selected.fileName);
   const selectedScreen = selectedFile?.dashboard.Screens?.[selected.screenIndex];
+  const assets = useMemo(
+    () =>
+      selectedFile === undefined || fonts === null || images === null
+        ? null
+        : browserScreenAssets(dashboardPackage, selectedFile, fonts, images),
+    [dashboardPackage, selectedFile, fonts, images],
+  );
   const title = [main.metadata?.Title, main.dashboard.Metadata?.Title].find(
     (candidate): candidate is string => typeof candidate === 'string' && candidate !== '',
   );
@@ -90,11 +97,12 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
               <p>Loading images…</p>
             ) : (
               selectedFile !== undefined &&
-              selectedScreen !== undefined && (
+              selectedScreen !== undefined &&
+              assets !== null && (
                 <ScreenCanvas
                   dashboard={selectedFile.dashboard}
                   screen={selectedScreen}
-                  assets={browserScreenAssets(dashboardPackage, selectedFile, fonts, images)}
+                  assets={assets}
                 />
               )
             )}

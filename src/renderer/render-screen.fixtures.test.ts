@@ -99,7 +99,7 @@ function expectedDrawing(
       // Revision Endurance uses visible, opaque widgets at their native size, always on page 0.
       const widget =
         item.kind === 'WidgetItem'
-          ? assets.widgets?.files.get(item.props.FileName?.toLowerCase() ?? '')
+          ? assets.widgets.files.get(item.props.FileName?.toLowerCase() ?? '')
           : undefined;
       const inner =
         item.kind === 'Layer'

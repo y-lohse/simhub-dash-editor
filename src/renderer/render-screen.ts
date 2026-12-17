@@ -53,7 +53,7 @@ export type ScreenContext<Bitmap> = RenderContext & ImageDrawing<Bitmap>;
 export interface ScreenAssets<Bitmap> {
   fonts: TextFonts;
   images: ReadonlyMap<string, LoadedImage<Bitmap>>;
-  widgets?: {
+  widgets: {
     files: ReadonlyMap<string, WidgetAssets<Bitmap>>;
     createSurface(width: number, height: number): { ctx: ScreenContext<Bitmap>; bitmap: Bitmap };
   };
@@ -296,7 +296,7 @@ function drawWidget<Bitmap extends Size>(
   const { FileName, InitialScreenIndex, AutoSize } = item.props;
   const label = itemLabel(item);
   const widgets = assets.widgets;
-  const widget = FileName === undefined ? undefined : widgets?.files.get(FileName.toLowerCase());
+  const widget = FileName === undefined ? undefined : widgets.files.get(FileName.toLowerCase());
   const missing = (reason: string) => {
     warnings.push(`${label}: ${reason}; a placeholder is drawn.`);
     rotateItem(ctx, written, item.props);
@@ -304,7 +304,7 @@ function drawWidget<Bitmap extends Size>(
       drawPlaceholder(ctx, parentBase, written, item.kind);
     });
   };
-  if (!FileName || widget === undefined || widgets === undefined) {
+  if (!FileName || widget === undefined) {
     missing(FileName ? `widget file "${FileName}" is missing` : 'no widget FileName');
     return;
   }
@@ -349,11 +349,15 @@ function drawWidget<Bitmap extends Size>(
     });
   };
   if (ctx.globalAlpha > 0 && ctx.globalAlpha < 1 && box.width > 0 && box.height > 0) {
-    const width = Math.ceil(box.width);
-    const height = Math.ceil(box.height);
+    const { a, b, c, d } = ctx.getTransform();
+    const scaleX = Math.hypot(a, b);
+    const scaleY = Math.hypot(c, d);
+    const width = Math.ceil(box.width * scaleX);
+    const height = Math.ceil(box.height * scaleY);
     const surface = widgets.createSurface(width, height);
+    surface.ctx.transform(scaleX, 0, 0, scaleY, 0, 0);
     paint(surface.ctx, { ...box, left: 0, top: 0 });
-    ctx.drawImage(surface.bitmap, box.left, box.top, width, height);
+    ctx.drawImage(surface.bitmap, box.left, box.top, width / scaleX, height / scaleY);
   } else {
     paint(ctx, box);
   }
