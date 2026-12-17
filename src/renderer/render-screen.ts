@@ -175,7 +175,7 @@ function renderItem<Bitmap extends Size>(
   warnings: string[],
   placed?: Box,
 ): number {
-  if (assets.inLayerCopy && !takeCopyVisit(assets.copyBudget, warnings)) return 0;
+  if (assets.inLayerCopy && !takeCopyVisits(assets.copyBudget, 1, warnings)) return 0;
   const props = sharedProperties(item);
   if (props.Visible === false) return 0;
   if (assets.inLayerCopy && item.kind === 'WidgetItem') {
@@ -239,7 +239,7 @@ function renderLayer<Bitmap extends Size>(
   for (let i = 0; i <= repetitions; i++) {
     const active = i === 0 ? assets : copyAssets;
     const visitWarnings = i === 0 ? warnings : assets.copyWarnings;
-    if (i > 0 && !takeCopyVisit(active.copyBudget, visitWarnings)) break;
+    if (i > 0 && !takeCopyVisits(active.copyBudget, 1, visitWarnings)) break;
     ctx.save();
     ctx.globalAlpha *= opacity;
     if (i > 0) ctx.transform(1, 0, 0, 1, i * left, i * top);
@@ -258,12 +258,12 @@ function renderLayer<Bitmap extends Size>(
   return drawn;
 }
 
-function takeCopyVisit(budget: CopyBudget, warnings: string[]): boolean {
-  if (budget.remaining > 0) {
-    budget.remaining--;
+function takeCopyVisits(budget: CopyBudget, visits: number, warnings: string[]): boolean {
+  if (budget.remaining >= visits) {
+    budget.remaining -= visits;
     return true;
   }
-  if (budget.remaining === 0) {
+  if (budget.remaining >= 0) {
     warnings.push(
       `Layer copies exceed the editor's ${String(MAX_COPY_VISITS)} draw-visit limit; remaining copies are skipped.`,
     );
@@ -287,8 +287,11 @@ function layerRepetitions(layer: Layer, label: string, warnings: string[]) {
     return !Number.isFinite(offset) || (capped > 0 && !Number.isFinite(capped * offset));
   });
   if (invalid.length > 0) {
-    warnings.push(`${label} has invalid ${invalid.join(', ')}; only the original is drawn.`);
-    return { repetitions: 0, left: 0, top: 0 };
+    const hidden = Number.isFinite(repetitions) && repetitions <= -1;
+    warnings.push(
+      `${label} has invalid ${invalid.join(', ')}; ${hidden ? 'the layer stays hidden' : 'only the original is drawn'}.`,
+    );
+    return { repetitions: hidden ? repetitions : 0, left: 0, top: 0 };
   }
   if (repetitions > capped) {
     warnings.push(
@@ -458,11 +461,17 @@ function drawGroup<Bitmap extends Size>(
 ): number {
   const label = itemLabel(group);
   const children = group.props.Childrens ?? [];
-  const placed = layoutGroupChildren(group.props, box, children.map(layoutBox), label, warnings);
+  if (assets.inLayerCopy && !takeCopyVisits(assets.copyBudget, children.length, warnings)) return 0;
   const positioning = effective(group.props, GROUP_ITEM_DEFAULTS, 'ChildsPositioning');
+  const boxes = children.map((child) => {
+    if (skippedByLayout(child, assets.inLayerCopy)) return null;
+    const own = ownBox(sharedProperties(child));
+    return own.ok ? own.box : null;
+  });
+  const placed = layoutGroupChildren(group.props, box, boxes, label, warnings);
   if (positioning === 1 || positioning === 2) {
-    for (const child of children) {
-      if (!skippedByLayout(child) && layoutBox(child) === null) {
+    for (const [index, child] of children.entries()) {
+      if (boxes[index] === null && !skippedByLayout(child, assets.inLayerCopy)) {
         warnings.push(
           `${label} stacks its items, but ${itemLabel(child)} has no box and is left out, so its other items may be placed differently from SimHub.`,
         );
@@ -489,16 +498,12 @@ function drawGroup<Bitmap extends Size>(
   return Math.max(1, parts);
 }
 
-/** A child's box for its group's layout; null for the children the layout skips. */
-function layoutBox(child: Item): Box | null {
-  if (skippedByLayout(child)) return null;
-  const box = ownBox(sharedProperties(child));
-  return box.ok ? box.box : null;
-}
-
-/** The children SimHub's layout leaves out on purpose: hidden ones and Layers. */
-function skippedByLayout(child: Item): boolean {
-  return child.kind === 'Layer' || sharedProperties(child).Visible === false;
+function skippedByLayout(child: Item, inLayerCopy: boolean): boolean {
+  return (
+    child.kind === 'Layer' ||
+    (inLayerCopy && child.kind === 'WidgetItem') ||
+    sharedProperties(child).Visible === false
+  );
 }
 
 /** Whether the group's own background or border can show. */

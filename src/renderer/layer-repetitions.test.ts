@@ -161,6 +161,18 @@ const placements: Placement[] = [
   },
 ];
 
+function widget(Top: number, Left = 4) {
+  return item('WidgetItem', {
+    AutoSize: true,
+    FileName: 'child.djson',
+    InitialScreenIndex: 0,
+    Width: 4,
+    Height: 4,
+    Left,
+    Top,
+  });
+}
+
 describe('Layer repetitions', () => {
   it.each(placements)('draws $name', ({ props, painted, blank }) => {
     const { pixel, warnings } = draw(layer(props, rect()));
@@ -221,15 +233,6 @@ describe('Layer repetitions', () => {
   });
 
   it('keeps widgets in the original only, even inside a nested layer', () => {
-    function widget(Top: number) {
-      return item('WidgetItem', {
-        AutoSize: true,
-        FileName: 'child.djson',
-        InitialScreenIndex: 0,
-        Left: 4,
-        Top,
-      });
-    }
     const { pixel, warnings } = draw(
       layer(
         { Repetitions: 2, RepeatLeftOffset: 10, RepeatTopOffset: 0 },
@@ -245,6 +248,26 @@ describe('Layer repetitions', () => {
     }
     expect(pixel(25, 17)).toEqual(GREEN);
     expect(pixel(35, 17)).toEqual(BLACK);
+    expect(warnings).toEqual([expect.stringContaining('not drawn in extra layer copies')]);
+  });
+
+  it('omits a widget from the copied group stack without changing the original stack', () => {
+    const group = item('GroupItem', {
+      Left: 4,
+      Top: 4,
+      Width: 8,
+      Height: 12,
+      ChildsPositioning: 1,
+      Childrens: [widget(0, 0), rect({ Left: 0 })],
+    });
+    const { pixel, warnings } = draw(
+      layer({ Repetitions: 2, RepeatLeftOffset: 10, RepeatTopOffset: 0 }, group),
+    );
+    expect(pixel(5, 5)).toEqual(BLUE);
+    expect(pixel(5, 9)).toEqual(RED);
+    expect(pixel(25, 5)).toEqual(RED);
+    expect(pixel(25, 9)).toEqual(BLACK);
+    expect(pixel(35, 5)).toEqual(BLACK);
     expect(warnings).toEqual([expect.stringContaining('not drawn in extra layer copies')]);
   });
 
@@ -278,6 +301,32 @@ describe('Layer repetitions', () => {
       }
     },
   );
+
+  it('reports an invalid offset without unhiding a layer with a negative count', () => {
+    const { pixel, warnings } = draw(layer({ Repetitions: -1, RepeatTopOffset: 'bad' }, rect()));
+    expect(pixel(5, 5)).toEqual(BLACK);
+    expect(warnings).toEqual([expect.stringContaining('invalid RepeatTopOffset')]);
+  });
+
+  it('bounds copied group layout before painting the group', () => {
+    const group = item('GroupItem', {
+      Left: 4,
+      Top: 4,
+      Width: 8,
+      Height: 8,
+      ChildsPositioning: 1,
+      BackgroundColor: '#FF00FF00',
+      Childrens: Array.from({ length: 10_000 }, () => rect({ Visible: false })),
+    });
+    const { pixel, warnings } = draw(
+      layer({ Repetitions: 1, RepeatLeftOffset: 10, RepeatTopOffset: 0 }, group),
+      rect({ Top: 20 }),
+    );
+    expect(pixel(5, 5)).toEqual(GREEN);
+    expect(pixel(15, 5)).toEqual(BLACK);
+    expect(pixel(5, 21)).toEqual(RED);
+    expect(warnings).toEqual([expect.stringContaining('10000 draw-visit limit')]);
+  });
 
   it('caps absurd counts and stops after the last allowed copy', () => {
     const { pixel, warnings } = draw(

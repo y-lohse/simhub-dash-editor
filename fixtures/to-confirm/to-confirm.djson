@@ -3727,6 +3727,76 @@
               ]
             }
           ]
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Turret Road",
+          "FontSize": 14,
+          "Text": "Repetitions 2, WidgetItem in a vertical GroupItem",
+          "TextColor": "#FFC8C8C8",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 0,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 22,
+          "Left": 12,
+          "Top": 394,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 850,
+          "Name": "label: Repetitions 2, WidgetItem in a vertical GroupItem",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.Layer, SimHub.Plugins",
+          "Name": "Repeated layer",
+          "Group": true,
+          "Visible": true,
+          "Repetitions": 2,
+          "PrepareRepetitions": true,
+          "RepeatLeftOffset": 300,
+          "RepeatTopOffset": 0,
+          "Childrens": [
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GroupItem, SimHub.Plugins",
+              "Name": "Vertical stack",
+              "Visible": true,
+              "Left": 12,
+              "Top": 422,
+              "Width": 240,
+              "Height": 126,
+              "ChildsPositioning": 1,
+              "ChildsPositioningAlignment": 0,
+              "ChildAlignmentHorizontal": 0,
+              "ChildAlignmentVertical": 0,
+              "Childrens": [
+                {
+                  "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.WidgetItem, SimHub.Plugins",
+                  "Name": "Widget",
+                  "Left": 0,
+                  "Top": 0,
+                  "Width": 240,
+                  "Height": 120,
+                  "FileName": "feature-widget.djson",
+                  "InitialScreenIndex": 0,
+                  "AutoSize": true,
+                  "Visible": true
+                },
+                {
+                  "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+                  "Name": "Copy marker",
+                  "Left": 0,
+                  "Top": 0,
+                  "Width": 240,
+                  "Height": 6,
+                  "BackgroundColor": "#FF31D46A",
+                  "IsRectangleItem": true,
+                  "Visible": true
+                }
+              ]
+            }
+          ]
         }
       ],
       "MinimumRefreshIntervalMS": 0
