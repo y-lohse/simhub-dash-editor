@@ -31,11 +31,16 @@ These are the rules PRs are reviewed against. Changing them takes a separate PR 
 - A bug fix comes with a test that fails without it.
 
 ## Authored visual fixtures
-- `fixtures/to-confirm/` holds only cases whose SimHub behaviour still needs confirming (assumed facts, new features). It is the only dashboard the owner loads into SimHub, and it may be nearly empty.
-- `fixtures/regression/` holds cases confirmed in SimHub. It is never loaded into SimHub.
+- `fixtures/regression/` holds settled behaviour: cases verified in SimHub, or assumed in `docs/format/` with a solid source. It is never loaded into SimHub.
+- `fixtures/to-confirm/` holds only cases that need an owner screenshot. A case goes there only if all three hold:
+  - the behaviour is SimHub-specific: not standard WPF behaviour, and not recorded in OpenDash's notes;
+  - it matters for real dashboards;
+  - there is genuine doubt: the editor's guess is less than about 90 % likely.
+- Standard WPF behaviour with a cited source is recorded in `docs/format/` as **assumed** and gets no case.
+- `fixtures/to-confirm/` is the only dashboard the owner loads into SimHub, and it may be nearly empty.
 - A confirmed case moves from `to-confirm` to `regression` in one PR. That PR also marks the fact verified in `docs/format/`, citing the pull request or issue where the owner posted the screenshots. Screenshots are not committed.
 - One screen per topic in each dashboard. A topic is split into a second screen only when it would overflow the 1280 × 720 screen; never add a "details" screen.
-- A new case goes to its topic's screen in `to-confirm`. A case earns its place only by needing SimHub confirmation (`to-confirm`) or by being confirmed SimHub behaviour (`regression`); renderer logic is covered by unit tests, not by fixture cases.
+- A new case that needs confirming goes to its topic's screen in `to-confirm`. A case earns its place only by needing SimHub confirmation (`to-confirm`) or by showing settled SimHub behaviour (`regression`); renderer logic is covered by unit tests, not by fixture cases.
 
 ## Comments
 - Comments are rare and low-level: they explain *why* a specific piece of code is the way it is, when the code cannot say it. They never restate *what* the code does.

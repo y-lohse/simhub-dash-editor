@@ -15,21 +15,20 @@ describe('packageDashboardFolder', () => {
       'to-confirm\\OFL.txt',
       'to-confirm\\_SHFonts\\TurretRoad-Medium.ttf',
       'to-confirm\\_SHFonts\\TurretRoad-Regular.ttf',
-      'to-confirm\\feature-widget.djson',
       'to-confirm\\to-confirm.djson',
       'to-confirm\\to-confirm.djson.metadata',
       'to-confirm\\to-confirm.djson.ressources',
     ]);
   });
 
-  it('gives a package that reads as the to-confirm dashboard with its widget', () => {
+  it('gives a package that reads as the to-confirm dashboard', () => {
     const read = readSimhubdash(bytes);
     if (!read.ok) throw new Error(read.error.message);
 
     expect(read.warnings).toEqual([]);
     expect(read.files.folderName).toBe('to-confirm');
     expect(read.files.main.name).toBe('to-confirm');
-    expect(read.files.widgets.map((widget) => widget.name)).toEqual(['feature-widget']);
+    expect(read.files.widgets.map((widget) => widget.name)).toEqual([]);
   });
 
   it('matches the committed fixtures/to-confirm.simhubdash', () => {

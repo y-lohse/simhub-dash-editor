@@ -7,7 +7,7 @@
   "Id": "cb98e3dc-3ac7-480c-9513-752cd4a20325",
   "BaseHeight": 120,
   "BaseWidth": 240,
-  "BackgroundColor": "#FF000000",
+  "BackgroundColor": "#FF2040C0",
   "Screens": [
     {
       "RenderingSkip": 0,
@@ -166,6 +166,44 @@
         }
       ],
       "MinimumRefreshIntervalMS": 0
+    },
+    {
+      "RenderingSkip": 0,
+      "Name": "Widget screen 2",
+      "InGameScreen": true,
+      "IdleScreen": true,
+      "PitScreen": false,
+      "ScreenId": "901c2514-059b-47cc-9248-86de5a48a2bc",
+      "AllowOverlays": true,
+      "IsForegroundLayer": false,
+      "IsOverlayLayer": false,
+      "OverlayTriggerExpression": {
+        "Expression": ""
+      },
+      "ScreenEnabledExpression": {
+        "Expression": ""
+      },
+      "OverlayMaxDuration": 0,
+      "OverlayMinDuration": 0,
+      "IsBackgroundLayer": false,
+      "BackgroundColor": "#8000FF00",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "IsRectangleItem": true,
+          "BackgroundColor": "#FFFFCB31",
+          "Height": 24,
+          "Left": 0,
+          "Top": 0,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 24,
+          "Name": "corner marker",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        }
+      ],
+      "MinimumRefreshIntervalMS": 0
     }
   ],
   "SnapToGrid": false,
@@ -178,14 +216,16 @@
   "GridSize": 10,
   "Images": [],
   "Metadata": {
-    "ScreenCount": 2,
+    "ScreenCount": 3,
     "InGameScreensIndexs": [
       0,
-      1
+      1,
+      2
     ],
     "IdleScreensIndexs": [
       0,
-      1
+      1,
+      2
     ],
     "MainPreviewIndex": 0,
     "IsOverlay": false,
