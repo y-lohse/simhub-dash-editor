@@ -1,5 +1,13 @@
 import { parseColor } from '../model/color';
-import type { Dashboard, GroupItem, Item, Layer, Screen, WidgetItem } from '../model/dashboard';
+import {
+  INVALID_VALUES,
+  type Dashboard,
+  type GroupItem,
+  type Item,
+  type Layer,
+  type Screen,
+  type WidgetItem,
+} from '../model/dashboard';
 import {
   BORDER_STYLE_DEFAULTS,
   DRAWABLE_ITEM_DEFAULTS,
@@ -65,8 +73,18 @@ export interface WidgetAssets<Bitmap> {
   images: ScreenAssets<Bitmap>['images'];
 }
 
+const MAX_LAYER_REPETITIONS = 256;
+const MAX_COPY_VISITS = 10_000;
+
+interface CopyBudget {
+  remaining: number;
+}
+
 interface ActiveAssets<Bitmap> extends ScreenAssets<Bitmap> {
   activeScreens: Set<Screen>;
+  inLayerCopy: boolean;
+  copyBudget: CopyBudget;
+  copyWarnings: string[];
 }
 
 /**
@@ -82,15 +100,26 @@ export function renderScreen<Bitmap extends Size>(
   assets: ScreenAssets<Bitmap>,
 ): RenderResult {
   const warnings: string[] = [];
+  const copyWarnings: string[] = [];
   ctx.clearRect(0, 0, base.width, base.height);
   drawScreenContents(
     ctx,
     base,
     dashboard,
     screen,
-    { ...assets, activeScreens: new Set([screen]) },
+    {
+      ...assets,
+      activeScreens: new Set([screen]),
+      inLayerCopy: false,
+      copyBudget: { remaining: MAX_COPY_VISITS },
+      copyWarnings,
+    },
     warnings,
   );
+  const originalWarnings = new Set(warnings);
+  for (const warning of new Set(copyWarnings)) {
+    if (!originalWarnings.has(warning)) warnings.push(warning);
+  }
   return { warnings };
 }
 
@@ -146,8 +175,13 @@ function renderItem<Bitmap extends Size>(
   warnings: string[],
   placed?: Box,
 ): number {
+  if (assets.inLayerCopy && !takeCopyVisits(assets.copyBudget, 1, warnings)) return 0;
   const props = sharedProperties(item);
   if (props.Visible === false) return 0;
+  if (assets.inLayerCopy && item.kind === 'WidgetItem') {
+    warnings.push(`${itemLabel(item)} is not drawn in extra layer copies.`);
+    return 0;
+  }
   if (props.Visible === undefined) {
     warnings.push(`${itemLabel(item)} has no Visible; it is drawn as visible.`);
   }
@@ -190,25 +224,31 @@ function renderLayer<Bitmap extends Size>(
   warnings: string[],
 ): number {
   const label = itemLabel(layer);
-  const repetitions = effective(layer.props, LAYER_DEFAULTS, 'Repetitions');
-  if (repetitions !== 0) {
-    warnings.push(
-      `${label} has Repetitions ${String(repetitions)}; its copies are not drawn yet, only its items once.`,
-    );
-  }
+  const { repetitions, left, top } = layerRepetitions(layer, label, warnings);
+  if (repetitions < 0) return 0;
   const rotation = effective(layer.props, LAYER_DEFAULTS, 'Rotation');
   if (rotation !== 0) {
     warnings.push(`${label} has Rotation ${String(rotation)}, which SimHub ignores on layers.`);
   }
   const opacity = opacityFraction(layer.props);
 
-  ctx.save();
-  ctx.globalAlpha *= opacity;
+  const children = layer.props.Childrens ?? [];
+  if (children.length === 0) return 0;
+  const copyAssets = { ...assets, inLayerCopy: true };
   let drawn = 0;
-  for (const child of layer.props.Childrens ?? []) {
-    drawn += renderItem(ctx, base, child, assets, warnings);
+  for (let i = 0; i <= repetitions; i++) {
+    const active = i === 0 ? assets : copyAssets;
+    const visitWarnings = i === 0 ? warnings : assets.copyWarnings;
+    if (i > 0 && !takeCopyVisits(active.copyBudget, 1, visitWarnings)) break;
+    ctx.save();
+    ctx.globalAlpha *= opacity;
+    if (i > 0) ctx.transform(1, 0, 0, 1, i * left, i * top);
+    for (const child of children) {
+      drawn += renderItem(ctx, base, child, active, visitWarnings);
+      if (active.inLayerCopy && active.copyBudget.remaining < 0) break;
+    }
+    ctx.restore();
   }
-  ctx.restore();
 
   if (opacity > 0 && opacity < 1 && drawn >= 2) {
     warnings.push(
@@ -216,6 +256,49 @@ function renderLayer<Bitmap extends Size>(
     );
   }
   return drawn;
+}
+
+function takeCopyVisits(budget: CopyBudget, visits: number, warnings: string[]): boolean {
+  if (budget.remaining >= visits) {
+    budget.remaining -= visits;
+    return true;
+  }
+  if (budget.remaining >= 0) {
+    warnings.push(
+      `Layer copies exceed the editor's ${String(MAX_COPY_VISITS)} draw-visit limit; remaining copies are skipped.`,
+    );
+    budget.remaining = -1;
+  }
+  return false;
+}
+
+function layerRepetitions(layer: Layer, label: string, warnings: string[]) {
+  const { props } = layer;
+  const repetitions = effective(props, LAYER_DEFAULTS, 'Repetitions');
+  const left = effective(props, LAYER_DEFAULTS, 'RepeatLeftOffset');
+  const top = effective(props, LAYER_DEFAULTS, 'RepeatTopOffset');
+  const capped = Math.min(repetitions, MAX_LAYER_REPETITIONS);
+  const invalid = ['Repetitions', 'RepeatLeftOffset', 'RepeatTopOffset'].filter((key) => {
+    if (props[INVALID_VALUES]?.some((entry) => entry.key === key) && !(key in props)) return true;
+    if (key === 'Repetitions') {
+      return !Number.isFinite(repetitions) || (repetitions > -1 && !Number.isInteger(repetitions));
+    }
+    const offset = key === 'RepeatLeftOffset' ? left : top;
+    return !Number.isFinite(offset) || (capped > 0 && !Number.isFinite(capped * offset));
+  });
+  if (invalid.length > 0) {
+    const hidden = Number.isFinite(repetitions) && repetitions <= -1;
+    warnings.push(
+      `${label} has invalid ${invalid.join(', ')}; ${hidden ? 'the layer stays hidden' : 'only the original is drawn'}.`,
+    );
+    return { repetitions: hidden ? repetitions : 0, left: 0, top: 0 };
+  }
+  if (repetitions > capped) {
+    warnings.push(
+      `${label} has Repetitions ${String(repetitions)}; only ${String(capped)} extra copies are drawn (editor limit).`,
+    );
+  }
+  return { repetitions: capped, left, top };
 }
 
 function rotateItem(ctx: RenderContext, box: Box, props: SharedProperties): void {
@@ -378,11 +461,17 @@ function drawGroup<Bitmap extends Size>(
 ): number {
   const label = itemLabel(group);
   const children = group.props.Childrens ?? [];
-  const placed = layoutGroupChildren(group.props, box, children.map(layoutBox), label, warnings);
+  if (assets.inLayerCopy && !takeCopyVisits(assets.copyBudget, children.length, warnings)) return 0;
   const positioning = effective(group.props, GROUP_ITEM_DEFAULTS, 'ChildsPositioning');
+  const boxes = children.map((child) => {
+    if (skippedByLayout(child, assets.inLayerCopy)) return null;
+    const own = ownBox(sharedProperties(child));
+    return own.ok ? own.box : null;
+  });
+  const placed = layoutGroupChildren(group.props, box, boxes, label, warnings);
   if (positioning === 1 || positioning === 2) {
-    for (const child of children) {
-      if (!skippedByLayout(child) && layoutBox(child) === null) {
+    for (const [index, child] of children.entries()) {
+      if (boxes[index] === null && !skippedByLayout(child, assets.inLayerCopy)) {
         warnings.push(
           `${label} stacks its items, but ${itemLabel(child)} has no box and is left out, so its other items may be placed differently from SimHub.`,
         );
@@ -393,9 +482,10 @@ function drawGroup<Bitmap extends Size>(
   drawItemBox(ctx, box, group.props, label, warnings, () => {
     // Children's Left/Top are relative to the group.
     ctx.transform(1, 0, 0, 1, box.left, box.top);
-    children.forEach((child, index) => {
+    for (const [index, child] of children.entries()) {
       drawn += renderItem(ctx, base, child, assets, warnings, placed[index] ?? undefined);
-    });
+      if (assets.inLayerCopy && assets.copyBudget.remaining < 0) break;
+    }
   });
 
   const parts = drawn + (paintsBox(group) ? 1 : 0);
@@ -408,16 +498,12 @@ function drawGroup<Bitmap extends Size>(
   return Math.max(1, parts);
 }
 
-/** A child's box for its group's layout; null for the children the layout skips. */
-function layoutBox(child: Item): Box | null {
-  if (skippedByLayout(child)) return null;
-  const box = ownBox(sharedProperties(child));
-  return box.ok ? box.box : null;
-}
-
-/** The children SimHub's layout leaves out on purpose: hidden ones and Layers. */
-function skippedByLayout(child: Item): boolean {
-  return child.kind === 'Layer' || sharedProperties(child).Visible === false;
+function skippedByLayout(child: Item, inLayerCopy: boolean): boolean {
+  return (
+    child.kind === 'Layer' ||
+    (inLayerCopy && child.kind === 'WidgetItem') ||
+    sharedProperties(child).Visible === false
+  );
 }
 
 /** Whether the group's own background or border can show. */

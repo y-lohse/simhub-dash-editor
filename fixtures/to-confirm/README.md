@@ -28,6 +28,7 @@ The JSON is indented for diffs; SimHub reads it like its own compact files. Edit
 | Linear gauge | `Maximum` equal to `Minimum`, `Steps` with `GaugeAlignment` 1 and 2, `GaugeImage` (`arrow` at 50 % from either end and vertical, `ring` over the gauge colour, `arrow` with `Steps`), `Opacity` 50, `BorderStyle` with radii, a one-sided border of 40, an inverted range with `Steps` | Every case is assumed |
 | Widget | `AutoSize` false with a 160 × 200 box (grey outline; narrower and taller than the widget); `AutoSize` true with a written 360 × 180 box and `Rotation` 90 (grey outline); a widget with distinct dashboard and screen background colours | Placement for another box size, rotation centre, embedded background painting |
 | GradientItem | Absolute points, Pad on both sides, omitted attributes, zero/one stop, unsorted stops, solid brush, one-sided border over a fading gradient, Reflect/Repeat and radial brush | Brush defaults and geometry, which encodings SimHub accepts, and behaviour outside the verified Pad cases |
+| Layer repetitions | Direct `WidgetItem`, `WidgetItem` in a nested layer, and `WidgetItem` above a rectangle in a vertical `GroupItem`, all in layers with `Repetitions: 2` | Whether widgets appear in copies and whether an omitted widget leaves a gap in a copied stack |
 
 ## Encodings that are not certain
 

@@ -402,17 +402,6 @@ describe('renderScreen', () => {
     ]);
   });
 
-  it("draws a repeated layer's items once and warns that the copies are missing", () => {
-    const { calls, warnings } = render([
-      layer('rows', [placeholder('row')], { Repetitions: 3, RepeatTopOffset: 40 }),
-      layer('not repeated', [placeholder('row')], { Repetitions: 0 }),
-    ]);
-    expect(outlines(calls)).toHaveLength(2);
-    expect(warnings).toEqual([
-      'Layer "rows" has Repetitions 3; its copies are not drawn yet, only its items once.',
-    ]);
-  });
-
   it('restores the state after a layer', () => {
     const { calls } = render([
       layer('faded', [placeholder('in')], { Opacity: 20 }),
