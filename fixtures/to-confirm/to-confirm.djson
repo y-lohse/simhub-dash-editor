@@ -2971,6 +2971,601 @@
         }
       ],
       "MinimumRefreshIntervalMS": 0
+    },
+    {
+      "RenderingSkip": 0,
+      "Name": "GradientItem",
+      "InGameScreen": true,
+      "IdleScreen": true,
+      "PitScreen": false,
+      "ScreenId": "d854df06-5237-40f1-b182-923c70dc43c7",
+      "AllowOverlays": true,
+      "IsForegroundLayer": false,
+      "IsOverlayLayer": false,
+      "OverlayTriggerExpression": {
+        "Expression": ""
+      },
+      "ScreenEnabledExpression": {
+        "Expression": ""
+      },
+      "OverlayMaxDuration": 0,
+      "OverlayMinDuration": 0,
+      "IsBackgroundLayer": false,
+      "BackgroundColor": "#FF000000",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Turret Road",
+          "FontWeight": "Medium",
+          "FontSize": 24,
+          "Text": "GradientItem",
+          "TextColor": "#FFFFFFFF",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 0,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 32,
+          "Left": 12,
+          "Top": 6,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 1000,
+          "Name": "title",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Turret Road",
+          "FontSize": 14,
+          "Text": "Absolute: 40,0 to 180,0",
+          "TextColor": "#FFC8C8C8",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 0,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 22,
+          "Left": 12,
+          "Top": 44,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 305,
+          "Name": "label: Absolute: 40,0 to 180,0",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GradientItem, SimHub.Plugins",
+          "Color": {
+            "LinearGradientBrush": {
+              "@StartPoint": "40,0",
+              "@EndPoint": "180,0",
+              "@MappingMode": "Absolute",
+              "@xmlns": "http://schemas.microsoft.com/winfx/2006/xaml/presentation",
+              "LinearGradientBrush.GradientStops": {
+                "GradientStop": [
+                  {
+                    "@Color": "#FFD43131",
+                    "@Offset": "0"
+                  },
+                  {
+                    "@Color": "#FF2060E0",
+                    "@Offset": "1"
+                  }
+                ]
+              }
+            }
+          },
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 120,
+          "Left": 12,
+          "Top": 72,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 280,
+          "Name": "Absolute: 40,0 to 180,0",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Turret Road",
+          "FontSize": 14,
+          "Text": "Relative: .15,0 to .65,0, Pad",
+          "TextColor": "#FFC8C8C8",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 0,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 22,
+          "Left": 329,
+          "Top": 44,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 305,
+          "Name": "label: Relative: .15,0 to .65,0, Pad",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GradientItem, SimHub.Plugins",
+          "Color": {
+            "LinearGradientBrush": {
+              "@StartPoint": ".15,0",
+              "@EndPoint": ".65,0",
+              "@SpreadMethod": "Pad",
+              "@xmlns": "http://schemas.microsoft.com/winfx/2006/xaml/presentation",
+              "LinearGradientBrush.GradientStops": {
+                "GradientStop": [
+                  {
+                    "@Color": "#FFD43131",
+                    "@Offset": "0"
+                  },
+                  {
+                    "@Color": "#FF2060E0",
+                    "@Offset": "1"
+                  }
+                ]
+              }
+            }
+          },
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 120,
+          "Left": 329,
+          "Top": 72,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 280,
+          "Name": "Relative: .15,0 to .65,0, Pad",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Turret Road",
+          "FontSize": 14,
+          "Text": "Points, mapping, spread and opacity omitted",
+          "TextColor": "#FFC8C8C8",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 0,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 22,
+          "Left": 646,
+          "Top": 44,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 305,
+          "Name": "label: Points, mapping, spread and opacity omitted",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GradientItem, SimHub.Plugins",
+          "Color": {
+            "LinearGradientBrush": {
+              "@xmlns": "http://schemas.microsoft.com/winfx/2006/xaml/presentation",
+              "LinearGradientBrush.GradientStops": {
+                "GradientStop": [
+                  {
+                    "@Color": "#FFD43131",
+                    "@Offset": "0"
+                  },
+                  {
+                    "@Color": "#FF2060E0",
+                    "@Offset": "1"
+                  }
+                ]
+              }
+            }
+          },
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 120,
+          "Left": 646,
+          "Top": 72,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 280,
+          "Name": "Points, mapping, spread and opacity omitted",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Turret Road",
+          "FontSize": 14,
+          "Text": "One stop, offset .25",
+          "TextColor": "#FFC8C8C8",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 0,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 22,
+          "Left": 963,
+          "Top": 44,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 305,
+          "Name": "label: One stop, offset .25",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GradientItem, SimHub.Plugins",
+          "Color": {
+            "LinearGradientBrush": {
+              "@StartPoint": "0,0",
+              "@EndPoint": "1,0",
+              "@xmlns": "http://schemas.microsoft.com/winfx/2006/xaml/presentation",
+              "LinearGradientBrush.GradientStops": {
+                "GradientStop": {
+                  "@Color": "#FFFFCB31",
+                  "@Offset": "0.25"
+                }
+              }
+            }
+          },
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 120,
+          "Left": 963,
+          "Top": 72,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 280,
+          "Name": "One stop, offset .25",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Turret Road",
+          "FontSize": 14,
+          "Text": "Zero stops, blue background",
+          "TextColor": "#FFC8C8C8",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 0,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 22,
+          "Left": 12,
+          "Top": 209,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 305,
+          "Name": "label: Zero stops, blue background",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GradientItem, SimHub.Plugins",
+          "Color": {
+            "LinearGradientBrush": {
+              "@StartPoint": "0,0",
+              "@EndPoint": "1,0",
+              "@xmlns": "http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+            }
+          },
+          "BackgroundColor": "#FF2060E0",
+          "Height": 120,
+          "Left": 12,
+          "Top": 237,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 280,
+          "Name": "Zero stops, blue background",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Turret Road",
+          "FontSize": 14,
+          "Text": "Stops in order 1, 0, .25",
+          "TextColor": "#FFC8C8C8",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 0,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 22,
+          "Left": 329,
+          "Top": 209,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 305,
+          "Name": "label: Stops in order 1, 0, .25",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GradientItem, SimHub.Plugins",
+          "Color": {
+            "LinearGradientBrush": {
+              "@StartPoint": "0,0",
+              "@EndPoint": "1,0",
+              "@xmlns": "http://schemas.microsoft.com/winfx/2006/xaml/presentation",
+              "LinearGradientBrush.GradientStops": {
+                "GradientStop": [
+                  {
+                    "@Color": "#FF2060E0",
+                    "@Offset": "1"
+                  },
+                  {
+                    "@Color": "#FFD43131",
+                    "@Offset": "0"
+                  },
+                  {
+                    "@Color": "#FFFFCB31",
+                    "@Offset": "0.25"
+                  }
+                ]
+              }
+            }
+          },
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 120,
+          "Left": 329,
+          "Top": 237,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 280,
+          "Name": "Stops in order 1, 0, .25",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Turret Road",
+          "FontSize": 14,
+          "Text": "SolidColorBrush, opacity .5",
+          "TextColor": "#FFC8C8C8",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 0,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 22,
+          "Left": 646,
+          "Top": 209,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 305,
+          "Name": "label: SolidColorBrush, opacity .5",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GradientItem, SimHub.Plugins",
+          "Color": {
+            "SolidColorBrush": {
+              "@Color": "#FFD43131",
+              "@Opacity": "0.5",
+              "@xmlns": "http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+            }
+          },
+          "BackgroundColor": "#FF2060E0",
+          "Height": 120,
+          "Left": 646,
+          "Top": 237,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 280,
+          "Name": "SolidColorBrush, opacity .5",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Turret Road",
+          "FontSize": 14,
+          "Text": "BorderLeft 60, transparent last stop",
+          "TextColor": "#FFC8C8C8",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 0,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 22,
+          "Left": 963,
+          "Top": 209,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 305,
+          "Name": "label: BorderLeft 60, transparent last stop",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GradientItem, SimHub.Plugins",
+          "Color": {
+            "LinearGradientBrush": {
+              "@StartPoint": "0,0",
+              "@EndPoint": "1,0",
+              "@xmlns": "http://schemas.microsoft.com/winfx/2006/xaml/presentation",
+              "LinearGradientBrush.GradientStops": {
+                "GradientStop": [
+                  {
+                    "@Color": "#FFD43131",
+                    "@Offset": "0"
+                  },
+                  {
+                    "@Color": "#002060E0",
+                    "@Offset": "1"
+                  }
+                ]
+              }
+            }
+          },
+          "BackgroundColor": "#FF3A3A3A",
+          "Height": 120,
+          "Left": 963,
+          "Top": 237,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 280,
+          "Name": "BorderLeft 60, transparent last stop",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0,
+          "BorderStyle": {
+            "BorderLeft": 60,
+            "BorderColor": "#FFFFFFFF"
+          }
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Turret Road",
+          "FontSize": 14,
+          "Text": "SpreadMethod Reflect",
+          "TextColor": "#FFC8C8C8",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 0,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 22,
+          "Left": 12,
+          "Top": 374,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 305,
+          "Name": "label: SpreadMethod Reflect",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GradientItem, SimHub.Plugins",
+          "Color": {
+            "LinearGradientBrush": {
+              "@StartPoint": ".25,0",
+              "@EndPoint": ".5,0",
+              "@SpreadMethod": "Reflect",
+              "@xmlns": "http://schemas.microsoft.com/winfx/2006/xaml/presentation",
+              "LinearGradientBrush.GradientStops": {
+                "GradientStop": [
+                  {
+                    "@Color": "#FFD43131",
+                    "@Offset": "0"
+                  },
+                  {
+                    "@Color": "#FF2060E0",
+                    "@Offset": "1"
+                  }
+                ]
+              }
+            }
+          },
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 120,
+          "Left": 12,
+          "Top": 402,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 280,
+          "Name": "SpreadMethod Reflect",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Turret Road",
+          "FontSize": 14,
+          "Text": "SpreadMethod Repeat",
+          "TextColor": "#FFC8C8C8",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 0,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 22,
+          "Left": 329,
+          "Top": 374,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 305,
+          "Name": "label: SpreadMethod Repeat",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GradientItem, SimHub.Plugins",
+          "Color": {
+            "LinearGradientBrush": {
+              "@StartPoint": ".25,0",
+              "@EndPoint": ".5,0",
+              "@SpreadMethod": "Repeat",
+              "@xmlns": "http://schemas.microsoft.com/winfx/2006/xaml/presentation",
+              "LinearGradientBrush.GradientStops": {
+                "GradientStop": [
+                  {
+                    "@Color": "#FFD43131",
+                    "@Offset": "0"
+                  },
+                  {
+                    "@Color": "#FF2060E0",
+                    "@Offset": "1"
+                  }
+                ]
+              }
+            }
+          },
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 120,
+          "Left": 329,
+          "Top": 402,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 280,
+          "Name": "SpreadMethod Repeat",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Turret Road",
+          "FontSize": 14,
+          "Text": "RadialGradientBrush",
+          "TextColor": "#FFC8C8C8",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 0,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 22,
+          "Left": 646,
+          "Top": 374,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 305,
+          "Name": "label: RadialGradientBrush",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GradientItem, SimHub.Plugins",
+          "Color": {
+            "RadialGradientBrush": {
+              "@xmlns": "http://schemas.microsoft.com/winfx/2006/xaml/presentation",
+              "RadialGradientBrush.GradientStops": {
+                "GradientStop": [
+                  {
+                    "@Color": "#FFD43131",
+                    "@Offset": "0"
+                  },
+                  {
+                    "@Color": "#FF2060E0",
+                    "@Offset": "1"
+                  }
+                ]
+              }
+            }
+          },
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 120,
+          "Left": 646,
+          "Top": 402,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 280,
+          "Name": "RadialGradientBrush",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        }
+      ],
+      "MinimumRefreshIntervalMS": 0
     }
   ],
   "SnapToGrid": false,
@@ -3014,7 +3609,7 @@
     }
   ],
   "Metadata": {
-    "ScreenCount": 7,
+    "ScreenCount": 8,
     "InGameScreensIndexs": [
       0,
       1,
@@ -3022,7 +3617,8 @@
       3,
       4,
       5,
-      6
+      6,
+      7
     ],
     "IdleScreensIndexs": [
       0,
@@ -3031,7 +3627,8 @@
       3,
       4,
       5,
-      6
+      6,
+      7
     ],
     "MainPreviewIndex": 0,
     "IsOverlay": false,

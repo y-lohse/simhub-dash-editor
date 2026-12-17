@@ -11,6 +11,7 @@ import {
 import { cssColor } from './css-color';
 import { drawEllipseContent } from './ellipse-item';
 import { rotationAboutCentre, type Box, type Size } from './geometry';
+import { drawGradientContent } from './gradient-item';
 import { layoutGroupChildren } from './group-layout';
 import { drawImageContent, imageItemBox, shownImage } from './image-item';
 import type { LoadedImage } from './images';
@@ -272,7 +273,11 @@ function drawItem<Bitmap extends Size>(
       return 1;
     case 'GradientItem':
       drawItemBox(ctx, box, item.props, label, warnings, () => {
-        drawPlaceholder(ctx, base, box, typeName(item));
+        const error = drawGradientContent(ctx, box, item.props.Color);
+        if (error !== null) {
+          warnings.push(`${label} has an unsupported Color: ${error}.`);
+          drawPlaceholder(ctx, base, box, item.kind);
+        }
       });
       return 1;
     case 'Opaque':

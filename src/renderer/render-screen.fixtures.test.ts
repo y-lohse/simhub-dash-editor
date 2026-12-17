@@ -76,7 +76,7 @@ interface Expected {
 // its items keep their boxes); a TextItem draws its text instead of a placeholder; a RectangleItem
 // paints its background instead of one; an EllipseItem fills its ellipse and strokes it when its
 // thickness is above 0; an ImageItem draws its image when loaded, a placeholder when not, and neither
-// when it names no image. The fixture has no LinearGaugeItem.
+// when it names no image. The gradient is checked by pixels on Main. The fixture has no LinearGaugeItem.
 function expectedDrawing(
   items: Item[],
   parentOpacity: number,
@@ -153,6 +153,7 @@ function expectedDrawing(
       });
       continue;
     }
+    if (item.kind === 'GradientItem') continue;
     if (item.kind !== 'TextItem') {
       expected.placeholders.push(opacity);
       continue;
@@ -164,7 +165,7 @@ function expectedDrawing(
 }
 
 describe.each(revisionEndurance)('renderScreen: $id', (fixtureDashboard) => {
-  it('renders every screen of every dashboard file: text items as text, image items as their images, rectangles and ellipses without a placeholder, embedded widgets inline, and unsupported items as placeholders', async () => {
+  it('renders every screen of every dashboard file: text items as text, image items as their images, rectangles, ellipses and gradients without a placeholder, embedded widgets inline, and unsupported items as placeholders', async () => {
     const dashboardPackage = parseFixtureDashboard(fixtureDashboard);
     const { main, widgets } = dashboardPackage;
     const images = await loadDashboardImages(dashboardPackage, (bytes) => loadImage(bytes));
@@ -247,6 +248,14 @@ describe.each(revisionEndurance)('renderScreen: $id', (fixtureDashboard) => {
         for (const text of expected.texts) {
           // Its first word, as wrapping may split the rest over several lines.
           expect(drawn, where).toContain(text.trim().split(/\s+/)[0]);
+        }
+        if (file === main && screen.Name === 'Main') {
+          const green = ctx.getImageData(200, 715, 1, 1).data;
+          const red = ctx.getImageData(599, 715, 1, 1).data;
+          expect(green[1], `${where}: stint starts green`).toBeGreaterThan(120);
+          expect(green[0], `${where}: stint starts without red`).toBeLessThan(30);
+          expect(red[0], `${where}: stint ends red`).toBeGreaterThan(135);
+          expect(red[1], `${where}: stint ends without green`).toBeLessThan(55);
         }
         expect(warnings, where).toEqual([]);
       }
