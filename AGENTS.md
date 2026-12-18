@@ -5,7 +5,7 @@ Read this file, `docs/conventions.md` and the issue in full before writing anyth
 ## Working on an issue
 1. One issue, one branch, one PR. Branch: `issue-<number>-<short-slug>`.
 2. Do exactly what the issue asks. If something adjacent looks wrong, note it in the PR description; do not fix it.
-3. If the issue is ambiguous, contradicts the conventions, or needs a SimHub fact you cannot verify: stop and ask in the issue rather than guess. A wrong guess about SimHub behaviour is worse than a placeholder.
+3. If the issue is ambiguous or contradicts the conventions: stop and ask in the issue rather than guess. A SimHub fact that isn't recorded is not a reason to stop: implement it as **assumed** (see "SimHub knowledge").
 4. Run `npm run check` (typecheck, lint, format, tests) before pushing. CI must be green.
 5. Open the PR with the template filled in: acceptance criteria ticked with evidence, screenshots for anything visual, deviations listed.
 
