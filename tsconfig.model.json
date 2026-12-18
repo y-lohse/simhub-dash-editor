@@ -5,5 +5,5 @@
     "lib": ["ES2023"],
     "types": []
   },
-  "include": ["src/model"]
+  "include": ["src/model", "src/formula"]
 }
