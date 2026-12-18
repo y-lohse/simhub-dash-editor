@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { DashboardFile, DashboardPackage } from '../model/dashboard';
+import { writeSimhubdash } from '../model/export-package';
 import { loadFonts, unloadFonts, type LoadedFonts } from '../renderer/font-faces';
 import { fontWarnings } from '../renderer/font-resolution';
 import { decodeImageBitmap, loadDashboardImages, type LoadedImages } from '../renderer/images';
@@ -59,6 +60,14 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
             {BaseWidth ?? '?'} × {BaseHeight ?? '?'}
           </dd>
         </dl>
+        <button
+          type="button"
+          onClick={() => {
+            downloadSimhubdash(dashboardPackage);
+          }}
+        >
+          Export .simhubdash
+        </button>
       </section>
 
       <section aria-label="Warnings">
@@ -226,4 +235,15 @@ function itemCount(count: number): string {
 
 function screenLabel(name: string | undefined, index: number): string {
   return name === undefined || name === '' ? `Screen ${String(index + 1)}` : name;
+}
+
+/** Downloads the package as `<folder>.simhubdash`. */
+function downloadSimhubdash(dashboardPackage: DashboardPackage): void {
+  const bytes = writeSimhubdash(dashboardPackage);
+  const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'application/zip' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${dashboardPackage.folderName}.simhubdash`;
+  link.click();
+  URL.revokeObjectURL(url);
 }
