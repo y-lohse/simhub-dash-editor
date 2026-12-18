@@ -66,7 +66,7 @@ Sources (Dec 2026):
 - **Screens**: name, roles (InGame/Idle/Pit), `ScreenEnabledExpression`, background colour. Navigation via NextScreen/PreviousScreen actions.
 - **Dashboard variables**: named NCalc values `[variable.X]`, evaluated in order each frame; self-reference reads last frame's value (stateful); `EvaluateBeforeScreenRoles`, `EvaluateOnlyOnce`.
 - Images: `Images[]` descriptors (Name, Extension, Width, Height, Length, MD5) + bytes in `.ressources` zip.
-- Fonts: single family name per item, no fallback, no letter-spacing. Avoid family names containing Condensed/Narrow/etc. (WPF folds them).
+- Fonts: single family name per item, no fallback, no letter-spacing. Legacy font family aliases are described in [Package format: Fonts](package.md#fonts).
 
 ## Serialisation details the model relies on
 "Corpus" below means `Revision Endurance/source/` in https://github.com/y-lohse/simhub-dash at commit `19c9597` (written by SimHub 9.10.15; five `.djson` files, 92 items).

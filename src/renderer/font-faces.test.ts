@@ -30,6 +30,7 @@ describe('lineMetrics', () => {
     hhea: { ascender: 1854, descender: -434, lineGap },
     os2: {
       usWeightClass: 400,
+      usWidthClass: 5,
       fsSelection: 0,
       sTypoAscender: 1491,
       sTypoDescender: -431,
@@ -89,6 +90,45 @@ describe('loadFonts', () => {
     }
     return copy;
   }
+
+  it('does not register an alias over a case-insensitive name-table match', async () => {
+    vi.stubGlobal(
+      'FontFace',
+      class {
+        constructor(readonly family: string) {}
+        load() {
+          return Promise.resolve(this);
+        }
+      },
+    );
+    const fontSet = { add: vi.fn() };
+    try {
+      // Model a second face with a name-table family that collides with the first face's alias.
+      const loaded = await loadFonts(
+        [
+          {
+            family: 'D-DIN Condensed',
+            path: 'D-DINCondensed-Bold.ttf',
+            bytes: fixture('D-DINCondensed-Bold.ttf'),
+          },
+          {
+            family: 'D-Din DinCondensed',
+            path: 'TurretRoad-Regular.ttf',
+            bytes: fixture('TurretRoad-Regular.ttf'),
+          },
+        ],
+        // @ts-expect-error -- only add() is needed from FontFaceSet
+        fontSet,
+      );
+      expect(loaded.families.get('d-din dincondensed')).toBe('D-Din DinCondensed');
+      expect(loaded.faces.map(({ family }) => family)).toEqual([
+        'D-DIN Condensed',
+        'D-Din DinCondensed',
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
   it('prefers an upright face to an italic one of weight 400', async () => {
     vi.stubGlobal(

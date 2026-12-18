@@ -16,6 +16,7 @@ declare module 'opentype.js' {
     hhea?: { ascender: number; descender: number; lineGap: number };
     os2?: {
       usWeightClass: number;
+      usWidthClass: number;
       fsSelection: number;
       sTypoAscender: number;
       sTypoDescender: number;
