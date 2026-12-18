@@ -5,6 +5,7 @@ import type { ImageItemProps, Item } from '../model/dashboard';
 import { rotationAboutCentre } from './geometry';
 import type { LoadedImage } from './images';
 import { renderScreen } from './render-screen';
+import { createTestSurface } from './test-fixtures/create-test-surface';
 import { NO_WIDGETS } from './test-fixtures/no-widgets';
 
 // 4 × 2: the left half is red over green, the right half blue over transparent.
@@ -72,7 +73,12 @@ function render(items: Item[]) {
     { width: 200, height: 100 },
     { BaseWidth: 200, BaseHeight: 100, BackgroundColor: '#FF000000' },
     { BackgroundColor: '#FF000000', Items: items },
-    { fonts: { families: new Map(), lineMetrics: new Map() }, images, widgets: NO_WIDGETS },
+    {
+      fonts: { families: new Map(), lineMetrics: new Map() },
+      images,
+      ...NO_WIDGETS,
+      createSurface: createTestSurface,
+    },
   );
   const pixel = (x: number, y: number) => [...ctx.getImageData(x, y, 1, 1).data];
   return { drawn, placeholders: placeholders.mock.calls, warnings, pixel };
@@ -165,8 +171,9 @@ describe('ImageItem', () => {
   });
 
   it('draws the image under the item Opacity', () => {
-    const { drawn } = render([imageItem('faded', { Opacity: 50 })]);
-    expect(drawn.map((call) => call.globalAlpha)).toEqual([0.5]);
+    const { pixel } = render([imageItem('faded', { Opacity: 50, BackgroundColor: '#FFCC3430' })]);
+    expect(pixel(45, 15)).toEqual([0, 0, 128, 255]);
+    expect(pixel(45, 25)).toEqual([102, 26, 24, 255]);
   });
 
   it('draws a placeholder in the written box, with a warning, when its image is not loaded', () => {

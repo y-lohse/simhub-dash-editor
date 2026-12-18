@@ -29,7 +29,7 @@ export type RenderContext = Pick<
   | 'textBaseline'
   | 'textAlign'
 > & {
-  getTransform(): Pick<DOMMatrixReadOnly, 'a' | 'b' | 'c' | 'd'>;
+  getTransform(): Pick<DOMMatrixReadOnly, 'a' | 'b' | 'c' | 'd' | 'e' | 'f'>;
 };
 
 // Generic because the browser draws `ImageBitmap`s and the test canvas only its own image type;

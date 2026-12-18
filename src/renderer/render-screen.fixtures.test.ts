@@ -43,17 +43,15 @@ function fixtureAssets(
   return {
     fonts: NO_FONTS,
     images: images.get(file.fileName)?.images ?? new Map(),
-    widgets: {
-      files: new Map(
-        dashboardPackage.widgets.map(({ fileName, dashboard }) => [
-          fileName.toLowerCase(),
-          { dashboard, images: images.get(fileName)?.images ?? new Map() },
-        ]),
-      ),
-      createSurface(width, height) {
-        const bitmap = createCanvas(width, height);
-        return { bitmap, ctx: bitmap.getContext('2d') };
-      },
+    widgets: new Map(
+      dashboardPackage.widgets.map(({ fileName, dashboard }) => [
+        fileName.toLowerCase(),
+        { dashboard, images: images.get(fileName)?.images ?? new Map() },
+      ]),
+    ),
+    createSurface(width, height) {
+      const bitmap = createCanvas(width, height);
+      return { bitmap, ctx: bitmap.getContext('2d') };
     },
   };
 }
@@ -99,7 +97,7 @@ function expectedDrawing(
       // Revision Endurance uses visible, opaque widgets at their native size, always on page 0.
       const widget =
         item.kind === 'WidgetItem'
-          ? assets.widgets.files.get(item.props.FileName?.toLowerCase() ?? '')
+          ? assets.widgets.get(item.props.FileName?.toLowerCase() ?? '')
           : undefined;
       const inner =
         item.kind === 'Layer'

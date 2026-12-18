@@ -46,7 +46,7 @@ function render(Color: GradientItemProps['Color'], props: Partial<GradientItemPr
     {
       fonts: { families: new Map(), lineMetrics: new Map() },
       images: new Map(),
-      widgets: NO_WIDGETS,
+      ...NO_WIDGETS,
     },
   );
   return { warnings, pixel: (x: number, y: number) => [...ctx.getImageData(x, y, 1, 1).data] };

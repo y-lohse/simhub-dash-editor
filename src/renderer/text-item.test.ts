@@ -305,7 +305,7 @@ describe('renderScreen with a TextItem', () => {
           },
         ],
       },
-      { fonts: TURRET_ROAD, images: new Map(), widgets: NO_WIDGETS },
+      { fonts: TURRET_ROAD, images: new Map(), ...NO_WIDGETS },
     );
     const pixel = (x: number, y: number) => [...ctx.getImageData(x, y, 1, 1).data];
     expect(pixel(185, 85)).toEqual([0x3a, 0x3a, 0x3a, 255]);

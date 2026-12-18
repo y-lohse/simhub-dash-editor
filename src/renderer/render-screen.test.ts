@@ -14,6 +14,7 @@ import { drawScreen } from './draw-screen';
 import { rotationAboutCentre } from './geometry';
 import type { SharedProperties } from './item-properties';
 import { baseSize, renderScreen } from './render-screen';
+import { createTestSurface } from './test-fixtures/create-test-surface';
 import { NO_WIDGETS } from './test-fixtures/no-widgets';
 
 const base = { width: 200, height: 100 };
@@ -21,7 +22,7 @@ const dashboard: Dashboard = { BaseWidth: 200, BaseHeight: 100, BackgroundColor:
 const NO_ASSETS = {
   fonts: { families: new Map(), lineMetrics: new Map() },
   images: new Map(),
-  widgets: NO_WIDGETS,
+  ...NO_WIDGETS,
 };
 const MAGENTA = [255, 0, 255, 255];
 const BLACK = [0, 0, 0, 255];
@@ -160,11 +161,23 @@ function pixelReader(ctx: SKRSContext2D) {
   return (x: number, y: number) => [...ctx.getImageData(x, y, 1, 1).data];
 }
 
-function render(items: Item[], screen: Screen = { BackgroundColor: '#FF000000' }) {
-  const ctx = createCanvas(base.width, base.height).getContext('2d');
+function render(items: Item[], screen: Screen = { BackgroundColor: '#FF000000' }, scale = 1) {
+  const ctx = createCanvas(base.width * scale, base.height * scale).getContext('2d');
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
   const calls = recordCalls(ctx);
-  const result = renderScreen(ctx, base, dashboard, { ...screen, Items: items }, NO_ASSETS);
-  return { calls, warnings: result.warnings, pixel: pixelReader(ctx) };
+  const createSurface = vi.fn(createTestSurface);
+  const result = renderScreen(
+    ctx,
+    base,
+    dashboard,
+    { ...screen, Items: items },
+    {
+      ...NO_ASSETS,
+      createSurface,
+    },
+  );
+  const pixel = (x: number, y: number) => pixelReader(ctx)(x * scale, y * scale);
+  return { calls, warnings: result.warnings, pixel, createSurface };
 }
 
 const outlines = (calls: DrawCall[]) => calls.filter((call) => call.op === 'strokeRect');
@@ -266,10 +279,13 @@ describe('renderScreen', () => {
     const { calls, pixel } = render([
       placeholder('default'),
       placeholder('half', { Left: 50, Opacity: 50 }),
-      placeholder('over', { Opacity: 150 }),
-      placeholder('under', { Opacity: -20 }),
+      placeholder('over', { Left: 90, Opacity: 150 }),
+      placeholder('under', { Left: 130, Opacity: -20 }),
     ]);
-    expect(outlines(calls).map((call) => call.globalAlpha)).toEqual([1, 0.5, 1, 0]);
+    expect(outlines(calls).map((call) => call.globalAlpha)).toEqual([1, 1]);
+    expect(pixel(10, 40)).toEqual(MAGENTA);
+    expect(pixel(90, 40)).toEqual(MAGENTA);
+    expect(pixel(130, 40)).toEqual(BLACK);
     // Magenta at half opacity over black.
     expect(pixel(50, 40)).toEqual([128, 0, 128, 255]);
   });
@@ -293,7 +309,7 @@ describe('renderScreen', () => {
 
   it('restores the state after each item', () => {
     const { calls } = render([placeholder('a', { Opacity: 50, Rotation: 45 }), placeholder('b')]);
-    const [, second] = outlines(calls);
+    const [second] = outlines(calls);
     expect(second?.globalAlpha).toBe(1);
     expect(second?.transform).toEqual(IDENTITY);
   });
@@ -310,6 +326,14 @@ describe('renderScreen', () => {
     const { pixel } = render([placeholder('tiny', { Left: 50, Top: 50, Width: 8, Height: 8 })]);
     expect(paintedIn(pixel, { x0: 51, y0: 51, x1: 56, y1: 56 })).toBe(true);
     expect(paintedIn(pixel, { x0: 58, y0: 40, x1: 199, y1: 99 })).toBe(false);
+  });
+
+  it('keeps the outline of a narrow faded placeholder at device resolution', () => {
+    const { pixel } = render([placeholder('thin', { Width: 0.5, Opacity: 50 })], undefined, 2);
+    expect(pixel(9.5, 40)).toEqual(BLACK);
+    expect(pixel(10, 40)).toEqual([128, 0, 128, 255]);
+    expect(pixel(10.5, 40)).toEqual([128, 0, 128, 255]);
+    expect(pixel(11, 40)).toEqual(BLACK);
   });
 
   it('moves the label on screen when the box starts above or left of it', () => {
@@ -349,43 +373,6 @@ describe('renderScreen', () => {
     expect(warnings).toEqual([]);
   });
 
-  it("multiplies a layer's opacity into its items' own, through nested layers", () => {
-    const { calls, warnings, pixel } = render([
-      layer(
-        'half',
-        [
-          placeholder('plain', { Left: 50 }),
-          layer('quarter', [placeholder('half itself', { Left: 100, Opacity: 50 })], {
-            Opacity: 50,
-          }),
-        ],
-        { Opacity: 50 },
-      ),
-      layer('over', [placeholder('clamped')], { Opacity: 150 }),
-      placeholder('after', { Left: 150 }),
-    ]);
-    expect(outlines(calls).map((call) => call.globalAlpha)).toEqual([0.5, 0.125, 1, 1]);
-    // Magenta at half opacity over black.
-    expect(pixel(50, 40)).toEqual([128, 0, 128, 255]);
-    // "quarter" draws one item, which cannot overlap another.
-    expect(warnings).toEqual([
-      'Layer "half": its Opacity is applied to each of its items, so where they overlap they show through each other, unlike in SimHub.',
-    ]);
-  });
-
-  it("warns about a layer's opacity only when it draws at least two items", () => {
-    const { warnings } = render([
-      layer('one drawn', [placeholder('a'), placeholder('hidden', { Visible: false })], {
-        Opacity: 50,
-      }),
-      layer('two drawn', [placeholder('a'), layer('inner', [placeholder('b')])], { Opacity: 50 }),
-      layer('opaque', [placeholder('a'), placeholder('b')]),
-    ]);
-    expect(warnings).toEqual([
-      'Layer "two drawn": its Opacity is applied to each of its items, so where they overlap they show through each other, unlike in SimHub.',
-    ]);
-  });
-
   it("does not turn a layer's items by the layer's Rotation, and says so", () => {
     const turned = { Left: 100, Top: 10, Width: 60, Height: 20, Rotation: 90 };
     const { calls, warnings } = render([
@@ -407,7 +394,7 @@ describe('renderScreen', () => {
       layer('faded', [placeholder('in')], { Opacity: 20 }),
       placeholder('out'),
     ]);
-    expect(outlines(calls).map((call) => call.globalAlpha)).toEqual([0.2, 1]);
+    expect(outlines(calls).map((call) => call.globalAlpha)).toEqual([1]);
   });
 
   it("draws a group's background, then its items relative to it and clipped to its box", () => {
@@ -509,36 +496,6 @@ describe('renderScreen', () => {
     ]);
   });
 
-  it('reports overlapping group items to a faded parent layer', () => {
-    const { warnings } = render([
-      layer('faded', [groupItem('inside', [placeholder('a'), placeholder('b')])], { Opacity: 50 }),
-      layer('faded, one item', [groupItem('inside', [placeholder('a')])], { Opacity: 50 }),
-    ]);
-    expect(warnings).toEqual([
-      'Layer "faded": its Opacity is applied to each of its items, so where they overlap they show through each other, unlike in SimHub.',
-    ]);
-  });
-
-  it('turns and fades a group with its items', () => {
-    const { calls } = render([
-      groupItem('turned', [placeholder('a', { Left: 0, Top: 0, Opacity: 50 })], {
-        Rotation: 90,
-        Opacity: 50,
-      }),
-    ]);
-    const m = rotationAboutCentre({ left: 20, top: 10, width: 100, height: 50 }, 90);
-    const [outline] = outlines(calls);
-    expectMatrix(outline?.transform, [
-      m.a,
-      m.b,
-      m.c,
-      m.d,
-      m.a * 20 + m.c * 10 + m.e,
-      m.b * 20 + m.d * 10 + m.f,
-    ]);
-    expect(outline?.globalAlpha).toBe(0.25);
-  });
-
   it('clips items to a rounded border and draws the border over them', () => {
     const { pixel } = render([
       groupItem(
@@ -571,32 +528,6 @@ describe('renderScreen', () => {
     expect(pixel(21, 11)).toEqual(BLACK);
     expect(pixel(22, 35)).toEqual([0, 255, 0, 255]);
     expect(pixel(40, 35)).toEqual([255, 0, 0, 255]);
-  });
-
-  it("warns about a group's opacity only when two of its parts can overlap", () => {
-    const { warnings } = render([
-      groupItem('two items', [placeholder('a'), placeholder('b')], { Opacity: 50 }),
-      groupItem('one item', [placeholder('a'), placeholder('hidden', { Visible: false })], {
-        Opacity: 50,
-      }),
-      groupItem('background and item', [placeholder('a')], {
-        Opacity: 50,
-        BackgroundColor: '#FF3A3A3A',
-      }),
-      groupItem('border and item', [placeholder('a')], {
-        Opacity: 50,
-        BorderStyle: { BorderTop: 1 },
-      }),
-      groupItem('opaque', [placeholder('a'), placeholder('b')]),
-      groupItem('invisible', [placeholder('a'), placeholder('b')], { Opacity: 0 }),
-    ]);
-    const message = (name: string) =>
-      `GroupItem "${name}": its Opacity is applied to its background, border and each of its items separately, so where they overlap they show through each other, unlike in SimHub.`;
-    expect(warnings).toEqual([
-      message('two items'),
-      message('background and item'),
-      message('border and item'),
-    ]);
   });
 
   it('draws an item of a type the model does not know as a placeholder named after its $type', () => {
@@ -745,7 +676,9 @@ describe('renderScreen', () => {
       }),
     ]);
     expect(pixel(10, 10)).toEqual([254, 0, 0, 255]);
-    expect(pixel(40, 40)).toEqual([127, 0, 127, 255]);
+    const [red, green, blue, alpha] = pixel(40, 40);
+    expect(Math.abs((red ?? 0) - 127)).toBeLessThanOrEqual(1);
+    expect([green, blue, alpha]).toEqual([0, 127, 255]);
     expect(pixel(80, 80)).toEqual([0, 0, 127, 255]);
   });
 
@@ -937,27 +870,6 @@ describe('renderScreen: EllipseItem', () => {
     expect(warnings).toEqual([]);
   });
 
-  it('fades the fill and the stroke with Opacity, each over what is below it', () => {
-    const { pixel } = render([
-      painted({
-        FillColor: '#FFFE0000',
-        EllipseColor: '#FFFEFEFE',
-        EllipseThickness: 10,
-        Opacity: 50,
-      }),
-    ]);
-    // The stroke's outer half (radius 25 to 30), over black only.
-    expect(pixel(50, 22)).toEqual([127, 127, 127, 255]);
-    expect(pixel(77, 50)).toEqual([127, 127, 127, 255]);
-    // The fill, inside the stroke.
-    expect(pixel(50, 50)).toEqual([127, 0, 0, 255]);
-    // The stroke's inner half (radius 20 to 25), over the faded fill: half of 254 over 127 is 190.5.
-    const inner = pixel(72, 50);
-    [190.5, 127, 127, 255].forEach((value, index) => {
-      expect(Math.abs((inner[index] ?? 0) - value)).toBeLessThanOrEqual(1);
-    });
-  });
-
   it('turns about the centre of the box and fades with its Opacity', () => {
     const { pixel } = render([
       painted({
@@ -1020,5 +932,149 @@ describe('renderScreen: EllipseItem', () => {
       'EllipseItem "e" has an invalid FillColor "red"; no fill is drawn.',
       'EllipseItem "e" has an invalid EllipseColor "#FFF"; no stroke is drawn.',
     ]);
+  });
+});
+
+describe.each([1, 2])('group opacity at scale %i', (scale) => {
+  const red = '#FFCC3430';
+  const blue = '#FF2060E0';
+  const halfRed = [102, 26, 24, 255];
+  const halfBlue = [16, 48, 112, 255];
+  const back = rectangle('back', { Left: 0, Top: 0, BackgroundColor: red });
+  const front = rectangle('front', { Left: 20, Top: 0, BackgroundColor: blue });
+  const draw = (items: Item[]) => render(items, undefined, scale);
+
+  it('fades overlapping layer children together without a warning', () => {
+    const { pixel, warnings } = draw([layer('half', [back, front], { Opacity: 50 })]);
+    // #2060E0 × 0.5 over black: (16, 48, 112), with no red from the first child.
+    expect(pixel(25, 20)).toEqual(halfBlue);
+    expect(pixel(10, 20)).toEqual(halfRed);
+    expect(pixel(40, 20)).toEqual(halfBlue);
+    expect(warnings).toEqual([]);
+  });
+
+  it('keeps a rotated child’s corners inside the faded layer composite', () => {
+    const child = rectangle('turned', {
+      Left: 80,
+      Top: 30,
+      Width: 40,
+      Height: 40,
+      Rotation: 45,
+      BackgroundColor: blue,
+    });
+    const { pixel } = draw([layer('half', [child], { Opacity: 50 })]);
+    // The top corner moves to (100, 50 − 20√2), so y = 25 is inside it but above the written box.
+    expect(pixel(100, 25)).toEqual(halfBlue);
+    expect(pixel(100, 50)).toEqual(halfBlue);
+    expect(pixel(100, 20)).toEqual(BLACK);
+  });
+
+  it('sizes layer copies to their painted area, even when translated offscreen', () => {
+    const { pixel, createSurface } = draw([
+      layer('repeat', [front, layer('empty', [], { Repetitions: 20, RepeatLeftOffset: 100 })], {
+        Opacity: 50,
+        Repetitions: 2,
+        RepeatLeftOffset: 500,
+        RepeatTopOffset: 0,
+      }),
+    ]);
+    expect(pixel(25, 20)).toEqual(halfBlue);
+    expect(createSurface.mock.calls).toEqual([
+      [30 * scale, 40 * scale],
+      [1, 1],
+      [1, 1],
+    ]);
+  });
+
+  it('multiplies nested layer and item opacity after each composite', () => {
+    const inner = layer('inner', [back, front], { Opacity: 50 });
+    const faint = rectangle('faint', { Left: 60, Top: 0, BackgroundColor: blue, Opacity: 50 });
+    const { pixel } = draw([
+      layer('outer', [layer('both', [inner, faint], { Opacity: 50 })], { Opacity: 50 }),
+    ]);
+    // 0.5 × 0.5 × 0.5 of the opaque blue, from two layers and either a third layer or an item.
+    expect(pixel(25, 20)).toEqual([4, 12, 28, 255]);
+    expect(pixel(65, 20)).toEqual([4, 12, 28, 255]);
+  });
+
+  it('fades a group with its children and clips them to its box', () => {
+    const { pixel, warnings } = draw([
+      groupItem('half', [back, front], { Width: 40, Opacity: 50, BackgroundColor: red }),
+    ]);
+    expect(pixel(45, 25)).toEqual(halfBlue);
+    expect(pixel(59, 25)).toEqual(halfBlue);
+    expect(pixel(60, 25)).toEqual(BLACK);
+    expect(warnings).toEqual([]);
+  });
+
+  it('fades an ellipse stroke and fill together', () => {
+    const { pixel } = draw([
+      ellipse('stroked', {
+        Left: 20,
+        Top: 20,
+        Width: 60,
+        Height: 60,
+        FillColor: red,
+        EllipseColor: blue,
+        EllipseThickness: 10,
+        Opacity: 50,
+      }),
+    ]);
+    // The stroke's inner half covers the fill; its outer half is over black only.
+    expect(pixel(72, 50)).toEqual(halfBlue);
+    expect(pixel(77, 50)).toEqual(halfBlue);
+    expect(pixel(50, 50)).toEqual(halfRed);
+  });
+
+  it('fades a rectangle background and border together', () => {
+    const { pixel } = draw([
+      rectangle('framed', {
+        BackgroundColor: red,
+        BorderStyle: { BorderLeft: 4, BorderColor: blue },
+        Opacity: 50,
+      }),
+    ]);
+    expect(pixel(11, 40)).toEqual(halfBlue);
+    expect(pixel(15, 40)).toEqual(halfRed);
+  });
+
+  it('draws the complete rotated composite beyond the original box', () => {
+    const { pixel } = draw([
+      rectangle('turned', {
+        Left: 60,
+        Top: 40,
+        Width: 60,
+        Height: 20,
+        Rotation: 90,
+        Opacity: 50,
+        BackgroundColor: red,
+        BorderStyle: { BorderLeft: 3, BorderRight: 3, BorderColor: blue },
+      }),
+    ]);
+    // Around (90, 50), the box becomes x 80–99 and y 20–79; the borders turn with it.
+    expect(pixel(80, 20)).toEqual(halfBlue);
+    expect(pixel(99, 79)).toEqual(halfBlue);
+    expect(pixel(90, 50)).toEqual(halfRed);
+    expect(pixel(90, 19)).toEqual(BLACK);
+    expect(pixel(90, 80)).toEqual(BLACK);
+  });
+
+  it('does not allocate for opaque, zero-opacity or invisible items and layers', () => {
+    const { pixel, createSurface } = draw([
+      layer(
+        'opaque',
+        [rectangle('opaque', { Left: 0, Top: 0, BackgroundColor: blue, Opacity: 100 })],
+        { Opacity: 100 },
+      ),
+      layer('zero', [front], { Opacity: 0 }),
+      layer('hidden', [front], { Visible: false, Opacity: 50 }),
+      rectangle('zero', { Left: 40, Top: 0, BackgroundColor: blue, Opacity: 0 }),
+      rectangle('hidden', { Left: 60, Top: 0, BackgroundColor: blue, Visible: false, Opacity: 50 }),
+    ]);
+    expect(createSurface).not.toHaveBeenCalled();
+    expect(pixel(20, 20)).toEqual([32, 96, 224, 255]);
+    expect(pixel(35, 20)).toEqual(BLACK);
+    expect(pixel(55, 20)).toEqual(BLACK);
+    expect(pixel(65, 20)).toEqual(BLACK);
   });
 });

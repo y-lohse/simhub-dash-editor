@@ -5,6 +5,11 @@ const PLACEHOLDER_COLOR = '#ff00ff';
 const LABEL_FONT_SIZE = 12;
 const LABEL_INSET = 3;
 
+export function placeholderBounds(box: Box): Box {
+  // The inset outline still occupies one unit when either side is narrower than its stroke.
+  return { ...box, width: Math.max(1, box.width), height: Math.max(1, box.height) };
+}
+
 /**
  * Outlined box with the item type, for items without a renderer, so nothing goes missing silently.
  * The label starts at the box's top-left corner, moved into the base area when that corner is off

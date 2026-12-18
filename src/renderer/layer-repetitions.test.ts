@@ -49,25 +49,23 @@ function draw(...items: JsonObject[]) {
   const assets: ScreenAssets<Canvas | Image> = {
     fonts: { families: new Map(), lineMetrics: new Map() },
     images: new Map(),
-    widgets: {
-      files: new Map([
-        [
-          'child.djson',
-          {
-            dashboard: {
-              BaseWidth: 4,
-              BaseHeight: 4,
-              BackgroundColor: '#FF0000FF',
-              Screens: [{ BackgroundColor: '#00000000' }],
-            },
-            images: new Map(),
+    widgets: new Map([
+      [
+        'child.djson',
+        {
+          dashboard: {
+            BaseWidth: 4,
+            BaseHeight: 4,
+            BackgroundColor: '#FF0000FF',
+            Screens: [{ BackgroundColor: '#00000000' }],
           },
-        ],
-      ]),
-      createSurface(width, height) {
-        const bitmap = createCanvas(width, height);
-        return { bitmap, ctx: bitmap.getContext('2d') };
-      },
+          images: new Map(),
+        },
+      ],
+    ]),
+    createSurface(width, height) {
+      const bitmap = createCanvas(width, height);
+      return { bitmap, ctx: bitmap.getContext('2d') };
     },
   };
   const { warnings } = drawScreen(canvas, parsed.value, screen, assets, 1);
@@ -218,18 +216,23 @@ describe('Layer repetitions', () => {
     expect(warnings).toEqual([]);
   });
 
-  it('applies the existing layer opacity to every copy, including overlaps', () => {
+  it('fades each layer copy separately, including where copies overlap', () => {
     const { pixel, warnings } = draw(
       layer(
         { Repetitions: 1, RepeatLeftOffset: 4, RepeatTopOffset: 0, Opacity: 50 },
         rect({ Width: 8 }),
+        rect({ Left: 6, Width: 4 }),
       ),
     );
     expect(pixel(5, 5)).toEqual([128, 0, 0, 255]);
-    expect(pixel(9, 5)).toEqual([192, 0, 0, 255]);
+    // Where children in one copy overlap, red is still at 50%; where copies overlap, it is at 75%.
+    expect(pixel(7, 5)).toEqual([128, 0, 0, 255]);
+    const [red, green, blue, alpha] = pixel(9, 5);
+    expect(Math.abs((red ?? 0) - 191)).toBeLessThanOrEqual(1);
+    expect([green, blue, alpha]).toEqual([0, 0, 255]);
     expect(pixel(15, 5)).toEqual([128, 0, 0, 255]);
     expect(pixel(16, 5)).toEqual(BLACK);
-    expect(warnings).toEqual([expect.stringContaining('Opacity')]);
+    expect(warnings).toEqual([]);
   });
 
   it('keeps widgets in the original only, even inside a nested layer', () => {

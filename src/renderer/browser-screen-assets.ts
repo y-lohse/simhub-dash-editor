@@ -12,21 +12,19 @@ export function browserScreenAssets(
   return {
     fonts,
     images: images.get(file.fileName)?.images ?? new Map(),
-    widgets: {
-      files: new Map(
-        dashboardPackage.widgets.map(({ fileName, dashboard }) => [
-          fileName.toLowerCase(),
-          { dashboard, images: images.get(fileName)?.images ?? new Map() },
-        ]),
-      ),
-      createSurface(width, height) {
-        const bitmap = document.createElement('canvas');
-        bitmap.width = width;
-        bitmap.height = height;
-        const ctx = bitmap.getContext('2d');
-        if (ctx === null) throw new Error('The browser gave no 2D context for the widget canvas');
-        return { ctx, bitmap };
-      },
+    widgets: new Map(
+      dashboardPackage.widgets.map(({ fileName, dashboard }) => [
+        fileName.toLowerCase(),
+        { dashboard, images: images.get(fileName)?.images ?? new Map() },
+      ]),
+    ),
+    createSurface(width, height) {
+      const bitmap = document.createElement('canvas');
+      bitmap.width = width;
+      bitmap.height = height;
+      const ctx = bitmap.getContext('2d');
+      if (ctx === null) throw new Error('The browser gave no 2D context for the offscreen canvas');
+      return { ctx, bitmap };
     },
   };
 }

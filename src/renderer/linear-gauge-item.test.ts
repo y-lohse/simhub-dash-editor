@@ -6,6 +6,7 @@ import type { Box } from './geometry';
 import type { LoadedImage } from './images';
 import { fillBox, fillFraction } from './linear-gauge-item';
 import { renderScreen } from './render-screen';
+import { createTestSurface } from './test-fixtures/create-test-surface';
 import { NO_WIDGETS } from './test-fixtures/no-widgets';
 
 describe('fillFraction', () => {
@@ -227,7 +228,12 @@ function render(items: Item[]) {
     { width: 300, height: 200 },
     { BaseWidth: 300, BaseHeight: 200, BackgroundColor: '#FF000000' },
     { BackgroundColor: '#FF000000', Items: items },
-    { fonts: { families: new Map(), lineMetrics: new Map() }, images, widgets: NO_WIDGETS },
+    {
+      fonts: { families: new Map(), lineMetrics: new Map() },
+      images,
+      ...NO_WIDGETS,
+      createSurface: createTestSurface,
+    },
   );
   const pixel = (x: number, y: number) => [...ctx.getImageData(x, y, 1, 1).data];
   return {
