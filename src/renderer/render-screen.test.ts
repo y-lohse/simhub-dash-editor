@@ -953,6 +953,22 @@ describe.each([1, 2])('group opacity at scale %i', (scale) => {
     expect(warnings).toEqual([]);
   });
 
+  it('keeps a rotated child’s corners inside the faded layer composite', () => {
+    const child = rectangle('turned', {
+      Left: 80,
+      Top: 30,
+      Width: 40,
+      Height: 40,
+      Rotation: 45,
+      BackgroundColor: blue,
+    });
+    const { pixel } = draw([layer('half', [child], { Opacity: 50 })]);
+    // The top corner moves to (100, 50 − 20√2), so y = 25 is inside it but above the written box.
+    expect(pixel(100, 25)).toEqual(halfBlue);
+    expect(pixel(100, 50)).toEqual(halfBlue);
+    expect(pixel(100, 20)).toEqual(BLACK);
+  });
+
   it('sizes layer copies to their painted area, even when translated offscreen', () => {
     const { pixel, createSurface } = draw([
       layer('repeat', [front, layer('empty', [], { Repetitions: 20, RepeatLeftOffset: 100 })], {
