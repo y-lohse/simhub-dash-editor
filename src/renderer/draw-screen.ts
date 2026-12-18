@@ -12,9 +12,7 @@ import {
 export interface DrawTarget<Bitmap> {
   width: number;
   height: number;
-  getContext(
-    contextId: '2d',
-  ): (ScreenContext<Bitmap> & Pick<CanvasRenderingContext2D, 'setTransform'>) | null;
+  getContext(contextId: '2d'): ScreenContext<Bitmap> | null;
 }
 
 /**

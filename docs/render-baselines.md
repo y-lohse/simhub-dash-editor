@@ -3,9 +3,7 @@
 Playwright compares our current renders with the committed PNGs in
 `e2e/render-baselines.spec.ts-snapshots/`. The suite captures each screen's
 canvas at its base resolution using the same render page as `npm run render`.
-The initial baselines freeze today's output, including placeholders for
-Gradient and Widget items, undrawn layer repetitions and per-primitive opacity.
-They are not pixel comparisons with SimHub.
+The baselines capture the editor’s output, not pixel comparisons with SimHub.
 
 Playwright counted no differences at threshold zero in five Linux runs per
 screen, so we allow no above-threshold pixels and use a `0.01` color threshold

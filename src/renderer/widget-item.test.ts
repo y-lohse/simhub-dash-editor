@@ -58,14 +58,12 @@ function draw(items: Item[], files: Record<string, Dashboard>, pixelRatio = 1) {
   const assets: ScreenAssets<Image | Canvas> = {
     fonts,
     images: new Map(),
-    widgets: {
-      files: new Map(
-        Object.entries(files).map(([name, dashboard]) => [name, { dashboard, images: new Map() }]),
-      ),
-      createSurface(width, height) {
-        const bitmap = createCanvas(width, height);
-        return { bitmap, ctx: bitmap.getContext('2d') };
-      },
+    widgets: new Map(
+      Object.entries(files).map(([name, dashboard]) => [name, { dashboard, images: new Map() }]),
+    ),
+    createSurface(width, height) {
+      const bitmap = createCanvas(width, height);
+      return { bitmap, ctx: bitmap.getContext('2d') };
     },
   };
   const { warnings } = drawScreen(canvas, dashboard, screen(...items), assets, pixelRatio);
