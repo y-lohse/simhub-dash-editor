@@ -68,4 +68,32 @@ export default defineConfig([
       ],
     },
   },
+  {
+    files: ['src/formula/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '**/app',
+                '**/app/**',
+                '**/renderer',
+                '**/renderer/**',
+                '**/model',
+                '**/model/**',
+              ],
+              message:
+                'formula must not depend on model, renderer or app (app → renderer → model → formula).',
+            },
+            {
+              group: ['react', 'react/**', 'react-dom', 'react-dom/**'],
+              message: 'formula must not use React.',
+            },
+          ],
+        },
+      ],
+    },
+  },
 ]);
