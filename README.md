@@ -2,7 +2,9 @@
 
 A web tool to design, bind (NCalc) and test SimHub DashStudio dashboards, then export them as `.simhubdash`.
 
-Status: early research. See [`docs/format/simhub-item-model.md`](docs/format/simhub-item-model.md) for the SimHub item and binding model the editor targets.
+Try it: https://yannick-lohse.fr/simhub-dash-editor/ (deployed from `main` on every push).
+
+Status: M1 (read-only rendering) done. See [`docs/format/simhub-item-model.md`](docs/format/simhub-item-model.md) for the SimHub item and binding model the editor targets.
 
 ## Development
 
