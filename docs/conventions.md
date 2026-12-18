@@ -5,9 +5,10 @@ These are the rules PRs are reviewed against. Changing them takes a separate PR 
 ## Architecture
 - `src/formula/` — NCalc formulas: reading, computing, SimHub's functions and inputs. Pure TypeScript: no DOM, no React, no canvas; depends on nothing else in `src/`.
 - `src/model/` — dashboard types, import, export. Pure TypeScript: no DOM, no React, no canvas.
+- `src/live/` — computes a dashboard's live state from test values and the time (bindings, variables, widgets, screens, blinking). Pure TypeScript: no DOM, no React, no canvas; the time comes in as an argument.
 - `src/renderer/` — draws a model onto a canvas 2D context. May use the canvas and font APIs; no React.
-- `src/app/` — React UI. The only place allowed to depend on all the others.
-- Dependencies point one way: `app → renderer → model → formula`. Never the reverse.
+- `src/app/` — React UI. The only place allowed to depend on all the others; it runs the clock and hands the live result to the renderer.
+- Dependencies point one way: `app → renderer → model → formula` and `app → live → model → formula`. Never the reverse; `renderer` and `live` don't depend on each other.
 - The model is lossless: properties and item types we don't understand are kept and written back unchanged.
 
 ## Code

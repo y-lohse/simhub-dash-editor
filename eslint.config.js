@@ -36,8 +36,8 @@ export default defineConfig([
         {
           patterns: [
             {
-              group: ['**/app', '**/app/**'],
-              message: 'renderer must not depend on app (app → renderer → model).',
+              group: ['**/app', '**/app/**', '**/live', '**/live/**'],
+              message: 'renderer must not depend on app or live (app → renderer → model).',
             },
             {
               group: ['react', 'react/**', 'react-dom', 'react-dom/**'],
@@ -56,8 +56,15 @@ export default defineConfig([
         {
           patterns: [
             {
-              group: ['**/app', '**/app/**', '**/renderer', '**/renderer/**'],
-              message: 'model must not depend on renderer or app (app → renderer → model).',
+              group: [
+                '**/app',
+                '**/app/**',
+                '**/renderer',
+                '**/renderer/**',
+                '**/live',
+                '**/live/**',
+              ],
+              message: 'model must not depend on live, renderer or app (app → renderer → model).',
             },
             {
               group: ['react', 'react/**', 'react-dom', 'react-dom/**'],
@@ -83,13 +90,35 @@ export default defineConfig([
                 '**/renderer/**',
                 '**/model',
                 '**/model/**',
+                '**/live',
+                '**/live/**',
               ],
               message:
-                'formula must not depend on model, renderer or app (app → renderer → model → formula).',
+                'formula must not depend on model, live, renderer or app (app → renderer → model → formula).',
             },
             {
               group: ['react', 'react/**', 'react-dom', 'react-dom/**'],
               message: 'formula must not use React.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/live/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/app', '**/app/**', '**/renderer', '**/renderer/**'],
+              message: 'live must not depend on renderer or app (app → live → model → formula).',
+            },
+            {
+              group: ['react', 'react/**', 'react-dom', 'react-dom/**'],
+              message: 'live must not use React.',
             },
           ],
         },
