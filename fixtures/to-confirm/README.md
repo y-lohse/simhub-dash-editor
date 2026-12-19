@@ -18,9 +18,9 @@ The JSON is indented for diffs; SimHub reads it like its own compact files. Edit
 
 | Screen | Cases | Open question |
 |---|---|---|
-| Text alignment and padding | `VerticalAlignment` 2 with `HorizontalAlignment` 1 | Placement with the real font's line metrics |
-| Text fonts and wrapping | Long text with `TextWrapping` 2 | Wrap points and line spacing with the bundled font |
-| Linear gauge | `GaugeImage` `arrow` at 50 %, `GaugeImage` `ring` (transparent) at 70 % over the gauge colour | How the image is drawn on the fill |
+| Nothing to confirm | none (title only) | |
+
+The dashboard keeps one screen so SimHub can still load it; new cases go on a screen named after their topic.
 
 ## Encodings
 
