@@ -33,7 +33,141 @@ The syntax below is **assumed** for SimHub, based on the [NCalc v1.3.8 grammar][
 
 The wiki lists many of the same operators but does not show the ternary, the full bitwise/equality/relational precedence, or the right associativity of `or` and `|`. Its reference to “power” is not a separate operator in the grammar (`^` is bitwise XOR).
 
-The editor returns syntax only: integer and decimal nodes preserve the original token text, and each node carries a zero-based UTF-16 position. Grouping changes the tree shape without adding a node. Alias operators have a single representation in the tree. Errors are returned as a message and offset; unclosed delimiters point to the opener, and unexpected tokens or characters point to where they start.
+The parser returns syntax only: integer and decimal nodes preserve the original token text, and each node carries a zero-based UTF-16 position. Grouping changes the tree shape without adding a node. Alias operators have a single representation in the tree. Errors are returned as a message and offset; unclosed delimiters point to the opener, and unexpected tokens or characters point to where they start.
+
+## Values and operators
+
+All SimHub behavior in the following sections is **assumed**, not verified in SimHub.
+
+| Behavior | Assumption and source |
+| --- | --- |
+| Literal kinds | **Assumed** ([NCalc grammar, lines 207–214 and 248–255][values], [numbers][numbers]; [OpenDash `values.ts`, lines 4–17][od-values]): integer text is read exactly as signed Int32, then Int64 if the positive literal overflows Int32, or fails if it exceeds Int64. The sign is a separate operator. Point and exponent literals are Double. Decimal is used for `abs` and decimal text converted in arithmetic. Single can arrive from an input, e.g. [iRacing steering angle][od-single]. Strings, booleans, DateTime, TimeSpan and null remain distinct. The editor keeps Int64 and ticks exactly, and represents Decimal as a signed coefficient of at most 96 bits with scale 0–28 ([.NET Decimal][net-decimal]). |
+| Date literals | **Assumed** ([grammar, lines 211–212][values], [wiki: Dates and Times][wiki], [.NET DateTime.Parse][net-date]): the literal is read as DateTime. For the editor the culture is invariant: numeric dates use month/day/year unless they start with the year, and month/day names are English. Dates support a time, AM/PM, fractions through seven digits, and offsets. Two-digit years are in 1930–2029. Offset-bearing values are normalized to UTC, not the host machine's local zone. A date/time missing today's date or year requires a reference date supplied by the caller; the evaluator never reads the clock. This is a deterministic subset of `DateTime.Parse`, not a promise to accept every .NET spelling. |
+| Arithmetic | **Assumed** ([NCalc `Numbers.cs`, lines 7–1057][ncalc-numbers]; [OpenDash `operators.ts`, lines 11–15, 77–135][od-operators]): `+ - * / %` promote Int32 → Int64 → Single → Double; Decimal combines with integer or Decimal, not Single/Double. Signed integer `+ - *` wrap at their width. Integer division truncates toward zero and remainder follows the dividend's sign. Numeric text is parsed as invariant Decimal before arithmetic; a leading string in `+` instead concatenates, treating null as empty and using invariant conversions on the right. Unary minus is Int32 `0` minus its operand. `/` follows the upstream [visitor, lines 121–125][ncalc-binary]: when neither operand is Double, Single or Decimal, the left one is converted to Double first, so `7 / 2` gives Double `3.5` and an integer divided by zero gives infinity (rejected as a final result, see Failures). **Verified**: the owner typed `7 / 2` in a Dash Studio binding and SimHub showed `3.5` (reported on [#103](https://github.com/y-lohse/simhub-dash-editor/pull/103)); OpenDash's integer-division model is wrong here. |
+| Comparisons | **Assumed** ([visitor, lines 35–60, 127–163][ncalc-compare]; [OpenDash `operators.ts`, lines 6–10, 146–223][od-operators]): `= != < <= > >=` convert both operands to the first present type in Int64, Double, Boolean, String, Decimal order, otherwise to the left operand's type. For example, `2 > '10'` is lexical, `2.0 > '10'` is numeric, `2 = true` compares Booleans, and `8 = Single(7.5)` rounds the Single to Int32 whereas `Single(7.5) = 8` compares Singles. `Single(…)` here denotes an input value, not formula syntax. Same-kind TimeSpan and DateTime compare ticks; DateTime may convert to string, but TimeSpan does not implement `IConvertible` ([.NET Convert.ChangeType][net-convert]). String comparisons use the editor's `en-US` collation as an approximation of the invariant .NET comparer. |
+| Logic and bitwise | **Assumed** ([visitor, lines 62–75, 111–119, 181–224][ncalc-binary], [.NET Convert][net-convert]): `and` stops on false, `or` on true, and `? :` picks only one branch. These and `!` use `Convert.ToBoolean`: null is false, numbers test nonzero, and text accepts true/false ignoring case. Bitwise `& \| ^ << >> ~` convert operands to UInt16 (numeric fractions round to even, null gives 0, out-of-range values fail), return Int32 and mask shift counts to five bits. |
+
+## Failures
+
+- **Assumed** ([OpenDash format notes, lines 1020–1032, 1056–1068][od-errors]): an unknown function, wrong argument count, or thrown formula can leave a SimHub text item empty. The editor returns `{ reason, position }` as an error instead. Positions come from the failing node, even when it is a lazy argument of another call. Known but unimplemented functions fail with `not supported yet: <name>`; that message is editor behavior, not a SimHub claim.
+- **Assumed** ([NCalc `Numbers.cs`, lines 7–1057][ncalc-numbers], [visitor, lines 35–60][ncalc-compare], [OpenDash format notes, lines 1056–1068][od-errors]): null operands in arithmetic and comparison fail; unsupported type combinations, invalid conversions, and overflow in checked conversions or Decimal arithmetic fail. The editor treats unsupported DateTime/TimeSpan numeric operations as failures rather than accepting a null fallthrough from upstream `Numbers`. A null concatenated to a string, `Convert` of null, and the special null handling of `max`/`min` are not arithmetic or comparison failures.
+- **Assumed** ([`Numbers.Divide` and `Numbers.Modulo`, lines 660–1057][ncalc-divide]; [OpenDash `operators.ts`, lines 114–133][od-operators]): integer remainder and Decimal division or remainder by zero fail (integer `/` is Double division, see Arithmetic); signed integer remainder overflow fails. Double/Single division and remainder follow IEEE rules. [OpenDash format notes, lines 489–499][od-bindings] report that applying a bound infinite Double (e.g. to `Width`) throws, not that every intermediate infinity throws. The editor rejects a **final** non-finite numeric result at its producing node, including NaN and Single as a conservative guess for unusable binding values; non-finite intermediates can still be consumed, e.g. `(1.0 / 0) > 2.0`. Literal overflow fails directly rather than yielding infinity as input ([.NET Double.Parse][net-double]).
+
+## Inputs
+
+- **Assumed** ([OpenDash format notes, lines 371–375][od-short]; [standard inputs](inputs.md)): short game-property names share the `DataCorePlugin.GameData.` namespace: `[Rpms]`, `Rpms`, and `[DataCorePlugin.GameData.Rpms]` all ask the caller for `DataCorePlugin.GameData.Rpms`. Qualified plugin names pass through; no extra `NewData` alias is inferred. The editor applies this rule to any nonempty unqualified name, including uncatalogued names.
+- **Assumed** ([visitor, lines 629–665][ncalc-inputs]; [OpenDash `scope.ts`, lines 30–35 and 60–77][od-scope]): ordinary input names preserve case and compare case-sensitively. A missing input is null in the editor, matching OpenDash's account of an unpublished property rather than the bare upstream engine's undefined-parameter exception. `variable.` names use the same caller lookup with the entire key lowercased (see [OpenDash format notes, lines 294–301][od-variable]); this does not compute dashboard variables.
+
+## Functions
+
+**Assumed** names and argument counts come from [OpenDash `ncalcFunctions.ts`, lines 61–185][od-functions], with families assigned by what calls read or compute. Function names match case-insensitively (lines 177–185 and 316–334); upstream NCalc requires `IgnoreCase` for this ([`Expression.cs`, lines 20–45][ncalc-expression], [`EvaluationOption.cs`, lines 8–28][ncalc-options], [visitor, lines 597–619][ncalc-case]). Dispatch validates arity before requesting any arguments. Arguments are evaluated only on request ([visitor, lines 233–260 and 554–593][ncalc-lazy], [membership and `if`][ncalc-if]). Exact names take precedence: `drivergamespecificdata` is not a `driver…` match, and `driversector…` is checked before `driver…`. `left` and `right` take `(value, startIndex, maxLength)`. `getbestlapopponentleaderboardposition` and its class-only variant need one dummy argument ([OpenDash format notes, lines 1045–1052][od-errors]).
+
+**Assumed** built-in result types ([visitor, lines 263–593][ncalc-builtins], [OpenDash format notes, lines 1143–1155][od-max], [.NET Math.Round][net-round]): `abs` converts to Decimal and returns Decimal; `sign` returns Int32 and fails on NaN. `max`/`min` parse strings as Decimal first, return the other converted operand for a null on one side, and otherwise convert the right operand to the left's kind before picking. Thus `max(0, 2.6)` is Int32 `3` (**verified**: shown as `3` in a Dash Studio binding by the owner, reported on [#103](https://github.com/y-lohse/simhub-dash-editor/pull/103)), while `max(0.0, 2.6)` is Double `2.6`. `if` returns the selected branch unchanged, and `in` returns Boolean, using `=` semantics and stopping after the first match. The other built-ins return Double. `round` converts its digit count to Int16 (valid result 0–15) and rounds midpoints to even, assuming SimHub does not set `RoundAwayFromZero`. The OpenDash inventory lists `log` and `round` with one or two arguments, but the visitor requires two and [OpenDash's evaluator explicitly rejects one-argument `round`][od-round]. There is no evidence SimHub overrides either built-in, so we use two for both. The OpenDash inventory lists `format` and `toshorttime` as minimum-arity entries even though the wiki documents specific optional parameters; the table uses the inventory's dispatch counts.
+
+| Function | Argument counts | Family |
+| --- | --- | --- |
+| `abs` | 1 | maths |
+| `acos` | 1 | maths |
+| `activescreenname` | 0 | dashboard info |
+| `asin` | 1 | maths |
+| `atan` | 1 | maths |
+| `bestsectortime` | 2 | leaderboard |
+| `blink` | 3 | memory over time |
+| `ceiling` | 1 | maths |
+| `changed` | 2 or 3 | memory over time |
+| `compareversions` | 2 | text/time |
+| `cos` | 1 | maths |
+| `createthreecolorsgradient` | 7 | colour |
+| `createtwocolorsgradient` | 5 | colour |
+| `currentlapgetsectortime` | 2 | leaderboard |
+| `dashboarddirectory` | 0 | dashboard info |
+| `dashboardheight` | 0 | dashboard info |
+| `dashboardwidth` | 0 | dashboard info |
+| `downloadstring` | 2 | hardware/system |
+| `downloadstringasync` | 2 | hardware/system |
+| `drivergamespecificdata` | 2 | leaderboard |
+| `driversector…` | 3 | leaderboard |
+| `driver…` | 1 | leaderboard |
+| `exp` | 1 | maths |
+| `floor` | 1 | maths |
+| `format` | ≥ 2 | text/time |
+| `getbestlapopponentleaderboardposition` | 1 | leaderboard |
+| `getbestlapopponentleaderboardposition_playerclassonly` | 1 | leaderboard |
+| `getbestsplitleaderboardposition` | 1 | leaderboard |
+| `getbestsplitleaderboardposition_playerclassonly` | 1 | leaderboard |
+| `getbestsplittime` | 1 | leaderboard |
+| `getbestsplittime_playerclassonly` | 1 | leaderboard |
+| `getcontrolleraxis` | 2 | hardware/system |
+| `getcontrollerbuttonstate` | 2 | hardware/system |
+| `getcontrollername` | 1 | hardware/system |
+| `getcontrollerpid` | 1 | hardware/system |
+| `getdeviceaccessorycolor` | 1 | hardware/system |
+| `getdevicebuttoncolor` | 1 | hardware/system |
+| `getdevicehardwareledcolor` | 1 | hardware/system |
+| `getdeviceinstanceid` | 0 | hardware/system |
+| `getdevicetelemetryledcolor` | 1 | hardware/system |
+| `getdevicetypeid` | 0 | hardware/system |
+| `getdevicetypename` | 0 | hardware/system |
+| `gethidmessage` | 2 | hardware/system |
+| `gethidmessagebyte` | 3 | hardware/system |
+| `getleaderboardcarclasscolor` | 1 | leaderboard |
+| `getleaderboardcarclasscount` | 0 | leaderboard |
+| `getleaderboardcarclassname` | 1 | leaderboard |
+| `getleaderboardcarclassopponentscount` | 1 | leaderboard |
+| `getleaderboardcarclasstextcolor` | 1 | leaderboard |
+| `getopponentleaderboardposition_aheadbehind` | 1 | leaderboard |
+| `getopponentleaderboardposition_aheadbehind_playerclassonly` | 1 | leaderboard |
+| `getopponentleaderboardposition_playerclassonly` | 1 | leaderboard |
+| `getplayerleaderboardposition` | 0 | leaderboard |
+| `getrpmtickvalue` | 1 | dashboard info |
+| `getvalue` | ≥ 2 | indirect |
+| `ieeeremainder` | 2 | maths |
+| `if` | 3 | maths |
+| `in` | ≥ 2 | maths |
+| `isbuttonpressed` | 0 | hardware/system |
+| `isdecreasing` | 2 or 3 | memory over time |
+| `isincreasing` | 2 or 3 | memory over time |
+| `isnull` | 1 or 2 | text/time |
+| `isplayer` | 1 | leaderboard |
+| `lastlapgetsectortime` | 2 | leaderboard |
+| `lcase` | 1 | text/time |
+| `left` | 3 | text/time |
+| `log` | 2 | maths |
+| `log10` | 1 | maths |
+| `loopingtimer` | 1 | memory over time |
+| `mapthreecolors` | 7 | colour |
+| `maptwocolors` | 5 | colour |
+| `max` | 2 | maths |
+| `maximum` | 2 | maths |
+| `min` | 2 | maths |
+| `minimum` | 2 | maths |
+| `padleft` | 2 | text/time |
+| `pow` | 2 | maths |
+| `progress` | 3 or 4 | text/time |
+| `prop` | 1 | indirect |
+| `rand` | 1 | memory over time |
+| `readtextfile` | 1 | hardware/system |
+| `repeatindex` | 0 or 1 | dashboard info |
+| `replace` | 3 | text/time |
+| `right` | 3 | text/time |
+| `rootdashboardscreenname` | 0 | dashboard info |
+| `round` | 2 | maths |
+| `scroll` | 3 or 4 | memory over time |
+| `secondstotimespan` | 1 | text/time |
+| `sessionbestlapgetsectortime` | 2 | leaderboard |
+| `setvalue` | 2 | indirect |
+| `sign` | 1 | maths |
+| `sin` | 1 | maths |
+| `sqrt` | 1 | maths |
+| `tan` | 1 | maths |
+| `tcase` | 1 | text/time |
+| `timesincelastevent` | 1 | hardware/system |
+| `timespantoseconds` | 1 | text/time |
+| `toshorttime` | ≥ 2 | text/time |
+| `triggeraction` | 1 | hardware/system |
+| `truncate` | 1 | maths |
+| `ucase` | 1 | text/time |
+| `writehid` | 2 | hardware/system |
 
 [grammar]: https://github.com/ncalc/ncalc/blob/v1.3.8/Grammar/NCalc.g
 [wiki]: https://github.com/SHWotever/SimHub/wiki/NCalc-scripting---Language-basics/e44fc4829f5a4c2fcd728e65af4293627b10ef72
@@ -48,3 +182,30 @@ The editor returns syntax only: integer and decimal nodes preserve the original 
 [escapes]: https://github.com/ncalc/ncalc/blob/v1.3.8/Grammar/NCalc.g#L281-L299
 [whitespace]: https://github.com/ncalc/ncalc/blob/v1.3.8/Grammar/NCalc.g#L301-L303
 [lexer]: https://github.com/ncalc/ncalc/blob/v1.3.8/Evaluant.Calculator/NCalcLexer.cs#L2020-L2217
+[ncalc-numbers]: https://github.com/ncalc/ncalc/blob/v1.3.8/Evaluant.Calculator/Numbers.cs#L7-L1057
+[ncalc-divide]: https://github.com/ncalc/ncalc/blob/v1.3.8/Evaluant.Calculator/Numbers.cs#L660-L1057
+[ncalc-compare]: https://github.com/ncalc/ncalc/blob/v1.3.8/Evaluant.Calculator/Domain/EvaluationVisitor.cs#L35-L60
+[ncalc-binary]: https://github.com/ncalc/ncalc/blob/v1.3.8/Evaluant.Calculator/Domain/EvaluationVisitor.cs#L62-L224
+[ncalc-inputs]: https://github.com/ncalc/ncalc/blob/v1.3.8/Evaluant.Calculator/Domain/EvaluationVisitor.cs#L629-L665
+[ncalc-lazy]: https://github.com/ncalc/ncalc/blob/v1.3.8/Evaluant.Calculator/Domain/EvaluationVisitor.cs#L233-L260
+[ncalc-if]: https://github.com/ncalc/ncalc/blob/v1.3.8/Evaluant.Calculator/Domain/EvaluationVisitor.cs#L554-L593
+[ncalc-builtins]: https://github.com/ncalc/ncalc/blob/v1.3.8/Evaluant.Calculator/Domain/EvaluationVisitor.cs#L263-L593
+[ncalc-case]: https://github.com/ncalc/ncalc/blob/v1.3.8/Evaluant.Calculator/Domain/EvaluationVisitor.cs#L597-L619
+[ncalc-expression]: https://github.com/ncalc/ncalc/blob/v1.3.8/Evaluant.Calculator/Expression.cs#L20-L45
+[ncalc-options]: https://github.com/ncalc/ncalc/blob/v1.3.8/Evaluant.Calculator/EvaluationOption.cs#L8-L28
+[od-values]: https://github.com/xorob0/OpenDash/blob/94993d4aaf27704280799ded08a4bff6039b30cc/packages/generator/src/ncalc/values.ts#L4-L17
+[od-operators]: https://github.com/xorob0/OpenDash/blob/94993d4aaf27704280799ded08a4bff6039b30cc/packages/generator/src/ncalc/operators.ts#L6-L223
+[od-scope]: https://github.com/xorob0/OpenDash/blob/94993d4aaf27704280799ded08a4bff6039b30cc/packages/generator/src/ncalc/scope.ts#L30-L77
+[od-functions]: https://github.com/xorob0/OpenDash/blob/94993d4aaf27704280799ded08a4bff6039b30cc/packages/generator/src/ncalcFunctions.ts#L61-L185
+[od-round]: https://github.com/xorob0/OpenDash/blob/94993d4aaf27704280799ded08a4bff6039b30cc/packages/generator/src/ncalc/functions.ts#L124-L139
+[od-errors]: https://github.com/xorob0/OpenDash/blob/94993d4aaf27704280799ded08a4bff6039b30cc/docs/research/simhub-dash-format.md#L1020-L1068
+[od-bindings]: https://github.com/xorob0/OpenDash/blob/94993d4aaf27704280799ded08a4bff6039b30cc/docs/research/simhub-dash-format.md#L489-L499
+[od-short]: https://github.com/xorob0/OpenDash/blob/94993d4aaf27704280799ded08a4bff6039b30cc/docs/research/simhub-dash-format.md#L371-L375
+[od-variable]: https://github.com/xorob0/OpenDash/blob/94993d4aaf27704280799ded08a4bff6039b30cc/docs/research/simhub-dash-format.md#L294-L301
+[od-max]: https://github.com/xorob0/OpenDash/blob/94993d4aaf27704280799ded08a4bff6039b30cc/docs/research/simhub-dash-format.md#L1143-L1155
+[od-single]: https://github.com/xorob0/OpenDash/blob/94993d4aaf27704280799ded08a4bff6039b30cc/docs/research/simhub-dash-format.md#L1167-L1177
+[net-decimal]: https://learn.microsoft.com/en-us/dotnet/api/system.decimal?view=netframework-4.8.1
+[net-date]: https://learn.microsoft.com/en-us/dotnet/api/system.datetime.parse?view=netframework-4.8.1
+[net-convert]: https://learn.microsoft.com/en-us/dotnet/api/system.convert.changetype?view=netframework-4.8.1
+[net-round]: https://learn.microsoft.com/en-us/dotnet/api/system.math.round?view=netframework-4.8.1
+[net-double]: https://learn.microsoft.com/en-us/dotnet/api/system.double.parse?view=netframework-4.8.1
