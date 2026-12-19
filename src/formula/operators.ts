@@ -80,15 +80,12 @@ export function arithmetic(op: Arithmetic, left: FormulaValue, right: FormulaVal
     return double(floatingMath(op, Number(a.value), Number(b.value)));
   if (a.kind === 'single' || b.kind === 'single')
     return single(floatingMath(op, toSingle(a), toSingle(b)));
+  if (op === '/') return double(Number(a.value) / Number(b.value));
   const x = BigInt(a.value);
   const y = BigInt(b.value);
   const wide = a.kind === 'int64' || b.kind === 'int64';
-  if ((op === '/' || op === '%') && y === 0n) return problem('Division by zero');
-  if (
-    (op === '/' || op === '%') &&
-    y === -1n &&
-    x === (wide ? -9223372036854775808n : -2147483648n)
-  ) {
+  if (op === '%' && y === 0n) return problem('Division by zero');
+  if (op === '%' && y === -1n && x === (wide ? -9223372036854775808n : -2147483648n)) {
     return problem('Integer division overflow');
   }
   const value = integerMath(op, x, y);
