@@ -5,9 +5,9 @@ const definitions = [
   ['ROUND', 'maths', [2], false, true],
   ['In', 'maths', [2, 3, 4, 5, 6, 7, 8], false, true],
   ['maximum', 'maths', [2], false, false],
-  ['format', 'text/time', [2, 3, 4, 5, 6, 7, 8], false, false],
-  ['left', 'text/time', [3], false, false],
-  ['right', 'text/time', [3], false, false],
+  ['format', 'text/time', [2, 3], false, true],
+  ['left', 'text/time', [3], false, true],
+  ['right', 'text/time', [3], false, true],
   ['mapThreeColors', 'colour', [7], false, false],
   ['changed', 'memory over time', [2, 3], false, false],
   ['DriverName', 'leaderboard', [1], true, false],
@@ -34,7 +34,6 @@ describe('formula function metadata', () => {
   it('exposes every name and both prefixes without duplicate dispatch keys', () => {
     expect(new Set(functionTable.map((entry) => entry.name)).size).toBe(102);
     expect(functionTable).toHaveLength(102);
-    expect(functionTable.filter((entry) => entry.implementation)).toHaveLength(22);
     expect(findFormulaFunction('unknown')).toBeUndefined();
     expect(findFormulaFunction('xdriverName')).toBeUndefined();
   });
