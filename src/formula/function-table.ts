@@ -13,7 +13,26 @@ import {
 import { dashboardInfo, repeatIndex, rpmTickValue } from './dashboard-functions';
 import { hardwareAction, hardwareTestValue } from './hardware-functions';
 import { getValue, property, setValue } from './indirect-functions';
+
+import { colorRampFunction } from './color-functions';
+
+import {
+  compareVersions,
+  format,
+  isNull,
+  lowerCase,
+  padLeft,
+  progress,
+  replace,
+  secondsToTimespan,
+  substring,
+  timespanToSeconds,
+  title,
+  toShortTime,
+  upperCase,
+} from './display-functions';
 import type { FormulaInputs } from './inputs';
+import { blink, loopingTimer, rand, scroll, watchChange } from './memory-functions';
 import type { FormulaNode } from './syntax';
 import type { ComputedValue, FormulaValue } from './values';
 
@@ -87,35 +106,35 @@ export const functionTable: readonly FunctionEntry[] = [
     ['minimum', 2],
   ]),
   ...entries('text/time', [
-    ['compareversions', 2],
-    ['format', { minimum: 2 }],
-    ['isnull', [1, 2]],
-    ['lcase', 1],
-    ['left', 3],
-    ['padleft', 2],
-    ['progress', [3, 4]],
-    ['replace', 3],
-    ['right', 3],
-    ['secondstotimespan', 1],
-    ['tcase', 1],
-    ['timespantoseconds', 1],
-    ['toshorttime', { minimum: 2 }],
-    ['ucase', 1],
+    ['compareversions', 2, compareVersions],
+    ['format', [2, 3], format],
+    ['isnull', [1, 2], isNull],
+    ['lcase', 1, lowerCase],
+    ['left', 3, substring(false)],
+    ['padleft', 2, padLeft],
+    ['progress', [3, 4], progress],
+    ['replace', 3, replace],
+    ['right', 3, substring(true)],
+    ['secondstotimespan', 1, secondsToTimespan],
+    ['tcase', 1, title],
+    ['timespantoseconds', 1, timespanToSeconds],
+    ['toshorttime', [2, 3, 4], toShortTime],
+    ['ucase', 1, upperCase],
   ]),
   ...entries('colour', [
-    ['createthreecolorsgradient', 7],
-    ['createtwocolorsgradient', 5],
-    ['mapthreecolors', 7],
-    ['maptwocolors', 5],
+    ['createthreecolorsgradient', 7, colorRampFunction],
+    ['createtwocolorsgradient', 5, colorRampFunction],
+    ['mapthreecolors', 7, colorRampFunction],
+    ['maptwocolors', 5, colorRampFunction],
   ]),
   ...entries('memory over time', [
-    ['blink', 3],
-    ['changed', [2, 3]],
-    ['isdecreasing', [2, 3]],
-    ['isincreasing', [2, 3]],
-    ['loopingtimer', 1],
-    ['rand', 1],
-    ['scroll', [3, 4]],
+    ['blink', 3, blink],
+    ['changed', [2, 3], watchChange('changed')],
+    ['isdecreasing', [2, 3], watchChange('<')],
+    ['isincreasing', [2, 3], watchChange('>')],
+    ['loopingtimer', 1, loopingTimer],
+    ['rand', 1, rand],
+    ['scroll', [3, 4], scroll],
   ]),
   ...entries('leaderboard', [
     ['bestsectortime', 2],

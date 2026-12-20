@@ -1,6 +1,7 @@
 import type { DashboardFormulaContext } from './dashboard-functions';
 import { maxDateTicks } from './dates';
 import { fitDecimal } from './decimal';
+import type { FormulaTime } from './formula-memory';
 import { problem, single, type ComputedValue, type FormulaValue } from './values';
 
 export interface FormulaInputs {
@@ -8,6 +9,8 @@ export interface FormulaInputs {
   referenceDate?: bigint;
   dashboard?: DashboardFormulaContext;
   testValues?: ReadonlyMap<string, FormulaValue>;
+
+  time?: FormulaTime;
 }
 
 export function normaliseInputName(name: string): string {
