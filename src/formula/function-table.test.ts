@@ -9,7 +9,7 @@ const definitions = [
   ['left', 'text/time', [3], false, true],
   ['right', 'text/time', [3], false, true],
   ['mapThreeColors', 'colour', [7], false, true],
-  ['changed', 'memory over time', [2, 3], false, false],
+  ['changed', 'memory over time', [2, 3], false, true],
   ['DriverName', 'leaderboard', [1], true, false],
   ['DRIVERSECTORTIME', 'leaderboard', [3], true, false],
   ['DRIVERGAMESPECIFICDATA', 'leaderboard', [2], false, false],

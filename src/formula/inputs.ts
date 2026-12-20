@@ -1,10 +1,12 @@
 import { maxDateTicks } from './dates';
 import { fitDecimal } from './decimal';
+import type { FormulaTime } from './formula-memory';
 import { problem, single, type ComputedValue, type FormulaValue } from './values';
 
 export interface FormulaInputs {
   lookup: (name: string) => FormulaValue | undefined;
   referenceDate?: bigint;
+  time?: FormulaTime;
 }
 
 export function normaliseInputName(name: string): string {
