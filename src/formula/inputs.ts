@@ -1,3 +1,4 @@
+import type { DashboardFormulaContext } from './dashboard-functions';
 import { maxDateTicks } from './dates';
 import { fitDecimal } from './decimal';
 import type { FormulaTime } from './formula-memory';
@@ -6,6 +7,9 @@ import { problem, single, type ComputedValue, type FormulaValue } from './values
 export interface FormulaInputs {
   lookup: (name: string) => FormulaValue | undefined;
   referenceDate?: bigint;
+  dashboard?: DashboardFormulaContext;
+  testValues?: ReadonlyMap<string, FormulaValue>;
+
   time?: FormulaTime;
 }
 

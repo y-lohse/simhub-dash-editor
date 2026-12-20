@@ -15,9 +15,9 @@ const definitions = [
   ['DRIVERGAMESPECIFICDATA', 'leaderboard', [2], false, false],
   ['getBestLapOpponentLeaderboardPosition', 'leaderboard', [1], false, false],
   ['getBestLapOpponentLeaderboardPosition_PlayerClassOnly', 'leaderboard', [1], false, false],
-  ['repeatindex', 'dashboard info', [0, 1], false, false],
-  ['prop', 'indirect', [1], false, false],
-  ['GetControllerAxis', 'hardware/system', [2], false, false],
+  ['repeatindex', 'dashboard info', [0, 1], false, true],
+  ['prop', 'indirect', [1], false, true],
+  ['GetControllerAxis', 'hardware/system', [2], false, true],
 ] as const;
 
 describe('formula function metadata', () => {
