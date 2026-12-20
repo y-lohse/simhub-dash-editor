@@ -11,6 +11,7 @@ import {
   unaryDouble,
 } from './built-in-maths';
 import type { FormulaInputs } from './inputs';
+import { blink, loopingTimer, rand, scroll, watchChange } from './memory-functions';
 import type { FormulaNode } from './syntax';
 import type { ComputedValue, FormulaValue } from './values';
 
@@ -106,13 +107,13 @@ export const functionTable: readonly FunctionEntry[] = [
     ['maptwocolors', 5],
   ]),
   ...entries('memory over time', [
-    ['blink', 3],
-    ['changed', [2, 3]],
-    ['isdecreasing', [2, 3]],
-    ['isincreasing', [2, 3]],
-    ['loopingtimer', 1],
-    ['rand', 1],
-    ['scroll', [3, 4]],
+    ['blink', 3, blink],
+    ['changed', [2, 3], watchChange('changed')],
+    ['isdecreasing', [2, 3], watchChange('<')],
+    ['isincreasing', [2, 3], watchChange('>')],
+    ['loopingtimer', 1, loopingTimer],
+    ['rand', 1, rand],
+    ['scroll', [3, 4], scroll],
   ]),
   ...entries('leaderboard', [
     ['bestsectortime', 2],

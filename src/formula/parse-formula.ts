@@ -1,3 +1,4 @@
+import { recordArgumentSource } from './argument-source';
 import { readToken } from './lexer';
 import type { BinaryOperator, FormulaNode, ParseResult, UnaryOperator } from './syntax';
 
@@ -47,7 +48,14 @@ const unary = new Map<string, UnaryOperator>([
 type Context =
   | { kind: 'root' }
   | { kind: 'group'; open: number }
-  | { kind: 'call'; open: number; name: string; position: number; args: FormulaNode[] };
+  | {
+      kind: 'call';
+      open: number;
+      name: string;
+      position: number;
+      args: FormulaNode[];
+      argumentStart: number;
+    };
 
 interface Frame {
   context: Context;
@@ -124,6 +132,7 @@ export function parseFormula(source: string): ParseResult {
             name: node.name,
             position,
             args: [],
+            argumentStart: token.end,
           });
           token = readToken(source, token.end);
         } else {
@@ -180,7 +189,11 @@ export function parseFormula(source: string): ParseResult {
             }
           : value;
         if (current.kind === 'end') return { tree };
-        if (context.kind === 'call') context.args.push(tree);
+        if (context.kind === 'call') {
+          recordArgumentSource(tree, source, context.argumentStart, position);
+          context.args.push(tree);
+          context.argumentStart = end;
+        }
         if (symbol === ',') {
           frame.conditional = undefined;
           frame.operand = undefined;
