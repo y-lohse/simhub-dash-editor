@@ -8,7 +8,7 @@ const definitions = [
   ['format', 'text/time', [2, 3], false, true],
   ['left', 'text/time', [3], false, true],
   ['right', 'text/time', [3], false, true],
-  ['mapThreeColors', 'colour', [7], false, false],
+  ['mapThreeColors', 'colour', [7], false, true],
   ['changed', 'memory over time', [2, 3], false, false],
   ['DriverName', 'leaderboard', [1], true, false],
   ['DRIVERSECTORTIME', 'leaderboard', [3], true, false],

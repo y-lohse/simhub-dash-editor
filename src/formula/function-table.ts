@@ -10,6 +10,8 @@ import {
   sign,
   unaryDouble,
 } from './built-in-maths';
+import { colorRampFunction } from './color-functions';
+
 import {
   compareVersions,
   format,
@@ -115,10 +117,10 @@ export const functionTable: readonly FunctionEntry[] = [
     ['ucase', 1, upperCase],
   ]),
   ...entries('colour', [
-    ['createthreecolorsgradient', 7],
-    ['createtwocolorsgradient', 5],
-    ['mapthreecolors', 7],
-    ['maptwocolors', 5],
+    ['createthreecolorsgradient', 7, colorRampFunction],
+    ['createtwocolorsgradient', 5, colorRampFunction],
+    ['mapthreecolors', 7, colorRampFunction],
+    ['maptwocolors', 5, colorRampFunction],
   ]),
   ...entries('memory over time', [
     ['blink', 3],

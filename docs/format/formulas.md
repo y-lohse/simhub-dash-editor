@@ -169,6 +169,35 @@ All SimHub behavior in the following sections is **assumed**, not verified in Si
 | `ucase` | 1 | text/time |
 | `writehid` | 2 | hardware/system |
 
+## Colour functions and colour text
+
+- **Assumed** ([WPF `ColorConverter`][colour-converter], [`KnownColors`][colour-names], [WPF `Colors` reference][colour-list], [OpenDash’s `deepskyblue` binding][colour-opendash]): the converter recognises the 141 WPF colour names, case-insensitively (`transparent` is `#00FFFFFF`). The hex forms are `#RGB`, `#ARGB`, `#RRGGBB` and `#AARRGGBB`, with either hex case, shorthand nibble duplication and default alpha `FF`. Surrounding .NET whitespace is trimmed; names and hex cannot contain internal whitespace.
+- **Assumed** ([WPF `ParseColor`][colour-parsers], [`TokenizerHelper`][colour-tokenizer], [`Color.FromScRgb`][colour-sc]): `sc#R,G,B` and `sc#A,R,G,B` use a lowercase `sc#` prefix and single-precision components. In the editor’s invariant culture, components use a dot for decimals, commas or whitespace between numbers, and may use signs and exponents; no empty components. A missing alpha is `1`. For the returned ARGB bytes, alpha is linear and RGB uses the sRGB transfer curve; channels saturate to `[0, 1]` and byte conversion rounds half up. Invariant `NaN` converts to zero; `Infinity` and `-Infinity` saturate to the corresponding endpoint. Text that overflows Single is rejected (assuming [.NET Framework `Single.Parse`][colour-single]).
+- **Assumed** ([WPF `ParseColor`][colour-parsers], [SimHub wiki: Raw Result][colour-wiki]): invalid text fails conversion. The editor’s `readColorText` represents failure as `null` instead of throwing and returns `{ a, r, g, b }` bytes on success. WPF also accepts `ContextColor` given a referenced ICC profile. The editor deliberately returns `null` for that spelling rather than loading profiles ([scope decision in #78][colour-scope]).
+
+| Function | Arguments | Editor result |
+| --- | --- | --- |
+| `maptwocolors` | `(value, min, max, c1, c2)` | String `#AARRGGBB` (uppercase) |
+| `mapthreecolors` | `(value, min, mid, max, c1, c2, c3)` | String `#AARRGGBB` (uppercase) |
+| `createtwocolorsgradient` | `(value, min, max, c1, c2)` | String `#AARRGGBB` (uppercase), not a brush (**guess**) |
+| `createthreecolorsgradient` | `(value, min, mid, max, c1, c2, c3)` | String `#AARRGGBB` (uppercase), not a brush (**guess**) |
+
+- **Assumed** ([OpenDash function inventory][od-functions], `fixtures/revision-endurance/Revision Endurance/Brake Indicator.djson`, `brake` item’s Mode 2 `BackgroundColor` formula): these are the arities and the two `map…` functions take the arguments shown, feeding a colour property. The precise return kind and spelling are a **guess**: the editor emits WPF’s ARGB hex spelling for a byte colour so the result works as formula text as well as a colour binding ([WPF `Color.ToString`][colour-sc]). OpenDash lists both `create…gradient` functions but its [evaluator][colour-od-evaluator] does not implement them. There is no return or argument-order example for them in the referenced notes or wiki. With the matching arities and value-to-gradient use of Mode 4, the editor treats `create…gradient` as aliases returning a sampled colour (**guess**), although SimHub might return a brush instead.
+- **Assumed** ([Mode 4 bindings](simhub-item-model.md#bindings), [OpenDash ramp notes][colour-opendash], Revision Endurance’s translucent middle brake colour): each call samples a two- or three-stop ramp. The exact policy is a **guess**: piecewise linear interpolation in byte space independently for A, R, G, B (no alpha premultiplication), rounding to nearest with ties to even ([.NET `Math.Round`][net-round]). The ramp clamps to its endpoint colours, descends when bounds are reversed without changing which colour belongs to each bound, and takes the first colour for equal endpoints. A middle bound must lie between the endpoints, inclusive; an exact endpoint takes its endpoint colour even if it shares a bound with the middle stop.
+- **Assumed** (**guess**, [.NET conversions][net-convert], [WPF colour conversion][colour-parsers], [OpenDash formula failures][od-errors]): value and bounds convert to finite Double; every colour must be a valid string in the reader’s syntax, even if the sample would not use that stop. Bad arguments fail evaluation with an editor error, not a fallback colour.
+
+[colour-converter]: https://github.com/dotnet/wpf/blob/85d438d755e90c2dcbf51dc7d15d3746191102f2/src/Microsoft.DotNet.Wpf/src/PresentationCore/System/Windows/Media/ColorConverter.cs
+[colour-names]: https://github.com/dotnet/wpf/blob/85d438d755e90c2dcbf51dc7d15d3746191102f2/src/Microsoft.DotNet.Wpf/src/PresentationCore/System/Windows/Media/Knowncolors.cs
+[colour-list]: https://learn.microsoft.com/en-us/dotnet/api/system.windows.media.colors
+[colour-parsers]: https://github.com/dotnet/wpf/blob/85d438d755e90c2dcbf51dc7d15d3746191102f2/src/Microsoft.DotNet.Wpf/src/PresentationCore/System/Windows/Media/Parsers.cs
+[colour-tokenizer]: https://github.com/dotnet/wpf/blob/85d438d755e90c2dcbf51dc7d15d3746191102f2/src/Microsoft.DotNet.Wpf/src/Shared/MS/Internal/TokenizerHelper.cs
+[colour-sc]: https://github.com/dotnet/wpf/blob/85d438d755e90c2dcbf51dc7d15d3746191102f2/src/Microsoft.DotNet.Wpf/src/PresentationCore/System/Windows/Media/Color.cs
+[colour-single]: https://learn.microsoft.com/en-us/dotnet/api/system.single.parse?view=netframework-4.8.1
+[colour-wiki]: https://github.com/SHWotever/SimHub/wiki/Dash-Studio---Bindings/e44fc4829f5a4c2fcd728e65af4293627b10ef72
+[colour-opendash]: https://github.com/xorob0/OpenDash/blob/94993d4aaf27704280799ded08a4bff6039b30cc/docs/research/simhub-dash-format.md#L339-L422
+[colour-od-evaluator]: https://github.com/xorob0/OpenDash/blob/94993d4aaf27704280799ded08a4bff6039b30cc/packages/generator/src/ncalc/functions.ts
+[colour-scope]: https://github.com/y-lohse/simhub-dash-editor/issues/78#issuecomment-7874859094
+
 ## Display and text functions
 
 All SimHub behavior in this section is **assumed**, not verified in SimHub. The editor always uses invariant culture (reflecting the owner's decision in #77). `defaultValueText(value)` and `formatValue(value, pattern)` in `src/formula/format-value.ts` are the shared display entry points, including for bindings. The latter returns text or a problem. The formula function `format` has its own null and sign rules, below.
