@@ -52,6 +52,7 @@ interface FunctionCall {
   name: string;
   args: readonly FormulaNode[];
   arg: (index: number) => FormulaSteps<FormulaValue>;
+  argumentSource: (index: number) => string;
   inputs: FormulaInputs;
 }
 

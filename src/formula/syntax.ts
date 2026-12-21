@@ -26,9 +26,20 @@ export type Leaf =
   | { kind: 'string'; value: string; position: number }
   | { kind: 'parameter'; name: string; position: number };
 
+export interface ArgumentRange {
+  start: number;
+  end: number;
+}
+
 export type FormulaNode =
   | Leaf
-  | { kind: 'call'; name: string; args: FormulaNode[]; position: number }
+  | {
+      kind: 'call';
+      name: string;
+      args: FormulaNode[];
+      argumentRanges: ArgumentRange[];
+      position: number;
+    }
   | { kind: 'unary'; operator: UnaryOperator; operand: FormulaNode; position: number }
   | {
       kind: 'binary';
@@ -50,4 +61,9 @@ export interface FormulaError {
   position: number;
 }
 
-export type ParseResult = { tree: FormulaNode } | { error: FormulaError };
+export interface ParsedFormula {
+  tree: FormulaNode;
+  source: string;
+}
+
+export type ParseResult = ParsedFormula | { error: FormulaError };

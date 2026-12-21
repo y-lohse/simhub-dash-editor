@@ -12,7 +12,7 @@ const inputs = new Map<string, FormulaValue>([
 function evaluate(source: string) {
   const parsed = parseFormula(source);
   if ('error' in parsed) throw new Error(parsed.error.message);
-  return evaluateFormula(parsed.tree, { lookup: (name) => inputs.get(name) });
+  return evaluateFormula(parsed, { lookup: (name) => inputs.get(name) });
 }
 
 describe('display and text formula functions', () => {

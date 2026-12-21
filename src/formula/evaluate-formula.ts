@@ -8,7 +8,7 @@ import {
 } from './function-table';
 import { readFormulaInput, type FormulaInputs } from './inputs';
 import { arithmetic, bitOperand, bitwise, comparison, isBitwise } from './operators';
-import type { FormulaNode } from './syntax';
+import type { FormulaNode, ParsedFormula } from './syntax';
 import {
   double,
   int32,
@@ -27,6 +27,7 @@ export type EvaluationResult =
 
 function* call(
   node: Extract<FormulaNode, { kind: 'call' }>,
+  source: string,
   inputs: FormulaInputs,
 ): FormulaSteps<ComputedValue> {
   const entry = findFormulaFunction(node.name);
@@ -44,6 +45,11 @@ function* call(
       const argument = node.args[index];
       if (!argument) throw new Error(`Function ${node.name} requested a nonexistent argument`);
       return yield argument;
+    },
+    argumentSource(index) {
+      const range = node.argumentRanges[index];
+      if (!range) throw new Error(`Function ${node.name} requested a nonexistent argument range`);
+      return source.slice(range.start, range.end);
     },
     inputs,
   });
@@ -79,7 +85,11 @@ function* binary(node: Extract<FormulaNode, { kind: 'binary' }>): FormulaSteps<C
   }
 }
 
-function* steps(node: FormulaNode, inputs: FormulaInputs): FormulaSteps<ComputedValue> {
+function* steps(
+  node: FormulaNode,
+  source: string,
+  inputs: FormulaInputs,
+): FormulaSteps<ComputedValue> {
   switch (node.kind) {
     case 'integer':
       return integerLiteral(node.text);
@@ -101,7 +111,7 @@ function* steps(node: FormulaNode, inputs: FormulaInputs): FormulaSteps<Computed
     case 'parameter':
       return readFormulaInput(inputs, node.name);
     case 'call':
-      return yield* call(node, inputs);
+      return yield* call(node, source, inputs);
     case 'binary':
       return yield* binary(node);
     case 'conditional': {
@@ -138,8 +148,11 @@ function nonFinite(value: FormulaValue): value is Extract<FormulaValue, { value:
   );
 }
 
-export function evaluateFormula(tree: FormulaNode, inputs: FormulaInputs): EvaluationResult {
-  const stack = [{ node: tree, run: steps(tree, inputs) }];
+export function evaluateFormula(
+  { tree, source }: ParsedFormula,
+  inputs: FormulaInputs,
+): EvaluationResult {
+  const stack = [{ node: tree, run: steps(tree, source, inputs) }];
   const origins = new WeakMap<object, number>();
   let value: FormulaValue = null;
   while (stack.length) {
@@ -147,7 +160,7 @@ export function evaluateFormula(tree: FormulaNode, inputs: FormulaInputs): Evalu
     if (!frame) throw new Error('Evaluation stack is unexpectedly empty');
     const next = frame.run.next(value);
     if (!next.done) {
-      stack.push({ node: next.value, run: steps(next.value, inputs) });
+      stack.push({ node: next.value, run: steps(next.value, source, inputs) });
       continue;
     }
     if (isProblem(next.value)) return { error: { ...next.value, position: frame.node.position } };

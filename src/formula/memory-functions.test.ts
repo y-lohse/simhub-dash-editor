@@ -15,8 +15,7 @@ function expectFailure(result: EvaluationResult, reason: RegExp): void {
 function formula(source: string) {
   const parsed = parseFormula(source);
   if ('error' in parsed) throw new Error(parsed.error.message);
-  const { tree } = parsed;
-  return (inputs: FormulaInputs) => evaluateFormula(tree, inputs);
+  return (inputs: FormulaInputs) => evaluateFormula(parsed, inputs);
 }
 
 function binding(random?: () => number) {
@@ -148,6 +147,20 @@ it.each([
   b.values.set('Delay', int32(0));
   b.values.set('Input', int32(3 * step));
   expect(b.at(122, run)).toEqual({ value: false });
+});
+
+it('keeps separate changed histories for two arguments in a copied parse result', () => {
+  const parsed = structuredClone(parseFormula('changed(10, [Input]) != changed(10, Other)'));
+  if ('error' in parsed) throw new Error(parsed.error.message);
+  const run = (inputs: FormulaInputs) => evaluateFormula(parsed, inputs);
+  const b = binding();
+  b.values.set('Input', int32(1));
+  b.values.set('Other', int32(2));
+  expect(b.at(0, run)).toEqual({ value: false });
+  b.values.set('Input', int32(3));
+  expect(b.at(1, run)).toEqual({ value: true });
+  b.values.set('Other', int32(4));
+  expect(b.at(2, run)).toEqual({ value: false });
 });
 
 it('does not share samples across change detectors or collapse types and nulls', () => {
