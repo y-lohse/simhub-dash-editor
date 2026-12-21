@@ -1,6 +1,7 @@
 import type { DashboardFormulaContext } from './dashboard-functions';
 import { maxDateTicks } from './dates';
 import { fitDecimal } from './decimal';
+import type { LeaderboardCar } from './leaderboard-field';
 import type { FormulaTime } from './formula-memory';
 import { problem, single, type ComputedValue, type FormulaValue } from './values';
 
@@ -11,6 +12,7 @@ export interface FormulaInputs {
   testValues?: ReadonlyMap<string, FormulaValue>;
 
   time?: FormulaTime;
+  field?: readonly LeaderboardCar[];
 }
 
 export function normaliseInputName(name: string): string {
