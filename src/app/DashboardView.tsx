@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import type { BindingProblem } from '../live/compute-screen';
 import type { DashboardFile, DashboardPackage } from '../model/dashboard';
 import { writeSimhubdash } from '../model/export-package';
 import { loadFonts, unloadFonts, type LoadedFonts } from '../renderer/font-faces';
@@ -7,6 +8,7 @@ import { decodeImageBitmap, loadDashboardImages, type LoadedImages } from '../re
 import { browserScreenAssets } from '../renderer/browser-screen-assets';
 import { ItemTree } from './ItemTree';
 import { ScreenCanvas } from './ScreenCanvas';
+import { useLiveScreen } from './use-live-screen';
 
 interface Props {
   dashboardPackage: DashboardPackage;
@@ -32,6 +34,7 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
   ];
   const selectedFile = files.find((file) => file.fileName === selected.fileName);
   const selectedScreen = selectedFile?.dashboard.Screens?.[selected.screenIndex];
+  const live = useLiveScreen(dashboardPackage, selectedFile, selectedScreen);
   const assets = useMemo(
     () =>
       selectedFile === undefined || fonts === null || images === null
@@ -106,16 +109,17 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
               <p>Loading images…</p>
             ) : (
               selectedFile !== undefined &&
-              selectedScreen !== undefined &&
+              live !== null &&
               assets !== null && (
                 <ScreenCanvas
                   dashboard={selectedFile.dashboard}
-                  screen={selectedScreen}
+                  screen={live.screen}
                   assets={assets}
                 />
               )
             )}
           </section>
+          <FormulaProblems problems={live?.problems ?? []} />
           <section aria-label="Item tree">
             <h3>
               Items of {selected.fileName} ›{' '}
@@ -184,6 +188,23 @@ function closeImages(images: ReadonlyMap<string, LoadedImages<ImageBitmap>>): vo
   for (const loaded of images.values()) {
     for (const { bitmap } of loaded.images.values()) bitmap.close();
   }
+}
+
+function FormulaProblems({ problems }: { problems: readonly BindingProblem[] }) {
+  return (
+    <section aria-label="Formula problems">
+      <h3>Formula problems ({problems.length})</h3>
+      {problems.length > 0 && (
+        <ul>
+          {problems.map(({ file, screen, item, property, reason }) => (
+            <li key={[file, screen, item, property, reason].join('\n')}>
+              {file} › {screen} › {item} › {property}: {reason}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
 }
 
 interface ScreenListProps {

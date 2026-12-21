@@ -10,55 +10,74 @@ interface Props {
   assets: ScreenAssets<ImageBitmap | HTMLCanvasElement>;
 }
 
+/** The room the canvas may take, in CSS pixels, and the device pixels per CSS pixel. */
+interface Room {
+  width: number;
+  height: number;
+  devicePixelRatio: number;
+}
+
 const MAX_HEIGHT_SHARE_OF_VIEWPORT = 0.7;
 
-/** The screen drawn at the largest size that fits the available width and most of the viewport height. */
+/**
+ * The screen drawn at the largest size that fits the available width and most of the viewport
+ * height. Draws only when a prop or the room changes.
+ */
 export function ScreenCanvas({ dashboard, screen, assets }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [room, setRoom] = useState<Room | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
 
   useEffect(() => {
     const container = containerRef.current;
-    const canvas = canvasRef.current;
-    if (container === null || canvas === null) return;
-
-    const draw = () => {
-      const base = baseSize(dashboard);
-      const scale =
-        base === null
-          ? 0
-          : fitScale(base, {
-              width: container.clientWidth,
-              height: window.innerHeight * MAX_HEIGHT_SHARE_OF_VIEWPORT,
-            });
-      if (base !== null) {
-        canvas.style.width = `${String(base.width * scale)}px`;
-        canvas.style.height = `${String(base.height * scale)}px`;
-      }
-      setWarnings(
-        drawScreen(canvas, dashboard, screen, assets, scale * window.devicePixelRatio).warnings,
+    if (container === null) return;
+    const measure = () => {
+      const next: Room = {
+        width: container.clientWidth,
+        height: window.innerHeight * MAX_HEIGHT_SHARE_OF_VIEWPORT,
+        devicePixelRatio: window.devicePixelRatio,
+      };
+      setRoom((previous) =>
+        previous?.width === next.width &&
+        previous.height === next.height &&
+        previous.devicePixelRatio === next.devicePixelRatio
+          ? previous
+          : next,
       );
     };
-
-    // Drawing resizes the container, so it waits for the next frame: resizing inside the
+    // Drawing resizes the container, so measuring waits for the next frame: a draw caused by the
     // observer's callback makes the browser report a ResizeObserver loop.
     let frame = 0;
-    const scheduleDraw = () => {
+    const scheduleMeasure = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(draw);
+      frame = requestAnimationFrame(measure);
     };
     // The observer fires once right away, then on every size change; window resizes also cover
     // zoom and devicePixelRatio changes.
-    const observer = new ResizeObserver(scheduleDraw);
+    const observer = new ResizeObserver(scheduleMeasure);
     observer.observe(container);
-    window.addEventListener('resize', scheduleDraw);
+    window.addEventListener('resize', scheduleMeasure);
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
-      window.removeEventListener('resize', scheduleDraw);
+      window.removeEventListener('resize', scheduleMeasure);
     };
-  }, [dashboard, screen, assets]);
+  }, []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (canvas === null || room === null) return;
+    const base = baseSize(dashboard);
+    const scale = base === null ? 0 : fitScale(base, room);
+    if (base !== null) {
+      canvas.style.width = `${String(base.width * scale)}px`;
+      canvas.style.height = `${String(base.height * scale)}px`;
+    }
+    setWarnings(
+      drawScreen(canvas, dashboard, screen, assets, scale * room.devicePixelRatio).warnings,
+    );
+  }, [dashboard, screen, assets, room]);
 
   return (
     <div ref={containerRef}>
