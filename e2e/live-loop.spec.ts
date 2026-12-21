@@ -59,6 +59,22 @@ test('a formula that depends on time keeps changing the canvas', async ({ page }
     .toBe(true);
 });
 
+test('an item with BlinkEnabled alternates on the canvas', async ({ page }) => {
+  await openLive(page, 'Item blink');
+  // The white box blinks every 200 ms over the black background.
+  const seen: number[] = [];
+  await expect
+    .poll(
+      async () => {
+        const red = await centreRed(page);
+        if (red !== seen.at(-1)) seen.push(red);
+        return seen.filter((value) => value === 255 || value === 0).length;
+      },
+      { intervals: [50], timeout: 5000 },
+    )
+    .toBeGreaterThanOrEqual(4);
+});
+
 test('a static screen is not redrawn while idle, a live one is', async ({ page }) => {
   await openLive(page, 'Static');
   await expect.poll(() => centreRed(page)).toBe(0xd4);

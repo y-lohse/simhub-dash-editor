@@ -319,7 +319,7 @@ Pass the context's `time` with `nowMs` (finite, non-negative, monotonically incr
 
 **Assumed (guess for undocumented conversions and invalid arguments):** delays and the period use finite Double milliseconds; the change detectors accept zero (an empty window), while the other timed calls require a positive interval. Blink enable and detector reset use the usual Boolean conversion. Blink name, scroll text and gap use invariant text conversion (null becomes empty); scroll width and `rand` maximum convert to non-negative Int32 (zero width returns empty text). An invalid argument returns a positioned error in the editor.
 
-`progress` remains a text/time function: **assumed** ([wiki][memory-wiki]) it maps a value to 0–100 with optional steps, not elapsed time. Item blinking is separate from the `blink` formula.
+`progress` remains a text/time function: **assumed** ([wiki][memory-wiki]) it maps a value to 0–100 with optional steps, not elapsed time. Item blinking is separate from the `blink` formula (`simhub-item-model.md`, "Blinking in a frame").
 
 [memory-wiki]: https://github.com/SHWotever/SimHub/wiki/NCalc-scripting/e44fc4829f5a4c2fcd728e65af4293627b10ef72
 [memory-od-change]: https://github.com/xorob0/OpenDash/blob/94993d4/packages/generator/src/ncalc/functions.ts#L50-L96
