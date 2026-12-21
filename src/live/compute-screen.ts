@@ -28,6 +28,7 @@ import {
   PADDING_STYLE_TARGETS,
   type TargetTable,
 } from './bindable-properties';
+import { blinkPhase } from './blink';
 import { convertResult, sampleGradient, type Conversion, type LiveValue } from './convert-result';
 import {
   computeVariable,
@@ -297,7 +298,23 @@ function computeWidget(props: WidgetItem['props'], site: Site): void {
 
 function computeItem(item: Item, path: string, frame: Frame): Item {
   const key = `${frame.keyPrefix}/${path}`;
-  return reuse(frame.formulas.state.items, key, item, computeNewItem(item, path, frame));
+  const computed = withBlink(computeNewItem(item, path, frame), path, frame);
+  return reuse(frame.formulas.state.items, key, item, computed);
+}
+
+/** The computed item as drawn in its blink phase. */
+function withBlink(item: Item, path: string, frame: Frame): Item {
+  if (item.kind === 'Opaque' || item.props.Visible === false) return item;
+  const phase = blinkPhase(item.props, frame.formulas.time.nowMs);
+  if (phase === 'on') return item;
+  // Opacity rather than Visible keeps it in its group's layout: docs/format/simhub-item-model.md.
+  if (phase === 'off') return withProps(item, { ...item.props, Opacity: 0 });
+  report(
+    { frame, path, item: itemLabel(item.kind, item.props.Name), prefix: '' },
+    'BlinkDelay',
+    phase.reason,
+  );
+  return item;
 }
 
 function computeNewItem(item: Item, path: string, frame: Frame): Item {
