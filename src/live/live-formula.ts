@@ -40,6 +40,8 @@ export interface FormulaFrame {
   readonly screenNames: ScreenNames;
   /** This frame's values of the variables the parent's `WidgetItem` passes, by lowercase name. */
   readonly passed: ReadonlyMap<string, FormulaValue>;
+  /** The copy numbers of the layers the formula sits in, outermost first, for `repeatindex()`. */
+  readonly repeatIndices: readonly number[];
 }
 
 export type FormulaResult = { value: FormulaValue } | { reason: string };
@@ -57,7 +59,7 @@ export function computeFormula(
   memory: FormulaMemory,
   undefinedVariable: (reason: string) => void,
 ): FormulaResult {
-  const { file, testValues, time, state, screenNames, passed } = frame;
+  const { file, testValues, time, state, screenNames, passed, repeatIndices } = frame;
   let parsed = state.formulas.get(expression);
   if (parsed === undefined) {
     parsed = parseFormula(expression);
@@ -90,6 +92,7 @@ export function computeFormula(
       minimumShownRpm: numberInput(inputs, 'DataCorePlugin.GameData.CarSettings_MinimumShownRPM'),
       maxRpm: numberInput(inputs, 'DataCorePlugin.GameData.CarSettings_MaxRPM'),
       storedValues: state.storedValues,
+      repeatIndices,
     },
     hardwareValues: hardware,
     field,

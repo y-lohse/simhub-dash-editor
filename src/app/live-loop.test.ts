@@ -142,12 +142,19 @@ describe('nextShownFrame', () => {
     const screen = screenOf(dashboardFile([text('static')]), 0);
     const problem = { file: 'Test.djson', screen: 'Main', item: 'TextItem "x"', property: 'Text' };
     const widgets = new Map();
-    const shown: ShownFrame = { screen, widgets, problems: [{ ...problem, reason: 'first' }] };
+    const layerCopies = new Map();
+    const shown: ShownFrame = {
+      screen,
+      widgets,
+      layerCopies,
+      problems: [{ ...problem, reason: 'first' }],
+    };
     const variables = { values: new Map(), problems: [] };
     expect(
       nextShownFrame(shown, {
         screen,
         widgets: new Map(),
+        layerCopies: new Map(),
         problems: [{ ...problem, reason: 'first' }],
         variables,
       }),
@@ -160,12 +167,13 @@ describe('nextShownFrame', () => {
       [{ ...problem, reason: 'first', item: 'TextItem "y"' }],
       [{ ...problem, reason: 'first', property: 'Left' }],
       [{ ...problem, reason: 'first', widget: 'Test.djson › Main › WidgetItem "w"' }],
+      [{ ...problem, reason: 'first', copy: 'Layer "rows" copy 2' }],
       [
         { ...problem, reason: 'first' },
         { ...problem, reason: 'second' },
       ],
     ]) {
-      const next = nextShownFrame(shown, { screen, widgets, problems, variables });
+      const next = nextShownFrame(shown, { screen, widgets, layerCopies, problems, variables });
       expect(next).not.toBe(shown);
       expect(next.problems).toEqual(problems);
     }
@@ -179,10 +187,14 @@ describe('nextShownFrame', () => {
     const shown: ShownFrame = {
       screen,
       widgets: new Map([['0', { screenIndex: 0, screen: widget }]]),
+      layerCopies: new Map(),
       problems: [],
     };
     const same = new Map([['0', { screenIndex: 0, screen: widget }]]);
-    expect(nextShownFrame(shown, { screen, widgets: same, problems: [], variables })).toBe(shown);
+    const layerCopies = new Map();
+    expect(
+      nextShownFrame(shown, { screen, widgets: same, layerCopies, problems: [], variables }),
+    ).toBe(shown);
     for (const widgets of [
       new Map(),
       new Map([['0', { screenIndex: 0, screen: other }]]),
@@ -193,9 +205,42 @@ describe('nextShownFrame', () => {
         ['1', { screenIndex: 0, screen: widget }],
       ]),
     ]) {
-      const next = nextShownFrame(shown, { screen, widgets, problems: [], variables });
+      const next = nextShownFrame(shown, { screen, widgets, layerCopies, problems: [], variables });
       expect(next).not.toBe(shown);
       expect(next.widgets).toBe(widgets);
+    }
+  });
+
+  it('shows a frame whose layer copies changed', () => {
+    const file = dashboardFile([text('a'), text('b')]);
+    const [a, b] = screenOf(file, 0).Items ?? [];
+    if (a === undefined || b === undefined) throw new Error('The test screen has two items');
+    const screen = screenOf(dashboardFile([text('static')]), 0);
+    const variables = { values: new Map(), problems: [] };
+    const widgets = new Map();
+    const shown: ShownFrame = {
+      screen,
+      widgets,
+      layerCopies: new Map([['0@2', [a]]]),
+      problems: [],
+    };
+    const same = new Map([['0@2', [a]]]);
+    expect(
+      nextShownFrame(shown, { screen, widgets, layerCopies: same, problems: [], variables }),
+    ).toBe(shown);
+    for (const layerCopies of [
+      new Map(),
+      new Map([['0@2', [b]]]),
+      new Map([['0@2', [a, b]]]),
+      new Map([['0@3', [a]]]),
+      new Map([
+        ['0@2', [a]],
+        ['0@3', [a]],
+      ]),
+    ]) {
+      const next = nextShownFrame(shown, { screen, widgets, layerCopies, problems: [], variables });
+      expect(next).not.toBe(shown);
+      expect(next.layerCopies).toBe(layerCopies);
     }
   });
 

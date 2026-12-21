@@ -43,12 +43,13 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
     [dashboardPackage, selectedFile, fonts, images],
   );
   const widgetScreens = live?.widgets;
+  const layerCopies = live?.layerCopies;
   const assets = useMemo(
     () =>
-      loadedAssets === null || widgetScreens === undefined
+      loadedAssets === null || widgetScreens === undefined || layerCopies === undefined
         ? null
-        : { ...loadedAssets, widgetScreens },
-    [loadedAssets, widgetScreens],
+        : { ...loadedAssets, widgetScreens, layerCopies },
+    [loadedAssets, widgetScreens, layerCopies],
   );
   const title = [main.metadata?.Title, main.dashboard.Metadata?.Title].find(
     (candidate): candidate is string => typeof candidate === 'string' && candidate !== '',
@@ -204,10 +205,11 @@ function FormulaProblems({ problems }: { problems: readonly BindingProblem[] }) 
       <h3>Formula problems ({problems.length})</h3>
       {problems.length > 0 && (
         <ul>
-          {problems.map(({ file, screen, item, property, reason, widget }) => (
-            <li key={[file, screen, item, property, reason, widget].join('\n')}>
+          {problems.map(({ file, screen, item, property, reason, widget, copy }) => (
+            <li key={[file, screen, item, property, reason, widget, copy].join('\n')}>
               {widget === undefined ? '' : `${widget} › `}
-              {file} › {screen} › {item} › {property}: {reason}
+              {file} › {screen} › {copy === undefined ? '' : `${copy} › `}
+              {item} › {property}: {reason}
             </li>
           ))}
         </ul>

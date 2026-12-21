@@ -9,10 +9,16 @@ import type {
   GroupItem,
   Item,
   JsonValue,
+  Layer,
   Screen,
   WidgetItem,
 } from '../model/dashboard';
-import { effective, GROUP_ITEM_DEFAULTS } from '../model/defaults';
+import {
+  effective,
+  GROUP_ITEM_DEFAULTS,
+  LAYER_DEFAULTS,
+  MAX_LAYER_REPETITIONS,
+} from '../model/defaults';
 import type { Box } from '../model/geometry';
 import { layoutGroupChildren } from '../model/group-layout';
 import {
@@ -49,6 +55,11 @@ export interface BindingProblem {
    * (`Main.djson › Race › WidgetItem "TC"`, then `› Setting.djson › screen 1 › …` when nested).
    */
   readonly widget?: string;
+  /**
+   * For a binding inside a repeated layer, the copy computing it, outermost layer first
+   * (`Layer "Rows" copy 2 › Layer "Cells" copy 1`).
+   */
+  readonly copy?: string;
 }
 
 /** The screen a widget instance shows this frame, computed. */
@@ -73,6 +84,12 @@ export interface LiveScreen {
    * and its containers joined by `.` (`4.2`); inside a widget, after the instance's path and `/`.
    */
   readonly widgets: ReadonlyMap<string, LiveWidgetScreen>;
+  /**
+   * The computed children of each extra copy of a layer, keyed by the layer's path (as in
+   * `widgets`), `@` and the copy number (`3@2`); the original, copy 1, is the layer's own
+   * `Childrens`. The paths of items inside an extra copy start with its key (`3@2.0`).
+   */
+  readonly layerCopies: ReadonlyMap<string, readonly Item[]>;
 }
 
 /** What every file's frame of one `computeScreen` shares. */
@@ -81,6 +98,7 @@ interface Shared {
   readonly problems: Map<string, BindingProblem>;
   readonly variableProblems: Map<string, VariableProblem>;
   readonly widgets: Map<string, LiveWidgetScreen>;
+  readonly layerCopies: Map<string, readonly Item[]>;
 }
 
 /** The widget instance a file's frame computes; the root file has none. */
@@ -98,6 +116,10 @@ interface Frame {
   readonly instance: Instance | null;
   /** The screens shown from the root down to this frame's, to stop at a widget cycle. */
   readonly shown: ReadonlySet<Screen>;
+  /** The repeated layers' copies the items sit in, outermost first, as problems name them. */
+  readonly copies: readonly string[];
+  /** Whether the items sit in an extra copy of a layer, which shows no widget. */
+  readonly extraCopy: boolean;
 }
 
 /** Where a binding sits, for its problems and its state key. */
@@ -140,6 +162,7 @@ export function computeScreen(
       state,
       screenNames: { active: name, root: state.rootScreenName },
       passed,
+      repeatIndices: [],
     },
     false,
   );
@@ -149,21 +172,33 @@ export function computeScreen(
     problems: new Map(),
     variableProblems: new Map(),
     widgets: new Map(),
+    layerCopies: new Map(),
   };
   addVariableProblems(shared, [...before.problems, ...after.problems], null);
   const computed = computeScreenItems(screen, {
-    formulas: { file, testValues, time, state, screenNames: { active: name, root: name }, passed },
+    formulas: {
+      file,
+      testValues,
+      time,
+      state,
+      screenNames: { active: name, root: name },
+      passed,
+      repeatIndices: [],
+    },
     screenLabel: screenLabel(screen, index),
     keyPrefix: `${file.fileName}/${String(index)}`,
     shared,
     instance: null,
     shown: new Set([screen]),
+    copies: [],
+    extraCopy: false,
   });
   return {
     screen: computed,
     problems: [...shared.problems.values()],
     variables: { values: after.values, problems: [...shared.variableProblems.values()] },
     widgets: shared.widgets,
+    layerCopies: shared.layerCopies,
   };
 }
 
@@ -229,6 +264,7 @@ function computeWidget(props: WidgetItem['props'], site: Site): void {
     ...(frame.instance === null ? [] : [frame.instance.label]),
     frame.formulas.file.fileName,
     frame.screenLabel,
+    ...frame.copies,
     site.item,
   ].join(' › ');
   const instance: Instance = { pathPrefix: `${path}/`, label };
@@ -241,6 +277,7 @@ function computeWidget(props: WidgetItem['props'], site: Site): void {
     state: widget.state,
     screenNames: names,
     passed,
+    repeatIndices: [],
   };
   const before = computeVariables(formulas, true);
   const after = computeVariables(formulas, false);
@@ -252,6 +289,8 @@ function computeWidget(props: WidgetItem['props'], site: Site): void {
     shared: frame.shared,
     instance,
     shown: new Set([...frame.shown, screen]),
+    copies: [],
+    extraCopy: false,
   });
   frame.shared.widgets.set(path, { screenIndex: index, screen: computed });
 }
@@ -282,7 +321,10 @@ function computeNewItem(item: Item, path: string, frame: Frame): Item {
     const binding = bindings[property];
     if (binding !== undefined) applyBinding(binding, property, targets, site, values);
   }
-  if ((values.get('Visible') ?? item.props.Visible) === false) {
+  const hidden =
+    (values.get('Visible') ?? item.props.Visible) === false ||
+    (item.kind === 'Layer' && extraCopies(withValues(item.props, values)) < 0);
+  if (hidden) {
     return withProps(item, withValues(item.props, values));
   }
   for (const [property, binding] of Object.entries(bindings)) {
@@ -290,19 +332,8 @@ function computeNewItem(item: Item, path: string, frame: Frame): Item {
   }
 
   switch (item.kind) {
-    case 'Layer': {
-      const props = withValues(item.props, values);
-      const children = props.Childrens;
-      const computed = children?.map((child, i) =>
-        computeItem(child, `${path}.${String(i)}`, frame),
-      );
-      return withProps(
-        item,
-        children === undefined || sameList(children, computed)
-          ? props
-          : { ...props, Childrens: computed },
-      );
-    }
+    case 'Layer':
+      return withProps(item, computeLayer(withValues(item.props, values), site));
     case 'GroupItem':
       return withProps(item, computeGroup(item.props, values, site));
     case 'TextItem': {
@@ -323,7 +354,7 @@ function computeNewItem(item: Item, path: string, frame: Frame): Item {
       return withProps(item, withBorderStyle(withValues(item.props, values), site));
     case 'WidgetItem': {
       const props = withBorderStyle(withValues(item.props, values), site);
-      computeWidget(props, site);
+      if (!frame.extraCopy) computeWidget(props, site);
       return withProps(item, props);
     }
     default:
@@ -331,6 +362,43 @@ function computeNewItem(item: Item, path: string, frame: Frame): Item {
       item satisfies never;
       return item;
   }
+}
+
+/**
+ * The number of extra copies a layer draws: below 0 when `Repetitions` hides it, 0 when the count
+ * is not a whole number, at most the editor's limit.
+ */
+function extraCopies(props: Layer['props']): number {
+  const repetitions = effective(props, LAYER_DEFAULTS, 'Repetitions');
+  if (Number.isFinite(repetitions) && repetitions <= -1) return -1;
+  return Number.isInteger(repetitions) ? Math.min(repetitions, MAX_LAYER_REPETITIONS) : 0;
+}
+
+/**
+ * Computes the layer's children once per copy, each copy with its own number for `repeatindex()`
+ * and its own paths; the extra copies' children go to `layerCopies`.
+ */
+function computeLayer(props: Layer['props'], site: Site): Layer['props'] {
+  const { frame, path } = site;
+  const children = props.Childrens;
+  if (children === undefined) return props;
+  const extra = extraCopies(props);
+  let original = children;
+  for (let copy = 1; copy <= extra + 1; copy++) {
+    const copyPath = copy === 1 ? path : `${path}@${String(copy)}`;
+    const copyFrame: Frame = {
+      ...frame,
+      formulas: { ...frame.formulas, repeatIndices: [...frame.formulas.repeatIndices, copy] },
+      copies: extra === 0 ? frame.copies : [...frame.copies, `${site.item} copy ${String(copy)}`],
+      extraCopy: frame.extraCopy || copy > 1,
+    };
+    const computed = children.map((child, i) =>
+      computeItem(child, `${copyPath}.${String(i)}`, copyFrame),
+    );
+    if (copy === 1) original = computed;
+    else frame.shared.layerCopies.set(`${frame.instance?.pathPrefix ?? ''}${copyPath}`, computed);
+  }
+  return sameList(children, original) ? props : { ...props, Childrens: original };
 }
 
 /** This frame's values of the variables a `WidgetItem` passes, computed in the parent's frame. */
@@ -554,6 +622,7 @@ function report(site: Site, property: string, reason: string): void {
     property: `${site.prefix}${property}`,
     reason,
     ...(instance === null ? {} : { widget: instance.label }),
+    ...(site.frame.copies.length === 0 ? {} : { copy: site.frame.copies.join(' › ') }),
   };
   site.frame.shared.problems.set(JSON.stringify(Object.values(problem)), problem);
 }
