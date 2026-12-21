@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateFormula, type FormulaInputs } from './evaluate-formula';
+import { evaluateFormula, type FormulaContext } from './evaluate-formula';
 import { hardwareCallKey } from './hardware-functions';
 import { parseFormula } from './parse-formula';
+import { testFormulaContext } from './test-fixtures/formula-context';
 import { double, int32, int64, single, type FormulaValue } from './values';
 
 const properties = new Map<string, FormulaValue>([
@@ -9,9 +10,13 @@ const properties = new Map<string, FormulaValue>([
   ['variable.laptarget', int32(10)],
   ['DataCorePlugin.GameData.Bad', { kind: 'int32', value: 2147483648 }],
 ]);
-const inputs: FormulaInputs = { lookup: (name) => properties.get(name) };
+const inputs = testFormulaContext({ lookup: (name) => properties.get(name) });
 
-function evaluate(source: string, context: FormulaInputs = inputs) {
+function withDashboard(dashboard: Partial<FormulaContext['dashboard']>): FormulaContext {
+  return { ...inputs, dashboard: { ...inputs.dashboard, ...dashboard } };
+}
+
+function evaluate(source: string, context: FormulaContext = inputs) {
   const parsed = parseFormula(source);
   if ('error' in parsed) throw new Error(parsed.error.message);
   return evaluateFormula(parsed, context);
@@ -43,54 +48,39 @@ describe('dashboard info functions', () => {
     ['repeatindex(0)', int32(5)],
     ['repeatindex(1)', int32(3)],
   ])('evaluates %s from dashboard context', (source, value) => {
-    expect(evaluate(source, { ...inputs, dashboard })).toEqual({ value });
+    expect(evaluate(source, withDashboard(dashboard))).toEqual({ value });
   });
 
   it('accepts the first copy and a known null root screen', () => {
-    expect(evaluate('repeatindex()', { ...inputs, dashboard: { repeatIndices: [1] } })).toEqual({
+    expect(evaluate('repeatindex()', withDashboard({ repeatIndices: [1] }))).toEqual({
       value: int32(1),
     });
     expect(
-      evaluate('rootdashboardscreenname()', {
-        ...inputs,
-        dashboard: { rootDashboardScreenName: null },
-      }),
+      evaluate('rootdashboardscreenname()', withDashboard({ rootDashboardScreenName: null })),
     ).toEqual({ value: null });
   });
 
   it.each([
-    ['activescreenname()', 'activescreenname requires dashboard.activeScreenName'],
-    [
-      'rootdashboardscreenname()',
-      'rootdashboardscreenname requires dashboard.rootDashboardScreenName',
-    ],
     ['dashboardwidth()', 'dashboardwidth requires dashboard.width'],
     ['dashboardheight()', 'dashboardheight requires dashboard.height'],
     ['dashboarddirectory()', 'dashboarddirectory requires dashboard.directory'],
     ['repeatindex()', 'repeatindex requires dashboard.repeatIndices'],
     ['getrpmtickvalue(50)', 'getrpmtickvalue requires dashboard.minimumShownRpm'],
-    ["getvalue('x', 0)", 'getvalue requires dashboard.storedValues'],
-    ["setvalue('x', 0)", 'setvalue requires dashboard.storedValues'],
   ])('reports missing context for %s', (source, reason) => {
     expect(evaluate(source)).toEqual({ error: { position: 0, reason } });
-    expect(evaluate(source, { ...inputs, dashboard: {} })).toEqual({
-      error: { position: 0, reason },
-    });
   });
 
   it('reports absent RPM endpoints, invalid percentages, or unavailable repetition depths', () => {
-    expect(
-      evaluate('getrpmtickvalue(25)', { ...inputs, dashboard: { minimumShownRpm: 0 } }),
-    ).toEqual({
+    expect(evaluate('getrpmtickvalue(25)', withDashboard({ minimumShownRpm: 0 }))).toEqual({
       error: { position: 0, reason: 'getrpmtickvalue requires dashboard.maxRpm' },
     });
-    expect(evaluate("getrpmtickvalue('bad')", { ...inputs, dashboard })).toEqual({
+    expect(evaluate("getrpmtickvalue('bad')", withDashboard(dashboard))).toEqual({
       error: { position: 0, reason: 'getrpmtickvalue percentage must convert to a finite Double' },
     });
-    expect(evaluate('repeatindex(2)', { ...inputs, dashboard })).toEqual({
+    expect(evaluate('repeatindex(2)', withDashboard(dashboard))).toEqual({
       error: { position: 0, reason: 'repeatindex: no repeated layer at depth 2' },
     });
-    expect(evaluate('repeatindex(-1)', { ...inputs, dashboard })).toEqual({
+    expect(evaluate('repeatindex(-1)', withDashboard(dashboard))).toEqual({
       error: { position: 0, reason: 'repeatindex depth must convert to a non-negative Int32' },
     });
   });
@@ -116,16 +106,16 @@ describe('indirect functions', () => {
 
   it('stores values across evaluations only in the caller’s map', () => {
     const storedValues = new Map<string, FormulaValue>();
-    const context = { ...inputs, dashboard: { storedValues } };
+    const context = withDashboard({ storedValues });
     expect(evaluate("getvalue('Best', 99)", context)).toEqual({ value: int32(99) });
     expect(evaluate("setvalue('Be' + 'st', 42)", context)).toEqual({ value: int32(42) });
     expect(evaluate("getvalue('Best', unknown(), unknown())", context)).toEqual({
       value: int32(42),
     });
     expect(evaluate("getvalue('best', 100, unknown())", context)).toEqual({ value: int32(100) });
-    expect(
-      evaluate("getvalue('Best', 99)", { ...inputs, dashboard: { storedValues: new Map() } }),
-    ).toEqual({ value: int32(99) });
+    expect(evaluate("getvalue('Best', 99)", withDashboard({ storedValues: new Map() }))).toEqual({
+      value: int32(99),
+    });
     expect(evaluate("setvalue('Best', [Missing])", context)).toEqual({ value: null });
     expect(evaluate("getvalue('Best', 99)", context)).toEqual({ value: null });
     expect(evaluate('[Best]', context)).toEqual({ value: null });
@@ -157,23 +147,25 @@ describe('hardware and system functions', () => {
     (name, args, values, value) => {
       const key = hardwareCallKey(name, values);
       expect(
-        evaluate(`${name}(${args})`, { ...inputs, testValues: new Map([[key, value]]) }),
+        evaluate(`${name}(${args})`, { ...inputs, hardwareValues: new Map([[key, value]]) }),
       ).toEqual({ value });
-      expect(evaluate(`${name}(${args})`, { ...inputs, testValues: new Map() })).toEqual({
+      expect(evaluate(`${name}(${args})`, { ...inputs, hardwareValues: new Map() })).toEqual({
         error: { position: 0, reason: `no test value for ${key}` },
       });
     },
   );
 
   it('keys on argument values, not syntax, and reports a call when the map is absent', () => {
-    const testValues = new Map([
+    const hardwareValues = new Map([
       [hardwareCallKey('GETCONTROLLERAXIS', ['Wheel', int32(3)]), double(0.25)],
       [hardwareCallKey('getcontrolleraxis', ['Wheel', int32(4)]), double(0.75)],
     ]);
-    expect(evaluate("GetControllerAxis('Wh' + 'eel', 1 + 2)", { ...inputs, testValues })).toEqual({
+    expect(
+      evaluate("GetControllerAxis('Wh' + 'eel', 1 + 2)", { ...inputs, hardwareValues }),
+    ).toEqual({
       value: double(0.25),
     });
-    expect(evaluate("getcontrolleraxis('Wheel', 4)", { ...inputs, testValues })).toEqual({
+    expect(evaluate("getcontrolleraxis('Wheel', 4)", { ...inputs, hardwareValues })).toEqual({
       value: double(0.75),
     });
     expect(evaluate("getcontrolleraxis('Wheel', 3)")).toEqual({
@@ -202,7 +194,7 @@ describe('hardware and system functions', () => {
     ["triggeraction('Shift')", hardwareCallKey('triggeraction', ['Shift'])],
   ])('treats %s as a no-op even with a test value', (source, key) => {
     expect(evaluate(source)).toEqual({ value: null });
-    expect(evaluate(source, { ...inputs, testValues: new Map([[key, true]]) })).toEqual({
+    expect(evaluate(source, { ...inputs, hardwareValues: new Map([[key, true]]) })).toEqual({
       value: null,
     });
   });

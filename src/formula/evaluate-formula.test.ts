@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateFormula, type FormulaInputs } from './evaluate-formula';
+import { evaluateFormula, type FormulaContext } from './evaluate-formula';
 import { parseFormula } from './parse-formula';
+import { testFormulaContext } from './test-fixtures/formula-context';
 import type { FormulaValue } from './values';
 
 const ints = (value: number): FormulaValue => ({ kind: 'int32', value });
@@ -29,9 +30,9 @@ const properties = new Map<string, FormulaValue>([
   ['variable.laptarget', ints(10)],
 ]);
 
-const inputs = { lookup: (name: string) => properties.get(name) };
+const inputs = testFormulaContext({ lookup: (name: string) => properties.get(name) });
 
-function evaluate(source: string, context: FormulaInputs = inputs) {
+function evaluate(source: string, context: FormulaContext = inputs) {
   const parsed = parseFormula(source);
   if ('error' in parsed)
     throw new Error(`Test formula ${source} did not parse: ${parsed.error.message}`);
@@ -393,7 +394,9 @@ it('only looks up arguments and operands asked for by the active path', () => {
     lookedUp.push(name);
     return inputs.lookup(name);
   };
-  expect(evaluate('if([Rpms] > 0 and true, in(7, L, [Never]), [Never])', { lookup })).toEqual({
+  expect(
+    evaluate('if([Rpms] > 0 and true, in(7, L, [Never]), [Never])', { ...inputs, lookup }),
+  ).toEqual({
     value: true,
   });
   expect(lookedUp).toEqual(['DataCorePlugin.GameData.Rpms', 'DataCorePlugin.GameData.L']);
@@ -409,7 +412,7 @@ it.each([
 ] satisfies FormulaValue[])(
   'rejects invalid input shapes before computing with them (%o)',
   (value) => {
-    const result = evaluate("'prefix' + [Input]", { lookup: () => value });
+    const result = evaluate("'prefix' + [Input]", { ...inputs, lookup: () => value });
     if (!('error' in result)) throw new Error('Expected an evaluation failure');
     expect(result.error.position).toBe(11);
     expect(result.error.reason).toMatch(/outside the range/);

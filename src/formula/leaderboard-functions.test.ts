@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { evaluateFormula } from './evaluate-formula';
 import { createDefaultLeaderboardField, type LeaderboardCar } from './leaderboard-field';
 import { parseFormula } from './parse-formula';
+import { testFormulaContext } from './test-fixtures/formula-context';
 import type { FormulaValue } from './values';
 
 const int = (value: number): FormulaValue => ({ kind: 'int32', value });
@@ -131,7 +132,7 @@ const field: readonly LeaderboardCar[] = [
 function evaluate(source: string, cars = field) {
   const parsed = parseFormula(source);
   if ('error' in parsed) throw new Error(parsed.error.message);
-  return evaluateFormula(parsed, { lookup: () => undefined, field: cars });
+  return evaluateFormula(parsed, testFormulaContext({ field: cars }));
 }
 
 describe('driver fields', () => {

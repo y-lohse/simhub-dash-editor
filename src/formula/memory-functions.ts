@@ -1,14 +1,14 @@
 import { conversionText, toBoolean, toDouble, toInteger } from './conversions';
 import { alignDecimals } from './decimal';
 import type { FormulaFunction } from './function-table';
-import type { FormulaInputs } from './inputs';
+import type { FormulaContext } from './formula-context';
 import { comparison } from './operators';
 import type { FormulaNode } from './syntax';
 import { double, int32, problem, type FormulaValue } from './values';
 
-function readTime({ time }: FormulaInputs, name: string) {
-  if (!time?.memory || !Number.isFinite(time.nowMs) || time.nowMs < 0)
-    return problem(`${name} requires formula time (nowMs) and binding memory`);
+function readTime({ time }: FormulaContext, name: string) {
+  if (!Number.isFinite(time.nowMs) || time.nowMs < 0)
+    return problem(`${name} requires a finite, non-negative formula time (nowMs)`);
   return time;
 }
 
@@ -28,8 +28,8 @@ function callSite(args: readonly FormulaNode[]): number {
   return first.position;
 }
 
-export const blink: FormulaFunction = function* ({ name, arg, inputs }) {
-  const time = readTime(inputs, name);
+export const blink: FormulaFunction = function* ({ name, arg, context }) {
+  const time = readTime(context, name);
   if ('reason' in time) return time;
   const enabled = toBoolean(yield* arg(2));
   if (enabled === undefined) return problem('Blink enabled must convert to Boolean');
@@ -60,8 +60,8 @@ function sameSample(a: FormulaValue, b: FormulaValue): boolean {
 }
 
 export function watchChange(trigger: 'changed' | '<' | '>'): FormulaFunction {
-  return function* ({ name, arg, args, argumentSource, inputs }) {
-    const time = readTime(inputs, name);
+  return function* ({ name, arg, args, argumentSource, context }) {
+    const time = readTime(context, name);
     if ('reason' in time) return time;
     const source = argumentSource(1);
     const delay = milliseconds(yield* arg(0));
@@ -86,8 +86,8 @@ export function watchChange(trigger: 'changed' | '<' | '>'): FormulaFunction {
   };
 }
 
-export const loopingTimer: FormulaFunction = function* ({ name, args, arg, inputs }) {
-  const time = readTime(inputs, name);
+export const loopingTimer: FormulaFunction = function* ({ name, args, arg, context }) {
+  const time = readTime(context, name);
   if ('reason' in time) return time;
   const period = milliseconds(yield* arg(0));
   if (period === undefined || period === 0)
@@ -99,8 +99,8 @@ export const loopingTimer: FormulaFunction = function* ({ name, args, arg, input
   return double((nowMs - start) % period);
 };
 
-export const scroll: FormulaFunction = function* ({ name, args, arg, inputs }) {
-  const time = readTime(inputs, name);
+export const scroll: FormulaFunction = function* ({ name, args, arg, context }) {
+  const time = readTime(context, name);
   if ('reason' in time) return time;
   const text = conversionText(yield* arg(0));
   const width = nonNegativeInt32(yield* arg(1));
@@ -122,10 +122,9 @@ export const scroll: FormulaFunction = function* ({ name, args, arg, inputs }) {
   return tape.slice(offset, end) + (end > tape.length ? tape.slice(0, end - tape.length) : '');
 };
 
-export const rand: FormulaFunction = function* ({ name, arg, inputs }) {
-  const time = readTime(inputs, name);
+export const rand: FormulaFunction = function* ({ name, arg, context }) {
+  const time = readTime(context, name);
   if ('reason' in time) return time;
-  if (!time.random) return problem('Rand requires an injected random source');
   const max = nonNegativeInt32(yield* arg(0));
   if (max === undefined) return problem('Rand maximum must be a non-negative Int32');
   const sample = time.random();

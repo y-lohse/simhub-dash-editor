@@ -31,7 +31,7 @@ function* callArguments({
 
 export const hardwareTestValue: FormulaFunction = function* (call) {
   const key = hardwareCallKey(call.name, yield* callArguments(call));
-  const value = call.inputs.testValues?.get(key);
+  const value = call.context.hardwareValues.get(key);
   return value === undefined ? problem(`no test value for ${key}`) : value;
 };
 

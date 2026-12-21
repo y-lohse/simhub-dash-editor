@@ -137,17 +137,17 @@ function fastest(cars: readonly LeaderboardCar[], read: (car: LeaderboardCar) =>
 
 const bestLap = (car: LeaderboardCar) => car.bestLapTime;
 
-export const driverField: FormulaFunction = function* ({ name, arg, inputs }) {
+export const driverField: FormulaFunction = function* ({ name, arg, context }) {
   const read = driverReaders.get(name.slice('driver'.length));
   if (!read) return problem(`Unknown driver field: ${name}`);
   const position = intArgument(yield* arg(0));
   if (position === undefined) return problem(`${name} position must convert to Int32`);
-  const field = inputs.field ?? [];
+  const field = context.field;
   const car = field[position - 1];
   return car ? read(car, field) : null;
 };
 
-export const driverSector: FormulaFunction = function* ({ name, arg, inputs }) {
+export const driverSector: FormulaFunction = function* ({ name, arg, context }) {
   const series = sectorSeries.get(name.slice('driversector'.length));
   if (!series) return problem(`Unknown driver sector field: ${name}`);
   const position = intArgument(yield* arg(0));
@@ -157,45 +157,45 @@ export const driverSector: FormulaFunction = function* ({ name, arg, inputs }) {
   const includePrevious = toBoolean(yield* arg(2));
   if (includePrevious === undefined)
     return problem(`${name} includePrevious must convert to Boolean`);
-  const splits = inputs.field?.[position - 1]?.sectors[series];
+  const splits = context.field[position - 1]?.sectors[series];
   return splits && sector <= splits.length
     ? sectorTime(sector, includePrevious, (index) => splits[index] ?? null)
     : null;
 };
 
-export const driverGameSpecificData: FormulaFunction = function* ({ arg, inputs }) {
+export const driverGameSpecificData: FormulaFunction = function* ({ arg, context }) {
   const position = intArgument(yield* arg(0));
   if (position === undefined)
     return problem('drivergamespecificdata position must convert to Int32');
   const key = yield* arg(1);
   if (typeof key !== 'string') return problem('drivergamespecificdata key must be text');
-  return inputs.field?.[position - 1]?.gameSpecificData.get(key) ?? null;
+  return context.field[position - 1]?.gameSpecificData.get(key) ?? null;
 };
 
-export const isPlayer: FormulaFunction = function* ({ arg, inputs }) {
+export const isPlayer: FormulaFunction = function* ({ arg, context }) {
   const position = intArgument(yield* arg(0));
   if (position === undefined) return problem('isplayer position must convert to Int32');
-  return inputs.field?.[position - 1]?.isPlayer ?? false;
+  return context.field[position - 1]?.isPlayer ?? false;
 };
 
 // eslint-disable-next-line require-yield -- Dispatch uses generators even for zero-argument calls.
-export const playerPosition: FormulaFunction = function* ({ inputs }) {
-  const field = inputs.field ?? [];
+export const playerPosition: FormulaFunction = function* ({ context }) {
+  const field = context.field;
   return row(field, playerCar(field));
 };
 
-export const playerClassPosition: FormulaFunction = function* ({ name, arg, inputs }) {
+export const playerClassPosition: FormulaFunction = function* ({ name, arg, context }) {
   const position = intArgument(yield* arg(0));
   if (position === undefined) return problem(`${name} position must convert to Int32`);
-  const field = inputs.field ?? [];
+  const field = context.field;
   return row(field, classCars(field, playerCar(field))[position - 1]);
 };
 
 export function aheadBehind(classOnly: boolean): FormulaFunction {
-  return function* ({ name, arg, inputs }) {
+  return function* ({ name, arg, context }) {
     const offset = intArgument(yield* arg(0));
     if (offset === undefined) return problem(`${name} offset must convert to Int32`);
-    const field = inputs.field ?? [];
+    const field = context.field;
     const player = playerCar(field);
     if (!player || offset === 0) return row(field, player);
     const cars = classOnly ? classCars(field, player) : field;
@@ -205,8 +205,8 @@ export function aheadBehind(classOnly: boolean): FormulaFunction {
 
 export function bestLapPosition(classOnly: boolean): FormulaFunction {
   // eslint-disable-next-line require-yield -- The required dummy is not evaluated.
-  return function* ({ name, inputs }) {
-    const field = inputs.field ?? [];
+  return function* ({ name, context }) {
+    const field = context.field;
     const cars = classOnly ? classCars(field, playerCar(field)) : field;
     const winner = fastest(cars, bestLap);
     return winner ? row(field, winner.car) : problem(`${name}: no best lap available`);
@@ -214,10 +214,10 @@ export function bestLapPosition(classOnly: boolean): FormulaFunction {
 }
 
 export function bestSplit(classOnly: boolean, result: 'position' | 'time'): FormulaFunction {
-  return function* ({ name, arg, inputs }) {
+  return function* ({ name, arg, context }) {
     const sector = intArgument(yield* arg(0));
     if (sector === undefined) return problem(`${name} sector must convert to Int32`);
-    const field = inputs.field ?? [];
+    const field = context.field;
     const cars = classOnly ? classCars(field, playerCar(field)) : field;
     const winner = fastest(cars, (car) => car.sectors.best[sector - 1] ?? null);
     return result === 'position' ? row(field, winner?.car) : time(winner?.ticks ?? null);
@@ -236,29 +236,29 @@ function classes(field: readonly LeaderboardCar[]) {
 }
 
 // eslint-disable-next-line require-yield -- Dispatch uses generators even for zero-argument calls.
-export const carClassCount: FormulaFunction = function* ({ inputs }) {
-  return int32(classes(inputs.field ?? []).length);
+export const carClassCount: FormulaFunction = function* ({ context }) {
+  return int32(classes(context.field).length);
 };
 
 export function carClassInfo(
   key: 'className' | 'classColor' | 'classTextColor' | 'count',
 ): FormulaFunction {
-  return function* ({ name, arg, inputs }) {
+  return function* ({ name, arg, context }) {
     const index = intArgument(yield* arg(0));
     if (index === undefined) return problem(`${name} class index must convert to Int32`);
-    const group = classes(inputs.field ?? [])[index - 1];
+    const group = classes(context.field)[index - 1];
     return group ? (key === 'count' ? int32(group.count) : group.first[key]) : null;
   };
 }
 
 export function sessionSector(series: SectorSeries): FormulaFunction {
-  return function* ({ name, arg, inputs }) {
+  return function* ({ name, arg, context }) {
     const sector = intArgument(yield* arg(0));
     if (sector === undefined) return problem(`${name} sector must convert to Int32`);
     const includePrevious = toBoolean(yield* arg(1));
     if (includePrevious === undefined)
       return problem(`${name} includePrevious must convert to Boolean`);
-    const field = inputs.field ?? [];
+    const field = context.field;
     if (series === 'best') {
       return sectorTime(
         sector,
