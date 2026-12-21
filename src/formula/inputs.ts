@@ -1,27 +1,15 @@
-import type { DashboardFormulaContext } from './dashboard-functions';
 import { maxDateTicks } from './dates';
 import { fitDecimal } from './decimal';
-import type { LeaderboardCar } from './leaderboard-field';
-import type { FormulaTime } from './formula-memory';
-import { problem, single, type ComputedValue, type FormulaValue } from './values';
-
-export interface FormulaInputs {
-  lookup: (name: string) => FormulaValue | undefined;
-  referenceDate?: bigint;
-  dashboard?: DashboardFormulaContext;
-  testValues?: ReadonlyMap<string, FormulaValue>;
-
-  time?: FormulaTime;
-  field?: readonly LeaderboardCar[];
-}
+import type { FormulaContext } from './formula-context';
+import { problem, single, type ComputedValue } from './values';
 
 export function normaliseInputName(name: string): string {
   if (!name || name.includes('.')) return /^variable\./i.test(name) ? name.toLowerCase() : name;
   return `DataCorePlugin.GameData.${name}`;
 }
 
-export function readFormulaInput(inputs: FormulaInputs, name: string): ComputedValue {
-  const value = inputs.lookup(normaliseInputName(name)) ?? null;
+export function readFormulaInput(context: FormulaContext, name: string): ComputedValue {
+  const value = context.lookup(normaliseInputName(name)) ?? null;
   if (value === null || typeof value !== 'object') return value;
   switch (value.kind) {
     case 'int32':

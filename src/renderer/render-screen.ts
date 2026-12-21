@@ -8,12 +8,12 @@ import {
   type WidgetItem,
 } from '../model/dashboard';
 import { effective, GROUP_ITEM_DEFAULTS, ITEM_DEFAULTS, LAYER_DEFAULTS } from '../model/defaults';
+import { layoutGroupChildren } from '../model/group-layout';
 import { compositeOpacity } from './composite-opacity';
 import { cssColor } from './css-color';
 import { drawEllipseContent } from './ellipse-item';
 import { rotationAboutCentre, transformedBounds, type Box, type Size } from './geometry';
 import { drawGradientContent } from './gradient-item';
-import { layoutGroupChildren } from './group-layout';
 import { drawImageContent, imageItemBox, shownImage } from './image-item';
 import type { LoadedImage } from './images';
 import { drawItemBox } from './item-box';

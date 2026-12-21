@@ -1,15 +1,6 @@
-/** A rectangle in dashboard base pixels, as SimHub's `Left`/`Top`/`Width`/`Height`. */
-export interface Box {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-}
+import type { Box, Size } from '../model/geometry';
 
-export interface Size {
-  width: number;
-  height: number;
-}
+export type { Box, Size } from '../model/geometry';
 
 /** The affine matrix `CanvasRenderingContext2D.transform(a, b, c, d, e, f)` takes. */
 export interface Matrix {

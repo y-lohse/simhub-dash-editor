@@ -31,7 +31,7 @@ import {
   toShortTime,
   upperCase,
 } from './display-functions';
-import type { FormulaInputs } from './inputs';
+import type { FormulaContext } from './formula-context';
 import {
   aheadBehind,
   bestLapPosition,
@@ -67,7 +67,7 @@ interface FunctionCall {
   args: readonly FormulaNode[];
   arg: (index: number) => FormulaSteps<FormulaValue>;
   argumentSource: (index: number) => string;
-  inputs: FormulaInputs;
+  context: FormulaContext;
 }
 
 export type FormulaFunction = (call: FunctionCall) => FormulaSteps<ComputedValue>;

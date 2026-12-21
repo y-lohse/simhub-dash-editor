@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateFormula } from './evaluate-formula';
 import { parseFormula } from './parse-formula';
+import { testFormulaContext } from './test-fixtures/formula-context';
 import { double, int32, single, type FormulaValue } from './values';
 
 const inputs = new Map<string, FormulaValue>([
@@ -12,7 +13,7 @@ const inputs = new Map<string, FormulaValue>([
 function evaluate(source: string) {
   const parsed = parseFormula(source);
   if ('error' in parsed) throw new Error(parsed.error.message);
-  return evaluateFormula(parsed, { lookup: (name) => inputs.get(name) });
+  return evaluateFormula(parsed, testFormulaContext({ lookup: (name) => inputs.get(name) }));
 }
 
 describe('display and text formula functions', () => {

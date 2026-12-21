@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateFormula } from './evaluate-formula';
 import { parseFormula } from './parse-formula';
+import { testFormulaContext } from './test-fixtures/formula-context';
 
 function evaluate(source: string) {
   const parsed = parseFormula(source);
   if ('error' in parsed) throw new Error(`Test formula did not parse: ${parsed.error.message}`);
-  return evaluateFormula(parsed, { lookup: () => undefined });
+  return evaluateFormula(parsed, testFormulaContext());
 }
 
 const c1 = "'#10401002'";

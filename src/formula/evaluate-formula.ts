@@ -6,7 +6,8 @@ import {
   findFormulaFunction,
   type FormulaSteps,
 } from './function-table';
-import { readFormulaInput, type FormulaInputs } from './inputs';
+import type { FormulaContext } from './formula-context';
+import { readFormulaInput } from './inputs';
 import { arithmetic, bitOperand, bitwise, comparison, isBitwise } from './operators';
 import type { FormulaNode, ParsedFormula } from './syntax';
 import {
@@ -19,7 +20,7 @@ import {
   type FormulaValue,
 } from './values';
 
-export type { FormulaInputs } from './inputs';
+export type { FormulaContext } from './formula-context';
 export type { FormulaValue } from './values';
 
 export type EvaluationResult =
@@ -28,7 +29,7 @@ export type EvaluationResult =
 function* call(
   node: Extract<FormulaNode, { kind: 'call' }>,
   source: string,
-  inputs: FormulaInputs,
+  context: FormulaContext,
 ): FormulaSteps<ComputedValue> {
   const entry = findFormulaFunction(node.name);
   if (!entry) return problem(`Unknown function: ${node.name}`);
@@ -51,7 +52,7 @@ function* call(
       if (!range) throw new Error(`Function ${node.name} requested a nonexistent argument range`);
       return source.slice(range.start, range.end);
     },
-    inputs,
+    context,
   });
 }
 
@@ -88,7 +89,7 @@ function* binary(node: Extract<FormulaNode, { kind: 'binary' }>): FormulaSteps<C
 function* steps(
   node: FormulaNode,
   source: string,
-  inputs: FormulaInputs,
+  context: FormulaContext,
 ): FormulaSteps<ComputedValue> {
   switch (node.kind) {
     case 'integer':
@@ -100,7 +101,7 @@ function* steps(
         : problem('Floating-point literal is outside Double range');
     }
     case 'date': {
-      const ticks = parseDateTicks(node.text, inputs.referenceDate);
+      const ticks = parseDateTicks(node.text, context.referenceDate);
       return ticks === undefined
         ? problem('Invalid invariant DateTime literal')
         : { kind: 'date', ticks };
@@ -109,9 +110,9 @@ function* steps(
     case 'string':
       return node.value;
     case 'parameter':
-      return readFormulaInput(inputs, node.name);
+      return readFormulaInput(context, node.name);
     case 'call':
-      return yield* call(node, source, inputs);
+      return yield* call(node, source, context);
     case 'binary':
       return yield* binary(node);
     case 'conditional': {
@@ -150,9 +151,9 @@ function nonFinite(value: FormulaValue): value is Extract<FormulaValue, { value:
 
 export function evaluateFormula(
   { tree, source }: ParsedFormula,
-  inputs: FormulaInputs,
+  context: FormulaContext,
 ): EvaluationResult {
-  const stack = [{ node: tree, run: steps(tree, source, inputs) }];
+  const stack = [{ node: tree, run: steps(tree, source, context) }];
   const origins = new WeakMap<object, number>();
   let value: FormulaValue = null;
   while (stack.length) {
@@ -160,7 +161,7 @@ export function evaluateFormula(
     if (!frame) throw new Error('Evaluation stack is unexpectedly empty');
     const next = frame.run.next(value);
     if (!next.done) {
-      stack.push({ node: next.value, run: steps(next.value, source, inputs) });
+      stack.push({ node: next.value, run: steps(next.value, source, context) });
       continue;
     }
     if (isProblem(next.value)) return { error: { ...next.value, position: frame.node.position } };

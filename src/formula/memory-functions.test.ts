@@ -1,10 +1,9 @@
 import { expect, it, vi } from 'vitest';
-import { evaluateFormula, type EvaluationResult, type FormulaInputs } from './evaluate-formula';
+import { evaluateFormula, type EvaluationResult, type FormulaContext } from './evaluate-formula';
 import { createFormulaMemory } from './formula-memory';
 import { parseFormula } from './parse-formula';
+import { testFormulaContext } from './test-fixtures/formula-context';
 import { double, int32, type FormulaValue } from './values';
-
-const noInputs = { lookup: () => undefined };
 
 function expectFailure(result: EvaluationResult, reason: RegExp): void {
   if (!('error' in result)) throw new Error('Expected an evaluation failure');
@@ -15,10 +14,10 @@ function expectFailure(result: EvaluationResult, reason: RegExp): void {
 function formula(source: string) {
   const parsed = parseFormula(source);
   if ('error' in parsed) throw new Error(parsed.error.message);
-  return (inputs: FormulaInputs) => evaluateFormula(parsed, inputs);
+  return (inputs: FormulaContext) => evaluateFormula(parsed, inputs);
 }
 
-function binding(random?: () => number) {
+function binding(random: () => number = () => 0) {
   let memory = createFormulaMemory();
   const values = new Map<string, FormulaValue>();
   return {
@@ -27,10 +26,12 @@ function binding(random?: () => number) {
       memory = createFormulaMemory();
     },
     at: (nowMs: number, run: ReturnType<typeof formula>) =>
-      run({
-        lookup: (name) => values.get(name.replace('DataCorePlugin.GameData.', '')),
-        time: { nowMs, memory, random },
-      }),
+      run(
+        testFormulaContext({
+          lookup: (name) => values.get(name.replace('DataCorePlugin.GameData.', '')),
+          time: { nowMs, memory, random },
+        }),
+      ),
   };
 }
 
@@ -152,7 +153,7 @@ it.each([
 it('keeps separate changed histories for two arguments in a copied parse result', () => {
   const parsed = structuredClone(parseFormula('changed(10, [Input]) != changed(10, Other)'));
   if ('error' in parsed) throw new Error(parsed.error.message);
-  const run = (inputs: FormulaInputs) => evaluateFormula(parsed, inputs);
+  const run = (inputs: FormulaContext) => evaluateFormula(parsed, inputs);
   const b = binding();
   b.values.set('Input', int32(1));
   b.values.set('Other', int32(2));
@@ -313,8 +314,9 @@ it.each([
   'loopingtimer(1)',
   "scroll('ABC', 2, 1)",
   'rand(1)',
-])('%s fails clearly without time and memory', (source) => {
-  expectFailure(formula(source)(noInputs), /requires formula time.*and binding memory/);
+])('%s fails clearly without a valid time', (source) => {
+  expectFailure(binding().at(NaN, formula(source)), /requires a finite, non-negative formula time/);
+  expectFailure(binding().at(-1, formula(source)), /requires a finite, non-negative formula time/);
 });
 
 it.each([
@@ -324,7 +326,6 @@ it.each([
   ['loopingtimer(0)', /positive milliseconds/],
   ["scroll('ABC', -1, 1)", /non-negative Int32/],
   ["scroll('ABC', 2, 0)", /positive milliseconds/],
-  ['rand(1)', /injected random source/],
 ] as const)('%s reports a positioned input error', (source, reason) => {
   expectFailure(binding().at(0, formula(source)), reason);
 });

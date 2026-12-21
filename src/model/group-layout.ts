@@ -1,14 +1,13 @@
 // SimHub's GroupItem layout, quirks included; see docs/format/simhub-item-model.md (GroupItem enums
 // and layout maths).
-import type { GroupItemProps } from '../model/dashboard';
+import type { GroupItemProps } from './dashboard';
 import {
   effective,
   GROUP_ITEM_DEFAULTS,
   MARGIN_STYLE_DEFAULTS,
   PADDING_STYLE_DEFAULTS,
-} from '../model/defaults';
-import type { Sides } from './border-geometry';
-import type { Box, Size } from './geometry';
+} from './defaults';
+import type { Box, Sides, Size } from './geometry';
 
 /**
  * Where the group puts each child, in the group's own coordinates. `children` holds each child's

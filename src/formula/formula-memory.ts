@@ -3,7 +3,8 @@ import type { FormulaValue } from './values';
 export interface FormulaTime {
   readonly nowMs: number;
   readonly memory: FormulaMemory;
-  readonly random?: () => number;
+  /** Samples in [0, 1), for `rand`. */
+  readonly random: () => number;
 }
 
 interface ChangeSample {
