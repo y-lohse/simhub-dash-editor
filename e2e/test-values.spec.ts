@@ -42,7 +42,10 @@ const gearText = (page: Page) => regionDigest(page, 20, 150, 360, 100);
 async function openFixture(page: Page) {
   await page.goto('/');
   await page.getByLabel('Open a dashboard folder').setInputFiles(fixture);
-  await expect.poll(() => speedText(page)).not.toBe('not drawn');
+  // The first live frame draws the speed and gear texts at their starting values.
+  const ink = async (digest: Promise<unknown>) => Number(String(await digest).split(':')[0]);
+  await expect.poll(() => ink(speedText(page))).toBeGreaterThan(0);
+  await expect.poll(() => ink(gearText(page))).toBeGreaterThan(0);
 }
 
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Test values' });
