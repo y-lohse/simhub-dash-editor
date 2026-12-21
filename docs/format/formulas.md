@@ -169,6 +169,104 @@ All SimHub behavior in the following sections is **assumed**, not verified in Si
 | `ucase` | 1 | text/time |
 | `writehid` | 2 | hardware/system |
 
+## Leaderboard functions
+
+All SimHub behavior here is **assumed**, not verified in SimHub. [OpenDash's inventory][od-functions] and [opponent calls][leaderboard-calls] give names, arities and prefix dispatch. Exact `drivergamespecificdata` is tried before the `driversector…` and `driver…` prefixes, in that order. Unknown suffixes fail with a diagnostic in the editor and are not aliases for arbitrary car fields. The [SimHub scripting][display-wiki] and [bindings][colour-wiki] pages describe TimeSpan conversion and the in-app function picker, but do not publish its leaderboard field list. The tables here cover the cited public evidence, not a version-independent list of all providers.
+
+### Field of cars and `driver…` fields
+
+Pass `FormulaInputs.field` as a list of `LeaderboardCar` in **leaderboard row order**, best placed first. `createDefaultLeaderboardField()` supplies a fresh six-car, two-class starting field. An omitted field is empty; ordinary properties still use `lookup`. The row argument is one-based and is not the car's scored `position` or `classPosition`: [OpenDash's race leader and iRacing notes][leaderboard-order] distinguish leaderboard index from game-scored places. The editor does not reorder the array or simulate the game. OpenDash reports that in SimHub, functions can read a [frame still being built][leaderboard-frame], unlike published game properties; editor callers provide one snapshot for the functions, independently of properties.
+
+Every row below is **assumed**. `?` means the stored value may be `null` (not an omitted key). Integers and fractional numbers are stored as JavaScript `number` and returned as Int32 and Double respectively; durations are stored as `bigint` in 100 ns ticks and return TimeSpan. `position` and `classPosition` are required integers; `isPlayer` and `available` are required Booleans. A missing row returns null for all these calls, including `driveravailable` ([OpenDash scope and null guards][leaderboard-null]). A populated row with missing data returns its null value. A stored zero lap time returns zero TimeSpan: OpenDash reports that iRacing can publish zero before a timed lap. [Standard inputs](inputs.md) corroborate the control types for `BestLapOpponent.*`, not their exact native CLR types.
+
+| `driver…(position)` | Car field or calculation | Type and source |
+| --- | --- | --- |
+| `driveravailable` | `available` (driver/row data available) | Boolean — [OpenDash values][leaderboard-values], [TeamLINQ][leaderboard-teamlinq] |
+| `driverbestlap` | `bestLapTime` | TimeSpan? — [OpenDash race leader notes][leaderboard-leader], [R3E timing][leaderboard-r3e] |
+| `drivercarclass` | `className` | Text? — [Donutz bindings][leaderboard-donutz], [TeamLINQ][leaderboard-teamlinq] |
+| `drivercarclasscolor` | `classColor` | Colour text? — [Donutz bindings][leaderboard-donutz], [TeamLINQ][leaderboard-teamlinq]; **guess**: return text rather than a native colour object |
+| `drivercarclasstextcolor` | `classTextColor` | Colour text? — [R3E styling][leaderboard-r3e-style], [TeamLINQ][leaderboard-teamlinq]; same type **guess** |
+| `drivercarname` | `carName` (car model/display name) | Text? — [Donutz bindings][leaderboard-donutz], [TeamLINQ][leaderboard-teamlinq] |
+| `drivercarnumber` | `carNumber` | Text? — [OpenDash values][leaderboard-values], [TeamLINQ][leaderboard-teamlinq], standard `BestLapOpponent.CarNumber` (preserves leading zeroes) |
+| `drivercategory` | `category` (e.g. ACC driver category) | Text? — [TeamLINQ][leaderboard-teamlinq]; **guess**: the unprefixed provider exists; the extension documents its own function but does not label it a replacement |
+| `driverclassposition` | `classPosition` (scored) | Int32 — [OpenDash order notes][leaderboard-order] |
+| `drivercurrentlap` | `currentLap` (lap being driven) | Int32? — [R3E gap arithmetic][leaderboard-r3e-gaps], [TeamLINQ][leaderboard-teamlinq] |
+| `drivercurrentlaphighprecision` | `currentLapHighPrecision` (laps begun plus progress, starting at zero) | Double? — [OpenDash order notes][leaderboard-order] |
+| `drivercurrentlaptime` | `currentLapTime` (time elapsed this lap) | TimeSpan? — **guess** for a per-car provider name and type, by analogy with the standard `CurrentLapTime` input and recorded best/last lap providers |
+| `drivercurrentsector` | `currentSector` (one-based) | Int32? — [APR sector helper][leaderboard-apr], [TeamLINQ][leaderboard-teamlinq] |
+| `driverdeltatobest` | `deltaToBest` (lap delta to this driver's best) | Double? seconds — [TeamLINQ][leaderboard-teamlinq], **guess**: unprefixed provider and units; only the extension documents this name |
+| `driverdeltatoplayer` | `deltaToPlayer` (lap delta to player best) | Double? seconds — [TeamLINQ][leaderboard-teamlinq], **guess** on comparison baseline and units (replacement comment and public docs disagree about the baseline) |
+| `driverfronttyrecompound` | `frontTyreCompound` | Text? — [OpenDash values][leaderboard-values] |
+| `drivergaptoclassleader` | `gapToClassLeader` (own class) | Double? seconds — [OpenDash class gaps][leaderboard-class-gaps], [TeamLINQ][leaderboard-teamlinq] |
+| `drivergaptoclassleadercombined` | `lapsToClassLeader` and seconds to the player's class leader | Text? — [OpenDash class gaps][leaderboard-class-gaps]. **Guess**: use `gapToClassLeader` in the same class and subtract the class leader's overall gap from the car's for other classes; a missing overall leader gap is zero for this subtraction only. The first row in the player's class is its leader. No player or no usable seconds/laps gives null. |
+| `drivergaptoleader` | `gapToLeader` (overall leader) | Double? seconds — [OpenDash race leader notes][leaderboard-leader], [R3E gap arithmetic][leaderboard-r3e-gaps] |
+| `drivergaptoleadercombined` | `lapsToLeader` and `gapToLeader` | Text? — [OpenDash class gaps][leaderboard-class-gaps]. Both combined gaps use `+1 lap`/`+N laps` for positive counts, otherwise seconds to two decimal places with `+` on positive seconds; missing seconds then give null (**guess**). |
+| `drivergaptoplayer` | `gapToPlayer` (race gap, not relative on track) | Double? seconds — [TeamLINQ][leaderboard-teamlinq]; units inferred |
+| `driverid` | `id` | Text? — [TeamLINQ][leaderboard-teamlinq]; **guess**: identifier type is text |
+| `driveriracingirating` | `iRating` | Int32? — [OpenDash values][leaderboard-values], [TeamLINQ][leaderboard-teamlinq] |
+| `driveriscarinpit` | `inPit` (pit stall) | Boolean? — [OpenDash pit notes][leaderboard-pits], [TeamLINQ][leaderboard-teamlinq] |
+| `driveriscarinpitlane` | `inPitLane` | Boolean? — [OpenDash pit notes][leaderboard-pits], [TeamLINQ][leaderboard-teamlinq] |
+| `driveriscaringarage` | `inGarage` | Boolean? — [TeamLINQ][leaderboard-teamlinq] |
+| `driverisplayer` | `isPlayer` | Boolean — [OpenDash values][leaderboard-values], [R3E styling][leaderboard-r3e-style] |
+| `driverlapsdonesincelastpitout` | `lapsSincePitOut` | Double? laps — [OpenDash values][leaderboard-values], [TeamLINQ][leaderboard-teamlinq]; fractional count is TeamLINQ's **guess** |
+| `driverlapstoclassleader` | `lapsToClassLeader` (player's class leader) | Int32? laps — [OpenDash class gaps][leaderboard-class-gaps] |
+| `driverlapstoleader` | `lapsToLeader` (overall leader) | Int32? laps — [OpenDash class gaps][leaderboard-class-gaps] |
+| `driverlastlap` | `lastLapTime` | TimeSpan? — [OpenDash race leader notes][leaderboard-leader], [R3E timing][leaderboard-r3e] |
+| `driverlicencestring` | `licence` | Text? — [iRacing Relative bindings][leaderboard-relative], [TeamLINQ][leaderboard-teamlinq] |
+| `drivername` | `name` | Text? — [Donutz bindings][leaderboard-donutz], [OpenDash values][leaderboard-values] |
+| `driverpitcount` | `pitCount` | Int32? — [OpenDash values][leaderboard-values], [TeamLINQ][leaderboard-teamlinq] |
+| `driverpitlastduration` | `lastPitDuration` | TimeSpan? — [TeamLINQ][leaderboard-teamlinq], replacement converts its input to TimeSpan |
+| `driverposition` | `position` (scored) | Int32 — [OpenDash order notes][leaderboard-order] |
+| `driverpositiongain` | `positionGain` | Int32? — [OpenDash values][leaderboard-values], [TeamLINQ][leaderboard-teamlinq] |
+| `driverpositiongainclass` | `classPositionGain` | Int32? — [OpenDash values][leaderboard-values], [TeamLINQ][leaderboard-teamlinq] |
+| `driverrelativedistancetoplayer` | `relativeDistanceToPlayer` | Double? — [TeamLINQ][leaderboard-teamlinq], **guess**: metres |
+| `driverrelativegaptoplayer` | `relativeGapToPlayer` (relative on track) | Double? seconds — [OpenDash values][leaderboard-values], [iRacing Relative bindings][leaderboard-relative] |
+| `drivershortname` | `shortName` | Text? — [OpenDash values][leaderboard-values], [iRacing Relative bindings][leaderboard-relative] |
+| `driverteamname` | `teamName` | Text? — [OpenDash values][leaderboard-values] |
+| `drivertrackpositionpercent` | `trackPositionPercent` (0–1) | Double? — [OpenDash race leader notes][leaderboard-leader] |
+
+### Selector, class and sector calls
+
+All positions returned by selectors are **overall one-based row indices**, including the class-only variants. **Assumed guesses** for editor argument conversion (the OpenDash replay uses already-evaluated integers and Booleans): indices and offsets convert to Int32, flags to Boolean using the ordinary formula conversions. Invalid conversions fail; valid but out-of-range indices or missing data are handled as below. There is no three-sector cap in the editor; each sector array is indexed by `sector - 1`, stores individual split ticks (`bigint | null` entries), and can be shorter when data is missing. **Guess**: cumulative time requires every split through that sector, otherwise null. Fastest-time selection ignores null, zero and negative timing samples and resolves ties in row order (**guess**, consistent with [OpenDash's positive-time guards][leaderboard-values]); an unavailable row can still have a recorded time. For player-based functions the first `isPlayer` row is the player; `_playerclassonly` compares its `className` exactly (including null for unclassified rows) and never falls back to all classes when there is no player (**guess**).
+
+| Call | Assumed result, bounds and source |
+| --- | --- |
+| `driversectorcurrentlap(position, sector, includePrevious)` | TimeSpan or null; reads `sectors.currentLap`. [APR helper][leaderboard-apr], [TeamLINQ][leaderboard-teamlinq]. |
+| `driversectorlastlap(position, sector, includePrevious)` | TimeSpan or null; reads `sectors.lastLap`. [R3E timing][leaderboard-r3e], [OpenDash opponent calls][leaderboard-calls], [TeamLINQ][leaderboard-teamlinq]. |
+| `driversectorbest(position, sector, includePrevious)` | TimeSpan or null; reads `sectors.best` (per-car best individual splits, not necessarily on one lap). [APR helper][leaderboard-apr], [TeamLINQ][leaderboard-teamlinq]. |
+| `driversectorbestlap(position, sector, includePrevious)` | TimeSpan or null; reads `sectors.bestLap` (splits from the driver's best lap). [TeamLINQ's replacement source][leaderboard-teamlinq-source]. For all four sector calls, missing row/sector gives null; true sums previous sectors too. The replacement is the evidence for the latter behavior. |
+| `drivergamespecificdata(position, key)` | **Guess** from [name and arity][od-functions]: reads the row's `gameSpecificData` (`ReadonlyMap<string, FormulaValue>`), by exact case-sensitive text key. Returns the supplied value and kind unchanged; missing key/row gives null, non-text key fails. No game-specific key names are inferred. |
+| `getplayerleaderboardposition()` | Player's overall row (Int32) or null without a player. [OpenDash opponent calls][leaderboard-calls] and [order notes][leaderboard-order]. |
+| `getopponentleaderboardposition_aheadbehind(offset)`, `getopponentleaderboardposition_aheadbehind_playerclassonly(offset)` | Int32 or null. `0` is the player, negative is ahead on track, positive behind; −1/+1 are closest on each side ([OpenDash values][leaderboard-values], [TeamLINQ][leaderboard-teamlinq], [R3E lap bindings][leaderboard-r3e-lap]). **Guess**: use signed `relativeGapToPlayer` (negative ahead) and sort each side by magnitude, skipping unavailable rows and zero/missing gaps and breaking ties in row order. No wrap, clamping or fallback to scored order; if that side has too few rows or there is no player, return null. |
+| `getopponentleaderboardposition_playerclassonly(position)` | Convert the one-based index within the player's class, in leaderboard row order, to an overall row (Int32). Null if outside that class or no player. [OpenDash class gaps][leaderboard-class-gaps], [TeamLINQ][leaderboard-teamlinq]. |
+| `getbestlapopponentleaderboardposition(dummy)`, `getbestlapopponentleaderboardposition_playerclassonly(dummy)` | Int32 row of the fastest timed lap, per `bestLapTime`; class variant filters as above. Required dummy argument (commonly `0`), ignored without evaluation. **Assumed** from the [OpenDash description and throws note][od-functions]: no result fails, rather than returning null. **Guess**: this includes any snapshot with no positive timed lap, even when the field is populated. |
+| `getbestsplitleaderboardposition(sector)`, `getbestsplitleaderboardposition_playerclassonly(sector)` | Int32 row of the lowest usable `sectors.best` split, or null for missing or out-of-range splits. Same class rule. [OpenDash opponent calls][leaderboard-calls] and [best split usage][leaderboard-values]; null for the position variant is a **guess**. |
+| `getbestsplittime(sector)`, `getbestsplittime_playerclassonly(sector)` | TimeSpan of the same split (not cumulative), or null for missing or out-of-range splits. [OpenDash best split usage][leaderboard-values], [TeamLINQ][leaderboard-teamlinq]. |
+| `getleaderboardcarclasscount()` | Int32 number of distinct named classes; 0 if empty. [TeamLINQ][leaderboard-teamlinq]; excluding null class names is a **guess**. |
+| `getleaderboardcarclassname(classIndex)`, `getleaderboardcarclasscolor(classIndex)`, `getleaderboardcarclasstextcolor(classIndex)`, `getleaderboardcarclassopponentscount(classIndex)` | **Guesses** from [names and arities][od-functions]: classes are indexed from 1, in first appearance order. Name and colours are text from the first row in that class; count is Int32 and includes all its rows including the player. Outside the class list gives null for all four. |
+| `isplayer(position)` | Boolean, true for the player's row, false for any other or missing row. Result and missing-row behavior are **guesses** from [name and arity][od-functions] and the `driverisplayer` flag. |
+| `bestsectortime(sector, includePrevious)` | TimeSpan or null; reads session-best splits, selecting the fastest car independently by sector if cumulative. [TeamLINQ][leaderboard-teamlinq] uses session-best splits for this call. |
+| `currentlapgetsectortime(sector, includePrevious)`, `lastlapgetsectortime(sector, includePrevious)` | TimeSpan or null; read the player's `sectors.currentLap` or `sectors.lastLap`. Cumulative when true; null without a player or the requested data. [TeamLINQ][leaderboard-teamlinq]. |
+| `sessionbestlapgetsectortime(sector, includePrevious)` | TimeSpan or null; reads `sectors.bestLap` of the overall fastest timed lap, which is not necessarily the player's lap. [TeamLINQ][leaderboard-teamlinq] calls these the session's best-lap splits. Missing lap/sector returns null. |
+
+[leaderboard-calls]: https://github.com/xorob0/OpenDash/blob/94993d4/packages/generator/src/opponentCalls.ts
+[leaderboard-null]: https://github.com/xorob0/OpenDash/blob/94993d4/packages/generator/src/ncalc/scope.ts#L36-L48
+[leaderboard-values]: https://github.com/xorob0/OpenDash/blob/94993d4/packages/dash/src/second/values.ts
+[leaderboard-order]: https://github.com/xorob0/OpenDash/blob/94993d4/docs/research/simhub-dash-format.md#iracings-place-moves-only-at-the-line-and-simhub-keeps-it-that-way-2026-10-13-1063
+[leaderboard-leader]: https://github.com/xorob0/OpenDash/blob/94993d4/docs/research/simhub-dash-format.md#what-the-leaderboard-says-about-the-race-leader-2026-10-10-1027
+[leaderboard-class-gaps]: https://github.com/xorob0/OpenDash/blob/94993d4/docs/research/simhub-dash-format.md#the-class-leader-has-gap-functions-of-its-own-2026-09-22-212
+[leaderboard-frame]: https://github.com/xorob0/OpenDash/blob/94993d4/docs/research/simhub-dash-format.md#a-function-reads-a-different-frame-from-a-property
+[leaderboard-pits]: https://github.com/xorob0/OpenDash/blob/94993d4/docs/research/simhub-dash-format.md#another-cars-pit-lane-is-published-and-its-off-track-is-not-2026-10-09-388
+[leaderboard-teamlinq]: https://github.com/Lovely-Sim-Racing/lovely-docs/blob/f76274af66ea25788d51ba438bee93c6afa04197/docs/functions.md
+[leaderboard-teamlinq-source]: https://github.com/Lovely-Sim-Racing/lovely-docs/blob/f76274af66ea25788d51ba438bee93c6afa04197/docs/downloads/teamlinq-extensions.zip
+[leaderboard-donutz]: https://github.com/DonutzAndCoffee/Donutz-Session-Dashboard/blob/914af7e6f3d0c0058298f85b7f14085865fa3bec/Me.djson
+[leaderboard-relative]: https://github.com/aaronc222/iRacing-Overlays/blob/5edb8d8adf07f5c57f0bfb76751a785a586cfc76/Relative/dashboard/guysmiley222%20-%20Relative/guysmiley222%20-%20Relative.djson
+[leaderboard-r3e]: https://github.com/SCarlsen7757/Simhub-R3E-Dashboard/blob/8583544af1d0109fd034d18ddb6e1c8a970af923/JavascriptExtensions/extensions.js
+[leaderboard-r3e-style]: https://github.com/SCarlsen7757/Simhub-R3E-Dashboard/blob/8583544af1d0109fd034d18ddb6e1c8a970af923/JavascriptExtensions/extensions.js#L268-L291
+[leaderboard-r3e-gaps]: https://github.com/SCarlsen7757/Simhub-R3E-Dashboard/blob/8583544af1d0109fd034d18ddb6e1c8a970af923/JavascriptExtensions/extensions.js#L294-L338
+[leaderboard-r3e-lap]: https://github.com/SCarlsen7757/Simhub-R3E-Dashboard/blob/8583544af1d0109fd034d18ddb6e1c8a970af923/Lap.djson#L1
+[leaderboard-apr]: https://github.com/teknologika/APR-Zero1/blob/be409e015ff495dd47d9d34f05d4148d5a811c03/APR%20Zero1/JavascriptExtensions/APR-Dashboard_extensions.jss.js#L551-L566
+
 ## Dashboard-info, indirect and hardware functions
 
 All SimHub behavior in this section is **assumed**. The [OpenDash function inventory][od-functions] is the source for names and arities; it does not establish every function's result.
