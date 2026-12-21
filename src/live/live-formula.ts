@@ -1,0 +1,120 @@
+// What a formula reads in one frame: docs/format/simhub-item-model.md, "Bindings" and
+// "Dashboard variables".
+import { toDouble } from '../formula/conversions';
+import { evaluateFormula } from '../formula/evaluate-formula';
+import type { FormulaMemory } from '../formula/formula-memory';
+import type { LeaderboardCar } from '../formula/leaderboard-field';
+import { parseFormula } from '../formula/parse-formula';
+import type { FormulaValue } from '../formula/values';
+import type { DashboardFile } from '../model/dashboard';
+import type { LiveState } from './live-state';
+
+export interface TestValues {
+  /** Input values by normalised name, e.g. `DataCorePlugin.GameData.Rpms`. */
+  readonly inputs: ReadonlyMap<string, FormulaValue>;
+  /** The field of cars, in leaderboard row order. */
+  readonly field: readonly LeaderboardCar[];
+  /** Results of hardware and system calls, keyed by `hardwareCallKey`. */
+  readonly hardware: ReadonlyMap<string, FormulaValue>;
+}
+
+export interface FrameTime {
+  /** Milliseconds on any origin that only moves forward. */
+  readonly nowMs: number;
+  /** Samples in [0, 1), for `rand`. */
+  readonly random: () => number;
+}
+
+/** What `activescreenname()` and `rootdashboardscreenname()` answer. */
+export interface ScreenNames {
+  readonly active: string | null;
+  readonly root: string | null;
+}
+
+/** Everything the formulas of one file read in one step of a frame. */
+export interface FormulaFrame {
+  readonly file: DashboardFile;
+  readonly testValues: TestValues;
+  readonly time: FrameTime;
+  readonly state: LiveState;
+  readonly screenNames: ScreenNames;
+}
+
+export type FormulaResult = { value: FormulaValue } | { reason: string };
+
+const WALL_CLOCK = 'DataCorePlugin.CurrentDateTime';
+const VARIABLE = 'variable.';
+
+/**
+ * Computes `expression` in `frame` with one binding's or variable's `memory`. Each read of a
+ * variable the file does not declare reads null and is passed to `undefinedVariable`.
+ */
+export function computeFormula(
+  expression: string,
+  frame: FormulaFrame,
+  memory: FormulaMemory,
+  undefinedVariable: (reason: string) => void,
+): FormulaResult {
+  const { file, testValues, time, state, screenNames } = frame;
+  let parsed = state.formulas.get(expression);
+  if (parsed === undefined) {
+    parsed = parseFormula(expression);
+    state.formulas.set(expression, parsed);
+  }
+  if ('error' in parsed) {
+    return { reason: `syntax error at ${String(parsed.error.position)}: ${parsed.error.message}` };
+  }
+  const { inputs, field, hardware } = testValues;
+  const wallClock = inputs.get(WALL_CLOCK);
+  const result = evaluateFormula(parsed, {
+    lookup: (name) => {
+      if (!name.startsWith(VARIABLE)) return inputs.get(name);
+      const value = readVariable(file, state, name.slice(VARIABLE.length));
+      if (value === undefined) {
+        undefinedVariable(`${name} is read but never defined in ${file.fileName}`);
+      }
+      return value;
+    },
+    time: { nowMs: time.nowMs, random: time.random, memory },
+    referenceDate:
+      typeof wallClock === 'object' && wallClock?.kind === 'date' ? wallClock.ticks : undefined,
+    dashboard: {
+      activeScreenName: screenNames.active,
+      rootDashboardScreenName: screenNames.root,
+      width: file.dashboard.BaseWidth,
+      height: file.dashboard.BaseHeight,
+      minimumShownRpm: numberInput(inputs, 'DataCorePlugin.GameData.CarSettings_MinimumShownRPM'),
+      maxRpm: numberInput(inputs, 'DataCorePlugin.GameData.CarSettings_MaxRPM'),
+      storedValues: state.storedValues,
+    },
+    hardwareValues: hardware,
+    field,
+  });
+  return 'error' in result
+    ? { reason: `formula error at ${String(result.error.position)}: ${result.error.reason}` }
+    : result;
+}
+
+/** The key of the file's variable at `index` in the live state's `variables`. */
+export function variableKey(file: DashboardFile, index: number): string {
+  return `${file.fileName}/${String(index)}`;
+}
+
+/** The current value of the file's first variable named `name` (lowercase); undefined if none. */
+function readVariable(
+  file: DashboardFile,
+  state: LiveState,
+  name: string,
+): FormulaValue | undefined {
+  const index = (file.dashboard.Variables?.DashboardVariables ?? []).findIndex(
+    (variable) => (variable.VariableName ?? '').toLowerCase() === name,
+  );
+  if (index < 0) return undefined;
+  return state.variables.get(variableKey(file, index))?.value ?? null;
+}
+
+function numberInput(inputs: TestValues['inputs'], name: string): number | undefined {
+  const value = inputs.get(name);
+  const number = value === undefined || value === null ? undefined : toDouble(value);
+  return number !== undefined && Number.isFinite(number) ? number : undefined;
+}

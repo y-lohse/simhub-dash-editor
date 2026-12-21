@@ -141,9 +141,10 @@ describe('nextShownFrame', () => {
     const screen = screenOf(dashboardFile([text('static')]), 0);
     const problem = { file: 'Test.djson', screen: 'Main', item: 'TextItem "x"', property: 'Text' };
     const shown: ShownFrame = { screen, problems: [{ ...problem, reason: 'first' }] };
-    expect(nextShownFrame(shown, { screen, problems: [{ ...problem, reason: 'first' }] })).toBe(
-      shown,
-    );
+    const variables = { values: new Map(), problems: [] };
+    expect(
+      nextShownFrame(shown, { screen, problems: [{ ...problem, reason: 'first' }], variables }),
+    ).toBe(shown);
     for (const problems of [
       [],
       [{ ...problem, reason: 'second' }],
@@ -156,7 +157,7 @@ describe('nextShownFrame', () => {
         { ...problem, reason: 'second' },
       ],
     ]) {
-      const next = nextShownFrame(shown, { screen, problems });
+      const next = nextShownFrame(shown, { screen, problems, variables });
       expect(next).not.toBe(shown);
       expect(next.problems).toEqual(problems);
     }
