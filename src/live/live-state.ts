@@ -34,7 +34,7 @@ export interface Reused<T> {
 
 /** What the live computation keeps from one frame to the next. Mutated by `computeScreen`. */
 export interface LiveState {
-  /** Keyed by binding location: file, screen, item path, property. */
+  /** Keyed by binding location: file, screen, item path (with its layer copies), property. */
   readonly bindings: Map<string, BindingState>;
   /** Last computed items, keyed by file, screen and item path (then ` placed` after a group layout). */
   readonly items: Map<string, Reused<Item>>;

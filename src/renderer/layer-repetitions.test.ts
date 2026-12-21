@@ -50,6 +50,7 @@ function draw(...items: JsonObject[]) {
     fonts: { families: new Map(), lineMetrics: new Map() },
     images: new Map(),
     widgetScreens: new Map(),
+    layerCopies: new Map(),
     widgets: new Map([
       [
         'child.djson',

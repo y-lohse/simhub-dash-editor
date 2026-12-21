@@ -56,6 +56,9 @@ export const LAYER_DEFAULTS = {
   RepeatLeftOffset: 0,
 } as const satisfies Defaults<LayerProps>;
 
+/** The editor's limit on a layer's extra copies (docs/format/simhub-item-model.md, "Layers"). */
+export const MAX_LAYER_REPETITIONS = 256;
+
 export const GROUP_ITEM_DEFAULTS = {
   ...DRAWABLE_ITEM_DEFAULTS,
   ChildsPositioning: 0,

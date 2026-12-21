@@ -64,6 +64,7 @@ function draw(
     fonts,
     images: new Map(),
     widgetScreens,
+    layerCopies: new Map(),
     widgets: new Map(
       Object.entries(files).map(([name, dashboard]) => [name, { dashboard, images: new Map() }]),
     ),

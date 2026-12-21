@@ -41,7 +41,15 @@ export function computeVariablesBeforeScreenRoles(
 ): LiveVariables {
   const last = state.rootScreenName;
   return computeVariables(
-    { file, testValues, time, state, screenNames: { active: last, root: last }, passed: new Map() },
+    {
+      file,
+      testValues,
+      time,
+      state,
+      screenNames: { active: last, root: last },
+      passed: new Map(),
+      repeatIndices: [],
+    },
     true,
   );
 }
