@@ -1,10 +1,4 @@
 // How SimHub applies bindings in one frame: docs/format/simhub-item-model.md, "Bindings".
-import { toDouble } from '../formula/conversions';
-import { evaluateFormula } from '../formula/evaluate-formula';
-import type { FormulaContext } from '../formula/formula-context';
-import type { LeaderboardCar } from '../formula/leaderboard-field';
-import { parseFormula } from '../formula/parse-formula';
-import type { FormulaValue } from '../formula/values';
 import type {
   Binding,
   Bindings,
@@ -26,23 +20,16 @@ import {
   type TargetTable,
 } from './bindable-properties';
 import { convertResult, sampleGradient, type Conversion, type LiveValue } from './convert-result';
+import {
+  computeVariables,
+  computeVariablesBeforeScreenRoles,
+  type LiveVariables,
+  type VariableProblem,
+} from './dashboard-variables';
+import { computeFormula, type FormulaFrame, type FrameTime, type TestValues } from './live-formula';
 import { bindingState, type LiveState } from './live-state';
 
-export interface TestValues {
-  /** Input values by normalised name, e.g. `DataCorePlugin.GameData.Rpms`. */
-  readonly inputs: ReadonlyMap<string, FormulaValue>;
-  /** The field of cars, in leaderboard row order. */
-  readonly field: readonly LeaderboardCar[];
-  /** Results of hardware and system calls, keyed by `hardwareCallKey`. */
-  readonly hardware: ReadonlyMap<string, FormulaValue>;
-}
-
-export interface FrameTime {
-  /** Milliseconds on any origin that only moves forward. */
-  readonly nowMs: number;
-  /** Samples in [0, 1), for `rand`. */
-  readonly random: () => number;
-}
+export type { FrameTime, TestValues } from './live-formula';
 
 /** A binding the editor could not apply, or warns about, for the editor's problem list. */
 export interface BindingProblem {
@@ -59,15 +46,14 @@ export interface LiveScreen {
   readonly screen: Screen;
   /** Each problem once. */
   readonly problems: BindingProblem[];
+  /** The file's variables at the end of the frame, and the problems of both variable steps. */
+  readonly variables: LiveVariables;
 }
 
 interface Frame {
-  readonly file: DashboardFile;
+  readonly formulas: FormulaFrame;
   readonly screenLabel: string;
   readonly keyPrefix: string;
-  readonly context: Omit<FormulaContext, 'time'>;
-  readonly time: FrameTime;
-  readonly state: LiveState;
   readonly problems: Map<string, BindingProblem>;
 }
 
@@ -80,11 +66,12 @@ interface Site {
   readonly prefix: string;
 }
 
-const WALL_CLOCK = 'DataCorePlugin.CurrentDateTime';
-
 /**
- * Computes every binding of `screen` (one of `file`'s screens) for one frame. `state` carries what
- * SimHub keeps between frames and is updated; the model is never changed.
+ * Computes one frame of `file` showing `screen` (one of `file`'s screens): its dashboard variables,
+ * then every binding of the screen. `state` carries what SimHub keeps between frames and is
+ * updated; the model is never changed. `beforeScreenRoles` is this frame's
+ * `computeVariablesBeforeScreenRoles` result when the caller computed it to choose the screen;
+ * without it, that step runs here first.
  */
 export function computeScreen(
   file: DashboardFile,
@@ -92,57 +79,36 @@ export function computeScreen(
   testValues: TestValues,
   time: FrameTime,
   state: LiveState,
+  beforeScreenRoles?: LiveVariables,
 ): LiveScreen {
   const index = file.dashboard.Screens?.indexOf(screen) ?? -1;
   if (index < 0) throw new Error(`The screen is not one of ${file.fileName}'s screens`);
+  const before =
+    beforeScreenRoles ?? computeVariablesBeforeScreenRoles(file, testValues, time, state);
+  const name = screen.Name ?? null;
+  const after = computeVariables(
+    { file, testValues, time, state, screenNames: { active: name, root: state.rootScreenName } },
+    false,
+  );
+  state.rootScreenName = name;
   const frame: Frame = {
-    file,
+    formulas: { file, testValues, time, state, screenNames: { active: name, root: name } },
     screenLabel: screen.Name ?? `screen ${String(index + 1)}`,
     keyPrefix: `${file.fileName}/${String(index)}`,
-    context: formulaContext(file, screen, testValues, state),
-    time,
-    state,
     problems: new Map(),
   };
   const items = screen.Items;
   const computed = items?.map((item, i) => computeItem(item, String(i), frame));
+  const variableProblems = new Map<string, VariableProblem>();
+  for (const problem of [...before.problems, ...after.problems]) {
+    variableProblems.set(JSON.stringify(Object.values(problem)), problem);
+  }
   return {
     screen:
       items === undefined || sameList(items, computed) ? screen : { ...screen, Items: computed },
     problems: [...frame.problems.values()],
+    variables: { values: after.values, problems: [...variableProblems.values()] },
   };
-}
-
-function formulaContext(
-  file: DashboardFile,
-  screen: Screen,
-  { inputs, field, hardware }: TestValues,
-  state: LiveState,
-): Omit<FormulaContext, 'time'> {
-  const wallClock = inputs.get(WALL_CLOCK);
-  const name = screen.Name ?? null;
-  return {
-    lookup: (input) => inputs.get(input),
-    referenceDate:
-      typeof wallClock === 'object' && wallClock?.kind === 'date' ? wallClock.ticks : undefined,
-    dashboard: {
-      activeScreenName: name,
-      rootDashboardScreenName: name,
-      width: file.dashboard.BaseWidth,
-      height: file.dashboard.BaseHeight,
-      minimumShownRpm: numberInput(inputs, 'DataCorePlugin.GameData.CarSettings_MinimumShownRPM'),
-      maxRpm: numberInput(inputs, 'DataCorePlugin.GameData.CarSettings_MaxRPM'),
-      storedValues: state.storedValues,
-    },
-    hardwareValues: hardware,
-    field,
-  };
-}
-
-function numberInput(inputs: TestValues['inputs'], name: string): number | undefined {
-  const value = inputs.get(name);
-  const number = value === undefined || value === null ? undefined : toDouble(value);
-  return number !== undefined && Number.isFinite(number) ? number : undefined;
 }
 
 function computeItem(item: Item, path: string, frame: Frame): Item {
@@ -376,8 +342,13 @@ function applyBinding(
     return;
   }
   const key = `${site.frame.keyPrefix}/${site.path}/${site.prefix}${property}`;
-  const state = bindingState(site.frame.state, key);
-  const result = evaluate(Formula?.Expression, site.frame, state.memory);
+  const state = bindingState(site.frame.formulas.state, key);
+  const result =
+    Formula?.Expression === undefined
+      ? { reason: 'the binding has no formula' }
+      : computeFormula(Formula.Expression, site.frame.formulas, state.memory, (reason) => {
+          report(site, property, reason);
+        });
   const conversion: Conversion =
     'reason' in result
       ? result
@@ -393,32 +364,9 @@ function applyBinding(
   if (state.last !== undefined) values.set(property, state.last);
 }
 
-function evaluate(
-  expression: string | undefined,
-  frame: Frame,
-  memory: FormulaContext['time']['memory'],
-): { value: FormulaValue } | { reason: string } {
-  if (expression === undefined) return { reason: 'the binding has no formula' };
-  let parsed = frame.state.formulas.get(expression);
-  if (parsed === undefined) {
-    parsed = parseFormula(expression);
-    frame.state.formulas.set(expression, parsed);
-  }
-  if ('error' in parsed) {
-    return { reason: `syntax error at ${String(parsed.error.position)}: ${parsed.error.message}` };
-  }
-  const result = evaluateFormula(parsed, {
-    ...frame.context,
-    time: { nowMs: frame.time.nowMs, random: frame.time.random, memory },
-  });
-  return 'error' in result
-    ? { reason: `formula error at ${String(result.error.position)}: ${result.error.reason}` }
-    : result;
-}
-
 function report(site: Site, property: string, reason: string): void {
   const problem: BindingProblem = {
-    file: site.frame.file.fileName,
+    file: site.frame.formulas.file.fileName,
     screen: site.frame.screenLabel,
     item: site.item,
     property: `${site.prefix}${property}`,

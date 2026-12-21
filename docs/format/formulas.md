@@ -56,7 +56,7 @@ All SimHub behavior in the following sections is **assumed**, not verified in Si
 ## Inputs
 
 - **Assumed** ([OpenDash format notes, lines 371–375][od-short]; [standard inputs](inputs.md)): short game-property names share the `DataCorePlugin.GameData.` namespace: `[Rpms]`, `Rpms`, and `[DataCorePlugin.GameData.Rpms]` all ask the caller for `DataCorePlugin.GameData.Rpms`. Qualified plugin names pass through; no extra `NewData` alias is inferred. The editor applies this rule to any nonempty unqualified name, including uncatalogued names.
-- **Assumed** ([visitor, lines 629–665][ncalc-inputs]; [OpenDash `scope.ts`, lines 30–35 and 60–77][od-scope]): ordinary input names preserve case and compare case-sensitively. A missing input is null in the editor, matching OpenDash's account of an unpublished property rather than the bare upstream engine's undefined-parameter exception. `variable.` names use the same caller lookup with the entire key lowercased (see [OpenDash format notes, lines 294–301][od-variable]); this does not compute dashboard variables.
+- **Assumed** ([visitor, lines 629–665][ncalc-inputs]; [OpenDash `scope.ts`, lines 30–35 and 60–77][od-scope]): ordinary input names preserve case and compare case-sensitively. A missing input is null in the editor, matching OpenDash's account of an unpublished property rather than the bare upstream engine's undefined-parameter exception. `variable.` names use the same caller lookup with the entire key lowercased (see [OpenDash format notes, lines 294–301][od-variable]); the evaluator does not compute dashboard variables; the live computation answers those reads.
 
 ## Context
 
@@ -64,8 +64,8 @@ Everything a formula reads besides its own text comes in one `FormulaContext` (`
 
 | Field | What it holds | Who fills it in the live computation |
 | --- | --- | --- |
-| `lookup` | Input values by normalised name (see Inputs); `undefined` for a missing input | The test values' inputs |
-| `time` | `nowMs`, `random` and the evaluating binding's own `memory` (see Functions with memory over time) | The frame's time and random source; the memory is kept per binding location in the live state |
+| `lookup` | Input values by normalised name (see Inputs); `undefined` for a missing input | The test values' inputs; `variable.` names read the dashboard's variables (`docs/format/simhub-item-model.md`, "Dashboard variables") |
+| `time` | `nowMs`, `random` and the evaluating binding's own `memory` (see Functions with memory over time) | The frame's time and random source; the memory is kept per binding location, or per dashboard variable, in the live state |
 | `referenceDate` | Today, in DateTime ticks, for date literals without a date (see Date literals); absent without a wall clock | The `DataCorePlugin.CurrentDateTime` input, when it is a date |
 | `dashboard` | Screen names, dashboard size and directory, repeat indices, RPM range and the `getvalue`/`setvalue` store (see Dashboard-info, indirect and hardware functions) | Screen and dashboard (see `docs/format/simhub-item-model.md`, "Bindings"); the store is kept in the live state |
 | `hardwareValues` | Results of hardware and system calls, by `hardwareCallKey` | The test values' hardware values |

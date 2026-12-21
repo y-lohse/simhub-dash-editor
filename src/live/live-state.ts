@@ -10,18 +10,37 @@ export interface BindingState {
   last?: LiveValue;
 }
 
+export interface VariableState {
+  /** The variable's time-based functions' memory. */
+  readonly memory: FormulaMemory;
+  /** What `[variable.Name]` reads: null until the variable first computes. */
+  value: FormulaValue;
+  /** Whether the variable was computed on an earlier frame, for `EvaluateOnlyOnce`. */
+  computed: boolean;
+}
+
 /** What the live computation keeps from one frame to the next. Mutated by `computeScreen`. */
 export interface LiveState {
   /** Keyed by binding location: file, screen, item path, property. */
   readonly bindings: Map<string, BindingState>;
+  /** Keyed by file and index in the file's variable list. */
+  readonly variables: Map<string, VariableState>;
   /** Parsed formulas, keyed by expression text. */
   readonly formulas: Map<string, ParseResult>;
   /** The `getvalue`/`setvalue` store. */
   readonly storedValues: Map<string, FormulaValue>;
+  /** The `Name` of the screen whose bindings were computed last; null before the first frame. */
+  rootScreenName: string | null;
 }
 
 export function createLiveState(): LiveState {
-  return { bindings: new Map(), formulas: new Map(), storedValues: new Map() };
+  return {
+    bindings: new Map(),
+    variables: new Map(),
+    formulas: new Map(),
+    storedValues: new Map(),
+    rootScreenName: null,
+  };
 }
 
 export function bindingState(state: LiveState, key: string): BindingState {
@@ -31,4 +50,13 @@ export function bindingState(state: LiveState, key: string): BindingState {
     state.bindings.set(key, binding);
   }
   return binding;
+}
+
+export function variableState(state: LiveState, key: string): VariableState {
+  let variable = state.variables.get(key);
+  if (variable === undefined) {
+    variable = { memory: createFormulaMemory(), value: null, computed: false };
+    state.variables.set(key, variable);
+  }
+  return variable;
 }

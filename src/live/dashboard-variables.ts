@@ -1,0 +1,101 @@
+// How SimHub computes dashboard variables: docs/format/simhub-item-model.md, "Dashboard variables".
+import type { FormulaMemory } from '../formula/formula-memory';
+import type { FormulaValue } from '../formula/values';
+import type { DashboardFile, DashboardVariable } from '../model/dashboard';
+import {
+  computeFormula,
+  variableKey,
+  type FormulaFrame,
+  type FormulaResult,
+  type FrameTime,
+  type TestValues,
+} from './live-formula';
+import { variableState, type LiveState } from './live-state';
+
+/** A dashboard variable the editor could not compute, or warns about. */
+export interface VariableProblem {
+  readonly file: string;
+  /** The `VariableName`. */
+  readonly variable: string;
+  readonly reason: string;
+}
+
+export interface LiveVariables {
+  /** Each variable's current value by `VariableName`, in list order; the first of a name wins. */
+  readonly values: ReadonlyMap<string, FormulaValue>;
+  /** Each problem once. */
+  readonly problems: VariableProblem[];
+}
+
+/**
+ * Step one of a frame: computes `file`'s variables marked `EvaluateBeforeScreenRoles`, before the
+ * screen is chosen. Pass the result to `computeScreen` for the same frame.
+ */
+export function computeVariablesBeforeScreenRoles(
+  file: DashboardFile,
+  testValues: TestValues,
+  time: FrameTime,
+  state: LiveState,
+): LiveVariables {
+  const last = state.rootScreenName;
+  return computeVariables(
+    { file, testValues, time, state, screenNames: { active: last, root: last } },
+    true,
+  );
+}
+
+/** Computes, in list order, the variables of one step: before screen roles or after. */
+export function computeVariables(frame: FormulaFrame, beforeScreenRoles: boolean): LiveVariables {
+  const { file, state } = frame;
+  const variables = file.dashboard.Variables?.DashboardVariables ?? [];
+  const problems = new Map<string, VariableProblem>();
+  const report = (variable: DashboardVariable, reason: string) => {
+    const problem = { file: file.fileName, variable: variable.VariableName ?? '', reason };
+    problems.set(JSON.stringify(Object.values(problem)), problem);
+  };
+  variables.forEach((variable, index) => {
+    if ((variable.EvaluateBeforeScreenRoles ?? false) !== beforeScreenRoles) return;
+    const current = variableState(state, variableKey(file, index));
+    if (variable.EvaluateOnlyOnce === true && current.computed) return;
+    current.computed = true;
+    const result = computeVariable(variable, frame, current.memory, (reason) => {
+      report(variable, reason);
+    });
+    if ('value' in result) current.value = result.value;
+    else report(variable, result.reason);
+  });
+  return { values: variableValues(file, state), problems: [...problems.values()] };
+}
+
+function computeVariable(
+  variable: DashboardVariable,
+  frame: FormulaFrame,
+  memory: FormulaMemory,
+  undefinedVariable: (reason: string) => void,
+): FormulaResult {
+  const formula = variable.ValueExpression;
+  const interpreter = formula?.Interpreter ?? 0;
+  if (interpreter === 1) {
+    return { reason: 'JavaScript formulas are not supported; the variable keeps its value' };
+  }
+  if (interpreter !== 0) {
+    return {
+      reason: `formula Interpreter ${String(interpreter)} is unknown; the variable keeps its value`,
+    };
+  }
+  const expression = formula?.Expression ?? '';
+  if (expression.trim() === '') return { value: null };
+  return computeFormula(expression, frame, memory, undefinedVariable);
+}
+
+function variableValues(file: DashboardFile, state: LiveState): Map<string, FormulaValue> {
+  const values = new Map<string, FormulaValue>();
+  const seen = new Set<string>();
+  (file.dashboard.Variables?.DashboardVariables ?? []).forEach((variable, index) => {
+    const name = variable.VariableName ?? '';
+    if (seen.has(name.toLowerCase())) return;
+    seen.add(name.toLowerCase());
+    values.set(name, state.variables.get(variableKey(file, index))?.value ?? null);
+  });
+  return values;
+}

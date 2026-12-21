@@ -74,3 +74,46 @@ it('computes Revision Endurance with a few inputs, reporting what the missing on
   expect(problems.every((problem) => problem.reason.startsWith('formula error at '))).toBe(true);
   expect(problems.every((problem) => /Null operand/.test(problem.reason))).toBe(true);
 });
+
+it('computes Revision Endurance’s EstimatedRemainingLaps from the laps or the time left', () => {
+  const main = revisionEnduranceMain();
+  const screen = main.dashboard.Screens?.find((candidate) => candidate.Name === 'Main');
+  if (!screen) throw new Error('Revision Endurance has no Main screen');
+  const seconds = (value: number): FormulaValue => ({
+    kind: 'timespan',
+    ticks: BigInt(value) * 10_000_000n,
+  });
+  const compute = (values: [string, FormulaValue][]) => {
+    const result = computeScreen(
+      main,
+      screen,
+      {
+        inputs: new Map(values.map(([name, value]) => [`DataCorePlugin.GameData.${name}`, value])),
+        field: createDefaultLeaderboardField(),
+        hardware: new Map(),
+      },
+      { nowMs: 0, random: () => 0.5 },
+      createLiveState(),
+    );
+    const texts = new Map<string, unknown>();
+    collectTexts(result.screen.Items ?? [], texts);
+    return { result, texts };
+  };
+
+  const byLaps = compute([
+    ['TotalLaps', int32(20)],
+    ['CurrentLap', int32(5)],
+  ]);
+  expect(byLaps.result.variables.values.get('EstimatedRemainingLaps')).toEqual(int32(15));
+  expect(byLaps.result.variables.problems).toEqual([]);
+  expect(byLaps.texts.get('end lap')).toBe('20');
+
+  // The leader's last lap in the default field is 88.5 s: 885 s / 88.5 s + 1.
+  const byTime = compute([
+    ['TotalLaps', int32(0)],
+    ['SessionTimeLeft', seconds(885)],
+  ]);
+  expect(byTime.result.variables.values.get('EstimatedRemainingLaps')).toEqual(double(11));
+  // `end lap` reads it: floor(the leader's 7.65 laps + 11).
+  expect(byTime.texts.get('end lap')).toBe('18');
+});
