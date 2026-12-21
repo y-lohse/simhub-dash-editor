@@ -486,6 +486,8 @@ const ITEM_BASE_SHAPE = {
   BlinkEnabled: 'boolean',
   BlinkDelay: 'number',
   BlinkPhasisInverted: 'boolean',
+  RenderingSkip: 'number',
+  MinimumRefreshIntervalMS: 'number',
   Bindings: 'bindings',
 } as const satisfies Shape<ItemBaseProps<string>>;
 
@@ -605,6 +607,8 @@ const SCREEN_SHAPE: Shape<Screen> = {
   OverlayTriggerExpression: 'formula',
   BackgroundColor: 'string',
   Background: 'string',
+  RenderingSkip: 'number',
+  MinimumRefreshIntervalMS: 'number',
   Items: 'items',
 };
 

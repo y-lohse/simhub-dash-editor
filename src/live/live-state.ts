@@ -3,12 +3,16 @@ import type { ParseResult } from '../formula/parse-formula';
 import type { FormulaValue } from '../formula/values';
 import type { Item, Screen } from '../model/dashboard';
 import type { LiveValue } from './convert-result';
+import type { VariableProblem } from './dashboard-variables';
+import type { RefreshState } from './refresh-limits';
 
 export interface BindingState {
   /** The binding's time-based functions' memory. */
   readonly memory: FormulaMemory;
   /** The last value the binding set; SimHub leaves it when the binding fails. */
   last?: LiveValue;
+  /** What its last computation reported, listed again while its item is not recomputed. */
+  problems: readonly string[];
 }
 
 export interface VariableState {
@@ -18,12 +22,19 @@ export interface VariableState {
   value: FormulaValue;
   /** Whether the variable was computed on an earlier frame, for `EvaluateOnlyOnce`. */
   computed: boolean;
+  /**
+   * For a variable a `WidgetItem` passes: what its last computation reported, listed again while
+   * the item is not recomputed.
+   */
+  problems: readonly string[];
 }
 
 /** One widget instance: its own live state, and the screen it froze on (`FreezePageChanges`). */
 export interface WidgetState {
   readonly state: LiveState;
   frozenScreenIndex?: number;
+  /** What its variables' last computation reported, listed again while it is not recomputed. */
+  variableProblems: readonly VariableProblem[];
 }
 
 /** An object computed from `source` on an earlier frame. */
@@ -47,6 +58,11 @@ export interface LiveState {
   readonly variables: Map<string, VariableState>;
   /** The widget instances shown by this file, keyed by the WidgetItem's location and widget file. */
   readonly widgets: Map<string, WidgetState>;
+  /**
+   * The items and screens with refresh limits, keyed like `items` and `screens`, as of their last
+   * computation.
+   */
+  readonly refreshes: Map<string, RefreshState>;
   /** Parsed formulas, keyed by expression text. */
   readonly formulas: Map<string, ParseResult>;
   /** The `getvalue`/`setvalue` store. */
@@ -62,6 +78,7 @@ export function createLiveState(): LiveState {
     screens: new Map(),
     variables: new Map(),
     widgets: new Map(),
+    refreshes: new Map(),
     formulas: new Map(),
     storedValues: new Map(),
     rootScreenName: null,
@@ -72,7 +89,7 @@ export function createLiveState(): LiveState {
 export function widgetState(state: LiveState, key: string): WidgetState {
   let widget = state.widgets.get(key);
   if (widget === undefined) {
-    widget = { state: { ...createLiveState(), formulas: state.formulas } };
+    widget = { state: { ...createLiveState(), formulas: state.formulas }, variableProblems: [] };
     state.widgets.set(key, widget);
   }
   return widget;
@@ -81,7 +98,7 @@ export function widgetState(state: LiveState, key: string): WidgetState {
 export function bindingState(state: LiveState, key: string): BindingState {
   let binding = state.bindings.get(key);
   if (binding === undefined) {
-    binding = { memory: createFormulaMemory() };
+    binding = { memory: createFormulaMemory(), problems: [] };
     state.bindings.set(key, binding);
   }
   return binding;
@@ -90,7 +107,7 @@ export function bindingState(state: LiveState, key: string): BindingState {
 export function variableState(state: LiveState, key: string): VariableState {
   let variable = state.variables.get(key);
   if (variable === undefined) {
-    variable = { memory: createFormulaMemory(), value: null, computed: false };
+    variable = { memory: createFormulaMemory(), value: null, computed: false, problems: [] };
     state.variables.set(key, variable);
   }
   return variable;

@@ -39,6 +39,7 @@ import {
 } from './dashboard-variables';
 import { computeFormula, type FormulaFrame, type FrameTime, type TestValues } from './live-formula';
 import { bindingState, variableState, widgetState, type LiveState } from './live-state';
+import { refreshDue, refreshed } from './refresh-limits';
 import { reuse } from './reuse-computed';
 
 export type { FrameTime, TestValues } from './live-formula';
@@ -121,6 +122,11 @@ interface Frame {
   readonly copies: readonly string[];
   /** Whether the items sit in an extra copy of a layer, which shows no widget. */
   readonly extraCopy: boolean;
+  /**
+   * Whether the items sit in an item or a screen inside its refresh limits, so that they keep what
+   * they computed last.
+   */
+  readonly frozen: boolean;
 }
 
 /** Where a binding sits, for its problems and its state key. */
@@ -193,6 +199,7 @@ export function computeScreen(
     shown: new Set([screen]),
     copies: [],
     extraCopy: false,
+    frozen: false,
   });
   return {
     screen: computed,
@@ -204,8 +211,12 @@ export function computeScreen(
 }
 
 function computeScreenItems(screen: Screen, frame: Frame): Screen {
+  const { state, time } = frame.formulas;
+  const frozen = frame.frozen || !refreshDue(state.refreshes, frame.keyPrefix, time.nowMs);
+  if (!frozen) refreshed(state.refreshes, frame.keyPrefix, screen, time.nowMs);
   const items = screen.Items;
-  const computed = items?.map((item, i) => computeItem(item, String(i), frame));
+  const screenFrame = frozen === frame.frozen ? frame : { ...frame, frozen };
+  const computed = items?.map((item, i) => computeItem(item, String(i), screenFrame));
   return items === undefined || sameList(items, computed)
     ? screen
     : reuse(frame.formulas.state.screens, frame.keyPrefix, screen, { ...screen, Items: computed });
@@ -280,9 +291,12 @@ function computeWidget(props: WidgetItem['props'], site: Site): void {
     passed,
     repeatIndices: [],
   };
-  const before = computeVariables(formulas, true);
-  const after = computeVariables(formulas, false);
-  addVariableProblems(frame.shared, [...before.problems, ...after.problems], instance);
+  if (!frame.frozen) {
+    const before = computeVariables(formulas, true);
+    const after = computeVariables(formulas, false);
+    widget.variableProblems = [...before.problems, ...after.problems];
+  }
+  addVariableProblems(frame.shared, widget.variableProblems, instance);
   const computed = computeScreenItems(screen, {
     formulas,
     screenLabel: screenLabel(screen, index),
@@ -292,14 +306,21 @@ function computeWidget(props: WidgetItem['props'], site: Site): void {
     shown: new Set([...frame.shown, screen]),
     copies: [],
     extraCopy: false,
+    frozen: frame.frozen,
   });
   frame.shared.widgets.set(path, { screenIndex: index, screen: computed });
 }
 
 function computeItem(item: Item, path: string, frame: Frame): Item {
   const key = `${frame.keyPrefix}/${path}`;
-  const computed = withBlink(computeNewItem(item, path, frame), path, frame);
-  return reuse(frame.formulas.state.items, key, item, computed);
+  const { state, time } = frame.formulas;
+  const frozen = frame.frozen || !refreshDue(state.refreshes, key, time.nowMs);
+  const itemFrame = frozen === frame.frozen ? frame : { ...frame, frozen };
+  const computed = computeNewItem(item, path, itemFrame);
+  if (!frozen) {
+    refreshed(state.refreshes, key, computed.kind === 'Opaque' ? {} : computed.props, time.nowMs);
+  }
+  return reuse(state.items, key, item, withBlink(computed, path, frame));
 }
 
 /** The computed item as drawn in its blink phase. */
@@ -429,14 +450,19 @@ function computePassedVariables(
     const property = `Variables.${name}`;
     const key = `${site.frame.keyPrefix}/${site.path}/Variables/${String(index)}`;
     const current = variableState(site.frame.formulas.state, key);
-    if (variable.EvaluateOnlyOnce !== true || !current.computed) {
-      current.computed = true;
-      const result = computeVariable(variable, site.frame.formulas, current.memory, (reason) => {
-        report(site, property, reason);
-      });
-      if ('value' in result) current.value = result.value;
-      else report(site, property, result.reason);
+    if (!site.frame.frozen) {
+      const problems: string[] = [];
+      if (variable.EvaluateOnlyOnce !== true || !current.computed) {
+        current.computed = true;
+        const result = computeVariable(variable, site.frame.formulas, current.memory, (reason) => {
+          problems.push(reason);
+        });
+        if ('value' in result) current.value = result.value;
+        else problems.push(result.reason);
+      }
+      current.problems = problems;
     }
+    for (const reason of current.problems) report(site, property, reason);
     if (!passed.has(name.toLowerCase())) passed.set(name.toLowerCase(), current.value);
   });
   return passed;
@@ -609,24 +635,25 @@ function applyBinding(
   }
   const key = `${site.frame.keyPrefix}/${site.path}/${site.prefix}${property}`;
   const state = bindingState(site.frame.formulas.state, key);
-  const result =
-    Formula?.Expression === undefined
-      ? { reason: 'the binding has no formula' }
-      : computeFormula(Formula.Expression, site.frame.formulas, state.memory, (reason) => {
-          report(site, property, reason);
-        });
-  const conversion: Conversion =
-    'reason' in result
-      ? result
-      : binding.kind === 'ColorGradient'
-        ? sampleGradient(result.value, binding.props)
-        : convertResult(result.value, type, binding.props.FormatString);
-  if ('value' in conversion) {
-    state.last = conversion.value;
-    values.set(property, conversion.value);
-    return;
+  if (!site.frame.frozen) {
+    const problems: string[] = [];
+    const result =
+      Formula?.Expression === undefined
+        ? { reason: 'the binding has no formula' }
+        : computeFormula(Formula.Expression, site.frame.formulas, state.memory, (reason) => {
+            problems.push(reason);
+          });
+    const conversion: Conversion =
+      'reason' in result
+        ? result
+        : binding.kind === 'ColorGradient'
+          ? sampleGradient(result.value, binding.props)
+          : convertResult(result.value, type, binding.props.FormatString);
+    if ('value' in conversion) state.last = conversion.value;
+    else problems.push(conversion.reason);
+    state.problems = problems;
   }
-  report(site, property, conversion.reason);
+  for (const reason of state.problems) report(site, property, reason);
   if (state.last !== undefined) values.set(property, state.last);
 }
 

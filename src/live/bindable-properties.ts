@@ -49,6 +49,8 @@ const ITEM = {
   BlinkEnabled: 'bool',
   BlinkDelay: 'int',
   BlinkPhasisInverted: 'bool',
+  RenderingSkip: 'int',
+  MinimumRefreshIntervalMS: 'double',
 } as const;
 
 const DRAWABLE = {
