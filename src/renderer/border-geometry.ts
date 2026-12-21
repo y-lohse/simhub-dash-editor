@@ -1,14 +1,9 @@
 // How WPF's Border turns widths and radii into shapes: docs/format/simhub-item-model.md,
 // "Background and BorderStyle".
+import type { Sides } from '../model/geometry';
 import type { Box } from './geometry';
 
-/** Per-side widths, as `BorderLeft`/`BorderTop`/`BorderRight`/`BorderBottom`. */
-export interface Sides {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
-}
+export type { Sides } from '../model/geometry';
 
 /** Per-corner radii, as `RadiusTopLeft`/`RadiusTopRight`/`RadiusBottomRight`/`RadiusBottomLeft`. */
 export interface Corners {

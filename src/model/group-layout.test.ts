@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { GroupItemProps } from '../model/dashboard';
+import type { GroupItemProps } from './dashboard';
 import type { Box } from './geometry';
 import { layoutGroupChildren } from './group-layout';
 
