@@ -602,6 +602,7 @@ const SCREEN_SHAPE: Shape<Screen> = {
   IdleScreen: 'boolean',
   PitScreen: 'boolean',
   ScreenEnabledExpression: 'formula',
+  OverlayTriggerExpression: 'formula',
   BackgroundColor: 'string',
   Background: 'string',
   Items: 'items',
