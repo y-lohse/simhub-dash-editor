@@ -14,7 +14,7 @@ const inputs: FormulaInputs = { lookup: (name) => properties.get(name) };
 function evaluate(source: string, context: FormulaInputs = inputs) {
   const parsed = parseFormula(source);
   if ('error' in parsed) throw new Error(parsed.error.message);
-  return evaluateFormula(parsed.tree, context);
+  return evaluateFormula(parsed, context);
 }
 
 const dashboard = {

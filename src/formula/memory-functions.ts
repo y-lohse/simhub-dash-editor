@@ -1,4 +1,3 @@
-import { argumentSource } from './argument-source';
 import { conversionText, toBoolean, toDouble, toInteger } from './conversions';
 import { alignDecimals } from './decimal';
 import type { FormulaFunction } from './function-table';
@@ -61,12 +60,10 @@ function sameSample(a: FormulaValue, b: FormulaValue): boolean {
 }
 
 export function watchChange(trigger: 'changed' | '<' | '>'): FormulaFunction {
-  return function* ({ name, arg, args, inputs }) {
+  return function* ({ name, arg, args, argumentSource, inputs }) {
     const time = readTime(inputs, name);
     if ('reason' in time) return time;
-    const source = argumentSource(args[1]);
-    if (source === undefined)
-      return problem(`${name} requires the parsed value argument's source text`);
+    const source = argumentSource(1);
     const delay = milliseconds(yield* arg(0));
     if (delay === undefined) return problem('Change delay must be non-negative milliseconds');
     const value = yield* arg(1);

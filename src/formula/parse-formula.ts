@@ -1,12 +1,18 @@
-import { recordArgumentSource } from './argument-source';
 import { readToken } from './lexer';
-import type { BinaryOperator, FormulaNode, ParseResult, UnaryOperator } from './syntax';
+import type {
+  ArgumentRange,
+  BinaryOperator,
+  FormulaNode,
+  ParseResult,
+  UnaryOperator,
+} from './syntax';
 
 export type {
   BinaryOperator,
   FormulaError,
   FormulaNode,
   ParseResult,
+  ParsedFormula,
   UnaryOperator,
 } from './syntax';
 
@@ -54,6 +60,7 @@ type Context =
       name: string;
       position: number;
       args: FormulaNode[];
+      argumentRanges: ArgumentRange[];
       argumentStart: number;
     };
 
@@ -94,7 +101,14 @@ function error(message: string, position: number): ParseResult {
   return { error: { message, position } };
 }
 
-/** Node and error positions are zero-based UTF-16 offsets into the formula text. */
+function trimArgumentRange(source: string, start: number, end: number): ArgumentRange {
+  const whitespace = /[\s\u0085]/;
+  while (start < end && whitespace.test(source.charAt(start))) start++;
+  while (end > start && whitespace.test(source.charAt(end - 1))) end--;
+  return { start, end };
+}
+
+/** Node positions, errors and half-open argument ranges use zero-based UTF-16 offsets. */
 export function parseFormula(source: string): ParseResult {
   const parents: Frame[] = [];
   let frame = frameFor({ kind: 'root' });
@@ -132,6 +146,7 @@ export function parseFormula(source: string): ParseResult {
             name: node.name,
             position,
             args: [],
+            argumentRanges: [],
             argumentStart: token.end,
           });
           token = readToken(source, token.end);
@@ -154,6 +169,7 @@ export function parseFormula(source: string): ParseResult {
           kind: 'call',
           name: context.name,
           args: context.args,
+          argumentRanges: context.argumentRanges,
           position: context.position,
         });
       } else {
@@ -188,10 +204,10 @@ export function parseFormula(source: string): ParseResult {
               position: conditional.condition.position,
             }
           : value;
-        if (current.kind === 'end') return { tree };
+        if (current.kind === 'end') return { tree, source };
         if (context.kind === 'call') {
-          recordArgumentSource(tree, source, context.argumentStart, position);
           context.args.push(tree);
+          context.argumentRanges.push(trimArgumentRange(source, context.argumentStart, position));
           context.argumentStart = end;
         }
         if (symbol === ',') {
@@ -204,7 +220,13 @@ export function parseFormula(source: string): ParseResult {
           setPrimary(
             frame,
             context.kind === 'call'
-              ? { kind: 'call', name: context.name, args: context.args, position: context.position }
+              ? {
+                  kind: 'call',
+                  name: context.name,
+                  args: context.args,
+                  argumentRanges: context.argumentRanges,
+                  position: context.position,
+                }
               : tree,
           );
         }

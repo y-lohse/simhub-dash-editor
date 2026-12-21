@@ -35,7 +35,7 @@ function evaluate(source: string, context: FormulaInputs = inputs) {
   const parsed = parseFormula(source);
   if ('error' in parsed)
     throw new Error(`Test formula ${source} did not parse: ${parsed.error.message}`);
-  return evaluateFormula(parsed.tree, context);
+  return evaluateFormula(parsed, context);
 }
 
 function expectValue(source: string, expected: FormulaValue) {
