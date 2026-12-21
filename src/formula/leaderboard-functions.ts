@@ -94,6 +94,12 @@ const sectorSeries = new Map<string, SectorSeries>([
   ['bestlap', 'bestLap'],
 ]);
 
+/** The recorded `driver…` suffixes, e.g. `bestlap` for `driverbestlap`. */
+export const driverFieldNames: readonly string[] = [...driverReaders.keys()];
+
+/** The recorded `driversector…` suffixes, e.g. `lastlap` for `driversectorlastlap`. */
+export const driverSectorSeriesNames: readonly string[] = [...sectorSeries.keys()];
+
 function intArgument(value: FormulaValue): number | undefined {
   const integer = toInteger(value, -2147483648n, 2147483647n);
   return integer === undefined ? undefined : Number(integer);

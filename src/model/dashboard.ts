@@ -235,6 +235,7 @@ export interface Screen extends SimHubObject {
   IdleScreen?: boolean;
   PitScreen?: boolean;
   ScreenEnabledExpression?: Formula;
+  OverlayTriggerExpression?: Formula;
   BackgroundColor?: string;
   /** Name of an entry in the dashboard's `Images` (docs/format/simhub-item-model.md, "Drawing"). */
   Background?: string;
