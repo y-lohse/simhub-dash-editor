@@ -89,45 +89,58 @@ describe('literals and identifiers', () => {
   });
 
   it('handles a zero-argument call and bracketed function names', () => {
-    expect(parse('MiXeD ( )')).toEqual({ kind: 'call', name: 'MiXeD', args: [], position: 0 });
+    expect(parse('MiXeD ( )')).toEqual({
+      kind: 'call',
+      name: 'MiXeD',
+      args: [],
+      argumentRanges: [],
+      position: 0,
+    });
     expect(parse('[A function]()')).toEqual({
       kind: 'call',
       name: 'A function',
       args: [],
+      argumentRanges: [],
       position: 0,
     });
   });
 
-  it('handles nested calls, conditionals in arguments, and UTF-16 offsets on every node', () => {
-    expect(parse("\tOuter('🚗',\r\n Inner(1.0), -a + b ? c : d)")).toEqual({
+  it('preserves trimmed UTF-16 argument ranges across nested calls and quoted commas', () => {
+    expect(parse("\tOuter(\u0085 '🚗,x' \t,\r\n Inner( (1.0)\u0085), -a + b ? c : d  )")).toEqual({
       kind: 'call',
       name: 'Outer',
       position: 1,
+      argumentRanges: [
+        { start: 9, end: 15 },
+        { start: 21, end: 35 },
+        { start: 37, end: 51 },
+      ],
       args: [
-        { kind: 'string', value: '🚗', position: 7 },
+        { kind: 'string', value: '🚗,x', position: 9 },
         {
           kind: 'call',
           name: 'Inner',
-          position: 15,
-          args: [{ kind: 'decimal', text: '1.0', position: 21 }],
+          position: 21,
+          args: [{ kind: 'decimal', text: '1.0', position: 29 }],
+          argumentRanges: [{ start: 28, end: 33 }],
         },
         {
           kind: 'conditional',
-          position: 27,
+          position: 37,
           condition: {
             kind: 'binary',
             operator: '+',
-            position: 27,
+            position: 37,
             left: {
               kind: 'unary',
               operator: '-',
-              position: 27,
-              operand: { kind: 'parameter', name: 'a', position: 28 },
+              position: 37,
+              operand: { kind: 'parameter', name: 'a', position: 38 },
             },
-            right: { kind: 'parameter', name: 'b', position: 32 },
+            right: { kind: 'parameter', name: 'b', position: 42 },
           },
-          whenTrue: { kind: 'parameter', name: 'c', position: 36 },
-          whenFalse: { kind: 'parameter', name: 'd', position: 40 },
+          whenTrue: { kind: 'parameter', name: 'c', position: 46 },
+          whenFalse: { kind: 'parameter', name: 'd', position: 50 },
         },
       ],
     });

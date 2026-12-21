@@ -5,7 +5,7 @@ import { parseFormula } from './parse-formula';
 function evaluate(source: string) {
   const parsed = parseFormula(source);
   if ('error' in parsed) throw new Error(`Test formula did not parse: ${parsed.error.message}`);
-  return evaluateFormula(parsed.tree, { lookup: () => undefined });
+  return evaluateFormula(parsed, { lookup: () => undefined });
 }
 
 const c1 = "'#10401002'";
