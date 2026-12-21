@@ -199,14 +199,7 @@ export function aheadBehind(classOnly: boolean): FormulaFunction {
     const player = playerCar(field);
     if (!player || offset === 0) return row(field, player);
     const cars = classOnly ? classCars(field, player) : field;
-    const neighbours = cars.flatMap((car) => {
-      const gap = car.relativeGapToPlayer;
-      return car !== player && car.available && gap !== null && Math.sign(gap) === Math.sign(offset)
-        ? [{ car, distance: Math.abs(gap) }]
-        : [];
-    });
-    neighbours.sort((left, right) => left.distance - right.distance);
-    return row(field, neighbours[Math.abs(offset) - 1]?.car);
+    return row(field, cars[cars.indexOf(player) + offset]);
   };
 }
 

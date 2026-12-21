@@ -131,7 +131,7 @@ const field: readonly LeaderboardCar[] = [
 function evaluate(source: string, cars = field) {
   const parsed = parseFormula(source);
   if ('error' in parsed) throw new Error(parsed.error.message);
-  return evaluateFormula(parsed.tree, { lookup: () => undefined, field: cars });
+  return evaluateFormula(parsed, { lookup: () => undefined, field: cars });
 }
 
 describe('driver fields', () => {
@@ -257,12 +257,12 @@ describe('leaderboard selectors', () => {
     ['getopponentleaderboardposition_playerclassonly(3)', int(6)],
     ['getopponentleaderboardposition_playerclassonly(4)', null],
     ['getopponentleaderboardposition_aheadbehind(0)', int(3)],
-    ['getopponentleaderboardposition_aheadbehind(-1)', int(4)],
+    ['getopponentleaderboardposition_aheadbehind(-1)', int(2)],
     ['getopponentleaderboardposition_aheadbehind(-2)', int(1)],
     ['getopponentleaderboardposition_aheadbehind(-3)', null],
-    ['getopponentleaderboardposition_aheadbehind(1)', int(5)],
-    ['getopponentleaderboardposition_aheadbehind(2)', int(6)],
-    ['getopponentleaderboardposition_aheadbehind(3)', int(2)],
+    ['getopponentleaderboardposition_aheadbehind(1)', int(4)],
+    ['getopponentleaderboardposition_aheadbehind(2)', int(5)],
+    ['getopponentleaderboardposition_aheadbehind(3)', int(6)],
     ['getopponentleaderboardposition_aheadbehind(4)', null],
     ['getopponentleaderboardposition_aheadbehind_playerclassonly(0)', int(3)],
     ['getopponentleaderboardposition_aheadbehind_playerclassonly(-1)', int(1)],
@@ -292,13 +292,13 @@ describe('leaderboard selectors', () => {
     expect(evaluate(source)).toEqual({ value });
   });
 
-  it('skips unavailable neighbours and returns null when no player or split exists', () => {
+  it('keeps unavailable cars in the standings and returns null when no player or split exists', () => {
     expect(
       evaluate(
         'getopponentleaderboardposition_aheadbehind(-1)',
-        field.map((car, index) => ({ ...car, available: index !== 3 })),
+        field.map((car, index) => ({ ...car, available: index !== 1, relativeGapToPlayer: 99 })),
       ),
-    ).toEqual({ value: int(1) });
+    ).toEqual({ value: int(2) });
     expect(evaluate('getplayerleaderboardposition()', [alpha])).toEqual({ value: null });
     expect(
       evaluate('getopponentleaderboardposition_aheadbehind_playerclassonly(1)', [alpha]),
