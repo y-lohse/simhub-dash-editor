@@ -7,7 +7,13 @@ import {
   type Screen,
   type WidgetItem,
 } from '../model/dashboard';
-import { effective, GROUP_ITEM_DEFAULTS, ITEM_DEFAULTS, LAYER_DEFAULTS } from '../model/defaults';
+import {
+  effective,
+  GROUP_ITEM_DEFAULTS,
+  ITEM_DEFAULTS,
+  LAYER_DEFAULTS,
+  MAX_LAYER_REPETITIONS,
+} from '../model/defaults';
 import { layoutGroupChildren } from '../model/group-layout';
 import { compositeOpacity } from './composite-opacity';
 import { cssColor } from './css-color';
@@ -64,6 +70,12 @@ export interface ScreenAssets<Bitmap> {
    * screen at `InitialScreenIndex`.
    */
   widgetScreens: ReadonlyMap<string, WidgetScreen>;
+  /**
+   * Computed children of layers' extra copies, by the layer's path, `@` and the copy number (`3@2`;
+   * the original is copy 1). The items of an extra copy have paths starting with its key
+   * (`3@2.0`). A copy without one shows the layer's own children.
+   */
+  layerCopies: ReadonlyMap<string, readonly Item[]>;
   createSurface: (width: number, height: number) => { ctx: ScreenContext<Bitmap>; bitmap: Bitmap };
 }
 
@@ -78,7 +90,6 @@ export interface WidgetAssets<Bitmap> {
   images: ScreenAssets<Bitmap>['images'];
 }
 
-const MAX_LAYER_REPETITIONS = 256;
 const MAX_COPY_VISITS = 10_000;
 
 interface CopyBudget {
@@ -248,24 +259,38 @@ function renderLayer<Bitmap extends Size>(
     warnings.push(`${label} has Rotation ${String(rotation)}, which SimHub ignores on layers.`);
   }
 
-  const children = layer.props.Childrens ?? [];
-  if (children.length === 0) return;
+  const own = layer.props.Childrens ?? [];
+  if (own.length === 0) return;
   const copyAssets = { ...assets, inLayerCopy: true };
-  const bounds = opacity === 1 ? null : layerChildrenBounds(children, assets);
   for (let i = 0; i <= repetitions; i++) {
     const active = i === 0 ? assets : copyAssets;
     const visitWarnings = i === 0 ? warnings : assets.copyWarnings;
     if (i > 0 && !takeCopyVisits(active.copyBudget, 1, visitWarnings)) break;
+    const { children, copyPath } = layerCopy(layer, path, i, assets);
+    const bounds = opacity === 1 ? null : layerChildrenBounds(children, copyPath, assets);
     ctx.save();
     if (i > 0) ctx.transform(1, 0, 0, 1, i * left, i * top);
     compositeOpacity(ctx, opacity, assets.createSurface, bounds, (target) => {
       for (const [index, child] of children.entries()) {
-        renderItem(target, base, child, `${path}.${String(index)}`, active, visitWarnings);
+        renderItem(target, base, child, `${copyPath}.${String(index)}`, active, visitWarnings);
         if (active.inLayerCopy && active.copyBudget.remaining < 0) break;
       }
     });
     ctx.restore();
   }
+}
+
+/** The children and path of the layer's copy `index` (0 for the original). */
+function layerCopy<Bitmap>(
+  layer: Layer,
+  path: string,
+  index: number,
+  assets: ScreenAssets<Bitmap>,
+) {
+  const own = layer.props.Childrens ?? [];
+  if (index === 0) return { children: own, copyPath: path };
+  const copyPath = `${path}@${String(index + 1)}`;
+  return { children: assets.layerCopies.get(copyPath) ?? own, copyPath };
 }
 
 function writtenBox(item: Item, props: SharedProperties) {
@@ -278,6 +303,7 @@ function writtenBox(item: Item, props: SharedProperties) {
 
 function layerChildrenBounds<Bitmap extends Size>(
   children: readonly Item[],
+  path: string,
   assets: ScreenAssets<Bitmap>,
 ): Box | null {
   let bounds: Box | null = null;
@@ -296,17 +322,28 @@ function layerChildrenBounds<Bitmap extends Size>(
       height: Math.max(bounds.top + bounds.height, box.top + box.height) - top,
     };
   };
-  for (const child of children) {
+  for (const [index, child] of children.entries()) {
     const props = sharedProperties(child);
     if (props.Visible === false || opacityFraction(props) === 0) continue;
     if (child.kind === 'Layer') {
+      const childPath = `${path}.${String(index)}`;
       const { repetitions, left, top } = layerRepetitions(child, itemLabel(child), []);
       if (repetitions < 0) continue;
-      const box = layerChildrenBounds(child.props.Childrens ?? [], assets);
-      if (box === null) continue;
-      // All repeats are translations along the same vector; the endpoints bound the whole series.
-      include(box);
-      include({ ...box, left: box.left + repetitions * left, top: box.top + repetitions * top });
+      const box = layerChildrenBounds(child.props.Childrens ?? [], childPath, assets);
+      if (box !== null) {
+        // Copies drawing the layer's own children are translations along the same vector; the
+        // endpoints bound them.
+        include(box);
+        include({ ...box, left: box.left + repetitions * left, top: box.top + repetitions * top });
+      }
+      for (let copy = 1; copy <= repetitions; copy++) {
+        const { children: copied, copyPath } = layerCopy(child, childPath, copy, assets);
+        if (copied === child.props.Childrens) continue;
+        const copyBox = layerChildrenBounds(copied, copyPath, assets);
+        if (copyBox !== null) {
+          include({ ...copyBox, left: copyBox.left + copy * left, top: copyBox.top + copy * top });
+        }
+      }
       continue;
     }
     const own = writtenBox(child, props);

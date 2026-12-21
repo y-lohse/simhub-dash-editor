@@ -1,6 +1,6 @@
 import type { BindingProblem, LiveScreen, LiveWidgetScreen } from '../live/compute-screen';
 import { createLiveState, type LiveState } from '../live/live-state';
-import type { DashboardPackage, Screen } from '../model/dashboard';
+import type { DashboardPackage, Item, Screen } from '../model/dashboard';
 
 export const FRAME_INTERVAL_MS = 1000 / 60;
 
@@ -21,12 +21,13 @@ export function createFrameThrottle(): (nowMs: number) => boolean {
 }
 
 /**
- * What the app shows of the live computation: the screen to draw, the screens of its widgets and
- * the formula problems.
+ * What the app shows of the live computation: the screen to draw, the screens of its widgets, the
+ * children of its layers' extra copies and the formula problems.
  */
 export interface ShownFrame {
   readonly screen: Screen;
   readonly widgets: ReadonlyMap<string, LiveWidgetScreen>;
+  readonly layerCopies: ReadonlyMap<string, readonly Item[]>;
   readonly problems: readonly BindingProblem[];
 }
 
@@ -39,6 +40,7 @@ export function nextShownFrame(shown: ShownFrame | null, computed: LiveScreen): 
     shown !== null &&
     shown.screen === computed.screen &&
     sameWidgets(shown.widgets, computed.widgets) &&
+    sameLayerCopies(shown.layerCopies, computed.layerCopies) &&
     sameProblems(shown.problems, computed.problems)
   ) {
     return shown;
@@ -59,6 +61,19 @@ function sameWidgets(
   );
 }
 
+function sameLayerCopies(
+  a: ReadonlyMap<string, readonly Item[]>,
+  b: ReadonlyMap<string, readonly Item[]>,
+): boolean {
+  return (
+    a.size === b.size &&
+    [...a].every(([key, children]) => {
+      const other = b.get(key);
+      return other?.length === children.length && children.every((child, i) => child === other[i]);
+    })
+  );
+}
+
 function sameProblems(a: readonly BindingProblem[], b: readonly BindingProblem[]): boolean {
   return (
     a.length === b.length &&
@@ -71,7 +86,8 @@ function sameProblems(a: readonly BindingProblem[], b: readonly BindingProblem[]
         problem.item === other.item &&
         problem.property === other.property &&
         problem.reason === other.reason &&
-        problem.widget === other.widget
+        problem.widget === other.widget &&
+        problem.copy === other.copy
       );
     })
   );
