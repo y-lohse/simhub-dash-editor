@@ -1,0 +1,169 @@
+import { fileURLToPath } from 'node:url';
+import { expect, test, type Page } from '@playwright/test';
+
+const fixture = fileURLToPath(new URL('./fixtures/TestValues', import.meta.url));
+
+// The fixture is 800 × 480: two texts bound to SpeedKmh (FormatString "0.0" and "0.00") in the top
+// row, the gear text below them, and two 160 × 160 boxes at y 280–440: a white one shown by
+// LapInvalidated at x 40–200 and a red one shown by GameRawData.FlagShown at x 320–480.
+
+/** A digest of the canvas pixels in a region given in dashboard base pixels. */
+const regionDigest = (page: Page, left: number, top: number, width: number, height: number) =>
+  page.evaluate(`(() => {
+    const canvas = document.querySelector('canvas[aria-label="Screen preview"]');
+    if (canvas === null || canvas.width < 2) return 'not drawn';
+    const scale = canvas.width / 800;
+    const data = canvas.getContext('2d').getImageData(
+      ${String(left)} * scale, ${String(top)} * scale, ${String(width)} * scale, ${String(height)} * scale,
+    ).data;
+    let hash = 0;
+    let ink = 0;
+    for (let i = 0; i < data.length; i++) {
+      hash = (hash * 31 + data[i]) | 0;
+      if (i % 4 === 0 && data[i] > 128) ink++;
+    }
+    return ink + ':' + hash;
+  })()`);
+
+/** The red channel at a point given in dashboard base pixels. */
+const redAt = async (page: Page, x: number, y: number) =>
+  Number(
+    await page.evaluate(`(() => {
+      const canvas = document.querySelector('canvas[aria-label="Screen preview"]');
+      if (canvas === null || canvas.width < 2) return -1;
+      const scale = canvas.width / 800;
+      return canvas.getContext('2d').getImageData(${String(x)} * scale, ${String(y)} * scale, 1, 1).data[0];
+    })()`),
+  );
+
+const speedText = (page: Page) => regionDigest(page, 20, 20, 760, 100);
+const gearText = (page: Page) => regionDigest(page, 20, 150, 360, 100);
+
+async function openFixture(page: Page) {
+  await page.goto('/');
+  await page.getByLabel('Open a dashboard folder').setInputFiles(fixture);
+  await expect.poll(() => speedText(page)).not.toBe('not drawn');
+}
+
+const panel = (page: Page) => page.getByRole('complementary', { name: 'Test values' });
+const row = (page: Page, name: string) => panel(page).getByRole('group', { name, exact: true });
+
+test('lists the inputs the dashboard uses, grouped, at their starting values', async ({ page }) => {
+  await openFixture(page);
+  await expect(panel(page).getByRole('tab', { name: 'Inputs' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(panel(page).getByRole('heading')).toHaveText([
+    'Game data',
+    'Other plugins and raw game data',
+  ]);
+  const gameData = panel(page).getByRole('region', { name: 'Game data' });
+  await expect(gameData.getByRole('group', { name: /^DataCorePlugin\./ })).toHaveCount(3);
+  for (const name of ['Gear', 'LapInvalidated', 'SpeedKmh']) {
+    await expect(
+      gameData.getByRole('group', { name: `DataCorePlugin.GameData.${name}`, exact: true }),
+    ).toBeVisible();
+  }
+  await expect(
+    row(page, 'DataCorePlugin.GameData.SpeedKmh').getByRole('textbox', {
+      name: 'DataCorePlugin.GameData.SpeedKmh',
+    }),
+  ).toHaveValue('0');
+  await expect(
+    row(page, 'DataCorePlugin.GameData.Gear').getByRole('textbox', {
+      name: 'DataCorePlugin.GameData.Gear',
+    }),
+  ).toHaveValue('N');
+  await expect(
+    row(page, 'DataCorePlugin.GameData.LapInvalidated').getByRole('switch'),
+  ).not.toBeChecked();
+  // Every listed input has a value, so none of the bindings reads null.
+  await expect(
+    page.getByRole('region', { name: 'Formula problems' }).getByRole('heading'),
+  ).toHaveText('Formula problems (0)');
+});
+
+test('changing a number, a switch and a text changes the canvas', async ({ page }) => {
+  await openFixture(page);
+
+  const speedBefore = await speedText(page);
+  await row(page, 'DataCorePlugin.GameData.SpeedKmh')
+    .getByRole('textbox', { name: 'DataCorePlugin.GameData.SpeedKmh' })
+    .fill('212.5');
+  await expect.poll(() => speedText(page)).not.toBe(speedBefore);
+
+  // The slider follows the typed number.
+  await expect(row(page, 'DataCorePlugin.GameData.SpeedKmh').getByRole('slider')).toHaveAttribute(
+    'aria-valuenow',
+    '212.5',
+  );
+
+  await expect.poll(() => redAt(page, 120, 360)).toBe(0);
+  await row(page, 'DataCorePlugin.GameData.LapInvalidated').getByRole('switch').check();
+  await expect.poll(() => redAt(page, 120, 360)).toBe(255);
+
+  const gearBefore = await gearText(page);
+  await row(page, 'DataCorePlugin.GameData.Gear')
+    .getByRole('textbox', { name: 'DataCorePlugin.GameData.Gear' })
+    .fill('R');
+  await expect.poll(() => gearText(page)).not.toBe(gearBefore);
+});
+
+test('an input of unknown type is listed and its type can be switched', async ({ page }) => {
+  await openFixture(page);
+  const flag = row(page, 'GameRawData.FlagShown');
+  await expect(
+    panel(page).getByRole('region', { name: 'Other plugins and raw game data' }),
+  ).toContainText('GameRawData.FlagShown');
+
+  const type = flag.getByRole('combobox', { name: 'Type of GameRawData.FlagShown' });
+  await expect(type).toHaveValue('number');
+  await expect(flag.getByRole('textbox', { name: 'GameRawData.FlagShown' })).toHaveValue('0');
+
+  await type.selectOption('boolean');
+  await expect(flag.getByRole('switch')).not.toBeChecked();
+  await expect.poll(() => redAt(page, 400, 360)).toBe(0);
+  await flag.getByRole('switch').check();
+  await expect.poll(() => redAt(page, 400, 360)).toBe(0xd4);
+
+  await type.selectOption('text');
+  await expect(flag.getByRole('textbox', { name: 'GameRawData.FlagShown' })).toHaveValue('');
+});
+
+test('reset restores the starting value, one input or all', async ({ page }) => {
+  await openFixture(page);
+  const speedStart = await speedText(page);
+  const speed = row(page, 'DataCorePlugin.GameData.SpeedKmh');
+  const speedField = speed.getByRole('textbox', { name: 'DataCorePlugin.GameData.SpeedKmh' });
+
+  await speedField.fill('99');
+  await expect.poll(() => speedText(page)).not.toBe(speedStart);
+  await speed.getByRole('button', { name: 'Reset DataCorePlugin.GameData.SpeedKmh' }).click();
+  await expect(speedField).toHaveValue('0');
+  await expect.poll(() => speedText(page)).toBe(speedStart);
+
+  const flag = row(page, 'GameRawData.FlagShown');
+  await flag.getByRole('combobox').selectOption('boolean');
+  await speedField.fill('42');
+  await expect.poll(() => speedText(page)).not.toBe(speedStart);
+  await panel(page).getByRole('button', { name: 'Reset all' }).click();
+  await expect(speedField).toHaveValue('0');
+  await expect(flag.getByRole('combobox')).toHaveValue('number');
+  await expect.poll(() => speedText(page)).toBe(speedStart);
+});
+
+test('a duration is typed as m:ss.fff', async ({ page }) => {
+  await openFixture(page);
+  // No fixture input is a duration: switch the unknown one to see the field.
+  const flag = row(page, 'GameRawData.FlagShown');
+  await flag.getByRole('combobox').selectOption('duration');
+  const field = flag.getByRole('textbox', { name: 'GameRawData.FlagShown' });
+  await expect(field).toHaveValue('0:00.000');
+  await field.fill('1:2');
+  await expect(flag).toContainText('Use m:ss.fff');
+  await field.fill('1:23.456');
+  await expect(flag).not.toContainText('Use m:ss.fff');
+  await flag.getByRole('button', { name: 'Reset GameRawData.FlagShown' }).click();
+  await expect(flag.getByRole('combobox')).toHaveValue('number');
+});

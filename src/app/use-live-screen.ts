@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { computeScreen } from '../live/compute-screen';
+import { computeScreen, type TestValues } from '../live/compute-screen';
 import type { DashboardFile, DashboardPackage, Screen } from '../model/dashboard';
 import {
   createFrameThrottle,
@@ -8,19 +8,25 @@ import {
   type LiveSession,
   type ShownFrame,
 } from './live-loop';
-import { NO_TEST_VALUES } from './test-values';
 
 /**
- * Computes `screen` (one of `file`'s screens) at 60 Hz while the page is visible. Re-renders only
- * when the shown frame changes; null until the first frame of this screen.
+ * Computes `screen` (one of `file`'s screens) at 60 Hz while the page is visible, with the test
+ * values `testValuesAt` gives for the frame's wall-clock time. Re-renders only when the shown frame
+ * changes; null until the first frame of this screen.
  */
 export function useLiveScreen(
   dashboardPackage: DashboardPackage,
   file: DashboardFile | undefined,
   screen: Screen | undefined,
+  testValuesAt: (wallClock: Date) => TestValues,
 ): ShownFrame | null {
   const session = useRef<LiveSession | null>(null);
   const [shown, setShown] = useState<{ source: Screen; frame: ShownFrame } | null>(null);
+  // Read by the running loop, so that a changed value doesn't restart it.
+  const currentTestValuesAt = useRef(testValuesAt);
+  useEffect(() => {
+    currentTestValuesAt.current = testValuesAt;
+  }, [testValuesAt]);
 
   useEffect(() => {
     if (file === undefined || screen === undefined) return;
@@ -37,7 +43,7 @@ export function useLiveScreen(
         file,
         screen,
         dashboardPackage.widgets,
-        NO_TEST_VALUES,
+        currentTestValuesAt.current(new Date()),
         { nowMs, random: Math.random },
         state,
       );

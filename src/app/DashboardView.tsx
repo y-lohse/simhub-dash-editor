@@ -1,13 +1,17 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { BindingProblem } from '../live/compute-screen';
 import type { DashboardFile, DashboardPackage } from '../model/dashboard';
 import { writeSimhubdash } from '../model/export-package';
+import { findDashboardInputs } from '../model/input-finder';
 import { loadFonts, unloadFonts, type LoadedFonts } from '../renderer/font-faces';
 import { fontWarnings } from '../renderer/font-resolution';
 import { decodeImageBitmap, loadDashboardImages, type LoadedImages } from '../renderer/images';
 import { browserScreenAssets } from '../renderer/browser-screen-assets';
 import { ItemTree } from './ItemTree';
 import { ScreenCanvas } from './ScreenCanvas';
+import { localDateTicks } from './temporal-text';
+import { NO_SET_VALUES, testValuesFor, type SetValues } from './test-values';
+import { TestValuesPanel } from './TestValuesPanel';
 import { useLiveScreen } from './use-live-screen';
 
 interface Props {
@@ -34,7 +38,14 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
   ];
   const selectedFile = files.find((file) => file.fileName === selected.fileName);
   const selectedScreen = selectedFile?.dashboard.Screens?.[selected.screenIndex];
-  const live = useLiveScreen(dashboardPackage, selectedFile, selectedScreen);
+  // This view is remounted for each opened dashboard, so its values start over.
+  const [setValues, setSetValues] = useState<SetValues>(NO_SET_VALUES);
+  const { inputs } = useMemo(() => findDashboardInputs(dashboardPackage), [dashboardPackage]);
+  const testValuesAt = useCallback(
+    (wallClock: Date) => testValuesFor(inputs, setValues, localDateTicks(wallClock)),
+    [inputs, setValues],
+  );
+  const live = useLiveScreen(dashboardPackage, selectedFile, selectedScreen, testValuesAt);
   const loadedAssets = useMemo(
     () =>
       selectedFile === undefined || fonts === null || images === null
@@ -137,6 +148,10 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
             <ItemTree items={selectedScreen?.Items ?? []} label="Items" />
           </section>
         </div>
+
+        <aside aria-label="Test values" style={{ width: '18rem', flexShrink: 0 }}>
+          <TestValuesPanel inputs={inputs} values={setValues} onChange={setSetValues} />
+        </aside>
       </div>
     </>
   );
