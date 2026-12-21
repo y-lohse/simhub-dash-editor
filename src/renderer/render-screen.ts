@@ -58,7 +58,19 @@ export interface ScreenAssets<Bitmap> {
   fonts: TextFonts;
   images: ReadonlyMap<string, LoadedImage<Bitmap>>;
   widgets: ReadonlyMap<string, WidgetAssets<Bitmap>>;
+  /**
+   * Computed screens of widget instances, by the WidgetItem's path (item indices joined by `.`;
+   * inside a widget, after the instance's path and `/`). An instance without one shows its file's
+   * screen at `InitialScreenIndex`.
+   */
+  widgetScreens: ReadonlyMap<string, WidgetScreen>;
   createSurface: (width: number, height: number) => { ctx: ScreenContext<Bitmap>; bitmap: Bitmap };
+}
+
+export interface WidgetScreen {
+  /** The index of the screen in the widget file's `Screens`. */
+  screenIndex: number;
+  screen: Screen;
 }
 
 export interface WidgetAssets<Bitmap> {
@@ -100,6 +112,7 @@ export function renderScreen<Bitmap extends Size>(
     base,
     dashboard,
     screen,
+    '',
     {
       ...assets,
       activeScreens: new Set([screen]),
@@ -121,6 +134,7 @@ function drawScreenContents<Bitmap extends Size>(
   base: Size,
   dashboard: Dashboard,
   screen: Screen,
+  pathPrefix: string,
   assets: ActiveAssets<Bitmap>,
   warnings: string[],
 ): void {
@@ -131,8 +145,8 @@ function drawScreenContents<Bitmap extends Size>(
       `The screen's background image "${screen.Background}" (Background) is not drawn yet.`,
     );
   }
-  for (const item of screen.Items ?? []) {
-    renderItem(ctx, base, item, assets, warnings);
+  for (const [index, item] of (screen.Items ?? []).entries()) {
+    renderItem(ctx, base, item, `${pathPrefix}${String(index)}`, assets, warnings);
   }
 }
 
@@ -157,12 +171,14 @@ function fillBackground(
 }
 
 /**
- * `placed` is the box a parent GroupItem's layout gives the item, instead of its own.
+ * `path` is the item's path for `widgetScreens`. `placed` is the box a parent GroupItem's layout
+ * gives the item, instead of its own.
  */
 function renderItem<Bitmap extends Size>(
   ctx: ScreenContext<Bitmap>,
   base: Size,
   item: Item,
+  path: string,
   assets: ActiveAssets<Bitmap>,
   warnings: string[],
   placed?: Box,
@@ -179,7 +195,7 @@ function renderItem<Bitmap extends Size>(
     warnings.push(`${itemLabel(item)} has no Visible; it is drawn as visible.`);
   }
   if (item.kind === 'Layer') {
-    renderLayer(ctx, base, item, opacity, assets, warnings);
+    renderLayer(ctx, base, item, path, opacity, assets, warnings);
     return;
   }
 
@@ -199,7 +215,7 @@ function renderItem<Bitmap extends Size>(
       : written;
 
   if (item.kind === 'WidgetItem') {
-    drawWidget(ctx, base, item, box, opacity, assets, warnings);
+    drawWidget(ctx, base, item, path, box, opacity, assets, warnings);
     return;
   }
   drawItemWithOpacity(
@@ -209,7 +225,7 @@ function renderItem<Bitmap extends Size>(
     opacity,
     assets,
     (target) => {
-      drawItem(target, base, item, box, image, assets, warnings);
+      drawItem(target, base, item, path, box, image, assets, warnings);
     },
     item.kind === 'Opaque' ? placeholderBounds(box) : box,
   );
@@ -219,6 +235,7 @@ function renderLayer<Bitmap extends Size>(
   ctx: ScreenContext<Bitmap>,
   base: Size,
   layer: Layer,
+  path: string,
   opacity: number,
   assets: ActiveAssets<Bitmap>,
   warnings: string[],
@@ -242,8 +259,8 @@ function renderLayer<Bitmap extends Size>(
     ctx.save();
     if (i > 0) ctx.transform(1, 0, 0, 1, i * left, i * top);
     compositeOpacity(ctx, opacity, assets.createSurface, bounds, (target) => {
-      for (const child of children) {
-        renderItem(target, base, child, active, visitWarnings);
+      for (const [index, child] of children.entries()) {
+        renderItem(target, base, child, `${path}.${String(index)}`, active, visitWarnings);
         if (active.inLayerCopy && active.copyBudget.remaining < 0) break;
       }
     });
@@ -394,6 +411,7 @@ function drawItem<Bitmap extends Size>(
   ctx: ScreenContext<Bitmap>,
   base: Size,
   item: Exclude<Item, Layer | WidgetItem>,
+  path: string,
   box: Box,
   image: LoadedImage<Bitmap> | undefined,
   assets: ActiveAssets<Bitmap>,
@@ -407,7 +425,7 @@ function drawItem<Bitmap extends Size>(
       });
       return;
     case 'GroupItem':
-      drawGroup(ctx, base, item, box, assets, warnings);
+      drawGroup(ctx, base, item, path, box, assets, warnings);
       return;
     case 'TextItem':
       drawItemBox(ctx, box, item.props, label, warnings, () => {
@@ -455,6 +473,7 @@ function drawWidget<Bitmap extends Size>(
   ctx: ScreenContext<Bitmap>,
   parentBase: Size,
   item: WidgetItem,
+  path: string,
   written: Box,
   opacity: number,
   assets: ActiveAssets<Bitmap>,
@@ -480,8 +499,9 @@ function drawWidget<Bitmap extends Size>(
     missing(`"${FileName}" has no valid BaseWidth and BaseHeight`);
     return;
   }
-  const screen =
-    InitialScreenIndex === undefined ? undefined : widget.dashboard.Screens?.[InitialScreenIndex];
+  const computed = assets.widgetScreens.get(path);
+  const screenIndex = computed?.screenIndex ?? InitialScreenIndex;
+  const screen = screenIndex === undefined ? undefined : widget.dashboard.Screens?.[screenIndex];
   if (screen === undefined) {
     missing(
       `InitialScreenIndex ${String(InitialScreenIndex ?? '(missing)')} does not select a screen in "${FileName}"`,
@@ -506,7 +526,8 @@ function drawWidget<Bitmap extends Size>(
         target,
         base,
         widget.dashboard,
-        screen,
+        computed?.screen ?? screen,
+        `${path}/`,
         { ...assets, images: widget.images },
         warnings,
       );
@@ -519,6 +540,7 @@ function drawGroup<Bitmap extends Size>(
   ctx: ScreenContext<Bitmap>,
   base: Size,
   group: GroupItem,
+  path: string,
   box: Box,
   assets: ActiveAssets<Bitmap>,
   warnings: string[],
@@ -546,7 +568,15 @@ function drawGroup<Bitmap extends Size>(
     // Children's Left/Top are relative to the group.
     ctx.transform(1, 0, 0, 1, box.left, box.top);
     for (const [index, child] of children.entries()) {
-      renderItem(ctx, base, child, assets, warnings, placed[index] ?? undefined);
+      renderItem(
+        ctx,
+        base,
+        child,
+        `${path}.${String(index)}`,
+        assets,
+        warnings,
+        placed[index] ?? undefined,
+      );
       if (assets.inLayerCopy && assets.copyBudget.remaining < 0) break;
     }
   });

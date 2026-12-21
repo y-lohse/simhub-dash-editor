@@ -109,6 +109,7 @@ function frame(file: DashboardFile, { inputs = {}, nowMs = 0, state }: FrameOpti
   const result = computeScreen(
     file,
     firstScreen(file),
+    [],
     {
       inputs: new Map(
         Object.entries(inputs).map(([name, value]) => [
@@ -653,6 +654,7 @@ describe('the model and the formula cache', () => {
       computeScreen(
         file,
         { Name: 'Other' },
+        [],
         { inputs: new Map(), field: [], hardware: new Map() },
         { nowMs: 0, random: () => 0 },
         createLiveState(),

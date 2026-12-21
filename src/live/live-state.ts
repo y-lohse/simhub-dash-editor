@@ -20,6 +20,12 @@ export interface VariableState {
   computed: boolean;
 }
 
+/** One widget instance: its own live state, and the screen it froze on (`FreezePageChanges`). */
+export interface WidgetState {
+  readonly state: LiveState;
+  frozenScreenIndex?: number;
+}
+
 /** An object computed from `source` on an earlier frame. */
 export interface Reused<T> {
   readonly source: T;
@@ -34,8 +40,13 @@ export interface LiveState {
   readonly items: Map<string, Reused<Item>>;
   /** Last computed screens, keyed by file and screen. */
   readonly screens: Map<string, Reused<Screen>>;
-  /** Keyed by file and index in the file's variable list. */
+  /**
+   * Keyed by file and index in the file's variable list; the variables a `WidgetItem` passes by
+   * the item's location and the index in its list.
+   */
   readonly variables: Map<string, VariableState>;
+  /** The widget instances shown by this file, keyed by the WidgetItem's location and widget file. */
+  readonly widgets: Map<string, WidgetState>;
   /** Parsed formulas, keyed by expression text. */
   readonly formulas: Map<string, ParseResult>;
   /** The `getvalue`/`setvalue` store. */
@@ -50,10 +61,21 @@ export function createLiveState(): LiveState {
     items: new Map(),
     screens: new Map(),
     variables: new Map(),
+    widgets: new Map(),
     formulas: new Map(),
     storedValues: new Map(),
     rootScreenName: null,
   };
+}
+
+/** The instance's state: fresh on its first frame, sharing only the parsed formulas. */
+export function widgetState(state: LiveState, key: string): WidgetState {
+  let widget = state.widgets.get(key);
+  if (widget === undefined) {
+    widget = { state: { ...createLiveState(), formulas: state.formulas } };
+    state.widgets.set(key, widget);
+  }
+  return widget;
 }
 
 export function bindingState(state: LiveState, key: string): BindingState {

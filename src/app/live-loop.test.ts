@@ -113,6 +113,7 @@ describe('nextShownFrame', () => {
     computeScreen(
       file,
       screenOf(file, 0),
+      [],
       NO_TEST_VALUES,
       { nowMs, random: () => 0 },
       session.state,
@@ -140,10 +141,16 @@ describe('nextShownFrame', () => {
   it('shows changed problems on the same screen', () => {
     const screen = screenOf(dashboardFile([text('static')]), 0);
     const problem = { file: 'Test.djson', screen: 'Main', item: 'TextItem "x"', property: 'Text' };
-    const shown: ShownFrame = { screen, problems: [{ ...problem, reason: 'first' }] };
+    const widgets = new Map();
+    const shown: ShownFrame = { screen, widgets, problems: [{ ...problem, reason: 'first' }] };
     const variables = { values: new Map(), problems: [] };
     expect(
-      nextShownFrame(shown, { screen, problems: [{ ...problem, reason: 'first' }], variables }),
+      nextShownFrame(shown, {
+        screen,
+        widgets: new Map(),
+        problems: [{ ...problem, reason: 'first' }],
+        variables,
+      }),
     ).toBe(shown);
     for (const problems of [
       [],
@@ -152,14 +159,43 @@ describe('nextShownFrame', () => {
       [{ ...problem, reason: 'first', screen: 'Other' }],
       [{ ...problem, reason: 'first', item: 'TextItem "y"' }],
       [{ ...problem, reason: 'first', property: 'Left' }],
+      [{ ...problem, reason: 'first', widget: 'Test.djson › Main › WidgetItem "w"' }],
       [
         { ...problem, reason: 'first' },
         { ...problem, reason: 'second' },
       ],
     ]) {
-      const next = nextShownFrame(shown, { screen, problems, variables });
+      const next = nextShownFrame(shown, { screen, widgets, problems, variables });
       expect(next).not.toBe(shown);
       expect(next.problems).toEqual(problems);
+    }
+  });
+
+  it('shows a frame whose widget screens changed', () => {
+    const screen = screenOf(dashboardFile([text('static')]), 0);
+    const widget = screenOf(dashboardFile([text('in widget')]), 0);
+    const other = screenOf(dashboardFile([text('in widget')]), 0);
+    const variables = { values: new Map(), problems: [] };
+    const shown: ShownFrame = {
+      screen,
+      widgets: new Map([['0', { screenIndex: 0, screen: widget }]]),
+      problems: [],
+    };
+    const same = new Map([['0', { screenIndex: 0, screen: widget }]]);
+    expect(nextShownFrame(shown, { screen, widgets: same, problems: [], variables })).toBe(shown);
+    for (const widgets of [
+      new Map(),
+      new Map([['0', { screenIndex: 0, screen: other }]]),
+      new Map([['0', { screenIndex: 1, screen: widget }]]),
+      new Map([['1', { screenIndex: 0, screen: widget }]]),
+      new Map([
+        ['0', { screenIndex: 0, screen: widget }],
+        ['1', { screenIndex: 0, screen: widget }],
+      ]),
+    ]) {
+      const next = nextShownFrame(shown, { screen, widgets, problems: [], variables });
+      expect(next).not.toBe(shown);
+      expect(next.widgets).toBe(widgets);
     }
   });
 
@@ -183,6 +219,7 @@ describe('liveSession', () => {
         computeScreen(
           file,
           screenOf(file, 0),
+          [],
           NO_TEST_VALUES,
           { nowMs, random: () => 0 },
           session.state,
@@ -196,6 +233,7 @@ describe('liveSession', () => {
     computeScreen(
       file,
       screenOf(file, 1),
+      [],
       NO_TEST_VALUES,
       { nowMs: 1100, random: () => 0 },
       onOtherScreen.state,
@@ -211,6 +249,7 @@ describe('liveSession', () => {
     computeScreen(
       file,
       screenOf(file, 0),
+      [],
       NO_TEST_VALUES,
       { nowMs: 1000, random: () => 0 },
       first.state,

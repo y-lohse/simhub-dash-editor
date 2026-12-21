@@ -35,12 +35,20 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
   const selectedFile = files.find((file) => file.fileName === selected.fileName);
   const selectedScreen = selectedFile?.dashboard.Screens?.[selected.screenIndex];
   const live = useLiveScreen(dashboardPackage, selectedFile, selectedScreen);
-  const assets = useMemo(
+  const loadedAssets = useMemo(
     () =>
       selectedFile === undefined || fonts === null || images === null
         ? null
         : browserScreenAssets(dashboardPackage, selectedFile, fonts, images),
     [dashboardPackage, selectedFile, fonts, images],
+  );
+  const widgetScreens = live?.widgets;
+  const assets = useMemo(
+    () =>
+      loadedAssets === null || widgetScreens === undefined
+        ? null
+        : { ...loadedAssets, widgetScreens },
+    [loadedAssets, widgetScreens],
   );
   const title = [main.metadata?.Title, main.dashboard.Metadata?.Title].find(
     (candidate): candidate is string => typeof candidate === 'string' && candidate !== '',
@@ -196,8 +204,9 @@ function FormulaProblems({ problems }: { problems: readonly BindingProblem[] }) 
       <h3>Formula problems ({problems.length})</h3>
       {problems.length > 0 && (
         <ul>
-          {problems.map(({ file, screen, item, property, reason }) => (
-            <li key={[file, screen, item, property, reason].join('\n')}>
+          {problems.map(({ file, screen, item, property, reason, widget }) => (
+            <li key={[file, screen, item, property, reason, widget].join('\n')}>
+              {widget === undefined ? '' : `${widget} › `}
               {file} › {screen} › {item} › {property}: {reason}
             </li>
           ))}

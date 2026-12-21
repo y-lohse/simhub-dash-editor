@@ -1,13 +1,16 @@
 // How SimHub applies bindings in one frame: docs/format/simhub-item-model.md, "Bindings".
+import type { FormulaValue } from '../formula/values';
 import type {
   Binding,
   Bindings,
   DashboardFile,
+  DashboardVariables,
   DrawableItemProps,
   GroupItem,
   Item,
   JsonValue,
   Screen,
+  WidgetItem,
 } from '../model/dashboard';
 import { effective, GROUP_ITEM_DEFAULTS } from '../model/defaults';
 import type { Box } from '../model/geometry';
@@ -21,13 +24,14 @@ import {
 } from './bindable-properties';
 import { convertResult, sampleGradient, type Conversion, type LiveValue } from './convert-result';
 import {
+  computeVariable,
   computeVariables,
   computeVariablesBeforeScreenRoles,
   type LiveVariables,
   type VariableProblem,
 } from './dashboard-variables';
 import { computeFormula, type FormulaFrame, type FrameTime, type TestValues } from './live-formula';
-import { bindingState, type LiveState } from './live-state';
+import { bindingState, variableState, widgetState, type LiveState } from './live-state';
 import { reuse } from './reuse-computed';
 
 export type { FrameTime, TestValues } from './live-formula';
@@ -40,6 +44,18 @@ export interface BindingProblem {
   /** The bound property, with its sub-object when there is one (`BorderStyle.BorderColor`). */
   readonly property: string;
   readonly reason: string;
+  /**
+   * For a binding inside a widget, the `WidgetItem` instance showing it, from the root file down
+   * (`Main.djson › Race › WidgetItem "TC"`, then `› Setting.djson › screen 1 › …` when nested).
+   */
+  readonly widget?: string;
+}
+
+/** The screen a widget instance shows this frame, computed. */
+export interface LiveWidgetScreen {
+  /** Its index in the widget file's `Screens`. */
+  readonly screenIndex: number;
+  readonly screen: Screen;
 }
 
 export interface LiveScreen {
@@ -47,15 +63,41 @@ export interface LiveScreen {
   readonly screen: Screen;
   /** Each problem once. */
   readonly problems: BindingProblem[];
-  /** The file's variables at the end of the frame, and the problems of both variable steps. */
+  /**
+   * The file's variables at the end of the frame, and the problems of both variable steps, the
+   * widgets' included.
+   */
   readonly variables: LiveVariables;
+  /**
+   * Each shown widget instance's screen, keyed by the WidgetItem's path: item indices in the screen
+   * and its containers joined by `.` (`4.2`); inside a widget, after the instance's path and `/`.
+   */
+  readonly widgets: ReadonlyMap<string, LiveWidgetScreen>;
+}
+
+/** What every file's frame of one `computeScreen` shares. */
+interface Shared {
+  readonly widgetFiles: readonly DashboardFile[];
+  readonly problems: Map<string, BindingProblem>;
+  readonly variableProblems: Map<string, VariableProblem>;
+  readonly widgets: Map<string, LiveWidgetScreen>;
+}
+
+/** The widget instance a file's frame computes; the root file has none. */
+interface Instance {
+  /** The instance's path followed by `/`. */
+  readonly pathPrefix: string;
+  readonly label: string;
 }
 
 interface Frame {
   readonly formulas: FormulaFrame;
   readonly screenLabel: string;
   readonly keyPrefix: string;
-  readonly problems: Map<string, BindingProblem>;
+  readonly shared: Shared;
+  readonly instance: Instance | null;
+  /** The screens shown from the root down to this frame's, to stop at a widget cycle. */
+  readonly shown: ReadonlySet<Screen>;
 }
 
 /** Where a binding sits, for its problems and its state key. */
@@ -69,7 +111,8 @@ interface Site {
 
 /**
  * Computes one frame of `file` showing `screen` (one of `file`'s screens): its dashboard variables,
- * then every binding of the screen. `state` carries what SimHub keeps between frames and is
+ * then every binding of the screen, and the widgets it shows, found in `widgetFiles` (the
+ * package's widget files). `state` carries what SimHub keeps between frames and is
  * updated; the model is never changed. `beforeScreenRoles` is this frame's
  * `computeVariablesBeforeScreenRoles` result when the caller computed it to choose the screen;
  * without it, that step runs here first.
@@ -77,6 +120,7 @@ interface Site {
 export function computeScreen(
   file: DashboardFile,
   screen: Screen,
+  widgetFiles: readonly DashboardFile[],
   testValues: TestValues,
   time: FrameTime,
   state: LiveState,
@@ -87,31 +131,129 @@ export function computeScreen(
   const before =
     beforeScreenRoles ?? computeVariablesBeforeScreenRoles(file, testValues, time, state);
   const name = screen.Name ?? null;
+  const passed = new Map<string, FormulaValue>();
   const after = computeVariables(
-    { file, testValues, time, state, screenNames: { active: name, root: state.rootScreenName } },
+    {
+      file,
+      testValues,
+      time,
+      state,
+      screenNames: { active: name, root: state.rootScreenName },
+      passed,
+    },
     false,
   );
   state.rootScreenName = name;
-  const frame: Frame = {
-    formulas: { file, testValues, time, state, screenNames: { active: name, root: name } },
-    screenLabel: screen.Name ?? `screen ${String(index + 1)}`,
-    keyPrefix: `${file.fileName}/${String(index)}`,
+  const shared: Shared = {
+    widgetFiles,
     problems: new Map(),
+    variableProblems: new Map(),
+    widgets: new Map(),
   };
+  addVariableProblems(shared, [...before.problems, ...after.problems], null);
+  const computed = computeScreenItems(screen, {
+    formulas: { file, testValues, time, state, screenNames: { active: name, root: name }, passed },
+    screenLabel: screenLabel(screen, index),
+    keyPrefix: `${file.fileName}/${String(index)}`,
+    shared,
+    instance: null,
+    shown: new Set([screen]),
+  });
+  return {
+    screen: computed,
+    problems: [...shared.problems.values()],
+    variables: { values: after.values, problems: [...shared.variableProblems.values()] },
+    widgets: shared.widgets,
+  };
+}
+
+function computeScreenItems(screen: Screen, frame: Frame): Screen {
   const items = screen.Items;
   const computed = items?.map((item, i) => computeItem(item, String(i), frame));
-  const variableProblems = new Map<string, VariableProblem>();
-  for (const problem of [...before.problems, ...after.problems]) {
-    variableProblems.set(JSON.stringify(Object.values(problem)), problem);
+  return items === undefined || sameList(items, computed)
+    ? screen
+    : reuse(frame.formulas.state.screens, frame.keyPrefix, screen, { ...screen, Items: computed });
+}
+
+function screenLabel(screen: Screen, index: number): string {
+  return screen.Name ?? `screen ${String(index + 1)}`;
+}
+
+function addVariableProblems(
+  shared: Shared,
+  problems: readonly VariableProblem[],
+  instance: Instance | null,
+): void {
+  for (const problem of problems) {
+    const labelled = instance === null ? problem : { ...problem, widget: instance.label };
+    shared.variableProblems.set(JSON.stringify(Object.values(labelled)), labelled);
   }
-  return {
-    screen:
-      items === undefined || sameList(items, computed)
-        ? screen
-        : reuse(state.screens, frame.keyPrefix, screen, { ...screen, Items: computed }),
-    problems: [...frame.problems.values()],
-    variables: { values: after.values, problems: [...variableProblems.values()] },
+}
+
+/**
+ * Computes the widget a computed `WidgetItem` shows: the variables it passes, in the parent's
+ * frame, then the widget file's frame on the screen it selects, with the instance's own state.
+ */
+function computeWidget(props: WidgetItem['props'], site: Site): void {
+  const { frame } = site;
+  const passed = computePassedVariables(props.Variables, site);
+  const fileName = props.FileName?.toLowerCase();
+  const file = frame.shared.widgetFiles.find(
+    (candidate) => candidate.fileName.toLowerCase() === fileName,
+  );
+  const screens = file?.dashboard.Screens ?? [];
+  // The renderer reports a missing widget file or screen.
+  if (file === undefined || screens.length === 0) return;
+  const widget = widgetState(
+    frame.formulas.state,
+    `${frame.keyPrefix}/${site.path}/${file.fileName.toLowerCase()}`,
+  );
+  const wanted = props.InitialScreenIndex ?? 0;
+  const selected = Number.isFinite(wanted)
+    ? Math.min(Math.max(Math.trunc(wanted), 0), screens.length - 1)
+    : 0;
+  if (selected !== wanted) {
+    report(
+      site,
+      'InitialScreenIndex',
+      `${String(wanted)} selects no screen of ${file.fileName}, so its screen ${String(selected + 1)} is shown`,
+    );
+  }
+  const index =
+    props.FreezePageChanges === true ? (widget.frozenScreenIndex ??= selected) : selected;
+  const screen = screens[index];
+  // The renderer reports the cycle.
+  if (screen === undefined || frame.shown.has(screen)) return;
+  const path = `${frame.instance?.pathPrefix ?? ''}${site.path}`;
+  const label = [
+    ...(frame.instance === null ? [] : [frame.instance.label]),
+    frame.formulas.file.fileName,
+    frame.screenLabel,
+    site.item,
+  ].join(' › ');
+  const instance: Instance = { pathPrefix: `${path}/`, label };
+  const { testValues, time } = frame.formulas;
+  const names = { active: screen.Name ?? null, root: frame.formulas.screenNames.root };
+  const formulas: FormulaFrame = {
+    file,
+    testValues,
+    time,
+    state: widget.state,
+    screenNames: names,
+    passed,
   };
+  const before = computeVariables(formulas, true);
+  const after = computeVariables(formulas, false);
+  addVariableProblems(frame.shared, [...before.problems, ...after.problems], instance);
+  const computed = computeScreenItems(screen, {
+    formulas,
+    screenLabel: screenLabel(screen, index),
+    keyPrefix: `${file.fileName}/${String(index)}`,
+    shared: frame.shared,
+    instance,
+    shown: new Set([...frame.shown, screen]),
+  });
+  frame.shared.widgets.set(path, { screenIndex: index, screen: computed });
 }
 
 function computeItem(item: Item, path: string, frame: Frame): Item {
@@ -178,13 +320,41 @@ function computeNewItem(item: Item, path: string, frame: Frame): Item {
     case 'ImageItem':
     case 'GradientItem':
     case 'LinearGaugeItem':
-    case 'WidgetItem':
       return withProps(item, withBorderStyle(withValues(item.props, values), site));
+    case 'WidgetItem': {
+      const props = withBorderStyle(withValues(item.props, values), site);
+      computeWidget(props, site);
+      return withProps(item, props);
+    }
     default:
       // Fails to compile when the model gains a kind this switch does not compute.
       item satisfies never;
       return item;
   }
+}
+
+/** This frame's values of the variables a `WidgetItem` passes, computed in the parent's frame. */
+function computePassedVariables(
+  variables: DashboardVariables | undefined,
+  site: Site,
+): Map<string, FormulaValue> {
+  const passed = new Map<string, FormulaValue>();
+  (variables?.DashboardVariables ?? []).forEach((variable, index) => {
+    const name = variable.VariableName ?? '';
+    const property = `Variables.${name}`;
+    const key = `${site.frame.keyPrefix}/${site.path}/Variables/${String(index)}`;
+    const current = variableState(site.frame.formulas.state, key);
+    if (variable.EvaluateOnlyOnce !== true || !current.computed) {
+      current.computed = true;
+      const result = computeVariable(variable, site.frame.formulas, current.memory, (reason) => {
+        report(site, property, reason);
+      });
+      if ('value' in result) current.value = result.value;
+      else report(site, property, result.reason);
+    }
+    if (!passed.has(name.toLowerCase())) passed.set(name.toLowerCase(), current.value);
+  });
+  return passed;
 }
 
 function computeGroup(
@@ -376,14 +546,16 @@ function applyBinding(
 }
 
 function report(site: Site, property: string, reason: string): void {
+  const { instance } = site.frame;
   const problem: BindingProblem = {
     file: site.frame.formulas.file.fileName,
     screen: site.frame.screenLabel,
     item: site.item,
     property: `${site.prefix}${property}`,
     reason,
+    ...(instance === null ? {} : { widget: instance.label }),
   };
-  site.frame.problems.set(JSON.stringify(Object.values(problem)), problem);
+  site.frame.shared.problems.set(JSON.stringify(Object.values(problem)), problem);
 }
 
 function itemLabel(kind: string, name: string | undefined): string {
