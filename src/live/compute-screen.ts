@@ -32,6 +32,7 @@ import {
 } from './dashboard-variables';
 import { computeFormula, type FormulaFrame, type FrameTime, type TestValues } from './live-formula';
 import { bindingState, variableState, widgetState, type LiveState } from './live-state';
+import { reuse } from './reuse-computed';
 
 export type { FrameTime, TestValues } from './live-formula';
 
@@ -169,7 +170,9 @@ export function computeScreen(
 function computeScreenItems(screen: Screen, frame: Frame): Screen {
   const items = screen.Items;
   const computed = items?.map((item, i) => computeItem(item, String(i), frame));
-  return items === undefined || sameList(items, computed) ? screen : { ...screen, Items: computed };
+  return items === undefined || sameList(items, computed)
+    ? screen
+    : reuse(frame.formulas.state.screens, frame.keyPrefix, screen, { ...screen, Items: computed });
 }
 
 function screenLabel(screen: Screen, index: number): string {
@@ -254,6 +257,11 @@ function computeWidget(props: WidgetItem['props'], site: Site): void {
 }
 
 function computeItem(item: Item, path: string, frame: Frame): Item {
+  const key = `${frame.keyPrefix}/${path}`;
+  return reuse(frame.formulas.state.items, key, item, computeNewItem(item, path, frame));
+}
+
+function computeNewItem(item: Item, path: string, frame: Frame): Item {
   if (item.kind === 'Opaque') {
     const bindings = item.props['Bindings'];
     if (isObject(bindings) && Object.keys(bindings).length > 0) {
@@ -375,12 +383,13 @@ function computeGroup(
   const computed = layOut(
     props,
     children.map((child, i) => computeItem(child, `${site.path}.${String(i)}`, site.frame)),
+    site,
   );
   return sameList(children, computed) ? props : { ...props, Childrens: computed };
 }
 
 /** The group's layout, applied to the computed children as SimHub's model applies it. */
-function layOut(group: GroupItem['props'], children: Item[]): Item[] {
+function layOut(group: GroupItem['props'], children: Item[], site: Site): Item[] {
   const { Width, Height } = group;
   if (effective(group, GROUP_ITEM_DEFAULTS, 'ChildsPositioning') === 0) return children;
   if (Width === undefined || Height === undefined) return children;
@@ -391,7 +400,9 @@ function layOut(group: GroupItem['props'], children: Item[]): Item[] {
     const box = placed[i];
     const own = boxes[i];
     if (box == null || own == null || sameBox(box, own)) return child;
-    return moved(child, { Left: box.left, Top: box.top, Width: box.width, Height: box.height });
+    const position = { Left: box.left, Top: box.top, Width: box.width, Height: box.height };
+    const key = `${site.frame.keyPrefix}/${site.path}.${String(i)} placed`;
+    return reuse(site.frame.formulas.state.items, key, child, moved(child, position));
   });
 }
 

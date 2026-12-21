@@ -1,6 +1,7 @@
 import { createFormulaMemory, type FormulaMemory } from '../formula/formula-memory';
 import type { ParseResult } from '../formula/parse-formula';
 import type { FormulaValue } from '../formula/values';
+import type { Item, Screen } from '../model/dashboard';
 import type { LiveValue } from './convert-result';
 
 export interface BindingState {
@@ -25,10 +26,20 @@ export interface WidgetState {
   frozenScreenIndex?: number;
 }
 
+/** An object computed from `source` on an earlier frame. */
+export interface Reused<T> {
+  readonly source: T;
+  readonly computed: T;
+}
+
 /** What the live computation keeps from one frame to the next. Mutated by `computeScreen`. */
 export interface LiveState {
   /** Keyed by binding location: file, screen, item path, property. */
   readonly bindings: Map<string, BindingState>;
+  /** Last computed items, keyed by file, screen and item path (then ` placed` after a group layout). */
+  readonly items: Map<string, Reused<Item>>;
+  /** Last computed screens, keyed by file and screen. */
+  readonly screens: Map<string, Reused<Screen>>;
   /**
    * Keyed by file and index in the file's variable list; the variables a `WidgetItem` passes by
    * the item's location and the index in its list.
@@ -47,6 +58,8 @@ export interface LiveState {
 export function createLiveState(): LiveState {
   return {
     bindings: new Map(),
+    items: new Map(),
+    screens: new Map(),
     variables: new Map(),
     widgets: new Map(),
     formulas: new Map(),

@@ -135,6 +135,68 @@
           }
         }
       ]
+    },
+    {
+      "RenderingSkip": 0,
+      "Name": "Bound",
+      "InGameScreen": true,
+      "IdleScreen": false,
+      "PitScreen": false,
+      "ScreenId": "00000000-0000-4000-8000-000000000904",
+      "AllowOverlays": true,
+      "IsForegroundLayer": false,
+      "IsOverlayLayer": false,
+      "OverlayTriggerExpression": {
+        "Expression": ""
+      },
+      "ScreenEnabledExpression": {
+        "Expression": ""
+      },
+      "OverlayMaxDuration": 0,
+      "OverlayMinDuration": 0,
+      "IsBackgroundLayer": false,
+      "BackgroundColor": "#FF000000",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "FontSize": 36,
+          "Text": "written",
+          "TextColor": "#FFFFFFFF",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 0,
+          "BackgroundColor": "#FF000000",
+          "Name": "bound text",
+          "Left": 200,
+          "Top": 120,
+          "Width": 400,
+          "Height": 240,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0.0,
+          "Bindings": {
+            "Text": {
+              "Formula": {
+                "Expression": "'hello'"
+              },
+              "Mode": 2
+            },
+            "TextColor": {
+              "Formula": {
+                "Expression": "'#FF0000'"
+              },
+              "Mode": 2
+            },
+            "BackgroundColor": {
+              "Formula": {
+                "Expression": "'#31D431'"
+              },
+              "Mode": 2
+            }
+          }
+        }
+      ]
     }
   ]
 }

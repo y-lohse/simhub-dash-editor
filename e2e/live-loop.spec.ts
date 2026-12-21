@@ -76,6 +76,28 @@ test('a static screen is not redrawn while idle, a live one is', async ({ page }
   expect(await draws(page)).toBeGreaterThanOrEqual(before + 5);
 });
 
+test('a screen bound to constant formulas is not redrawn while idle, a blinking one is', async ({
+  page,
+}) => {
+  await openLive(page, 'Bound');
+  // The bound background colour shows that the formulas apply.
+  await expect.poll(() => centreRed(page)).toBe(0x31);
+  await expect(
+    page.getByRole('region', { name: 'Formula problems' }).getByRole('heading'),
+  ).toHaveText('Formula problems (0)');
+  const settled = await draws(page);
+  await page.waitForTimeout(1000);
+  expect(await draws(page)).toBe(settled);
+
+  await page
+    .getByRole('list', { name: 'Screens of Live.djson' })
+    .getByRole('button', { name: 'Blinking' })
+    .click();
+  const before = await draws(page);
+  await page.waitForTimeout(1000);
+  expect(await draws(page)).toBeGreaterThanOrEqual(before + 5);
+});
+
 test('the live loop pauses while the page is hidden', async ({ page }) => {
   await openLive(page, 'Blinking');
   await expect.poll(() => draws(page)).toBeGreaterThan(5);

@@ -3,6 +3,7 @@ import { parseFormula } from '../formula/parse-formula';
 import { double, int32, type FormulaValue } from '../formula/values';
 import type {
   Binding,
+  Bindings,
   ColorGradientBindingProps,
   DashboardFile,
   FormulaBindingProps,
@@ -659,6 +660,108 @@ describe('the model and the formula cache', () => {
         createLiveState(),
       ),
     ).toThrow("The screen is not one of Test.djson's screens");
+  });
+});
+
+describe('reusing unchanged results', () => {
+  const gradient = (Name: string, bindings: Bindings): GradientItem => ({
+    kind: 'GradientItem',
+    props: { $type: `${MODELS}.GradientItem, SimHub.Plugins`, Name, Bindings: bindings },
+  });
+
+  /** Top level: a, b, a layer of c and d, a stacking group of e and f, each bound. */
+  const file = dashboardFile([
+    text({
+      Name: 'a',
+      BorderStyle: { BorderTop: 1 },
+      Bindings: { Text: formula('[A]'), TextColor: formula("'#FF0000'") },
+    }),
+    gradient('b', { Color: formula("'#80123456'") }),
+    layer({
+      Childrens: [
+        text({ Name: 'c', Bindings: { Text: formula('[C]') } }),
+        rectangle({
+          Name: 'd',
+          BorderStyle: { BorderTop: 1, Bindings: { BorderColor: formula("'#00ff00'") } },
+        }),
+      ],
+    }),
+    group({
+      ChildsPositioning: 1,
+      GroupPadding: { PaddingTop: 0, Bindings: { PaddingTop: formula('10') } },
+      Childrens: [
+        rectangle({ Name: 'e', Bindings: { BackgroundColor: formula('[E]') } }),
+        rectangle({ Name: 'f', Bindings: { Opacity: formula('50') } }),
+      ],
+    }),
+  ]);
+  const inputs = { A: 'one', C: 'one', E: '#111111' };
+
+  function expectSame(actual: (Item | undefined)[], expected: (Item | undefined)[]) {
+    expect(actual).toHaveLength(expected.length);
+    actual.forEach((item, i) => {
+      expect(item).toBe(expected[i]);
+    });
+  }
+
+  it('returns the same screen object when nothing changed', () => {
+    const state = createLiveState();
+    const first = frame(file, { state, inputs });
+    expect(first.screen).not.toBe(firstScreen(file));
+    expect(frame(file, { state, inputs, nowMs: 17 }).screen).toBe(first.screen);
+  });
+
+  it('replaces only the path of the item whose value changed', () => {
+    const state = createLiveState();
+    const first = frame(file, { state, inputs }).items;
+    const a = frame(file, { state, inputs: { ...inputs, A: 'two' } }).items;
+    expect(propsAt(a, 0).Text).toBe('two');
+    expect(a[0]).not.toBe(first[0]);
+    expectSame(a.slice(1), first.slice(1));
+
+    const c = frame(file, { state, inputs: { ...inputs, A: 'two', C: 'two' } }).items;
+    const [cLayer, aLayer] = [c[2], a[2]];
+    if (cLayer?.kind !== 'Layer' || aLayer?.kind !== 'Layer') throw new Error('No layer');
+    expect(cLayer).not.toBe(aLayer);
+    expect(cLayer.props.Childrens?.[0]).not.toBe(aLayer.props.Childrens?.[0]);
+    expect(cLayer.props.Childrens?.[1]).toBe(aLayer.props.Childrens?.[1]);
+    expectSame([c[0], c[1], c[3]], [a[0], a[1], a[3]]);
+  });
+
+  it('replaces only the changed child of a group laid out again', () => {
+    const state = createLiveState();
+    const first = frame(file, { state, inputs }).items;
+    const e = frame(file, { state, inputs: { ...inputs, E: '#222222' } }).items;
+    const [eGroup, firstGroup] = [e[3], first[3]];
+    if (eGroup?.kind !== 'GroupItem' || firstGroup?.kind !== 'GroupItem')
+      throw new Error('No group');
+    expect(propsAt(e, 3, 0)).toMatchObject({ Top: 10, BackgroundColor: '#FF222222' });
+    expect(propsAt(e, 3, 1)).toMatchObject({ Top: 30, Opacity: 50 });
+    expect(eGroup).not.toBe(firstGroup);
+    expect(eGroup.props.Childrens?.[0]).not.toBe(firstGroup.props.Childrens?.[0]);
+    expect(eGroup.props.Childrens?.[1]).toBe(firstGroup.props.Childrens?.[1]);
+    expectSame(e.slice(0, 3), first.slice(0, 3));
+  });
+
+  it('does not make a new screen when a failing binding keeps its last value', () => {
+    const failing = dashboardFile([text({ Bindings: { Text: formula('[Speed] * 2') } })]);
+    const state = createLiveState();
+    expect(frame(failing, { state }).screen).toBe(firstScreen(failing));
+    const set = frame(failing, { state, inputs: { Speed: int32(5) } });
+    const kept = frame(failing, { state });
+    expect(kept.problems).toHaveLength(1);
+    expect(propsAt(kept.items, 0).Text).toBe('10');
+    expect(kept.screen).toBe(set.screen);
+  });
+
+  it('computes again from an edited item, even when the values are the same', () => {
+    const state = createLiveState();
+    frame(file, { state, inputs });
+    const [edited, ...rest] = firstScreen(file).Items ?? [];
+    if (edited?.kind !== 'TextItem') throw new Error('No text');
+    const BorderStyle = { BorderTop: 1 };
+    const copy = dashboardFile([{ ...edited, props: { ...edited.props, BorderStyle } }, ...rest]);
+    expect(propsAt(frame(copy, { state, inputs }).items, 0).BorderStyle).toBe(BorderStyle);
   });
 });
 

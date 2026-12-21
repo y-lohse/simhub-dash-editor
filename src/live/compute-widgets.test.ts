@@ -440,6 +440,21 @@ describe('the screen a widget shows', () => {
   });
 });
 
+describe('widgets and unchanged frames', () => {
+  it('reuse an unchanged widget screen and replace it when the passed value changes', () => {
+    const main = file('Main.djson', [
+      [widget('TC', 'Gauge.djson', [variable('Value', '[TCLevel]')])],
+    ]);
+    const state = createLiveState();
+    const first = frame(main, [gauge], { inputs: { TCLevel: int32(4) }, state });
+    const same = frame(main, [gauge], { inputs: { TCLevel: int32(4) }, state });
+    expect(widgetScreen(same, '0')).toBe(widgetScreen(first, '0'));
+    const changed = frame(main, [gauge], { inputs: { TCLevel: int32(5) }, state });
+    expect(widgetScreen(changed, '0')).not.toBe(widgetScreen(first, '0'));
+    expect(texts(changed)).toEqual(['5', 'label']);
+  });
+});
+
 describe('problems inside a widget', () => {
   it('name the widget instance and the widget file', () => {
     const broken = file('Broken.djson', [[text('bad', '[variable.Nope]')]], [variable('V', '1 +')]);
