@@ -18,6 +18,8 @@ export interface VariableProblem {
   /** The `VariableName`. */
   readonly variable: string;
   readonly reason: string;
+  /** For a widget's variable, the `WidgetItem` instance showing it (see `BindingProblem`). */
+  readonly widget?: string;
 }
 
 export interface LiveVariables {
@@ -39,7 +41,7 @@ export function computeVariablesBeforeScreenRoles(
 ): LiveVariables {
   const last = state.rootScreenName;
   return computeVariables(
-    { file, testValues, time, state, screenNames: { active: last, root: last } },
+    { file, testValues, time, state, screenNames: { active: last, root: last }, passed: new Map() },
     true,
   );
 }
@@ -56,6 +58,15 @@ export function computeVariables(frame: FormulaFrame, beforeScreenRoles: boolean
   variables.forEach((variable, index) => {
     if ((variable.EvaluateBeforeScreenRoles ?? false) !== beforeScreenRoles) return;
     const current = variableState(state, variableKey(file, index));
+    const name = (variable.VariableName ?? '').toLowerCase();
+    if (
+      variable.OverrideWithParentDashboardVariableWhenAvailable === true &&
+      frame.passed.has(name)
+    ) {
+      current.value = frame.passed.get(name) ?? null;
+      current.computed = true;
+      return;
+    }
     if (variable.EvaluateOnlyOnce === true && current.computed) return;
     current.computed = true;
     const result = computeVariable(variable, frame, current.memory, (reason) => {
@@ -67,7 +78,8 @@ export function computeVariables(frame: FormulaFrame, beforeScreenRoles: boolean
   return { values: variableValues(file, state), problems: [...problems.values()] };
 }
 
-function computeVariable(
+/** Computes one variable's formula: a dashboard variable, or one a `WidgetItem` passes. */
+export function computeVariable(
   variable: DashboardVariable,
   frame: FormulaFrame,
   memory: FormulaMemory,

@@ -1,4 +1,4 @@
-import type { BindingProblem, LiveScreen } from '../live/compute-screen';
+import type { BindingProblem, LiveScreen, LiveWidgetScreen } from '../live/compute-screen';
 import { createLiveState, type LiveState } from '../live/live-state';
 import type { DashboardPackage, Screen } from '../model/dashboard';
 
@@ -20,9 +20,13 @@ export function createFrameThrottle(): (nowMs: number) => boolean {
   };
 }
 
-/** What the app shows of the live computation: the screen to draw and its formula problems. */
+/**
+ * What the app shows of the live computation: the screen to draw, the screens of its widgets and
+ * the formula problems.
+ */
 export interface ShownFrame {
   readonly screen: Screen;
+  readonly widgets: ReadonlyMap<string, LiveWidgetScreen>;
   readonly problems: readonly BindingProblem[];
 }
 
@@ -34,11 +38,25 @@ export function nextShownFrame(shown: ShownFrame | null, computed: LiveScreen): 
   if (
     shown !== null &&
     shown.screen === computed.screen &&
+    sameWidgets(shown.widgets, computed.widgets) &&
     sameProblems(shown.problems, computed.problems)
   ) {
     return shown;
   }
   return computed;
+}
+
+function sameWidgets(
+  a: ReadonlyMap<string, LiveWidgetScreen>,
+  b: ReadonlyMap<string, LiveWidgetScreen>,
+): boolean {
+  return (
+    a.size === b.size &&
+    [...a].every(([path, widget]) => {
+      const other = b.get(path);
+      return other?.screen === widget.screen && other.screenIndex === widget.screenIndex;
+    })
+  );
 }
 
 function sameProblems(a: readonly BindingProblem[], b: readonly BindingProblem[]): boolean {
@@ -52,7 +70,8 @@ function sameProblems(a: readonly BindingProblem[], b: readonly BindingProblem[]
         problem.screen === other.screen &&
         problem.item === other.item &&
         problem.property === other.property &&
-        problem.reason === other.reason
+        problem.reason === other.reason &&
+        problem.widget === other.widget
       );
     })
   );

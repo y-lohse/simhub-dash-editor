@@ -36,6 +36,7 @@ export function useLiveScreen(
       const computed = computeScreen(
         file,
         screen,
+        dashboardPackage.widgets,
         NO_TEST_VALUES,
         { nowMs, random: Math.random },
         state,

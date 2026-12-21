@@ -43,6 +43,7 @@ function fixtureAssets(
   return {
     fonts: NO_FONTS,
     images: images.get(file.fileName)?.images ?? new Map(),
+    widgetScreens: new Map(),
     widgets: new Map(
       dashboardPackage.widgets.map(({ fileName, dashboard }) => [
         fileName.toLowerCase(),

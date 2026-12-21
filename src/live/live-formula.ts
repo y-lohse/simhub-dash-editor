@@ -38,6 +38,8 @@ export interface FormulaFrame {
   readonly time: FrameTime;
   readonly state: LiveState;
   readonly screenNames: ScreenNames;
+  /** This frame's values of the variables the parent's `WidgetItem` passes, by lowercase name. */
+  readonly passed: ReadonlyMap<string, FormulaValue>;
 }
 
 export type FormulaResult = { value: FormulaValue } | { reason: string };
@@ -55,7 +57,7 @@ export function computeFormula(
   memory: FormulaMemory,
   undefinedVariable: (reason: string) => void,
 ): FormulaResult {
-  const { file, testValues, time, state, screenNames } = frame;
+  const { file, testValues, time, state, screenNames, passed } = frame;
   let parsed = state.formulas.get(expression);
   if (parsed === undefined) {
     parsed = parseFormula(expression);
@@ -69,7 +71,9 @@ export function computeFormula(
   const result = evaluateFormula(parsed, {
     lookup: (name) => {
       if (!name.startsWith(VARIABLE)) return inputs.get(name);
-      const value = readVariable(file, state, name.slice(VARIABLE.length));
+      const variable = name.slice(VARIABLE.length);
+      const declared = readVariable(file, state, variable);
+      const value = declared === undefined ? passed.get(variable) : declared;
       if (value === undefined) {
         undefinedVariable(`${name} is read but never defined in ${file.fileName}`);
       }

@@ -83,6 +83,7 @@ function frames(file: DashboardFile, entries: FrameOptions[], state = createLive
     computeScreen(
       file,
       screenNamed(file, screen),
+      [],
       testValues(inputs),
       { nowMs, random: () => 0 },
       state,
@@ -299,6 +300,7 @@ describe('variables before screen roles', () => {
     const result = computeScreen(
       file,
       screenNamed(file, 'Main'),
+      [],
       testValues({ Speed: int32(4) }),
       time,
       state,
@@ -318,7 +320,7 @@ describe('variables before screen roles', () => {
       const before = passBefore
         ? computeVariablesBeforeScreenRoles(file, testValues(), time, state)
         : undefined;
-      return computeScreen(file, screenNamed(file, 'Main'), testValues(), time, state, before);
+      return computeScreen(file, screenNamed(file, 'Main'), [], testValues(), time, state, before);
     };
     expect(values(run(false))).toEqual({ Count: int32(1) });
     expect(values(run(true))).toEqual({ Count: int32(2) });
@@ -377,6 +379,7 @@ describe('variables before screen roles', () => {
     const result = computeScreen(
       file,
       screenNamed(file, 'Main'),
+      [],
       testValues(),
       time,
       state,

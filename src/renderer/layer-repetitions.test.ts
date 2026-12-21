@@ -49,6 +49,7 @@ function draw(...items: JsonObject[]) {
   const assets: ScreenAssets<Canvas | Image> = {
     fonts: { families: new Map(), lineMetrics: new Map() },
     images: new Map(),
+    widgetScreens: new Map(),
     widgets: new Map([
       [
         'child.djson',

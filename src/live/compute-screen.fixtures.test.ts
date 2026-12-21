@@ -9,14 +9,18 @@ import { parseDashboardFiles } from '../model/parse-package';
 import { computeScreen, type BindingProblem } from './compute-screen';
 import { createLiveState } from './live-state';
 
-function revisionEnduranceMain() {
+function revisionEndurancePackage() {
   const simhubdash = revisionEndurance.find((dashboard) => dashboard.kind === 'simhubdash');
   if (!simhubdash) throw new Error('Revision Endurance.simhubdash is not listed');
   const read = readSimhubdash(new Uint8Array(readFileSync(simhubdash.path)));
   if (!read.ok) throw new Error(read.error.message);
   const parsed = parseDashboardFiles(read.files);
   if (!parsed.ok) throw new Error(parsed.error.message);
-  return parsed.dashboardPackage.main;
+  return parsed.dashboardPackage;
+}
+
+function revisionEnduranceMain() {
+  return revisionEndurancePackage().main;
 }
 
 function collectTexts(items: readonly Item[], texts: Map<string, unknown>): void {
@@ -45,6 +49,7 @@ it('computes Revision Endurance with a few inputs, reporting what the missing on
       const result = computeScreen(
         main,
         screen,
+        [],
         { inputs, field: createDefaultLeaderboardField(), hardware: new Map() },
         { nowMs, random: () => 0.5 },
         state,
@@ -87,6 +92,7 @@ it('computes Revision Endurance’s EstimatedRemainingLaps from the laps or the 
     const result = computeScreen(
       main,
       screen,
+      [],
       {
         inputs: new Map(values.map(([name, value]) => [`DataCorePlugin.GameData.${name}`, value])),
         field: createDefaultLeaderboardField(),
@@ -116,4 +122,39 @@ it('computes Revision Endurance’s EstimatedRemainingLaps from the laps or the 
   expect(byTime.result.variables.values.get('EstimatedRemainingLaps')).toEqual(double(11));
   // `end lap` reads it: floor(the leader's 7.65 laps + 11).
   expect(byTime.texts.get('end lap')).toBe('18');
+});
+
+it('gives Revision Endurance’s widgets the values their WidgetItems pass', () => {
+  const { main, widgets } = revisionEndurancePackage();
+  const screen = main.dashboard.Screens?.find((candidate) => candidate.Name === 'Main');
+  if (!screen) throw new Error('Revision Endurance has no Main screen');
+  const result = computeScreen(
+    main,
+    screen,
+    widgets,
+    {
+      inputs: new Map<string, FormulaValue>([
+        ['DataCorePlugin.GameData.Position', int32(3)],
+        ['DataCorePlugin.GameData.TCLevel', int32(4)],
+        ['DataCorePlugin.GameData.ABSLevel', int32(7)],
+      ]),
+      field: createDefaultLeaderboardField(),
+      hardware: new Map(),
+    },
+    { nowMs: 0, random: () => 0.5 },
+    createLiveState(),
+  );
+  const widgetTexts = (path: string) => {
+    const texts = new Map<string, unknown>();
+    collectTexts(result.widgets.get(path)?.screen.Items ?? [], texts);
+    return texts;
+  };
+  // Setting.djson declares Value 9 and Label 'label'; TC and ABS pass their own.
+  expect(widgetTexts('1').get('value')).toBe('4');
+  expect(widgetTexts('1').get('label')).toBe('TC');
+  expect(widgetTexts('2').get('value')).toBe('7');
+  expect(widgetTexts('2').get('label')).toBe('ABS');
+  // The Timing Row instances pass Position 5, 4, 2 and driverclassposition(1): four drivers.
+  const names = ['4.2', '4.3', '4.4', '4.5'].map((path) => widgetTexts(path).get('name'));
+  expect(names).toEqual(['S. BELL', 'A. CRUZ', 'L. PARK', 'M. REED']);
 });

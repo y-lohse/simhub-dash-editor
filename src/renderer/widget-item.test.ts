@@ -53,11 +53,17 @@ function screen(...items: Item[]): Screen {
   return { BackgroundColor: '#00000000', Items: items };
 }
 
-function draw(items: Item[], files: Record<string, Dashboard>, pixelRatio = 1) {
+function draw(
+  items: Item[],
+  files: Record<string, Dashboard>,
+  pixelRatio = 1,
+  widgetScreens: ScreenAssets<Image | Canvas>['widgetScreens'] = new Map(),
+) {
   const canvas = createCanvas(1, 1);
   const assets: ScreenAssets<Image | Canvas> = {
     fonts,
     images: new Map(),
+    widgetScreens,
     widgets: new Map(
       Object.entries(files).map(([name, dashboard]) => [name, { dashboard, images: new Map() }]),
     ),
@@ -74,6 +80,72 @@ function draw(items: Item[], files: Record<string, Dashboard>, pixelRatio = 1) {
 const redChild = child(screen(rectangle('#FFFF0000', 0, 0, 40, 30)));
 
 describe('WidgetItem', () => {
+  it('draws the computed screen given for its path, at the screen index the live layer chose', () => {
+    const pages = child(
+      screen(rectangle('#FFFF0000', 0, 0, 40, 30)),
+      screen(rectangle('#FF0000FF', 0, 0, 40, 30)),
+    );
+    const computed = screen(rectangle('#FF00FF00', 0, 0, 40, 30));
+    const { pixel, warnings } = draw(
+      [widget({ InitialScreenIndex: 5 })],
+      { 'child.djson': pages },
+      1,
+      new Map([['0', { screenIndex: 1, screen: computed }]]),
+    );
+    expect(warnings).toEqual([]);
+    expect(pixel(30, 20)).toEqual(GREEN);
+  });
+
+  it('finds the computed screens of instances in layers, groups and other widgets by path', () => {
+    const inner = child(screen(rectangle('#FFFF0000', 0, 0, 40, 30)));
+    const outer: Dashboard = {
+      BaseWidth: 40,
+      BaseHeight: 30,
+      BackgroundColor: '#00000000',
+      Screens: [
+        screen(
+          rectangle('#FFFF0000', 0, 0, 40, 30),
+          widget({ FileName: 'inner.djson', Left: 0, Top: 0 }),
+        ),
+      ],
+    };
+    const layer: Item = {
+      kind: 'Layer',
+      props: {
+        $type: 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.Layer, SimHub.Plugins',
+        Visible: true,
+        Childrens: [rectangle('#FFFF0000', 0, 0, 1, 1), widget({ Left: 0, Top: 60 })],
+      },
+    };
+    const group: Item = {
+      kind: 'GroupItem',
+      props: {
+        $type: 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GroupItem, SimHub.Plugins',
+        Visible: true,
+        Left: 60,
+        Top: 60,
+        Width: 60,
+        Height: 40,
+        Childrens: [widget({ Left: 0, Top: 0 })],
+      },
+    };
+    const green = screen(rectangle('#FF00FF00', 0, 0, 40, 30));
+    const magenta = screen(rectangle('#FFFF00FF', 0, 0, 40, 30));
+    const { pixel } = draw(
+      [widget({ FileName: 'outer.djson', Left: 0, Top: 0 }), layer, group],
+      { 'child.djson': inner, 'inner.djson': inner, 'outer.djson': outer },
+      1,
+      new Map([
+        ['0/1', { screenIndex: 0, screen: green }],
+        ['1.1', { screenIndex: 0, screen: magenta }],
+        ['2.0', { screenIndex: 0, screen: green }],
+      ]),
+    );
+    expect(pixel(20, 15)).toEqual(GREEN);
+    expect(pixel(20, 75)).toEqual(MAGENTA);
+    expect(pixel(80, 75)).toEqual(GREEN);
+  });
+
   it('uses the literal screen index and native size at Left/Top with AutoSize true', () => {
     const { pixel, warnings } = draw(
       [
