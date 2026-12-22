@@ -3,6 +3,7 @@ import { computeDashboardFrame } from '../live/compute-frame';
 import type { TestValues } from '../live/compute-screen';
 import type { GameState } from '../live/screen-choice';
 import type { DashboardPackage } from '../model/dashboard';
+import type { LiveState } from '../live/live-state';
 import {
   createFrameThrottle,
   liveSession,
@@ -13,7 +14,7 @@ import {
 import { nextAutoChoice, sameScreen, type AutoChoice, type ScreenRef } from './shown-screen';
 import { sameVariableGroups, variableGroups, type VariableGroup } from './variable-display';
 
-/** How often the shown variable values follow the live loop, which computes at 60 Hz. */
+/** How often the shown variable values and `onSample` follow the live loop, which computes at 60 Hz. */
 const VARIABLES_INTERVAL_MS = 100;
 
 export interface LiveView {
@@ -38,12 +39,14 @@ interface Owned<T> {
  * with null the one the main file chooses for `gameState`, with the test values `testValuesAt`
  * gives for the frame's wall-clock time. Re-renders only when the shown frame, the automatic
  * choice or the shown variables change.
+ * `onSample` gets the live state after a frame ten times a second.
  */
 export function useLiveScreen(
   dashboardPackage: DashboardPackage,
   pick: ScreenRef | null,
   gameState: GameState,
   testValuesAt: (wallClock: Date) => TestValues,
+  onSample: (state: LiveState) => void,
 ): LiveView {
   const session = useRef<LiveSession | null>(null);
   const [shown, setShown] = useState<Owned<{ ref: ScreenRef; frame: ShownFrame }> | null>(null);
@@ -54,6 +57,10 @@ export function useLiveScreen(
   useEffect(() => {
     current.current = { testValuesAt, pick, gameState };
   }, [testValuesAt, pick, gameState]);
+  const currentOnSample = useRef(onSample);
+  useEffect(() => {
+    currentOnSample.current = onSample;
+  }, [onSample]);
 
   useEffect(() => {
     session.current = liveSession(session.current, dashboardPackage);
@@ -97,6 +104,7 @@ export function useLiveScreen(
       const moved = !sameScreen(lastRef, ref);
       if (moved || nowMs - groupsAtMs >= VARIABLES_INTERVAL_MS) {
         groupsAtMs = nowMs;
+        currentOnSample.current(state);
         const groups = variableGroups(ref.fileName, computed.live.variables);
         if (lastGroups === null || !sameVariableGroups(lastGroups, groups)) {
           lastGroups = groups;

@@ -12,6 +12,8 @@ export interface BindingState {
   readonly memory: FormulaMemory;
   /** The last value the binding set; SimHub leaves it when the binding fails. */
   last?: LiveValue;
+  /** Its formula's result in its last computation; undefined when the formula failed. */
+  result?: FormulaValue;
   /** What its last computation reported, listed again while its item is not recomputed. */
   problems: readonly string[];
 }

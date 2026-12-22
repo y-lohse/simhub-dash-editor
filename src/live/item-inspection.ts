@@ -1,0 +1,81 @@
+import type { FormulaValue } from '../formula/values';
+import type { LiveValue } from './convert-result';
+import type { LiveState } from './live-state';
+
+/** An item of the screen `computeScreen` computes, located as the live state keys it. */
+export interface ItemLocation {
+  readonly fileName: string;
+  /** The screen's index in the file's `Screens`. */
+  readonly screenIndex: number;
+  /** The item's path, as in `LiveScreen.widgets` (`4.2`). */
+  readonly path: string;
+}
+
+export function screenKey(fileName: string, screenIndex: number): string {
+  return `${fileName}/${String(screenIndex)}`;
+}
+
+export function itemKey(screen: string, path: string): string {
+  return `${screen}/${path}`;
+}
+
+export function bindingKey(item: string, property: string): string {
+  return `${item}/${property}`;
+}
+
+/** What a binding's last computation gave. */
+export interface BindingResult {
+  /** The formula's result; undefined when it failed. */
+  readonly result?: FormulaValue;
+  /** The value the property has, kept from an earlier frame when the binding fails. */
+  readonly value?: LiveValue;
+  readonly problems: readonly string[];
+}
+
+/**
+ * The last computation of the item's binding of `property` (with its sub-object, as in
+ * `BindingProblem.property`); null when it never computed.
+ */
+export function bindingResult(
+  state: LiveState,
+  location: ItemLocation,
+  property: string,
+): BindingResult | null {
+  const key = bindingKey(
+    itemKey(screenKey(location.fileName, location.screenIndex), location.path),
+    property,
+  );
+  const binding = state.bindings.get(key);
+  if (binding === undefined) return null;
+  return { result: binding.result, value: binding.last, problems: binding.problems };
+}
+
+/** The refresh limit keeping the item from computing on the last frame, outermost first. */
+export type RefreshHold = 'screen' | 'container' | 'item';
+
+export interface RefreshStatus {
+  /** Whether the item, a container of it or its screen has a refresh limit. */
+  readonly limited: boolean;
+  readonly keptBy: RefreshHold | null;
+}
+
+/** Whether a refresh limit applies to the item, and which one kept it on the last frame. */
+export function refreshStatus(state: LiveState, location: ItemLocation): RefreshStatus {
+  const screen = screenKey(location.fileName, location.screenIndex);
+  const segments = location.path.split('.');
+  const keys: [RefreshHold, string][] = [
+    ['screen', screen],
+    ...segments.map((_, i): [RefreshHold, string] => [
+      i === segments.length - 1 ? 'item' : 'container',
+      itemKey(screen, segments.slice(0, i + 1).join('.')),
+    ]),
+  ];
+  const limits = keys.flatMap(([hold, key]) => {
+    const refresh = state.refreshes.get(key);
+    return refresh === undefined ? [] : [{ hold, skipped: refresh.skipped }];
+  });
+  return {
+    limited: limits.length > 0,
+    keptBy: limits.find((limit) => limit.skipped > 0)?.hold ?? null,
+  };
+}

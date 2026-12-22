@@ -39,6 +39,7 @@ import {
   variableValues,
 } from './dashboard-variables';
 import { computeFormula, type FormulaFrame, type FrameTime, type TestValues } from './live-formula';
+import { bindingKey, itemKey, screenKey } from './item-inspection';
 import { bindingState, variableState, widgetState, type LiveState } from './live-state';
 import { refreshDue, refreshed } from './refresh-limits';
 import { reuse } from './reuse-computed';
@@ -209,7 +210,7 @@ export function computeScreen(
       repeatIndices: [],
     },
     screenLabel: screenLabel(screen, index),
-    keyPrefix: `${file.fileName}/${String(index)}`,
+    keyPrefix: screenKey(file.fileName, index),
     shared,
     instance: null,
     shown: new Set([screen]),
@@ -321,7 +322,7 @@ function computeWidget(props: WidgetItem['props'], site: Site): void {
   const computed = computeScreenItems(screen, {
     formulas,
     screenLabel: screenLabel(screen, index),
-    keyPrefix: `${file.fileName}/${String(index)}`,
+    keyPrefix: screenKey(file.fileName, index),
     shared: frame.shared,
     instance,
     shown: new Set([...frame.shown, screen]),
@@ -333,7 +334,7 @@ function computeWidget(props: WidgetItem['props'], site: Site): void {
 }
 
 function computeItem(item: Item, path: string, frame: Frame): Item {
-  const key = `${frame.keyPrefix}/${path}`;
+  const key = itemKey(frame.keyPrefix, path);
   const { state, time } = frame.formulas;
   const frozen = frame.frozen || !refreshDue(state.refreshes, key, time.nowMs);
   const itemFrame = frozen === frame.frozen ? frame : { ...frame, frozen };
@@ -654,7 +655,7 @@ function applyBinding(
     );
     return;
   }
-  const key = `${site.frame.keyPrefix}/${site.path}/${site.prefix}${property}`;
+  const key = bindingKey(itemKey(site.frame.keyPrefix, site.path), `${site.prefix}${property}`);
   const state = bindingState(site.frame.formulas.state, key);
   if (!site.frame.frozen) {
     const problems: string[] = [];
@@ -664,6 +665,7 @@ function applyBinding(
         : computeFormula(Formula.Expression, site.frame.formulas, state.memory, (reason) => {
             problems.push(reason);
           });
+    state.result = 'value' in result ? result.value : undefined;
     const conversion: Conversion =
       'reason' in result
         ? result
@@ -690,6 +692,11 @@ function report(site: Site, property: string, reason: string): void {
     ...(site.frame.copies.length === 0 ? {} : { copy: site.frame.copies.join(' › ') }),
   };
   site.frame.shared.problems.set(JSON.stringify(Object.values(problem)), problem);
+}
+
+/** The item as problems name it (`BindingProblem.item`). */
+export function problemItemLabel(item: Item): string {
+  return item.kind === 'Opaque' ? opaqueLabel(item.props) : itemLabel(item.kind, item.props.Name);
 }
 
 function itemLabel(kind: string, name: string | undefined): string {

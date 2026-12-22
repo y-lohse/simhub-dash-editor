@@ -1,0 +1,104 @@
+{
+  "DashboardDebugManager": {},
+  "Version": 2,
+  "Id": "6f0c1a52-6c33-4d5e-9b1a-1d3b9f0e0a94",
+  "BaseHeight": 480,
+  "BaseWidth": 800,
+  "BackgroundColor": "#FF000000",
+  "Screens": [
+    {
+      "RenderingSkip": 0,
+      "Name": "Inspector",
+      "InGameScreen": true,
+      "IdleScreen": false,
+      "PitScreen": false,
+      "ScreenId": "00000000-0000-4000-8000-000000000941",
+      "AllowOverlays": true,
+      "IsForegroundLayer": false,
+      "IsOverlayLayer": false,
+      "OverlayTriggerExpression": {
+        "Expression": ""
+      },
+      "ScreenEnabledExpression": {
+        "Expression": ""
+      },
+      "OverlayMaxDuration": 0,
+      "OverlayMinDuration": 0,
+      "IsBackgroundLayer": false,
+      "BackgroundColor": "#FF000000",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Turret Road",
+          "FontSize": 60,
+          "Text": "",
+          "TextColor": "#FFFFFFFF",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 0,
+          "BackgroundColor": "#00000000",
+          "Name": "speed",
+          "Left": 20,
+          "Top": 20,
+          "Width": 760,
+          "Height": 100,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0,
+          "Bindings": {
+            "Text": {
+              "Formula": {
+                "Expression": "[SpeedKmh] * 2"
+              },
+              "Mode": 2
+            }
+          },
+          "BorderStyle": {
+            "BorderColor": "#00000000",
+            "BorderTop": 4,
+            "BorderBottom": 4,
+            "BorderLeft": 4,
+            "BorderRight": 4,
+            "Bindings": {
+              "BorderColor": {
+                "Formula": {
+                  "Expression": "'Red'"
+                },
+                "Mode": 2
+              }
+            }
+          }
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Turret Road",
+          "FontSize": 60,
+          "Text": "",
+          "TextColor": "#FFFFFFFF",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 0,
+          "BackgroundColor": "#00000000",
+          "Name": "broken",
+          "Left": 20,
+          "Top": 160,
+          "Width": 760,
+          "Height": 100,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0,
+          "Bindings": {
+            "Text": {
+              "Formula": {
+                "Expression": "'lap ' * 2"
+              },
+              "Mode": 2
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
