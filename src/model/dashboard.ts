@@ -98,6 +98,8 @@ export interface ItemBaseProps<Name extends string> extends SimHubObject {
   BlinkEnabled?: boolean;
   BlinkDelay?: number;
   BlinkPhasisInverted?: boolean;
+  RenderingSkip?: number;
+  MinimumRefreshIntervalMS?: number;
   Bindings?: Bindings;
 }
 
@@ -239,6 +241,8 @@ export interface Screen extends SimHubObject {
   BackgroundColor?: string;
   /** Name of an entry in the dashboard's `Images` (docs/format/simhub-item-model.md, "Drawing"). */
   Background?: string;
+  RenderingSkip?: number;
+  MinimumRefreshIntervalMS?: number;
   Items?: Item[];
 }
 
