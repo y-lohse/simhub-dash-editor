@@ -334,14 +334,14 @@ describe('RenderingSkip', () => {
     expect(textsAt(file, [0, 5000, 5001, 5002])).toEqual(['1', '1', '3', '3']);
   });
 
-  it('updates only when both limits allow it', () => {
+  it('follows the interval alone when both are set', () => {
     const file = dashboardFile('Test.djson', [
       text({ RenderingSkip: 1, MinimumRefreshIntervalMS: 100 }),
     ]);
-    // Frame 2 skips; frame 3 is due by frames but not by time; frame 4 is due by both.
+    // Frame 3 would be due by frames but not by time; frame 4 is due by time.
     expect(textsAt(file, [0, 16, 32, 100])).toEqual(['1', '1', '1', '4']);
-    // Frame 2 is due by time but is the skipped frame.
-    expect(textsAt(file, [0, 200, 216])).toEqual(['1', '1', '3']);
+    // Frame 2 is due by time, so it updates although RenderingSkip would skip it.
+    expect(textsAt(file, [0, 200, 216])).toEqual(['1', '2', '2']);
   });
 
   it('counts only the frames in which its container updates', () => {

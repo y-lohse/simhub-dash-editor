@@ -39,8 +39,9 @@ export function refreshed(
   limits: RefreshLimits,
   nowMs: number,
 ): void {
-  const renderingSkip = limit(limits.RenderingSkip);
   const intervalMs = limit(limits.MinimumRefreshIntervalMS);
+  // The interval, when set, decides alone; RenderingSkip only applies without one.
+  const renderingSkip = intervalMs > 0 ? 0 : limit(limits.RenderingSkip);
   if (renderingSkip === 0 && intervalMs === 0) refreshes.delete(key);
   else refreshes.set(key, { lastMs: nowMs, skipped: 0, renderingSkip, intervalMs });
 }
