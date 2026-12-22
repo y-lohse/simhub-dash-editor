@@ -108,7 +108,8 @@ export function computeVariable(
   return computeFormula(expression, frame, memory, undefinedVariable);
 }
 
-function variableValues(file: DashboardFile, state: LiveState): Map<string, FormulaValue> {
+/** The file's variables' current values in `state`, as `LiveVariables.values` lists them. */
+export function variableValues(file: DashboardFile, state: LiveState): Map<string, FormulaValue> {
   const values = new Map<string, FormulaValue>();
   const seen = new Set<string>();
   (file.dashboard.Variables?.DashboardVariables ?? []).forEach((variable, index) => {

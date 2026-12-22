@@ -8,20 +8,35 @@ import {
   type LiveSession,
   type ShownFrame,
 } from './live-loop';
+import { sameVariableGroups, variableGroups, type VariableGroup } from './variable-display';
+
+/** How often the shown variable values follow the live loop, which computes at 60 Hz. */
+const VARIABLES_INTERVAL_MS = 100;
+
+export interface LiveView {
+  /** Null until the first frame of the screen. */
+  readonly frame: ShownFrame | null;
+  /** The frame's variables, at most ten times a second; null until the first frame. */
+  readonly variables: readonly VariableGroup[] | null;
+}
 
 /**
  * Computes `screen` (one of `file`'s screens) at 60 Hz while the page is visible, with the test
  * values `testValuesAt` gives for the frame's wall-clock time. Re-renders only when the shown frame
- * changes; null until the first frame of this screen.
+ * or the shown variables change.
  */
 export function useLiveScreen(
   dashboardPackage: DashboardPackage,
   file: DashboardFile | undefined,
   screen: Screen | undefined,
   testValuesAt: (wallClock: Date) => TestValues,
-): ShownFrame | null {
+): LiveView {
   const session = useRef<LiveSession | null>(null);
   const [shown, setShown] = useState<{ source: Screen; frame: ShownFrame } | null>(null);
+  const [variables, setVariables] = useState<{
+    source: Screen;
+    groups: readonly VariableGroup[];
+  } | null>(null);
   // Read by the running loop, so that a changed value doesn't restart it.
   const currentTestValuesAt = useRef(testValuesAt);
   useEffect(() => {
@@ -34,6 +49,8 @@ export function useLiveScreen(
     const { state } = session.current;
     const due = createFrameThrottle();
     let last: ShownFrame | null = null;
+    let lastGroups: readonly VariableGroup[] | null = null;
+    let groupsAtMs = -Infinity;
     let handle: number | null = null;
 
     const tick = (nowMs: number) => {
@@ -47,6 +64,14 @@ export function useLiveScreen(
         { nowMs, random: Math.random },
         state,
       );
+      if (nowMs - groupsAtMs >= VARIABLES_INTERVAL_MS) {
+        groupsAtMs = nowMs;
+        const groups = variableGroups(file.fileName, computed.variables);
+        if (lastGroups === null || !sameVariableGroups(lastGroups, groups)) {
+          lastGroups = groups;
+          setVariables({ source: screen, groups });
+        }
+      }
       const next = nextShownFrame(last, computed);
       if (next === last) return;
       last = next;
@@ -74,5 +99,8 @@ export function useLiveScreen(
     };
   }, [dashboardPackage, file, screen]);
 
-  return shown !== null && shown.source === screen ? shown.frame : null;
+  return {
+    frame: shown !== null && shown.source === screen ? shown.frame : null,
+    variables: variables !== null && variables.source === screen ? variables.groups : null,
+  };
 }

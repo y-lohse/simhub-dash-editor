@@ -39,7 +39,7 @@ interface Props {
 
 const descriptions = new Map(standardInputs.map((input) => [input.fullName, input.description]));
 
-const CONTROL_LABELS: Record<ControlType, string> = {
+export const CONTROL_LABELS: Record<ControlType, string> = {
   number: 'Number',
   boolean: 'True/false',
   text: 'Text',
@@ -87,21 +87,23 @@ export function InputRow({ input, value, isSet, onChange, onReset }: Props) {
           }}
         />
       )}
-      <Control input={input} value={value} onChange={onChange} />
+      <ValueControl name={name} type={type} value={value} onChange={onChange} />
     </Stack>
   );
 }
 
-function Control({
-  input,
+/** The control of a value named `name` whose formula type is `type`. */
+export function ValueControl({
+  name,
+  type,
   value,
   onChange,
 }: {
-  input: InputUse;
+  name: string;
+  type: InputUse['type'];
   value: TestValue;
   onChange: (value: TestValue) => void;
 }) {
-  const { name, type } = input;
   switch (value.type) {
     case 'number': {
       const slider = sliderSettings(name, type, value.value);

@@ -10,6 +10,7 @@ import { decodeImageBitmap, loadDashboardImages, type LoadedImages } from '../re
 import { browserScreenAssets } from '../renderer/browser-screen-assets';
 import { ItemTree } from './ItemTree';
 import { ScreenCanvas } from './ScreenCanvas';
+import { hardwareFields, hardwareTestValues } from './hardware-values';
 import { SidePanel } from './SidePanel';
 import { localDateTicks } from './temporal-text';
 import { NO_SET_VALUES, testValuesFor, type SetValues } from './test-values';
@@ -43,15 +44,29 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
   // This view is remounted for each opened dashboard, so its values start over.
   const [setValues, setSetValues] = useState<SetValues>(NO_SET_VALUES);
   const [field, setField] = useState<readonly LeaderboardCar[]>(createDefaultLeaderboardField);
-  const { inputs } = useMemo(() => findDashboardInputs(dashboardPackage), [dashboardPackage]);
-  const testValuesAt = useCallback(
-    (wallClock: Date) => ({
-      ...testValuesFor(inputs, setValues, localDateTicks(wallClock)),
-      field,
-    }),
-    [inputs, setValues, field],
+  const [setHardware, setSetHardware] = useState<SetValues>(NO_SET_VALUES);
+  const { inputs, hardware } = useMemo(
+    () => findDashboardInputs(dashboardPackage),
+    [dashboardPackage],
   );
-  const live = useLiveScreen(dashboardPackage, selectedFile, selectedScreen, testValuesAt);
+  const hardwareList = useMemo(() => hardwareFields(hardware), [hardware]);
+  const testValuesAt = useCallback(
+    (wallClock: Date) => {
+      const nowTicks = localDateTicks(wallClock);
+      return {
+        ...testValuesFor(inputs, setValues, nowTicks),
+        hardware: hardwareTestValues(setHardware, nowTicks),
+        field,
+      };
+    },
+    [inputs, setValues, setHardware, field],
+  );
+  const { frame: live, variables } = useLiveScreen(
+    dashboardPackage,
+    selectedFile,
+    selectedScreen,
+    testValuesAt,
+  );
   const loadedAssets = useMemo(
     () =>
       selectedFile === undefined || fonts === null || images === null
@@ -160,6 +175,10 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
             inputs={inputs}
             values={setValues}
             onChange={setSetValues}
+            hardware={hardwareList}
+            hardwareValues={setHardware}
+            onHardwareChange={setSetHardware}
+            variables={variables}
             field={field}
             onFieldChange={setField}
           />
