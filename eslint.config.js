@@ -40,8 +40,9 @@ export default defineConfig([
               message: 'renderer must not depend on app or live (app → renderer → model).',
             },
             {
-              group: ['react', 'react/**', 'react-dom', 'react-dom/**'],
-              message: 'renderer must not use React.',
+              group: ['react', 'react/**', 'react-dom', 'react-dom/**', '@mantine/*', 'dayjs'],
+              message:
+                'renderer must not use React or Mantine (docs/decisions/0006-mantine-ui.md).',
             },
           ],
         },
@@ -67,8 +68,8 @@ export default defineConfig([
               message: 'model must not depend on live, renderer or app (app → renderer → model).',
             },
             {
-              group: ['react', 'react/**', 'react-dom', 'react-dom/**'],
-              message: 'model must not use React.',
+              group: ['react', 'react/**', 'react-dom', 'react-dom/**', '@mantine/*', 'dayjs'],
+              message: 'model must not use React or Mantine (docs/decisions/0006-mantine-ui.md).',
             },
           ],
         },
@@ -97,8 +98,8 @@ export default defineConfig([
                 'formula must not depend on model, live, renderer or app (app → renderer → model → formula).',
             },
             {
-              group: ['react', 'react/**', 'react-dom', 'react-dom/**'],
-              message: 'formula must not use React.',
+              group: ['react', 'react/**', 'react-dom', 'react-dom/**', '@mantine/*', 'dayjs'],
+              message: 'formula must not use React or Mantine (docs/decisions/0006-mantine-ui.md).',
             },
           ],
         },
@@ -117,8 +118,8 @@ export default defineConfig([
               message: 'live must not depend on renderer or app (app → live → model → formula).',
             },
             {
-              group: ['react', 'react/**', 'react-dom', 'react-dom/**'],
-              message: 'live must not use React.',
+              group: ['react', 'react/**', 'react-dom', 'react-dom/**', '@mantine/*', 'dayjs'],
+              message: 'live must not use React or Mantine (docs/decisions/0006-mantine-ui.md).',
             },
           ],
         },
