@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createDefaultLeaderboardField, type LeaderboardCar } from '../formula/leaderboard-field';
 import type { BindingProblem } from '../live/compute-screen';
 import type { DashboardFile, DashboardPackage } from '../model/dashboard';
 import { writeSimhubdash } from '../model/export-package';
@@ -10,6 +11,7 @@ import { browserScreenAssets } from '../renderer/browser-screen-assets';
 import { ItemTree } from './ItemTree';
 import { ScreenCanvas } from './ScreenCanvas';
 import { hardwareFields, hardwareTestValues } from './hardware-values';
+import { SidePanel } from './SidePanel';
 import { localDateTicks } from './temporal-text';
 import { NO_SET_VALUES, testValuesFor, type SetValues } from './test-values';
 import { TestValuesPanel } from './TestValuesPanel';
@@ -41,6 +43,7 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
   const selectedScreen = selectedFile?.dashboard.Screens?.[selected.screenIndex];
   // This view is remounted for each opened dashboard, so its values start over.
   const [setValues, setSetValues] = useState<SetValues>(NO_SET_VALUES);
+  const [field, setField] = useState<readonly LeaderboardCar[]>(createDefaultLeaderboardField);
   const [setHardware, setSetHardware] = useState<SetValues>(NO_SET_VALUES);
   const { inputs, hardware } = useMemo(
     () => findDashboardInputs(dashboardPackage),
@@ -53,9 +56,10 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
       return {
         ...testValuesFor(inputs, setValues, nowTicks),
         hardware: hardwareTestValues(setHardware, nowTicks),
+        field,
       };
     },
-    [inputs, setValues, setHardware],
+    [inputs, setValues, setHardware, field],
   );
   const { frame: live, variables } = useLiveScreen(
     dashboardPackage,
@@ -166,7 +170,7 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
           </section>
         </div>
 
-        <aside aria-label="Test values" style={{ width: '18rem', flexShrink: 0 }}>
+        <SidePanel label="Test values">
           <TestValuesPanel
             inputs={inputs}
             values={setValues}
@@ -175,8 +179,10 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
             hardwareValues={setHardware}
             onHardwareChange={setSetHardware}
             variables={variables}
+            field={field}
+            onFieldChange={setField}
           />
-        </aside>
+        </SidePanel>
       </div>
     </>
   );

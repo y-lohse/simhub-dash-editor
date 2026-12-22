@@ -1,0 +1,92 @@
+{
+  "Variables": {
+    "DashboardVariables": []
+  },
+  "DashboardDebugManager": {},
+  "Version": 2,
+  "Id": "3d1f5c7a-2b8e-4f61-9a0c-5e7b9d2c4f92",
+  "BaseHeight": 480,
+  "BaseWidth": 800,
+  "BackgroundColor": "#FF000000",
+  "Screens": [
+    {
+      "RenderingSkip": 0,
+      "Name": "Leaderboard",
+      "InGameScreen": true,
+      "IdleScreen": false,
+      "PitScreen": false,
+      "ScreenId": "00000000-0000-4000-8000-000000000921",
+      "AllowOverlays": true,
+      "IsForegroundLayer": false,
+      "IsOverlayLayer": false,
+      "OverlayTriggerExpression": {
+        "Expression": ""
+      },
+      "ScreenEnabledExpression": {
+        "Expression": ""
+      },
+      "OverlayMaxDuration": 0,
+      "OverlayMinDuration": 0,
+      "IsBackgroundLayer": false,
+      "BackgroundColor": "#FF000000",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Turret Road",
+          "FontSize": 60,
+          "Text": "",
+          "TextColor": "#FFFFFFFF",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 0,
+          "BackgroundColor": "#00000000",
+          "Name": "leader name",
+          "Left": 20,
+          "Top": 20,
+          "Width": 760,
+          "Height": 100,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0,
+          "Bindings": {
+            "Text": {
+              "Formula": {
+                "Expression": "drivername(1)"
+              },
+              "Mode": 2
+            }
+          }
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Turret Road",
+          "FontSize": 60,
+          "Text": "",
+          "TextColor": "#FFFFFFFF",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 0,
+          "BackgroundColor": "#00000000",
+          "Name": "player position",
+          "Left": 20,
+          "Top": 150,
+          "Width": 760,
+          "Height": 100,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0,
+          "Bindings": {
+            "Text": {
+              "Formula": {
+                "Expression": "getplayerleaderboardposition()"
+              },
+              "Mode": 2
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

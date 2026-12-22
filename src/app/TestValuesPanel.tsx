@@ -1,6 +1,8 @@
 import { Button, Group, Stack, Tabs, Text, Title } from '@mantine/core';
+import type { LeaderboardCar } from '../formula/leaderboard-field';
 import type { InputUse } from '../model/input-finder';
 import type { HardwareField } from './hardware-values';
+import { CarsTab } from './CarsTab';
 import { InputRow } from './InputRow';
 import { groupInputs } from './input-groups';
 import { OtherTab } from './OtherTab';
@@ -22,6 +24,8 @@ interface Props {
   hardwareValues: SetValues;
   onHardwareChange: (values: SetValues) => void;
   variables: readonly VariableGroup[] | null;
+  field: readonly LeaderboardCar[];
+  onFieldChange: (field: readonly LeaderboardCar[]) => void;
 }
 
 /** The values SimHub would provide, set by hand; one tab per kind of value. */
@@ -33,11 +37,14 @@ export function TestValuesPanel({
   hardwareValues,
   onHardwareChange,
   variables,
+  field,
+  onFieldChange,
 }: Props) {
   return (
     <Tabs defaultValue="inputs" keepMounted={false}>
       <Tabs.List>
         <Tabs.Tab value="inputs">Inputs</Tabs.Tab>
+        <Tabs.Tab value="cars">Cars</Tabs.Tab>
         <Tabs.Tab value="other">Other</Tabs.Tab>
       </Tabs.List>
       <Tabs.Panel value="inputs" pt="sm">
@@ -82,6 +89,9 @@ export function TestValuesPanel({
             ))}
           </Stack>
         )}
+      </Tabs.Panel>
+      <Tabs.Panel value="cars" pt="sm">
+        <CarsTab field={field} onChange={onFieldChange} />
       </Tabs.Panel>
       <Tabs.Panel value="other" pt="sm">
         <OtherTab
