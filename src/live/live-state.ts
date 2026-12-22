@@ -5,6 +5,7 @@ import type { Item, Screen } from '../model/dashboard';
 import type { LiveValue } from './convert-result';
 import type { VariableProblem } from './dashboard-variables';
 import type { RefreshState } from './refresh-limits';
+import type { ScreenMode } from './screen-choice';
 
 export interface BindingState {
   /** The binding's time-based functions' memory. */
@@ -69,6 +70,15 @@ export interface LiveState {
   readonly storedValues: Map<string, FormulaValue>;
   /** The `Name` of the screen whose bindings were computed last; null before the first frame. */
   rootScreenName: string | null;
+  /** The automatic screen choice of the last frame, and the screen each mode was last on. */
+  readonly screenChoice: ScreenChoiceState;
+}
+
+export interface ScreenChoiceState {
+  /** The index of the screen chosen last frame; null before the first choice. */
+  current: number | null;
+  mode: ScreenMode | null;
+  readonly lastByMode: Map<ScreenMode, number>;
 }
 
 export function createLiveState(): LiveState {
@@ -82,6 +92,7 @@ export function createLiveState(): LiveState {
     formulas: new Map(),
     storedValues: new Map(),
     rootScreenName: null,
+    screenChoice: { current: null, mode: null, lastByMode: new Map() },
   };
 }
 
