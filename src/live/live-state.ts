@@ -77,7 +77,6 @@ export interface LiveState {
 export interface ScreenChoiceState {
   /** The index of the screen chosen last frame; null before the first choice. */
   current: number | null;
-  mode: ScreenMode | null;
   readonly lastByMode: Map<ScreenMode, number>;
 }
 
@@ -92,7 +91,7 @@ export function createLiveState(): LiveState {
     formulas: new Map(),
     storedValues: new Map(),
     rootScreenName: null,
-    screenChoice: { current: null, mode: null, lastByMode: new Map() },
+    screenChoice: { current: null, lastByMode: new Map() },
   };
 }
 

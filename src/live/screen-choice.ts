@@ -64,16 +64,13 @@ export function chooseScreen(
   const mode = screenMode(gameState, (role) => carrying(role).length > 0);
   const choice = state.screenChoice;
   const fitting = carrying(mode);
+  // SimHub first keeps the current screen while the mode stays; without hand navigation feeding
+  // the choice, that screen is always the one the mode remembers.
   const remembered = choice.lastByMode.get(mode);
-  let screenIndex: number | null;
-  if (choice.mode === mode && choice.current !== null && fitting.includes(choice.current)) {
-    screenIndex = choice.current;
-  } else if (remembered !== undefined && fitting.includes(remembered)) {
-    screenIndex = remembered;
-  } else {
-    screenIndex = fitting[0] ?? choice.current ?? firstScreen(screens);
-  }
-  choice.mode = mode;
+  const screenIndex =
+    remembered !== undefined && fitting.includes(remembered)
+      ? remembered
+      : (fitting[0] ?? choice.current ?? firstScreen(screens));
   choice.current = screenIndex;
   if (screenIndex !== null && fitting.includes(screenIndex))
     choice.lastByMode.set(mode, screenIndex);
