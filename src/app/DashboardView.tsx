@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createDefaultLeaderboardField, type LeaderboardCar } from '../formula/leaderboard-field';
 import type { BindingProblem } from '../live/compute-screen';
 import type { DashboardFile, DashboardPackage } from '../model/dashboard';
 import { writeSimhubdash } from '../model/export-package';
@@ -9,6 +10,7 @@ import { decodeImageBitmap, loadDashboardImages, type LoadedImages } from '../re
 import { browserScreenAssets } from '../renderer/browser-screen-assets';
 import { ItemTree } from './ItemTree';
 import { ScreenCanvas } from './ScreenCanvas';
+import { SidePanel } from './SidePanel';
 import { localDateTicks } from './temporal-text';
 import { NO_SET_VALUES, testValuesFor, type SetValues } from './test-values';
 import { TestValuesPanel } from './TestValuesPanel';
@@ -40,10 +42,14 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
   const selectedScreen = selectedFile?.dashboard.Screens?.[selected.screenIndex];
   // This view is remounted for each opened dashboard, so its values start over.
   const [setValues, setSetValues] = useState<SetValues>(NO_SET_VALUES);
+  const [field, setField] = useState<readonly LeaderboardCar[]>(createDefaultLeaderboardField);
   const { inputs } = useMemo(() => findDashboardInputs(dashboardPackage), [dashboardPackage]);
   const testValuesAt = useCallback(
-    (wallClock: Date) => testValuesFor(inputs, setValues, localDateTicks(wallClock)),
-    [inputs, setValues],
+    (wallClock: Date) => ({
+      ...testValuesFor(inputs, setValues, localDateTicks(wallClock)),
+      field,
+    }),
+    [inputs, setValues, field],
   );
   const live = useLiveScreen(dashboardPackage, selectedFile, selectedScreen, testValuesAt);
   const loadedAssets = useMemo(
@@ -149,9 +155,15 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
           </section>
         </div>
 
-        <aside aria-label="Test values" style={{ width: '18rem', flexShrink: 0 }}>
-          <TestValuesPanel inputs={inputs} values={setValues} onChange={setSetValues} />
-        </aside>
+        <SidePanel label="Test values">
+          <TestValuesPanel
+            inputs={inputs}
+            values={setValues}
+            onChange={setSetValues}
+            field={field}
+            onFieldChange={setField}
+          />
+        </SidePanel>
       </div>
     </>
   );

@@ -6,7 +6,7 @@ const simhubdash = fileURLToPath(
   new URL('../fixtures/revision-endurance/Revision Endurance.simhubdash', import.meta.url),
 );
 
-test.use({ deviceScaleFactor: 2, viewport: { width: 1000, height: 900 } });
+test.use({ deviceScaleFactor: 2, viewport: { width: 1100, height: 900 } });
 
 test('draws the selected screen scaled to fit, at device resolution', async ({ page }) => {
   await page.goto('/');
@@ -32,7 +32,7 @@ test('draws the selected screen scaled to fit, at device resolution', async ({ p
   await expect(canvas).toHaveAttribute('width', String(Math.round(box.width * 2)));
   await expect(canvas).toHaveAttribute('height', String(Math.round(box.height * 2)));
 
-  await page.setViewportSize({ width: 1000, height: 400 });
+  await page.setViewportSize({ width: 1100, height: 400 });
   // Now the height limits it: 70% of the viewport.
   await expect.poll(async () => (await canvas.boundingBox())?.height).toBeCloseTo(280, 0);
   await expect(canvas).toHaveAttribute('height', '560');
