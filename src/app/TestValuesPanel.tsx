@@ -1,4 +1,5 @@
 import { Button, Group, Stack, Tabs, Text, Title } from '@mantine/core';
+import type { ReactNode } from 'react';
 import type { LeaderboardCar } from '../formula/leaderboard-field';
 import type { InputUse } from '../model/input-finder';
 import type { HardwareField } from './hardware-values';
@@ -26,6 +27,9 @@ interface Props {
   variables: readonly VariableGroup[] | null;
   field: readonly LeaderboardCar[];
   onFieldChange: (field: readonly LeaderboardCar[]) => void;
+  tab: string | null;
+  onTabChange: (tab: string | null) => void;
+  inspector: ReactNode;
 }
 
 /** The values SimHub would provide, set by hand; one tab per kind of value. */
@@ -39,13 +43,17 @@ export function TestValuesPanel({
   variables,
   field,
   onFieldChange,
+  tab,
+  onTabChange,
+  inspector,
 }: Props) {
   return (
-    <Tabs defaultValue="inputs" keepMounted={false}>
+    <Tabs value={tab} onChange={onTabChange} keepMounted={false}>
       <Tabs.List>
         <Tabs.Tab value="inputs">Inputs</Tabs.Tab>
         <Tabs.Tab value="cars">Cars</Tabs.Tab>
         <Tabs.Tab value="other">Other</Tabs.Tab>
+        <Tabs.Tab value="inspector">Inspector</Tabs.Tab>
       </Tabs.List>
       <Tabs.Panel value="inputs" pt="sm">
         {inputs.length === 0 ? (
@@ -100,6 +108,9 @@ export function TestValuesPanel({
           onChange={onHardwareChange}
           variables={variables}
         />
+      </Tabs.Panel>
+      <Tabs.Panel value="inspector" pt="sm">
+        {inspector}
       </Tabs.Panel>
     </Tabs>
   );

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createDefaultLeaderboardField, type LeaderboardCar } from '../formula/leaderboard-field';
-import type { BindingProblem } from '../live/compute-screen';
 import type { DashboardFile, DashboardPackage } from '../model/dashboard';
 import { writeSimhubdash } from '../model/export-package';
 import { findDashboardInputs } from '../model/input-finder';
@@ -8,13 +7,17 @@ import { loadFonts, unloadFonts, type LoadedFonts } from '../renderer/font-faces
 import { fontWarnings } from '../renderer/font-resolution';
 import { decodeImageBitmap, loadDashboardImages, type LoadedImages } from '../renderer/images';
 import { browserScreenAssets } from '../renderer/browser-screen-assets';
+import { FormulaProblems } from './FormulaProblems';
+import { InspectorTab } from './InspectorTab';
 import { ItemTree } from './ItemTree';
+import { itemAtPath, problemItemPath } from './problem-item';
 import { ScreenCanvas } from './ScreenCanvas';
 import { hardwareFields, hardwareTestValues } from './hardware-values';
 import { SidePanel } from './SidePanel';
 import { localDateTicks } from './temporal-text';
 import { NO_SET_VALUES, testValuesFor, type SetValues } from './test-values';
 import { TestValuesPanel } from './TestValuesPanel';
+import { useItemInspection } from './use-item-inspection';
 import { useLiveScreen } from './use-live-screen';
 
 interface Props {
@@ -25,6 +28,11 @@ interface Props {
 interface ScreenRef {
   fileName: string;
   screenIndex: number;
+}
+
+interface ItemRef {
+  screen: ScreenRef;
+  path: string;
 }
 
 /** Debug view of a loaded dashboard: metadata, warnings, screens, item tree and the canvas area. */
@@ -61,11 +69,29 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
     },
     [inputs, setValues, setHardware, field],
   );
+  const [tab, setTab] = useState<string | null>('inputs');
+  const [selectedItem, setSelectedItem] = useState<ItemRef | null>(null);
+  const screenItems = selectedScreen?.Items ?? [];
+  const selectedPath =
+    selectedItem?.screen.fileName === selected.fileName &&
+    selectedItem.screen.screenIndex === selected.screenIndex
+      ? selectedItem.path
+      : null;
+  const inspection = useItemInspection(
+    selected.fileName,
+    selected.screenIndex,
+    selectedPath,
+    selectedPath === null ? undefined : itemAtPath(screenItems, selectedPath),
+  );
+  const selectItem = (path: string) => {
+    setSelectedItem({ screen: selected, path });
+  };
   const { frame: live, variables } = useLiveScreen(
     dashboardPackage,
     selectedFile,
     selectedScreen,
     testValuesAt,
+    inspection.sample,
   );
   const loadedAssets = useMemo(
     () =>
@@ -160,13 +186,25 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
               )
             )}
           </section>
-          <FormulaProblems problems={live?.problems ?? []} />
+          <FormulaProblems
+            problems={live?.problems ?? []}
+            itemPathOf={(problem) => problemItemPath(screenItems, problem)}
+            onSelectItem={(path) => {
+              selectItem(path);
+              setTab('inspector');
+            }}
+          />
           <section aria-label="Item tree">
             <h3>
               Items of {selected.fileName} ›{' '}
               {screenLabel(selectedScreen?.Name, selected.screenIndex)}
             </h3>
-            <ItemTree items={selectedScreen?.Items ?? []} label="Items" />
+            <ItemTree
+              items={screenItems}
+              label="Items"
+              selected={selectedPath}
+              onSelect={selectItem}
+            />
           </section>
         </div>
 
@@ -181,6 +219,15 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
             variables={variables}
             field={field}
             onFieldChange={setField}
+            tab={tab}
+            onTabChange={setTab}
+            inspector={
+              <InspectorTab
+                inspected={inspection.inspected}
+                shown={inspection.shown}
+                problems={live?.problems ?? []}
+              />
+            }
           />
         </SidePanel>
       </div>
@@ -243,25 +290,6 @@ function closeImages(images: ReadonlyMap<string, LoadedImages<ImageBitmap>>): vo
   for (const loaded of images.values()) {
     for (const { bitmap } of loaded.images.values()) bitmap.close();
   }
-}
-
-function FormulaProblems({ problems }: { problems: readonly BindingProblem[] }) {
-  return (
-    <section aria-label="Formula problems">
-      <h3>Formula problems ({problems.length})</h3>
-      {problems.length > 0 && (
-        <ul>
-          {problems.map(({ file, screen, item, property, reason, widget, copy }) => (
-            <li key={[file, screen, item, property, reason, widget, copy].join('\n')}>
-              {widget === undefined ? '' : `${widget} › `}
-              {file} › {screen} › {copy === undefined ? '' : `${copy} › `}
-              {item} › {property}: {reason}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
 }
 
 interface ScreenListProps {

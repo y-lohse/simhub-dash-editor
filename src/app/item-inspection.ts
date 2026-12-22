@@ -1,0 +1,80 @@
+import {
+  bindingResult,
+  refreshStatus,
+  type BindingResult,
+  type ItemLocation,
+  type RefreshStatus,
+} from '../live/item-inspection';
+import type { LiveValue } from '../live/convert-result';
+import type { LiveState } from '../live/live-state';
+import { formatVariableValue } from './variable-display';
+
+/** A binding's last computation as the inspector shows it; null when it never computed. */
+export interface ShownResult {
+  /** The formula's result, formatted; null when it failed. */
+  readonly result: string | null;
+  /**
+   * The property's value when it says more than the result (formatted, converted, or kept from an
+   * earlier frame after a failure); null otherwise.
+   */
+  readonly value: string | null;
+  readonly problems: readonly string[];
+}
+
+export interface ShownInspection {
+  /** By bound property, in the order asked. */
+  readonly results: readonly (ShownResult | null)[];
+  readonly refresh: string;
+}
+
+/** The item's bindings of `properties` and its refresh limit, as the live state holds them. */
+export function inspectItem(
+  state: LiveState,
+  location: ItemLocation,
+  properties: readonly string[],
+): ShownInspection {
+  return {
+    results: properties.map((property) => {
+      const found = bindingResult(state, location, property);
+      return found === null ? null : shownResult(found);
+    }),
+    refresh: refreshText(refreshStatus(state, location)),
+  };
+}
+
+export function shownResult({ result, value, problems }: BindingResult): ShownResult {
+  const resultText = result === undefined ? null : formatVariableValue(result);
+  const valueText = value === undefined ? null : formatLiveValue(value);
+  const same = valueText === resultText || (typeof value === 'string' && value === resultText);
+  return { result: resultText, value: same ? null : valueText, problems };
+}
+
+/** A property value as text, a brush as its colour. */
+export function formatLiveValue(value: LiveValue): string {
+  if (typeof value === 'string') return JSON.stringify(value);
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  const brush = value['SolidColorBrush'];
+  if (typeof brush === 'object' && brush !== null && !Array.isArray(brush)) {
+    const color = brush['@Color'];
+    if (typeof color === 'string') return JSON.stringify(color);
+  }
+  return JSON.stringify(value);
+}
+
+export function refreshText({ limited, keptBy }: RefreshStatus): string {
+  if (!limited) return 'No refresh limit.';
+  switch (keptBy) {
+    case null:
+      return 'Computed on the last frame (refresh limited).';
+    case 'item':
+      return 'Kept by its refresh limit on the last frame.';
+    case 'container':
+      return "Kept by a containing item's refresh limit on the last frame.";
+    case 'screen':
+      return "Kept by the screen's refresh limit on the last frame.";
+  }
+}
+
+export function sameInspection(a: ShownInspection, b: ShownInspection): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}

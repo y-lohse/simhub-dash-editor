@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { computeScreen, type TestValues } from '../live/compute-screen';
+import type { LiveState } from '../live/live-state';
 import type { DashboardFile, DashboardPackage, Screen } from '../model/dashboard';
 import {
   createFrameThrottle,
@@ -10,7 +11,7 @@ import {
 } from './live-loop';
 import { sameVariableGroups, variableGroups, type VariableGroup } from './variable-display';
 
-/** How often the shown variable values follow the live loop, which computes at 60 Hz. */
+/** How often the shown variable values and `onSample` follow the live loop, which computes at 60 Hz. */
 const VARIABLES_INTERVAL_MS = 100;
 
 export interface LiveView {
@@ -23,13 +24,14 @@ export interface LiveView {
 /**
  * Computes `screen` (one of `file`'s screens) at 60 Hz while the page is visible, with the test
  * values `testValuesAt` gives for the frame's wall-clock time. Re-renders only when the shown frame
- * or the shown variables change.
+ * or the shown variables change. `onSample` gets the live state after a frame ten times a second.
  */
 export function useLiveScreen(
   dashboardPackage: DashboardPackage,
   file: DashboardFile | undefined,
   screen: Screen | undefined,
   testValuesAt: (wallClock: Date) => TestValues,
+  onSample: (state: LiveState) => void,
 ): LiveView {
   const session = useRef<LiveSession | null>(null);
   const [shown, setShown] = useState<{ source: Screen; frame: ShownFrame } | null>(null);
@@ -42,6 +44,10 @@ export function useLiveScreen(
   useEffect(() => {
     currentTestValuesAt.current = testValuesAt;
   }, [testValuesAt]);
+  const currentOnSample = useRef(onSample);
+  useEffect(() => {
+    currentOnSample.current = onSample;
+  }, [onSample]);
 
   useEffect(() => {
     if (file === undefined || screen === undefined) return;
@@ -66,6 +72,7 @@ export function useLiveScreen(
       );
       if (nowMs - groupsAtMs >= VARIABLES_INTERVAL_MS) {
         groupsAtMs = nowMs;
+        currentOnSample.current(state);
         const groups = variableGroups(file.fileName, computed.variables);
         if (lastGroups === null || !sameVariableGroups(lastGroups, groups)) {
           lastGroups = groups;
