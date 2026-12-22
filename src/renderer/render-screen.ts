@@ -76,6 +76,11 @@ export interface ScreenAssets<Bitmap> {
    * (`3@2.0`). A copy without one shows the layer's own children.
    */
   layerCopies: ReadonlyMap<string, readonly Item[]>;
+  /**
+   * Layer screens of the same dashboard drawn with the screen, each list the first lowest: `below`
+   * under it, `above` over it. Static renders draw none.
+   */
+  layerScreens: { below: readonly LayerScreen[]; above: readonly LayerScreen[] };
   createSurface: (width: number, height: number) => { ctx: ScreenContext<Bitmap>; bitmap: Bitmap };
 }
 
@@ -83,6 +88,13 @@ export interface WidgetScreen {
   /** The index of the screen in the widget file's `Screens`. */
   screenIndex: number;
   screen: Screen;
+}
+
+/** A screen drawn under or over another, with its own computed widget screens and layer copies. */
+export interface LayerScreen {
+  screen: Screen;
+  widgetScreens: ScreenAssets<unknown>['widgetScreens'];
+  layerCopies: ScreenAssets<unknown>['layerCopies'];
 }
 
 export interface WidgetAssets<Bitmap> {
@@ -118,21 +130,27 @@ export function renderScreen<Bitmap extends Size>(
   const warnings: string[] = [];
   const copyWarnings: string[] = [];
   ctx.clearRect(0, 0, base.width, base.height);
-  drawScreenContents(
-    ctx,
-    base,
-    dashboard,
-    screen,
-    '',
-    {
-      ...assets,
-      activeScreens: new Set([screen]),
-      inLayerCopy: false,
-      copyBudget: { remaining: MAX_COPY_VISITS },
-      copyWarnings,
-    },
-    warnings,
-  );
+  fillBackground(ctx, base, dashboard.BackgroundColor, 'The dashboard', warnings);
+  const { below, above } = assets.layerScreens;
+  const main = { screen, widgetScreens: assets.widgetScreens, layerCopies: assets.layerCopies };
+  for (const layer of [...below, main, ...above]) {
+    drawScreenLayer(
+      ctx,
+      base,
+      layer.screen,
+      '',
+      {
+        ...assets,
+        widgetScreens: layer.widgetScreens,
+        layerCopies: layer.layerCopies,
+        activeScreens: new Set([layer.screen]),
+        inLayerCopy: false,
+        copyBudget: { remaining: MAX_COPY_VISITS },
+        copyWarnings,
+      },
+      warnings,
+    );
+  }
   const originalWarnings = new Set(warnings);
   for (const warning of new Set(copyWarnings)) {
     if (!originalWarnings.has(warning)) warnings.push(warning);
@@ -150,6 +168,18 @@ function drawScreenContents<Bitmap extends Size>(
   warnings: string[],
 ): void {
   fillBackground(ctx, base, dashboard.BackgroundColor, 'The dashboard', warnings);
+  drawScreenLayer(ctx, base, screen, pathPrefix, assets, warnings);
+}
+
+/** The screen's own background and items, over what is already drawn. */
+function drawScreenLayer<Bitmap extends Size>(
+  ctx: ScreenContext<Bitmap>,
+  base: Size,
+  screen: Screen,
+  pathPrefix: string,
+  assets: ActiveAssets<Bitmap>,
+  warnings: string[],
+): void {
   fillBackground(ctx, base, screen.BackgroundColor, 'The screen', warnings);
   if (screen.Background !== undefined && screen.Background !== '') {
     warnings.push(

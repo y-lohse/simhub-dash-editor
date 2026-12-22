@@ -1,0 +1,211 @@
+{
+  "Variables": {
+    "DashboardVariables": []
+  },
+  "DashboardDebugManager": {},
+  "Version": 2,
+  "Id": "6f0c1a52-6c33-4d5e-9b1a-1d3b9f0e0a97",
+  "BaseHeight": 480,
+  "BaseWidth": 800,
+  "BackgroundColor": "#FF000000",
+  "Screens": [
+    {
+      "RenderingSkip": 0,
+      "Name": "Race",
+      "InGameScreen": true,
+      "IdleScreen": true,
+      "PitScreen": true,
+      "ScreenId": "00000000-0000-4000-8000-000000000970",
+      "AllowOverlays": true,
+      "IsForegroundLayer": false,
+      "IsOverlayLayer": false,
+      "OverlayTriggerExpression": {
+        "Expression": ""
+      },
+      "ScreenEnabledExpression": {
+        "Expression": ""
+      },
+      "OverlayMaxDuration": 0,
+      "OverlayMinDuration": 0,
+      "IsBackgroundLayer": false,
+      "BackgroundColor": "#00000000",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "IsRectangleItem": true,
+          "BackgroundColor": "#FFFF0000",
+          "Name": "Race box",
+          "Left": 200,
+          "Top": 120,
+          "Width": 400,
+          "Height": 240,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        }
+      ],
+      "MinimumRefreshIntervalMS": 0
+    },
+    {
+      "RenderingSkip": 0,
+      "Name": "Back",
+      "InGameScreen": true,
+      "IdleScreen": true,
+      "PitScreen": true,
+      "ScreenId": "00000000-0000-4000-8000-000000000971",
+      "AllowOverlays": true,
+      "IsForegroundLayer": false,
+      "IsOverlayLayer": false,
+      "OverlayTriggerExpression": {
+        "Expression": ""
+      },
+      "ScreenEnabledExpression": {
+        "Expression": ""
+      },
+      "OverlayMaxDuration": 0,
+      "OverlayMinDuration": 0,
+      "IsBackgroundLayer": true,
+      "BackgroundColor": "#00000000",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "IsRectangleItem": true,
+          "BackgroundColor": "#FF200000",
+          "Name": "Back box",
+          "Left": 0,
+          "Top": 0,
+          "Width": 800,
+          "Height": 480,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        }
+      ],
+      "MinimumRefreshIntervalMS": 0
+    },
+    {
+      "RenderingSkip": 0,
+      "Name": "Front",
+      "InGameScreen": true,
+      "IdleScreen": true,
+      "PitScreen": true,
+      "ScreenId": "00000000-0000-4000-8000-000000000972",
+      "AllowOverlays": true,
+      "IsForegroundLayer": true,
+      "IsOverlayLayer": false,
+      "OverlayTriggerExpression": {
+        "Expression": ""
+      },
+      "ScreenEnabledExpression": {
+        "Expression": ""
+      },
+      "OverlayMaxDuration": 0,
+      "OverlayMinDuration": 0,
+      "IsBackgroundLayer": false,
+      "BackgroundColor": "#00000000",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "IsRectangleItem": true,
+          "BackgroundColor": "#FF0000FF",
+          "Name": "Front box",
+          "Left": 0,
+          "Top": 0,
+          "Width": 100,
+          "Height": 100,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        }
+      ],
+      "MinimumRefreshIntervalMS": 0
+    },
+    {
+      "RenderingSkip": 0,
+      "Name": "Fuel alert",
+      "InGameScreen": true,
+      "IdleScreen": true,
+      "PitScreen": true,
+      "ScreenId": "00000000-0000-4000-8000-000000000973",
+      "AllowOverlays": true,
+      "IsForegroundLayer": false,
+      "IsOverlayLayer": true,
+      "OverlayTriggerExpression": {
+        "Expression": "[DataCorePlugin.GameData.CarSettings_FuelAlertActive]"
+      },
+      "ScreenEnabledExpression": {
+        "Expression": ""
+      },
+      "OverlayMaxDuration": 0,
+      "OverlayMinDuration": 0,
+      "IsBackgroundLayer": false,
+      "BackgroundColor": "#00000000",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "IsRectangleItem": true,
+          "BackgroundColor": "#FF808000",
+          "Name": "Alert box",
+          "Left": 300,
+          "Top": 180,
+          "Width": 200,
+          "Height": 120,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        }
+      ],
+      "MinimumRefreshIntervalMS": 0
+    }
+  ],
+  "SnapToGrid": false,
+  "HideLabels": false,
+  "ShowForeground": true,
+  "ForegroundOpacity": 100,
+  "ShowBackground": true,
+  "BackgroundOpacity": 100,
+  "ShowBoundingRectangles": false,
+  "GridSize": 10,
+  "Images": [],
+  "Metadata": {
+    "ScreenCount": 4,
+    "InGameScreensIndexs": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "IdleScreensIndexs": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "MainPreviewIndex": 0,
+    "IsOverlay": false,
+    "OverlaySizeWarning": false,
+    "MetadataVersion": 2,
+    "EnableOnDashboardMessaging": true,
+    "PitScreensIndexs": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "SimHubVersion": "9.10.15",
+    "Title": "Overlays",
+    "Width": 800,
+    "Height": 480,
+    "DashboardVersion": ""
+  },
+  "ShowOnScreenControls": true,
+  "IsOverlay": false,
+  "EnableClickThroughOverlay": true,
+  "EnableOnDashboardMessaging": true,
+  "UseStrictJSIsolation": false,
+  "UseStrictJSIsolationWarning": true
+}

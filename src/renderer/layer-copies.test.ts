@@ -77,6 +77,7 @@ function draw(screenItems: JsonObject[], layerCopies: Map<string, readonly Item[
     images: new Map(),
     widgetScreens: new Map(),
     layerCopies,
+    layerScreens: { below: [], above: [] },
     widgets: new Map(),
     createSurface(width, height) {
       const bitmap = createCanvas(width, height);

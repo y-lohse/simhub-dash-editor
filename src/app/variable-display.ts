@@ -1,5 +1,6 @@
 import { conversionText } from '../formula/conversions';
 import type { FormulaValue } from '../formula/values';
+import type { LiveLayers } from '../live/compute-frame';
 import type { ScreenVariables } from '../live/compute-screen';
 import { formatDateTime, formatDuration } from './temporal-text';
 
@@ -74,6 +75,30 @@ export function variableGroups(fileName: string, variables: ScreenVariables): Va
       ),
     ),
   ].filter((variableGroup) => variableGroup.variables.length > 0);
+}
+
+/**
+ * `variables` with the widget instances the layer screens show, their paths after the layer
+ * screen's index and `:` (paths only name an item within one screen).
+ */
+export function withLayerVariables(
+  variables: ScreenVariables,
+  layers: LiveLayers,
+): ScreenVariables {
+  const shown = [...layers.below, ...layers.above];
+  if (shown.length === 0) return variables;
+  return {
+    values: variables.values,
+    problems: [...variables.problems, ...shown.flatMap((layer) => layer.variables.problems)],
+    widgets: new Map([
+      ...variables.widgets,
+      ...shown.flatMap((layer) =>
+        [...layer.variables.widgets].map(
+          ([path, instance]) => [`${String(layer.screenIndex)}:${path}`, instance] as const,
+        ),
+      ),
+    ]),
+  };
 }
 
 export function sameVariableGroups(

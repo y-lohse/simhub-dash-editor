@@ -38,7 +38,13 @@ import {
   type VariableProblem,
   variableValues,
 } from './dashboard-variables';
-import { computeFormula, type FormulaFrame, type FrameTime, type TestValues } from './live-formula';
+import {
+  computeFormula,
+  type FormulaFrame,
+  type FrameTime,
+  type ScreenNames,
+  type TestValues,
+} from './live-formula';
 import { bindingKey, itemKey, screenKey } from './item-inspection';
 import { bindingState, variableState, widgetState, type LiveState } from './live-state';
 import { refreshDue, refreshed } from './refresh-limits';
@@ -190,34 +196,10 @@ export function computeScreen(
     false,
   );
   state.rootScreenName = name;
-  const shared: Shared = {
-    widgetFiles,
-    problems: new Map(),
-    variableProblems: new Map(),
-    widgets: new Map(),
-    widgetVariables: new Map(),
-    layerCopies: new Map(),
-  };
+  const shared = newShared(widgetFiles);
   addVariableProblems(shared, [...before.problems, ...after.problems], null);
-  const computed = computeScreenItems(screen, {
-    formulas: {
-      file,
-      testValues,
-      time,
-      state,
-      screenNames: { active: name, root: name },
-      passed,
-      repeatIndices: [],
-    },
-    screenLabel: screenLabel(screen, index),
-    keyPrefix: screenKey(file.fileName, index),
-    shared,
-    instance: null,
-    shown: new Set([screen]),
-    copies: [],
-    extraCopy: false,
-    frozen: false,
-  });
+  const names = { active: name, root: name };
+  const computed = computeRootScreen(file, screen, index, names, testValues, time, state, shared);
   return {
     screen: computed,
     problems: [...shared.problems.values()],
@@ -229,6 +211,103 @@ export function computeScreen(
     widgets: shared.widgets,
     layerCopies: shared.layerCopies,
   };
+}
+
+/** A layer screen drawn with the main screen this frame, computed. */
+export interface LiveLayerScreen {
+  /** Its index in the file's `Screens`. */
+  readonly screenIndex: number;
+  /** As `LiveScreen.screen`. */
+  readonly screen: Screen;
+  /** Each problem of its bindings once. */
+  readonly problems: BindingProblem[];
+  /** The variables of the widget instances it shows, and their problems. */
+  readonly variables: Omit<ScreenVariables, 'values'>;
+  /** As `LiveScreen.widgets`, for its own items. */
+  readonly widgets: ReadonlyMap<string, LiveWidgetScreen>;
+  /** As `LiveScreen.layerCopies`, for its own items. */
+  readonly layerCopies: ReadonlyMap<string, readonly Item[]>;
+}
+
+/**
+ * Computes the bindings of `file`'s screen `screenIndex`, a layer screen drawn with the main
+ * screen, after the main screen's `computeScreen` of the same frame, whose variables it reads.
+ * Its items keep their own state, keyed by their own screen.
+ */
+export function computeLayerScreen(
+  file: DashboardFile,
+  screenIndex: number,
+  widgetFiles: readonly DashboardFile[],
+  testValues: TestValues,
+  time: FrameTime,
+  state: LiveState,
+): LiveLayerScreen {
+  const screen = file.dashboard.Screens?.[screenIndex];
+  if (screen === undefined)
+    throw new Error(`${file.fileName} has no screen ${String(screenIndex)}`);
+  const shared = newShared(widgetFiles);
+  const names = { active: screen.Name ?? null, root: state.rootScreenName };
+  const computed = computeRootScreen(
+    file,
+    screen,
+    screenIndex,
+    names,
+    testValues,
+    time,
+    state,
+    shared,
+  );
+  return {
+    screenIndex,
+    screen: computed,
+    problems: [...shared.problems.values()],
+    variables: { problems: [...shared.variableProblems.values()], widgets: shared.widgetVariables },
+    widgets: shared.widgets,
+    layerCopies: shared.layerCopies,
+  };
+}
+
+function newShared(widgetFiles: readonly DashboardFile[]): Shared {
+  return {
+    widgetFiles,
+    problems: new Map(),
+    variableProblems: new Map(),
+    widgets: new Map(),
+    widgetVariables: new Map(),
+    layerCopies: new Map(),
+  };
+}
+
+/** Computes the items of a screen of the root file, not of a widget. */
+function computeRootScreen(
+  file: DashboardFile,
+  screen: Screen,
+  index: number,
+  screenNames: ScreenNames,
+  testValues: TestValues,
+  time: FrameTime,
+  state: LiveState,
+  shared: Shared,
+): Screen {
+  return computeScreenItems(screen, {
+    formulas: {
+      file,
+      testValues,
+      time,
+      state,
+      screenNames,
+      passed: new Map(),
+      repeatIndices: [],
+    },
+    screenLabel: screenLabel(screen, index),
+    keyPrefix: screenKey(file.fileName, index),
+    shared,
+    instance: null,
+    shown: new Set([screen]),
+    copies: [],
+    extraCopy: false,
+    frozen: false,
+  });
 }
 
 function computeScreenItems(screen: Screen, frame: Frame): Screen {

@@ -4,6 +4,7 @@ import type { FormulaValue } from '../formula/values';
 import type { Item, Screen } from '../model/dashboard';
 import type { LiveValue } from './convert-result';
 import type { VariableProblem } from './dashboard-variables';
+import type { OverlayState } from './layer-screens';
 import type { RefreshState } from './refresh-limits';
 import type { ScreenMode } from './screen-choice';
 
@@ -74,6 +75,8 @@ export interface LiveState {
   rootScreenName: string | null;
   /** The automatic screen choice of the last frame, and the screen each mode was last on. */
   readonly screenChoice: ScreenChoiceState;
+  /** The overlay screens' showing, keyed by file and screen. */
+  readonly overlays: Map<string, OverlayState>;
 }
 
 export interface ScreenChoiceState {
@@ -94,6 +97,7 @@ export function createLiveState(): LiveState {
     storedValues: new Map(),
     rootScreenName: null,
     screenChoice: { current: null, lastByMode: new Map() },
+    overlays: new Map(),
   };
 }
 

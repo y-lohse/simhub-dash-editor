@@ -14,6 +14,7 @@ export function browserScreenAssets(
     images: images.get(file.fileName)?.images ?? new Map(),
     widgetScreens: new Map(),
     layerCopies: new Map(),
+    layerScreens: { below: [], above: [] },
     widgets: new Map(
       dashboardPackage.widgets.map(({ fileName, dashboard }) => [
         fileName.toLowerCase(),

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { computeDashboardFrame } from '../live/compute-frame';
+import { computeDashboardFrame, type LiveLayers } from '../live/compute-frame';
 import type { TestValues } from '../live/compute-screen';
 import type { GameState } from '../live/screen-choice';
 import type { DashboardPackage } from '../model/dashboard';
@@ -8,11 +8,17 @@ import {
   createFrameThrottle,
   liveSession,
   nextShownFrame,
+  nextShownLayers,
   type LiveSession,
   type ShownFrame,
 } from './live-loop';
 import { nextAutoChoice, sameScreen, type AutoChoice, type ScreenRef } from './shown-screen';
-import { sameVariableGroups, variableGroups, type VariableGroup } from './variable-display';
+import {
+  sameVariableGroups,
+  variableGroups,
+  withLayerVariables,
+  type VariableGroup,
+} from './variable-display';
 
 /** How often the shown variable values and `onSample` follow the live loop, which computes at 60 Hz. */
 const VARIABLES_INTERVAL_MS = 100;
@@ -22,6 +28,8 @@ export interface LiveView {
   readonly frame: ShownFrame | null;
   /** The screen `frame` shows; null until the first frame. */
   readonly shown: ScreenRef | null;
+  /** The layer screens drawn with `frame`; null until the first frame. */
+  readonly layers: LiveLayers | null;
   /** The frame's variables, at most ten times a second; null until the first frame. */
   readonly variables: readonly VariableGroup[] | null;
   /** The main file's automatic screen choice; null until the first frame. */
@@ -49,7 +57,11 @@ export function useLiveScreen(
   onSample: (state: LiveState) => void,
 ): LiveView {
   const session = useRef<LiveSession | null>(null);
-  const [shown, setShown] = useState<Owned<{ ref: ScreenRef; frame: ShownFrame }> | null>(null);
+  const [shown, setShown] = useState<Owned<{
+    ref: ScreenRef;
+    frame: ShownFrame;
+    layers: LiveLayers;
+  }> | null>(null);
   const [choice, setChoice] = useState<Owned<AutoChoice> | null>(null);
   const [variables, setVariables] = useState<Owned<readonly VariableGroup[]> | null>(null);
   // Read by the running loop, so that a changed value doesn't restart it.
@@ -68,6 +80,7 @@ export function useLiveScreen(
     const { main, widgets } = dashboardPackage;
     const owner = dashboardPackage;
     let last: ShownFrame | null = null;
+    let lastLayers: LiveLayers | null = null;
     let lastRef: ScreenRef | null = null;
     let lastChoice: AutoChoice | null = null;
     let lastGroups: readonly VariableGroup[] | null = null;
@@ -105,17 +118,22 @@ export function useLiveScreen(
       if (moved || nowMs - groupsAtMs >= VARIABLES_INTERVAL_MS) {
         groupsAtMs = nowMs;
         currentOnSample.current(state);
-        const groups = variableGroups(ref.fileName, computed.live.variables);
+        const groups = variableGroups(
+          ref.fileName,
+          withLayerVariables(computed.live.variables, computed.layers),
+        );
         if (lastGroups === null || !sameVariableGroups(lastGroups, groups)) {
           lastGroups = groups;
           setVariables({ owner, value: groups });
         }
       }
       const next = nextShownFrame(last, computed.live);
-      if (next === last && !moved) return;
+      const nextLayers = nextShownLayers(lastLayers, computed.layers);
+      if (next === last && nextLayers === lastLayers && !moved) return;
       last = next;
+      lastLayers = nextLayers;
       lastRef = ref;
-      setShown({ owner, value: { ref, frame: next } });
+      setShown({ owner, value: { ref, frame: next, layers: nextLayers } });
     };
     const start = () => {
       if (handle === null && document.visibilityState === 'visible') {
@@ -145,6 +163,7 @@ export function useLiveScreen(
   return {
     frame: shownNow?.frame ?? null,
     shown: shownNow?.ref ?? null,
+    layers: shownNow?.layers ?? null,
     variables: own(variables),
     choice: own(choice),
   };

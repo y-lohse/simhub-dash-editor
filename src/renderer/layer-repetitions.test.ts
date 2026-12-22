@@ -51,6 +51,7 @@ function draw(...items: JsonObject[]) {
     images: new Map(),
     widgetScreens: new Map(),
     layerCopies: new Map(),
+    layerScreens: { below: [], above: [] },
     widgets: new Map([
       [
         'child.djson',

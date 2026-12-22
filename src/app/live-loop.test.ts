@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { computeScreen } from '../live/compute-screen';
+import { computeScreen, type LiveLayerScreen } from '../live/compute-screen';
 import type { DashboardFile, DashboardPackage, Item, Screen } from '../model/dashboard';
 import {
   createFrameThrottle,
   FRAME_INTERVAL_MS,
   liveSession,
   nextShownFrame,
+  nextShownLayers,
   type LiveSession,
   type ShownFrame,
 } from './live-loop';
@@ -308,5 +309,45 @@ describe('liveSession', () => {
     expect(next.state.bindings.size).toBe(0);
     expect(next.state.formulas.size).toBe(0);
     expect(next.state.storedValues.size).toBe(0);
+  });
+});
+
+describe('nextShownLayers', () => {
+  const screen: Screen = { Name: 'Pop', Items: [] };
+  const layer = (extra: Partial<LiveLayerScreen> = {}): LiveLayerScreen => ({
+    screenIndex: 1,
+    screen,
+    problems: [],
+    variables: { problems: [], widgets: new Map() },
+    widgets: new Map(),
+    layerCopies: new Map(),
+    ...extra,
+  });
+
+  it('keeps the shown layers while the same layer screens draw the same', () => {
+    const shown = { below: [layer()], above: [] };
+    expect(nextShownLayers(shown, { below: [layer()], above: [] })).toBe(shown);
+  });
+
+  it('takes the new layers when a layer screen comes, goes or changes', () => {
+    const shown = { below: [], above: [layer()] };
+    for (const computed of [
+      { below: [], above: [] },
+      { below: [layer()], above: [] },
+      { below: [], above: [layer(), layer({ screenIndex: 2 })] },
+      { below: [], above: [layer({ screenIndex: 2 })] },
+      { below: [], above: [layer({ screen: { ...screen } })] },
+      {
+        below: [],
+        above: [
+          layer({
+            problems: [{ file: 'f', screen: 'Pop', item: 'i', property: 'Text', reason: 'r' }],
+          }),
+        ],
+      },
+    ]) {
+      expect(nextShownLayers(shown, computed)).toBe(computed);
+    }
+    expect(nextShownLayers(null, shown)).toBe(shown);
   });
 });
