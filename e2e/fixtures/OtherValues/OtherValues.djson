@@ -1,0 +1,92 @@
+{
+  "Variables": {
+    "DashboardVariables": [
+      {
+        "VariableName": "Doubled",
+        "ValueExpression": {
+          "Expression": "[SpeedKmh] * 2"
+        },
+        "EvaluateOnlyOnce": false,
+        "OverrideWithParentDashboardVariableWhenAvailable": false,
+        "EvaluateBeforeScreenRoles": false
+      },
+      {
+        "VariableName": "Wheel4",
+        "ValueExpression": {
+          "Expression": "getcontrollerbuttonstate('Wheel', 4)"
+        },
+        "EvaluateOnlyOnce": false,
+        "OverrideWithParentDashboardVariableWhenAvailable": false,
+        "EvaluateBeforeScreenRoles": false
+      },
+      {
+        "VariableName": "ByGear",
+        "ValueExpression": {
+          "Expression": "getcontrollerbuttonstate('Wheel', [Gear])"
+        },
+        "EvaluateOnlyOnce": false,
+        "OverrideWithParentDashboardVariableWhenAvailable": false,
+        "EvaluateBeforeScreenRoles": false
+      }
+    ]
+  },
+  "DashboardDebugManager": {},
+  "Version": 2,
+  "Id": "6f0c1a52-6c33-4d5e-9b1a-1d3b9f0e0a93",
+  "BaseHeight": 480,
+  "BaseWidth": 800,
+  "BackgroundColor": "#FF000000",
+  "Screens": [
+    {
+      "RenderingSkip": 0,
+      "Name": "Other",
+      "InGameScreen": true,
+      "IdleScreen": false,
+      "PitScreen": false,
+      "ScreenId": "00000000-0000-4000-8000-000000000931",
+      "AllowOverlays": true,
+      "IsForegroundLayer": false,
+      "IsOverlayLayer": false,
+      "OverlayTriggerExpression": {
+        "Expression": ""
+      },
+      "ScreenEnabledExpression": {
+        "Expression": ""
+      },
+      "OverlayMaxDuration": 0,
+      "OverlayMinDuration": 0,
+      "IsBackgroundLayer": false,
+      "BackgroundColor": "#FF000000",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Turret Road",
+          "FontSize": 60,
+          "Text": "",
+          "TextColor": "#FFFFFFFF",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 0,
+          "BackgroundColor": "#00000000",
+          "Name": "wheel 3",
+          "Left": 20,
+          "Top": 20,
+          "Width": 760,
+          "Height": 100,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0,
+          "Bindings": {
+            "Text": {
+              "Formula": {
+                "Expression": "getcontrollerbuttonstate('Wheel', 3)"
+              },
+              "Mode": 2
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

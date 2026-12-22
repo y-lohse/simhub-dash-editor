@@ -149,7 +149,7 @@ describe('nextShownFrame', () => {
       layerCopies,
       problems: [{ ...problem, reason: 'first' }],
     };
-    const variables = { values: new Map(), problems: [] };
+    const variables = { values: new Map(), problems: [], widgets: new Map() };
     expect(
       nextShownFrame(shown, {
         screen,
@@ -183,7 +183,7 @@ describe('nextShownFrame', () => {
     const screen = screenOf(dashboardFile([text('static')]), 0);
     const widget = screenOf(dashboardFile([text('in widget')]), 0);
     const other = screenOf(dashboardFile([text('in widget')]), 0);
-    const variables = { values: new Map(), problems: [] };
+    const variables = { values: new Map(), problems: [], widgets: new Map() };
     const shown: ShownFrame = {
       screen,
       widgets: new Map([['0', { screenIndex: 0, screen: widget }]]),
@@ -216,7 +216,7 @@ describe('nextShownFrame', () => {
     const [a, b] = screenOf(file, 0).Items ?? [];
     if (a === undefined || b === undefined) throw new Error('The test screen has two items');
     const screen = screenOf(dashboardFile([text('static')]), 0);
-    const variables = { values: new Map(), problems: [] };
+    const variables = { values: new Map(), problems: [], widgets: new Map() };
     const widgets = new Map();
     const shown: ShownFrame = {
       screen,

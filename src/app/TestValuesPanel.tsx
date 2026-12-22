@@ -1,7 +1,9 @@
 import { Button, Group, Stack, Tabs, Text, Title } from '@mantine/core';
 import type { InputUse } from '../model/input-finder';
+import type { HardwareField } from './hardware-values';
 import { InputRow } from './InputRow';
 import { groupInputs } from './input-groups';
+import { OtherTab } from './OtherTab';
 import {
   currentValue,
   NO_SET_VALUES,
@@ -9,19 +11,34 @@ import {
   setTestValue,
   type SetValues,
 } from './test-values';
+import type { VariableGroup } from './variable-display';
 
 interface Props {
   inputs: readonly InputUse[];
   values: SetValues;
   onChange: (values: SetValues) => void;
+  hardware: readonly HardwareField[];
+  /** By hardware call key. */
+  hardwareValues: SetValues;
+  onHardwareChange: (values: SetValues) => void;
+  variables: readonly VariableGroup[] | null;
 }
 
 /** The values SimHub would provide, set by hand; one tab per kind of value. */
-export function TestValuesPanel({ inputs, values, onChange }: Props) {
+export function TestValuesPanel({
+  inputs,
+  values,
+  onChange,
+  hardware,
+  hardwareValues,
+  onHardwareChange,
+  variables,
+}: Props) {
   return (
     <Tabs defaultValue="inputs" keepMounted={false}>
       <Tabs.List>
         <Tabs.Tab value="inputs">Inputs</Tabs.Tab>
+        <Tabs.Tab value="other">Other</Tabs.Tab>
       </Tabs.List>
       <Tabs.Panel value="inputs" pt="sm">
         {inputs.length === 0 ? (
@@ -65,6 +82,14 @@ export function TestValuesPanel({ inputs, values, onChange }: Props) {
             ))}
           </Stack>
         )}
+      </Tabs.Panel>
+      <Tabs.Panel value="other" pt="sm">
+        <OtherTab
+          hardware={hardware}
+          values={hardwareValues}
+          onChange={onHardwareChange}
+          variables={variables}
+        />
       </Tabs.Panel>
     </Tabs>
   );

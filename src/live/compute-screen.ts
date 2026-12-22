@@ -36,6 +36,7 @@ import {
   computeVariablesBeforeScreenRoles,
   type LiveVariables,
   type VariableProblem,
+  variableValues,
 } from './dashboard-variables';
 import { computeFormula, type FormulaFrame, type FrameTime, type TestValues } from './live-formula';
 import { bindingState, variableState, widgetState, type LiveState } from './live-state';
@@ -71,6 +72,19 @@ export interface LiveWidgetScreen {
   readonly screen: Screen;
 }
 
+/** A shown widget instance's variables at the end of the frame. */
+export interface LiveWidgetVariables {
+  /** The instance, named as in `BindingProblem.widget`. */
+  readonly label: string;
+  /** Each variable's value by `VariableName`, as in `LiveVariables.values`. */
+  readonly values: ReadonlyMap<string, FormulaValue>;
+}
+
+export interface ScreenVariables extends LiveVariables {
+  /** Each shown widget instance's variables, keyed by its path as in `LiveScreen.widgets`. */
+  readonly widgets: ReadonlyMap<string, LiveWidgetVariables>;
+}
+
 export interface LiveScreen {
   /** A copy of the screen with every computed value in place; unchanged objects are shared. */
   readonly screen: Screen;
@@ -78,9 +92,9 @@ export interface LiveScreen {
   readonly problems: BindingProblem[];
   /**
    * The file's variables at the end of the frame, and the problems of both variable steps, the
-   * widgets' included.
+   * widgets' included, and the shown widget instances' variables.
    */
-  readonly variables: LiveVariables;
+  readonly variables: ScreenVariables;
   /**
    * Each shown widget instance's screen, keyed by the WidgetItem's path: item indices in the screen
    * and its containers joined by `.` (`4.2`); inside a widget, after the instance's path and `/`.
@@ -100,6 +114,7 @@ interface Shared {
   readonly problems: Map<string, BindingProblem>;
   readonly variableProblems: Map<string, VariableProblem>;
   readonly widgets: Map<string, LiveWidgetScreen>;
+  readonly widgetVariables: Map<string, LiveWidgetVariables>;
   readonly layerCopies: Map<string, readonly Item[]>;
 }
 
@@ -179,6 +194,7 @@ export function computeScreen(
     problems: new Map(),
     variableProblems: new Map(),
     widgets: new Map(),
+    widgetVariables: new Map(),
     layerCopies: new Map(),
   };
   addVariableProblems(shared, [...before.problems, ...after.problems], null);
@@ -204,7 +220,11 @@ export function computeScreen(
   return {
     screen: computed,
     problems: [...shared.problems.values()],
-    variables: { values: after.values, problems: [...shared.variableProblems.values()] },
+    variables: {
+      values: after.values,
+      problems: [...shared.variableProblems.values()],
+      widgets: shared.widgetVariables,
+    },
     widgets: shared.widgets,
     layerCopies: shared.layerCopies,
   };
@@ -297,6 +317,7 @@ function computeWidget(props: WidgetItem['props'], site: Site): void {
     widget.variableProblems = [...before.problems, ...after.problems];
   }
   addVariableProblems(frame.shared, widget.variableProblems, instance);
+  frame.shared.widgetVariables.set(path, { label, values: variableValues(file, widget.state) });
   const computed = computeScreenItems(screen, {
     formulas,
     screenLabel: screenLabel(screen, index),

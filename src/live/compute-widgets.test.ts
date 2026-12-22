@@ -497,3 +497,50 @@ describe('numbers passed through', () => {
     expect(widgetText(frame(main, [reader], { inputs: { Speed: double(7) } }), '0')).toBe('3.5');
   });
 });
+
+describe("widget instances' variables", () => {
+  it('are listed per shown instance, nested ones included, with the instance label', () => {
+    const inner = file(
+      'Inner.djson',
+      [[text('t', '1')]],
+      [variable('Deep', '[variable.Level] * 10')],
+    );
+    const outer = file(
+      'Outer.djson',
+      [[widget('inner', 'Inner.djson', [variable('Level', '[variable.Level] + 1')])]],
+      [variable('Level', '0'), variable('Broken', '1 +')],
+    );
+    const main = file(
+      'Main.djson',
+      [[layer(text('t', '1'), widget('outer', 'Outer.djson', [variable('Level', '[Gear]')]))]],
+      [variable('Root', '[Gear] * 2')],
+    );
+    const result = frame(main, [outer, inner], { inputs: { Gear: int32(3) } });
+    expect(result.variables.values).toEqual(new Map([['Root', int32(6)]]));
+    const outerLabel = 'Main.djson › Main.djson page 0 › WidgetItem "outer"';
+    expect([...result.variables.widgets]).toEqual([
+      [
+        '0.1',
+        {
+          label: outerLabel,
+          values: new Map<string, FormulaValue>([
+            ['Level', int32(3)],
+            ['Broken', null],
+          ]),
+        },
+      ],
+      [
+        '0.1/0',
+        {
+          label: `${outerLabel} › Outer.djson › Outer.djson page 0 › WidgetItem "inner"`,
+          values: new Map([['Deep', int32(40)]]),
+        },
+      ],
+    ]);
+  });
+
+  it('list nothing for a dashboard without widgets', () => {
+    const main = file('Main.djson', [[text('t', '1')]], [variable('Root', '1')]);
+    expect(frame(main, []).variables.widgets.size).toBe(0);
+  });
+});
