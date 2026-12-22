@@ -236,6 +236,9 @@ export interface Screen extends SimHubObject {
   InGameScreen?: boolean;
   IdleScreen?: boolean;
   PitScreen?: boolean;
+  IsOverlayLayer?: boolean;
+  IsBackgroundLayer?: boolean;
+  IsForegroundLayer?: boolean;
   ScreenEnabledExpression?: Formula;
   OverlayTriggerExpression?: Formula;
   BackgroundColor?: string;

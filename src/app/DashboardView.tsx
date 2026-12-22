@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createDefaultLeaderboardField, type LeaderboardCar } from '../formula/leaderboard-field';
-import type { DashboardFile, DashboardPackage } from '../model/dashboard';
+import type { LiveState } from '../live/live-state';
+import type { GameState } from '../live/screen-choice';
+import type { DashboardPackage } from '../model/dashboard';
 import { writeSimhubdash } from '../model/export-package';
 import { findDashboardInputs } from '../model/input-finder';
 import { loadFonts, unloadFonts, type LoadedFonts } from '../renderer/font-faces';
@@ -9,9 +11,13 @@ import { decodeImageBitmap, loadDashboardImages, type LoadedImages } from '../re
 import { browserScreenAssets } from '../renderer/browser-screen-assets';
 import { FormulaProblems } from './FormulaProblems';
 import { InspectorTab } from './InspectorTab';
+import { GameStateControl } from './GameStateControl';
 import { ItemTree } from './ItemTree';
 import { itemAtPath, problemItemPath } from './problem-item';
 import { ScreenCanvas } from './ScreenCanvas';
+import { ScreenList, screenLabel } from './ScreenList';
+import { ScreenProblems } from './ScreenProblems';
+import { sameScreen, type ScreenRef } from './shown-screen';
 import { hardwareFields, hardwareTestValues } from './hardware-values';
 import { SidePanel } from './SidePanel';
 import { localDateTicks } from './temporal-text';
@@ -25,11 +31,6 @@ interface Props {
   warnings: string[];
 }
 
-interface ScreenRef {
-  fileName: string;
-  screenIndex: number;
-}
-
 interface ItemRef {
   screen: ScreenRef;
   path: string;
@@ -40,6 +41,8 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
   const { main, widgets } = dashboardPackage;
   const files = [main, ...widgets];
   const [selected, setSelected] = useState<ScreenRef>({ fileName: main.fileName, screenIndex: 0 });
+  const [auto, setAuto] = useState(true);
+  const [gameState, setGameState] = useState<GameState>('driving');
   const fonts = useDashboardFonts(dashboardPackage);
   const images = useDashboardImages(dashboardPackage);
   const allWarnings = [
@@ -47,8 +50,6 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
     ...(fonts === null ? [] : [...fonts.warnings, ...fontWarnings(dashboardPackage, fonts)]),
     ...(images === null ? [] : [...images.values()].flatMap((loaded) => loaded.warnings)),
   ];
-  const selectedFile = files.find((file) => file.fileName === selected.fileName);
-  const selectedScreen = selectedFile?.dashboard.Screens?.[selected.screenIndex];
   // This view is remounted for each opened dashboard, so its values start over.
   const [setValues, setSetValues] = useState<SetValues>(NO_SET_VALUES);
   const [field, setField] = useState<readonly LeaderboardCar[]>(createDefaultLeaderboardField);
@@ -71,35 +72,45 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
   );
   const [tab, setTab] = useState<string | null>('inputs');
   const [selectedItem, setSelectedItem] = useState<ItemRef | null>(null);
+  // The inspection follows the shown screen, known only after the live loop's hook; the loop
+  // samples through this stable forwarder.
+  const sampleInspection = useRef<(state: LiveState) => void>(() => undefined);
+  const onSample = useCallback((state: LiveState) => {
+    sampleInspection.current(state);
+  }, []);
+  const {
+    frame: live,
+    shown: liveShown,
+    variables,
+    choice,
+  } = useLiveScreen(dashboardPackage, auto ? null : selected, gameState, testValuesAt, onSample);
+  const autoShown = { fileName: main.fileName, screenIndex: choice?.screenIndex ?? 0 };
+  const shown = liveShown ?? (auto ? autoShown : selected);
+  const selectedFile = files.find((file) => file.fileName === shown.fileName);
+  const selectedScreen = selectedFile?.dashboard.Screens?.[shown.screenIndex];
+  const shownFileName = shown.fileName;
+  const loadedAssets = useMemo(() => {
+    const { main: mainFile, widgets: widgetFiles } = dashboardPackage;
+    const file = [mainFile, ...widgetFiles].find((each) => each.fileName === shownFileName);
+    return file === undefined || fonts === null || images === null
+      ? null
+      : browserScreenAssets(dashboardPackage, file, fonts, images);
+  }, [dashboardPackage, shownFileName, fonts, images]);
   const screenItems = selectedScreen?.Items ?? [];
   const selectedPath =
-    selectedItem?.screen.fileName === selected.fileName &&
-    selectedItem.screen.screenIndex === selected.screenIndex
-      ? selectedItem.path
-      : null;
+    selectedItem !== null && sameScreen(selectedItem.screen, shown) ? selectedItem.path : null;
   const inspection = useItemInspection(
-    selected.fileName,
-    selected.screenIndex,
+    shown.fileName,
+    shown.screenIndex,
     selectedPath,
     selectedPath === null ? undefined : itemAtPath(screenItems, selectedPath),
   );
+  useEffect(() => {
+    sampleInspection.current = inspection.sample;
+  }, [inspection.sample]);
   const selectItem = (path: string) => {
-    setSelectedItem({ screen: selected, path });
+    setSelectedItem({ screen: shown, path });
   };
-  const { frame: live, variables } = useLiveScreen(
-    dashboardPackage,
-    selectedFile,
-    selectedScreen,
-    testValuesAt,
-    inspection.sample,
-  );
-  const loadedAssets = useMemo(
-    () =>
-      selectedFile === undefined || fonts === null || images === null
-        ? null
-        : browserScreenAssets(dashboardPackage, selectedFile, fonts, images),
-    [dashboardPackage, selectedFile, fonts, images],
-  );
   const widgetScreens = live?.widgets;
   const layerCopies = live?.layerCopies;
   const assets = useMemo(
@@ -159,13 +170,26 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
               key={file.fileName}
               file={file}
               isMain={file === main}
-              selected={selected}
-              onSelect={setSelected}
+              shown={shown}
+              autoScreenIndex={file === main ? (choice?.screenIndex ?? null) : null}
+              onSelect={(screen) => {
+                setSelected(screen);
+                setAuto(false);
+              }}
             />
           ))}
         </nav>
 
         <div style={{ flex: 1 }}>
+          <GameStateControl
+            gameState={gameState}
+            onGameStateChange={setGameState}
+            auto={auto}
+            onAutoChange={(on) => {
+              if (!on) setSelected(shown);
+              setAuto(on);
+            }}
+          />
           <section
             aria-label="Canvas"
             style={{ border: '1px solid gray', minHeight: '12rem', marginBottom: '1rem' }}
@@ -194,10 +218,10 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
               setTab('inspector');
             }}
           />
+          <ScreenProblems problems={choice?.problems ?? []} />
           <section aria-label="Item tree">
             <h3>
-              Items of {selected.fileName} ›{' '}
-              {screenLabel(selectedScreen?.Name, selected.screenIndex)}
+              Items of {shown.fileName} › {screenLabel(selectedScreen?.Name, shown.screenIndex)}
             </h3>
             <ItemTree
               items={screenItems}
@@ -290,57 +314,6 @@ function closeImages(images: ReadonlyMap<string, LoadedImages<ImageBitmap>>): vo
   for (const loaded of images.values()) {
     for (const { bitmap } of loaded.images.values()) bitmap.close();
   }
-}
-
-interface ScreenListProps {
-  file: DashboardFile;
-  isMain: boolean;
-  selected: ScreenRef;
-  onSelect: (screen: ScreenRef) => void;
-}
-
-function ScreenList({ file, isMain, selected, onSelect }: ScreenListProps) {
-  const screens = file.dashboard.Screens ?? [];
-  return (
-    <>
-      <h4 style={{ margin: '0.5rem 0' }}>
-        {file.fileName} {isMain ? '(main)' : '(widget)'}
-      </h4>
-      {screens.length === 0 ? (
-        <p>No screens.</p>
-      ) : (
-        <ul aria-label={`Screens of ${file.fileName}`}>
-          {screens.map((screen, screenIndex) => {
-            const isSelected =
-              selected.fileName === file.fileName && selected.screenIndex === screenIndex;
-            return (
-              <li key={screenIndex}>
-                <button
-                  type="button"
-                  aria-pressed={isSelected}
-                  style={{ fontWeight: isSelected ? 'bold' : 'normal' }}
-                  onClick={() => {
-                    onSelect({ fileName: file.fileName, screenIndex });
-                  }}
-                >
-                  {screenLabel(screen.Name, screenIndex)}
-                </button>{' '}
-                ({itemCount(screen.Items?.length ?? 0)})
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </>
-  );
-}
-
-function itemCount(count: number): string {
-  return `${String(count)} ${count === 1 ? 'item' : 'items'}`;
-}
-
-function screenLabel(name: string | undefined, index: number): string {
-  return name === undefined || name === '' ? `Screen ${String(index + 1)}` : name;
 }
 
 /** Downloads the package as `<folder>.simhubdash`. */

@@ -243,7 +243,7 @@ function computeScreenItems(screen: Screen, frame: Frame): Screen {
     : reuse(frame.formulas.state.screens, frame.keyPrefix, screen, { ...screen, Items: computed });
 }
 
-function screenLabel(screen: Screen, index: number): string {
+export function screenLabel(screen: Screen, index: number): string {
   return screen.Name ?? `screen ${String(index + 1)}`;
 }
 
