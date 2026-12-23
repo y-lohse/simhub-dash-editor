@@ -515,6 +515,7 @@ const TEXT_ITEM_SHAPE: Shape<TextItemProps> = {
   TextWrapping: 'number',
   ShadowDepth: 'number',
   ShadowBlur: 'number',
+  TextMask: 'string',
   UseMonospacedText: 'boolean',
   CharWidth: 'number',
   SpecialCharsWidth: 'number',
@@ -534,6 +535,12 @@ const IMAGE_ITEM_SHAPE: Shape<ImageItemProps> = {
   AutoSize: 'boolean',
   AutoSizeScale: 'number',
 };
+
+/** Every key of an ImageItem that the model declares. */
+export const IMAGE_ITEM_KEYS: ReadonlySet<string> = new Set([
+  '$type',
+  ...Object.keys(IMAGE_ITEM_SHAPE),
+]);
 
 const LAYER_SHAPE: Shape<LayerProps> = {
   ...ITEM_BASE_SHAPE,

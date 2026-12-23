@@ -1,9 +1,27 @@
 import type { ImageItemProps } from '../model/dashboard';
 import { effective, IMAGE_ITEM_DEFAULTS } from '../model/defaults';
+import { IMAGE_ITEM_KEYS } from '../model/parse-djson';
 import type { Box, Size } from './geometry';
 import type { LoadedImage } from './images';
 import { drawPlaceholder } from './placeholder';
 import type { ImageDrawing, RenderContext } from './render-context';
+
+/**
+ * Undeclared keys that get no warning (docs/format/simhub-item-model.md, "Undeclared ImageItem
+ * keys").
+ */
+const UNREPORTED_KEYS: ReadonlySet<string> = new Set([
+  'IsFreezed',
+  'Sid',
+  'Id',
+  'OriginalName',
+  'Behavior',
+  'IsEffectiveDelayConstrainer',
+  // Blur and skew (#179).
+  'BlurRadius',
+  'SkewAngleX',
+  'SkewAngleY',
+]);
 
 /** The loaded image an ImageItem shows; undefined when it names none or it is not loaded. */
 export function shownImage<Bitmap>(
@@ -51,6 +69,14 @@ export function drawImageContent<Bitmap>(
   label: string,
   warnings: string[],
 ): void {
+  const unknown = Object.keys(props).filter(
+    (key) => !IMAGE_ITEM_KEYS.has(key) && !UNREPORTED_KEYS.has(key),
+  );
+  if (unknown.length > 0) {
+    warnings.push(
+      `${label} has keys the editor does not know (${unknown.join(', ')}); any effect they have is not drawn.`,
+    );
+  }
   if (props.AutoSize === undefined) {
     warnings.push(`${label} has no AutoSize; its image is stretched to its box.`);
   }
