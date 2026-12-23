@@ -184,6 +184,23 @@ Everything a formula reads besides its own text comes in one `FormulaContext` (`
 | `ucase` | 1 | text/time |
 | `writehid` | 2 | hardware/system |
 
+## Function reference
+
+The entries the editor shows (`src/formula/reference-*.ts`) state behaviour without saying how sure it is; the status is here. Where the sections below describe a function, its entry follows them. The following statements are **assumed** (guesses from the name and argument count in the [OpenDash inventory][od-functions]; the [NCalc scripting wiki page][wiki-ncalc-script] does not describe these functions) and go beyond what the editor computes:
+
+| Functions | Assumed meaning |
+| --- | --- |
+| `maximum(a, b)`, `minimum(a, b)` | The larger and smaller of two numbers. Listed in the function table, not implemented by the editor. |
+| `downloadstring(url, refresh)`, `downloadstringasync(url, refresh)` | Text found at the address; `refresh` is the time between downloads in milliseconds; the async form downloads in the background. |
+| `getcontrolleraxis(controller, axis)`, `getcontrollerbuttonstate(controller, button)` | A controller named by text; axis and button by number. |
+| `getcontrollername(index)`, `getcontrollerpid(index)` | A controller by number; its name and USB product ID. |
+| `getdeviceaccessorycolor`, `getdevicebuttoncolor`, `getdevicehardwareledcolor`, `getdevicetelemetryledcolor` `(led)` | The colour of the numbered light of that kind on the device. |
+| `getdeviceinstanceid`, `getdevicetypeid`, `getdevicetypename` | The ID of the device, and the ID and name of its model. |
+| `gethidmessage(device, report)`, `gethidmessagebyte(device, report, index)` | The latest message, or one byte of it counting from 0, from a named HID device and message type. |
+| `isbuttonpressed()`, `timesincelastevent(event)` | Whether the button is pressed; time since the named event. |
+| `readtextfile(path)` | The content of the file. |
+| `triggeraction(action)`, `writehid(device, data)` | Run the named action; send bytes to the named device. |
+
 ## Leaderboard functions
 
 All SimHub behavior here is **assumed**, not verified in SimHub. [OpenDash's inventory][od-functions] and [opponent calls][leaderboard-calls] give names, arities and prefix dispatch. Exact `drivergamespecificdata` is tried before the `driversector…` and `driver…` prefixes, in that order. Unknown suffixes fail with a diagnostic in the editor and are not aliases for arbitrary car fields. The [SimHub scripting][display-wiki] and [bindings][colour-wiki] pages describe TimeSpan conversion and the in-app function picker, but do not publish its leaderboard field list. The tables here cover the cited public evidence, not a version-independent list of all providers.
