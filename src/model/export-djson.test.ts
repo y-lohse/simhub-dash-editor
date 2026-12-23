@@ -147,6 +147,17 @@ describe('serializeDjson', () => {
     expect(serializeDjson(parse(json))).toBe(JSON.stringify(json));
   });
 
+  it('keeps TextMask as written, where the file has it', () => {
+    const json = dashboardWithItems([
+      { $type: T('TextItem'), TextMask: '0000000000', Text: 'a', TextMaskColor: '#FF808080' },
+      { $type: T('TextItem'), TextMask: '' },
+      { $type: T('TextItem'), Text: 'b', TextMask: 8, FontSize: 20 },
+    ]);
+    const dashboard = parse(json);
+    expect(textItem(items(dashboard)[0]).TextMask).toBe('0000000000');
+    expect(serializeDjson(dashboard)).toBe(JSON.stringify(json));
+  });
+
   it('writes $type first', () => {
     const props: TextItemProps = {
       Name: 'new',

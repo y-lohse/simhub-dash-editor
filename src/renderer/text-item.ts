@@ -28,6 +28,9 @@ export function drawText(
   ) {
     warnings.push(`${label} has a text shadow (ShadowDepth, ShadowBlur), which is not drawn yet.`);
   }
+  if (props.TextMask !== undefined && props.TextMask !== '') {
+    warnings.push(`${label} has a text mask (TextMask), which is not drawn yet.`);
+  }
   const size = effective(props, TEXT_ITEM_DEFAULTS, 'FontSize');
   if (!(size > 0)) {
     warnings.push(

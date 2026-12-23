@@ -273,6 +273,19 @@ describe('drawText', () => {
     ]);
     expect(draw({ ShadowBlur: 2 }).warnings).toHaveLength(1);
   });
+
+  it.each([false, true])(
+    'warns once about a TextMask that is not empty, with UseMonospacedText %s',
+    (UseMonospacedText) => {
+      expect(draw({ UseMonospacedText }).warnings).toEqual([]);
+      expect(draw({ UseMonospacedText, TextMask: '' }).warnings).toEqual([]);
+      for (const TextMask of ['0000000000', '88:88', ' ']) {
+        expect(draw({ UseMonospacedText, TextMask }).warnings).toEqual([
+          'TextItem "t" has a text mask (TextMask), which is not drawn yet.',
+        ]);
+      }
+    },
+  );
 });
 
 describe('renderScreen with a TextItem', () => {
