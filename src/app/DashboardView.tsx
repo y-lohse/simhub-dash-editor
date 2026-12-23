@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createDefaultLeaderboardField, type LeaderboardCar } from '../formula/leaderboard-field';
-import type { LiveLayers } from '../live/compute-frame';
-import type { LiveLayerScreen } from '../live/compute-screen';
 import type { LiveState } from '../live/live-state';
 import type { GameState } from '../live/screen-choice';
 import type { DashboardPackage } from '../model/dashboard';
@@ -11,11 +9,11 @@ import { loadFonts, unloadFonts, type LoadedFonts } from '../renderer/font-faces
 import { fontWarnings } from '../renderer/font-resolution';
 import { decodeImageBitmap, loadDashboardImages, type LoadedImages } from '../renderer/images';
 import { browserScreenAssets } from '../renderer/browser-screen-assets';
-import type { ScreenAssets } from '../renderer/render-screen';
 import { FormulaProblems } from './FormulaProblems';
 import { InspectorTab } from './InspectorTab';
 import { GameStateControl } from './GameStateControl';
 import { ItemTree } from './ItemTree';
+import { withLiveFrame } from './live-screen-assets';
 import { itemAtPath, problemItemPath } from './problem-item';
 import { ScreenCanvas } from './ScreenCanvas';
 import { ScreenList, screenLabel } from './ScreenList';
@@ -124,7 +122,7 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
       layerCopies === undefined ||
       layers === null
         ? null
-        : { ...loadedAssets, widgetScreens, layerCopies, layerScreens: layerScreens(layers) },
+        : withLiveFrame(loadedAssets, { widgets: widgetScreens, layerCopies }, layers),
     [loadedAssets, widgetScreens, layerCopies, layers],
   );
   const layerProblems = useMemo(
@@ -270,16 +268,6 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
       </div>
     </>
   );
-}
-
-/** The layer screens as the renderer draws them. */
-function layerScreens({ below, above }: LiveLayers): ScreenAssets<unknown>['layerScreens'] {
-  const drawn = (layer: LiveLayerScreen) => ({
-    screen: layer.screen,
-    widgetScreens: layer.widgets,
-    layerCopies: layer.layerCopies,
-  });
-  return { below: below.map(drawn), above: above.map(drawn) };
 }
 
 /** The package's fonts, added to the page while it is shown; null until they are ready to draw. */

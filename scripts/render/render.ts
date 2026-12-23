@@ -52,6 +52,7 @@ async function main(args: string[]): Promise<number> {
     files: readInput(resolve(input)),
     widget: null,
     screen: screen ?? null,
+    live: null,
   });
   if (!response.ok) {
     console.error(`Cannot render: ${response.error}`);
