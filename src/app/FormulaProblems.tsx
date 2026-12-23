@@ -1,5 +1,6 @@
 import { UnstyledButton } from '@mantine/core';
 import type { BindingProblem } from '../live/compute-screen';
+import { ProblemSection } from './StatusLine';
 
 interface Props {
   problems: readonly BindingProblem[];
@@ -11,8 +12,7 @@ interface Props {
 /** The shown frame's problems; those about an item of the screen select it when clicked. */
 export function FormulaProblems({ problems, itemPathOf, onSelectItem }: Props) {
   return (
-    <section aria-label="Formula problems">
-      <h3>Formula problems ({problems.length})</h3>
+    <ProblemSection label="Formula problems" count={problems.length}>
       {problems.length > 0 && (
         <ul>
           {problems.map((problem) => {
@@ -47,6 +47,6 @@ export function FormulaProblems({ problems, itemPathOf, onSelectItem }: Props) {
           })}
         </ul>
       )}
-    </section>
+    </ProblemSection>
   );
 }

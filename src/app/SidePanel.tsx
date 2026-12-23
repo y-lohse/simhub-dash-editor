@@ -1,59 +1,84 @@
-import { ActionIcon, Group } from '@mantine/core';
+import { ActionIcon, Box } from '@mantine/core';
 import { useRef, useState, type ReactNode } from 'react';
 
-const DEFAULT_WIDTH = 380;
-const MAX_WIDTH = 900;
 const KEY_STEP = 20;
 
-const clampWidth = (width: number) => Math.min(Math.max(width, DEFAULT_WIDTH), MAX_WIDTH);
-
 interface Props {
+  side: 'left' | 'right';
   label: string;
+  /** Widths in CSS pixels; the panel starts at `defaultWidth`. */
+  defaultWidth: number;
+  minWidth: number;
+  maxWidth: number;
+  collapsed: boolean;
+  onCollapsedChange: (collapsed: boolean) => void;
   children: ReactNode;
 }
 
 /**
- * A panel on the right of the page, about 380 px wide, that its left edge drags wider and that
- * collapses to a single button. Mantine has no resizable panel, hence the hand-made edge.
+ * A panel beside the canvas that its inner edge drags wider and that collapses to a single button.
+ * Collapsed, its content stays mounted.
  */
-export function SidePanel({ label, children }: Props) {
-  const [width, setWidth] = useState(DEFAULT_WIDTH);
-  const [collapsed, setCollapsed] = useState(false);
+export function SidePanel({
+  side,
+  label,
+  defaultWidth,
+  minWidth,
+  maxWidth,
+  collapsed,
+  onCollapsedChange,
+  children,
+}: Props) {
+  const [width, setWidth] = useState(defaultWidth);
   const drag = useRef<{ startX: number; startWidth: number } | null>(null);
+  const clampWidth = (next: number) => Math.min(Math.max(next, minWidth), maxWidth);
+  // Moving the edge towards this direction widens the panel.
+  const outward = side === 'left' ? 1 : -1;
+  const name = label.toLowerCase();
+  const border = '1px solid var(--mantine-color-default-border)';
 
-  if (collapsed) {
-    return (
-      <aside aria-label={label} style={{ flexShrink: 0 }}>
+  return (
+    <Box
+      component="aside"
+      aria-label={label}
+      style={{
+        display: 'flex',
+        flexDirection: side === 'left' ? 'row-reverse' : 'row',
+        width: collapsed ? 'auto' : width,
+        minWidth: collapsed ? 'auto' : minWidth,
+        flexShrink: collapsed ? 0 : 1,
+        minHeight: 0,
+        borderLeft: side === 'right' ? border : undefined,
+        borderRight: side === 'left' ? border : undefined,
+      }}
+    >
+      {collapsed && (
         <ActionIcon
           variant="light"
-          aria-label={`Expand ${label.toLowerCase()}`}
-          title={`Expand ${label.toLowerCase()}`}
+          m={4}
+          aria-label={`Expand ${name}`}
+          title={`Expand ${name}`}
           onClick={() => {
-            setCollapsed(false);
+            onCollapsedChange(false);
           }}
         >
-          ‹
+          {side === 'left' ? '›' : '‹'}
         </ActionIcon>
-      </aside>
-    );
-  }
-  return (
-    <aside aria-label={label} style={{ width, flexShrink: 0, display: 'flex', gap: 6 }}>
+      )}
       <div
         role="separator"
         aria-orientation="vertical"
-        aria-label={`Resize ${label.toLowerCase()}`}
-        aria-valuemin={DEFAULT_WIDTH}
-        aria-valuemax={MAX_WIDTH}
+        aria-label={`Resize ${name}`}
+        aria-valuemin={minWidth}
+        aria-valuemax={maxWidth}
         aria-valuenow={width}
         tabIndex={0}
+        hidden={collapsed}
         style={{
-          width: 6,
+          width: 5,
           flexShrink: 0,
-          alignSelf: 'stretch',
           cursor: 'col-resize',
           touchAction: 'none',
-          background: 'var(--mantine-color-default-border)',
         }}
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture(event.pointerId);
@@ -61,31 +86,44 @@ export function SidePanel({ label, children }: Props) {
         }}
         onPointerMove={(event) => {
           if (drag.current === null) return;
-          setWidth(clampWidth(drag.current.startWidth + drag.current.startX - event.clientX));
+          const { startX, startWidth } = drag.current;
+          setWidth(clampWidth(startWidth + outward * (event.clientX - startX)));
         }}
         onPointerUp={() => {
           drag.current = null;
         }}
         onKeyDown={(event) => {
-          if (event.key === 'ArrowLeft') setWidth(clampWidth(width + KEY_STEP));
-          else if (event.key === 'ArrowRight') setWidth(clampWidth(width - KEY_STEP));
+          if (event.key === 'ArrowLeft') setWidth(clampWidth(width - outward * KEY_STEP));
+          else if (event.key === 'ArrowRight') setWidth(clampWidth(width + outward * KEY_STEP));
         }}
       />
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <Group justify="flex-end">
-          <ActionIcon
-            variant="subtle"
-            aria-label={`Collapse ${label.toLowerCase()}`}
-            title={`Collapse ${label.toLowerCase()}`}
-            onClick={() => {
-              setCollapsed(true);
-            }}
-          >
-            ›
-          </ActionIcon>
-        </Group>
+      <Box
+        pos="relative"
+        style={{
+          display: collapsed ? 'none' : 'flex',
+          flexDirection: 'column',
+          flex: 1,
+          minWidth: 0,
+          minHeight: 0,
+        }}
+      >
+        <ActionIcon
+          variant="subtle"
+          color="gray"
+          pos="absolute"
+          top={6}
+          right={4}
+          style={{ zIndex: 3 }}
+          aria-label={`Collapse ${name}`}
+          title={`Collapse ${name}`}
+          onClick={() => {
+            onCollapsedChange(true);
+          }}
+        >
+          {side === 'left' ? '‹' : '›'}
+        </ActionIcon>
         {children}
-      </div>
-    </aside>
+      </Box>
+    </Box>
   );
 }

@@ -1,48 +1,160 @@
-import { useRef, useState } from 'react';
+import { Alert, Box, Button, Group, Stack, Text, Title } from '@mantine/core';
+import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { DashboardView } from './DashboardView';
-import type { PickedFile } from './dropped-files';
+import { droppedFiles, type PickedFile } from './dropped-files';
 import { loadPickedFiles, type LoadResult } from './load-dashboard';
 import { OpenDashboard } from './OpenDashboard';
 
-type State =
-  | { status: 'empty' }
-  | { status: 'loading' }
-  | { status: 'loaded'; result: LoadResult; id: number };
+type Loaded = Extract<LoadResult, { ok: true }> & { id: number };
 
 export function App() {
-  const [state, setState] = useState<State>({ status: 'empty' });
+  // The open dashboard stays while another one loads, and when that one cannot be opened.
+  const [opened, setOpened] = useState<Loaded | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
   const lastOpen = useRef(0);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const folderInput = useRef<HTMLInputElement>(null);
 
   const open = (files: Promise<PickedFile[]>) => {
     const id = ++lastOpen.current;
-    setState({ status: 'loading' });
+    setLoading(true);
+    setError(null);
     void files
       .then(loadPickedFiles)
-      .catch((error: unknown): LoadResult => ({
+      .catch((reason: unknown): LoadResult => ({
         ok: false,
-        error: `The files could not be read: ${String(error)}`,
+        error: `The files could not be read: ${String(reason)}`,
       }))
       .then((result) => {
         // A later open supersedes this one.
-        if (id === lastOpen.current) setState({ status: 'loaded', result, id });
+        if (id !== lastOpen.current) return;
+        setLoading(false);
+        if (result.ok) setOpened({ ...result, id });
+        else setError(result.error);
       });
   };
 
+  const openInput = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = [...(event.target.files ?? [])];
+    // Reset so that choosing the same file again still fires a change.
+    event.target.value = '';
+    if (files.length === 0) return;
+    open(
+      Promise.resolve(files.map((file) => ({ path: file.webkitRelativePath || file.name, file }))),
+    );
+  };
+  const openFile = () => {
+    fileInput.current?.click();
+  };
+  const openFolder = () => {
+    folderInput.current?.click();
+  };
+
+  // Only file drags: text dragged within a field keeps its default behaviour.
+  const hasFiles = (event: DragEvent) => event.dataTransfer.types.includes('Files');
+
+  const errorAlert = error !== null && (
+    <Alert
+      color="red"
+      variant="filled"
+      withCloseButton
+      closeButtonLabel="Dismiss"
+      onClose={() => {
+        setError(null);
+      }}
+    >
+      Cannot open this dashboard: {error}
+    </Alert>
+  );
+
   return (
-    <main style={{ fontFamily: 'sans-serif', padding: '0 1rem' }}>
-      <h1>SimHub Dash Editor</h1>
-      <OpenDashboard onOpen={open} />
-      {state.status === 'loading' && <p>Loading…</p>}
-      {state.status === 'loaded' &&
-        (state.result.ok ? (
+    <Box
+      h="100dvh"
+      pos="relative"
+      style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+      onDragOver={(event) => {
+        if (!hasFiles(event)) return;
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(event) => {
+        const to = event.relatedTarget;
+        if (!(to instanceof Node && event.currentTarget.contains(to))) setDragging(false);
+      }}
+      onDrop={(event) => {
+        setDragging(false);
+        if (!hasFiles(event)) return;
+        event.preventDefault();
+        open(droppedFiles(event.dataTransfer));
+      }}
+    >
+      <input
+        ref={fileInput}
+        type="file"
+        accept=".simhubdash"
+        aria-label="Open a .simhubdash file"
+        hidden
+        onChange={openInput}
+      />
+      <input
+        ref={(input) => {
+          folderInput.current = input;
+          if (input !== null) input.webkitdirectory = true;
+        }}
+        type="file"
+        aria-label="Open a dashboard folder"
+        hidden
+        onChange={openInput}
+      />
+      {opened === null ? (
+        <Stack component="main" align="center" justify="center" gap="lg" p="md" h="100%">
+          <Title order={1}>SimHub Dash Editor</Title>
+          <OpenDashboard dragging={dragging}>
+            <Group justify="center">
+              <Button onClick={openFile}>Open .simhubdash…</Button>
+              <Button variant="default" onClick={openFolder}>
+                Open folder…
+              </Button>
+            </Group>
+          </OpenDashboard>
+          {loading && <Text>Loading…</Text>}
+          {errorAlert}
+        </Stack>
+      ) : (
+        <>
           <DashboardView
-            key={state.id}
-            dashboardPackage={state.result.dashboardPackage}
-            warnings={state.result.warnings}
+            key={opened.id}
+            dashboardPackage={opened.dashboardPackage}
+            warnings={opened.warnings}
+            onOpenFile={openFile}
+            onOpenFolder={openFolder}
           />
-        ) : (
-          <p role="alert">Cannot open this dashboard: {state.result.error}</p>
-        ))}
-    </main>
+          <Stack
+            pos="absolute"
+            top={56}
+            left="50%"
+            maw="90%"
+            gap="xs"
+            style={{ transform: 'translateX(-50%)', zIndex: 400 }}
+          >
+            {loading && <Alert variant="filled">Loading…</Alert>}
+            {errorAlert}
+          </Stack>
+          {dragging && (
+            <Box
+              pos="absolute"
+              style={{
+                inset: 0,
+                zIndex: 500,
+                pointerEvents: 'none',
+                border: '3px dashed var(--mantine-primary-color-filled)',
+              }}
+            />
+          )}
+        </>
+      )}
+    </Box>
   );
 }

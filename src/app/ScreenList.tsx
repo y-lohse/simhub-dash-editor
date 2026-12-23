@@ -1,4 +1,4 @@
-import { Badge } from '@mantine/core';
+import { Badge, Box, Group, Text, UnstyledButton } from '@mantine/core';
 import type { DashboardFile } from '../model/dashboard';
 import type { ScreenRef } from './shown-screen';
 
@@ -17,49 +17,48 @@ export function ScreenList({ file, isMain, shown, autoScreenIndex, onSelect }: P
   const screens = file.dashboard.Screens ?? [];
   return (
     <>
-      <h4 style={{ margin: '0.5rem 0' }}>
+      <Text component="h3" size="xs" c="dimmed" mt={6} mb={0} truncate>
         {file.fileName} {isMain ? '(main)' : '(widget)'}
-      </h4>
+      </Text>
       {screens.length === 0 ? (
-        <p>No screens.</p>
+        <Text size="sm">No screens.</Text>
       ) : (
-        <ul aria-label={`Screens of ${file.fileName}`}>
+        <Box component="ul" m={0} p={0} aria-label={`Screens of ${file.fileName}`}>
           {screens.map((screen, screenIndex) => {
             const isShown = shown.fileName === file.fileName && shown.screenIndex === screenIndex;
             return (
-              <li key={screenIndex}>
-                <button
-                  type="button"
+              <Group
+                component="li"
+                key={screenIndex}
+                wrap="nowrap"
+                gap="xs"
+                px={6}
+                bg={isShown ? 'var(--mantine-primary-color-light)' : undefined}
+                style={{ listStyle: 'none', borderRadius: 4 }}
+              >
+                <UnstyledButton
+                  fz="sm"
+                  py={2}
                   aria-pressed={isShown}
-                  style={{ fontWeight: isShown ? 'bold' : 'normal' }}
+                  style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}
                   onClick={() => {
                     onSelect({ fileName: file.fileName, screenIndex });
                   }}
                 >
                   {screenLabel(screen.Name, screenIndex)}
-                </button>{' '}
-                ({itemCount(screen.Items?.length ?? 0)})
+                </UnstyledButton>
                 {autoScreenIndex === screenIndex && (
-                  <Badge
-                    size="xs"
-                    variant="light"
-                    ml={4}
-                    title="The screen Auto screen choice shows"
-                  >
+                  <Badge size="xs" variant="light" title="The screen Auto screen choice shows">
                     Auto
                   </Badge>
                 )}
-              </li>
+              </Group>
             );
           })}
-        </ul>
+        </Box>
       )}
     </>
   );
-}
-
-function itemCount(count: number): string {
-  return `${String(count)} ${count === 1 ? 'item' : 'items'}`;
 }
 
 export function screenLabel(name: string | undefined, index: number): string {

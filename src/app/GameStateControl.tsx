@@ -22,7 +22,7 @@ function isGameState(value: string): value is GameState {
 /** The game state the dashboard is shown in, and whether the screen is chosen automatically. */
 export function GameStateControl({ gameState, onGameStateChange, auto, onAutoChange }: Props) {
   return (
-    <Group gap="md" mb="xs" role="group" aria-label="Game state">
+    <Group gap="sm" wrap="nowrap" role="group" aria-label="Game state">
       <SegmentedControl
         size="xs"
         data={GAME_STATES}
@@ -32,7 +32,7 @@ export function GameStateControl({ gameState, onGameStateChange, auto, onAutoCha
         }}
       />
       <Switch
-        size="sm"
+        size="xs"
         label="Auto screen choice"
         checked={auto}
         onChange={(event) => {

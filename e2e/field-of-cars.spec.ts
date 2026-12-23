@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { openProblems, openTestValues } from './editor';
 
 const fixture = fileURLToPath(new URL('./fixtures/Leaderboard', import.meta.url));
 
@@ -27,7 +28,8 @@ const regionDigest = (page: Page, left: number, top: number, width: number, heig
 const leaderName = (page: Page) => regionDigest(page, 20, 20, 760, 100);
 const playerPosition = (page: Page) => regionDigest(page, 20, 150, 760, 100);
 
-const panel = (page: Page) => page.getByRole('complementary', { name: 'Test values' });
+const panel = (page: Page) =>
+  page.getByRole('complementary', { name: 'Properties and test values' });
 const cars = (page: Page) => panel(page).getByRole('table', { name: 'Cars' });
 const carRow = (page: Page, name: RegExp) => cars(page).getByRole('row', { name });
 const carFields = (page: Page) => panel(page).getByRole('group', { name: 'Car fields' });
@@ -38,6 +40,7 @@ async function openCars(page: Page) {
   const ink = async (digest: Promise<unknown>) => Number(String(await digest).split(':')[0]);
   await expect.poll(() => ink(leaderName(page))).toBeGreaterThan(0);
   await expect.poll(() => ink(playerPosition(page))).toBeGreaterThan(0);
+  await openTestValues(page);
   await panel(page).getByRole('tab', { name: 'Cars' }).click();
 }
 
@@ -49,6 +52,7 @@ test('lists the generated field with the player highlighted', async ({ page }) =
   );
   await expect(cars(page).locator('tr[data-player]')).toHaveCount(1);
   await expect(cars(page).locator('tr[data-player]')).toContainText('Alex Cruz');
+  await openProblems(page);
   await expect(
     page.getByRole('region', { name: 'Formula problems' }).getByRole('heading'),
   ).toHaveText('Formula problems (0)');
@@ -106,6 +110,12 @@ test('opening a dashboard starts from a generated field again', async ({ page })
   await carFields(page).getByRole('textbox', { name: 'Name', exact: true }).fill('Zed');
   await expect(carRow(page, /Zed/)).toBeVisible();
   await page.getByLabel('Open a dashboard folder').setInputFiles(fixture);
+  // The new dashboard starts on Properties again, which shows that it replaced the first one.
+  await expect(panel(page).getByRole('tab', { name: 'Properties' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await openTestValues(page);
   await panel(page).getByRole('tab', { name: 'Cars' }).click();
   await expect(carRow(page, /Maya Reed/)).toBeVisible();
   await expect(carRow(page, /Zed/)).toHaveCount(0);
@@ -124,15 +134,18 @@ test('times are edited as m:ss.fff', async ({ page }) => {
 
 test('the panel collapses, expands and drags wider', async ({ page }) => {
   await openCars(page);
-  const tabs = panel(page).getByRole('tablist');
-  await panel(page).getByRole('button', { name: 'Collapse test values' }).click();
-  await expect(tabs).toBeHidden();
-  await panel(page).getByRole('button', { name: 'Expand test values' }).click();
-  await expect(tabs).toBeVisible();
+  await carRow(page, /Maya Reed/).click();
+  const tab = panel(page).getByRole('tab', { name: 'Cars' });
+  await panel(page).getByRole('button', { name: 'Collapse properties and test values' }).click();
+  await expect(tab).toBeHidden();
+  await panel(page).getByRole('button', { name: 'Expand properties and test values' }).click();
+  await expect(tab).toBeVisible();
+  // Collapsing keeps the panel as it was.
+  await expect(carFields(page)).toBeVisible();
 
   const width = async () => (await panel(page).boundingBox())?.width ?? 0;
   expect(await width()).toBeCloseTo(380, 0);
-  const edge = panel(page).getByRole('separator', { name: 'Resize test values' });
+  const edge = panel(page).getByRole('separator', { name: 'Resize properties and test values' });
   const box = await edge.boundingBox();
   if (box === null) throw new Error('The resize edge is not laid out');
   await page.mouse.move(box.x + box.width / 2, box.y + 20);

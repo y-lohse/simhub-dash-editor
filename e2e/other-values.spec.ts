@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { openProblems, openTestValues } from './editor';
 
 const fixture = fileURLToPath(new URL('./fixtures/OtherValues', import.meta.url));
 
@@ -21,7 +22,8 @@ const wheelTextInk = async (page: Page) =>
     })()`),
   );
 
-const panel = (page: Page) => page.getByRole('complementary', { name: 'Test values' });
+const panel = (page: Page) =>
+  page.getByRole('complementary', { name: 'Properties and test values' });
 const hardware = (page: Page) => panel(page).getByRole('region', { name: 'Hardware values' });
 const variables = (page: Page) => panel(page).getByRole('region', { name: 'Variables' });
 const variable = (page: Page, name: string) =>
@@ -31,6 +33,7 @@ async function openOtherTab(page: Page) {
   await page.goto('/');
   await page.getByLabel('Open a dashboard folder').setInputFiles(fixture);
   await expect.poll(() => wheelTextInk(page)).toBe(0);
+  await openTestValues(page);
   await panel(page).getByRole('tab', { name: 'Other' }).click();
 }
 
@@ -50,6 +53,7 @@ test('lists each hardware call, those that cannot get a test value with the reas
 
 test("setting a hardware call's value changes the canvas", async ({ page }) => {
   await openOtherTab(page);
+  await openProblems(page);
   const problems = page.getByRole('region', { name: 'Formula problems' });
   const noValue = 'no test value for getcontrollerbuttonstate("Wheel", 3)';
   await expect(problems).toContainText(noValue);

@@ -1,3 +1,4 @@
+import { Box, Tabs, Text, Title } from '@mantine/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createDefaultLeaderboardField, type LeaderboardCar } from '../formula/leaderboard-field';
 import type { LiveState } from '../live/live-state';
@@ -11,13 +12,14 @@ import { decodeImageBitmap, loadDashboardImages, type LoadedImages } from '../re
 import { browserScreenAssets } from '../renderer/browser-screen-assets';
 import { FormulaProblems } from './FormulaProblems';
 import { InspectorTab } from './InspectorTab';
-import { GameStateControl } from './GameStateControl';
 import { ItemTree } from './ItemTree';
 import { withLiveFrame } from './live-screen-assets';
 import { itemAtPath, problemItemPath } from './problem-item';
 import { ScreenCanvas } from './ScreenCanvas';
 import { ScreenList, screenLabel } from './ScreenList';
 import { ScreenProblems } from './ScreenProblems';
+import { ProblemSection, StatusLine } from './StatusLine';
+import { TopBar } from './TopBar';
 import { sameScreen, type ScreenRef } from './shown-screen';
 import { hardwareFields, hardwareTestValues } from './hardware-values';
 import { SidePanel } from './SidePanel';
@@ -30,6 +32,8 @@ import { useLiveScreen } from './use-live-screen';
 interface Props {
   dashboardPackage: DashboardPackage;
   warnings: string[];
+  onOpenFile: () => void;
+  onOpenFolder: () => void;
 }
 
 interface ItemRef {
@@ -37,8 +41,8 @@ interface ItemRef {
   path: string;
 }
 
-/** Debug view of a loaded dashboard: metadata, warnings, screens, item tree and the canvas area. */
-export function DashboardView({ dashboardPackage, warnings }: Props) {
+/** The editor of a loaded dashboard: top bar, screens and items, canvas, properties and test values. */
+export function DashboardView({ dashboardPackage, warnings, onOpenFile, onOpenFolder }: Props) {
   const { main, widgets } = dashboardPackage;
   const files = [main, ...widgets];
   const [selected, setSelected] = useState<ScreenRef>({ fileName: main.fileName, screenIndex: 0 });
@@ -71,7 +75,19 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
     },
     [inputs, setValues, setHardware, field],
   );
-  const [tab, setTab] = useState<string | null>('inputs');
+  const [tab, setTab] = useState<string | null>('properties');
+  const [preview, setPreview] = useState(false);
+  const [leftCollapsed, setLeftCollapsed] = useState(false);
+  const [rightCollapsed, setRightCollapsed] = useState(false);
+  const [drawWarnings, setDrawWarnings] = useState<readonly string[]>([]);
+  // Every draw reports; only a change re-renders.
+  const onDrawWarnings = useCallback((next: readonly string[]) => {
+    setDrawWarnings((previous) =>
+      previous.length === next.length && previous.every((warning, i) => warning === next[i])
+        ? previous
+        : next,
+    );
+  }, []);
   const [selectedItem, setSelectedItem] = useState<ItemRef | null>(null);
   // The inspection follows the shown screen, known only after the live loop's hook; the loop
   // samples through this stable forwarder.
@@ -99,8 +115,9 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
       : browserScreenAssets(dashboardPackage, file, fonts, images);
   }, [dashboardPackage, shownFileName, fonts, images]);
   const screenItems = selectedScreen?.Items ?? [];
-  const selectedPath =
-    selectedItem !== null && sameScreen(selectedItem.screen, shown) ? selectedItem.path : null;
+  const selection =
+    selectedItem !== null && sameScreen(selectedItem.screen, shown) ? selectedItem : null;
+  const selectedPath = selection?.path ?? null;
   const inspection = useItemInspection(
     shown.fileName,
     shown.screenIndex,
@@ -133,80 +150,111 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
     (candidate): candidate is string => typeof candidate === 'string' && candidate !== '',
   );
   const { BaseWidth, BaseHeight } = main.dashboard;
+  const formulaProblems = [...(live?.problems ?? []), ...layerProblems];
+  const screenProblems = choice?.problems ?? [];
+  // Hidden rather than unmounted, so that leaving Preview finds everything as it was.
+  const editing = { display: preview ? 'none' : 'contents' };
 
   return (
     <>
-      <section aria-label="Dashboard">
-        <h2>{title ?? dashboardPackage.folderName}</h2>
-        <dl style={{ display: 'grid', gridTemplateColumns: 'max-content auto', gap: '0 1rem' }}>
-          <dt>Title</dt>
-          <dd>{title ?? '(none)'}</dd>
-          <dt>Folder</dt>
-          <dd>{dashboardPackage.folderName}</dd>
-          <dt>Main file</dt>
-          <dd>{main.fileName}</dd>
-          <dt>Base size</dt>
-          <dd>
-            {BaseWidth ?? '?'} × {BaseHeight ?? '?'}
-          </dd>
-        </dl>
-        <button
-          type="button"
-          onClick={() => {
-            downloadSimhubdash(dashboardPackage);
-          }}
-        >
-          Export .simhubdash
-        </button>
-      </section>
-
-      <section aria-label="Warnings">
-        <h3>Warnings ({allWarnings.length})</h3>
-        {allWarnings.length > 0 && (
-          <ul>
-            {allWarnings.map((warning, index) => (
-              <li key={index}>{warning}</li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <div style={{ display: 'flex', gap: '1rem', alignItems: 'flex-start' }}>
-        <nav aria-label="Screens" style={{ minWidth: '14rem' }}>
-          <h3>Screens</h3>
-          {files.map((file) => (
-            <ScreenList
-              key={file.fileName}
-              file={file}
-              isMain={file === main}
-              shown={shown}
-              autoScreenIndex={file === main ? (choice?.screenIndex ?? null) : null}
-              onSelect={(screen) => {
-                setSelected(screen);
-                setAuto(false);
+      <TopBar
+        title={title ?? dashboardPackage.folderName}
+        onOpenFile={onOpenFile}
+        onOpenFolder={onOpenFolder}
+        gameState={gameState}
+        onGameStateChange={setGameState}
+        auto={auto}
+        onAutoChange={(on) => {
+          if (!on) setSelected(shown);
+          setAuto(on);
+        }}
+        preview={preview}
+        onPreviewChange={setPreview}
+        onExport={() => {
+          downloadSimhubdash(dashboardPackage);
+        }}
+      />
+      <Box style={{ display: 'flex', flex: 1, minHeight: 0 }}>
+        <div style={editing}>
+          <SidePanel
+            side="left"
+            label="Screens and items"
+            defaultWidth={260}
+            minWidth={200}
+            maxWidth={600}
+            collapsed={leftCollapsed}
+            onCollapsedChange={setLeftCollapsed}
+          >
+            <Box
+              component="nav"
+              aria-label="Screens"
+              px="xs"
+              pb="xs"
+              mah="35%"
+              style={{
+                flexShrink: 0,
+                overflow: 'auto',
+                borderBottom: '1px solid var(--mantine-color-default-border)',
               }}
-            />
-          ))}
-        </nav>
+            >
+              <Title order={2} fz="sm" mt="xs">
+                Screens
+              </Title>
+              {files.map((file) => (
+                <ScreenList
+                  key={file.fileName}
+                  file={file}
+                  isMain={file === main}
+                  shown={shown}
+                  autoScreenIndex={file === main ? (choice?.screenIndex ?? null) : null}
+                  onSelect={(screen) => {
+                    setSelected(screen);
+                    setAuto(false);
+                  }}
+                />
+              ))}
+            </Box>
+            <Box
+              component="section"
+              aria-label="Item tree"
+              style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}
+            >
+              <Title
+                order={2}
+                fz="sm"
+                m="xs"
+                lineClamp={1}
+                title={shown.fileName}
+                style={{ flexShrink: 0 }}
+              >
+                Items on {screenLabel(selectedScreen?.Name, shown.screenIndex)}
+              </Title>
+              <Box px="xs" pb="xs" style={{ minHeight: 0, overflow: 'auto' }}>
+                <ItemTree
+                  key={`${shown.fileName}/${String(shown.screenIndex)}`}
+                  items={screenItems}
+                  label="Items"
+                  selection={selection}
+                  onSelect={selectItem}
+                />
+              </Box>
+            </Box>
+          </SidePanel>
+        </div>
 
-        <div style={{ flex: 1 }}>
-          <GameStateControl
-            gameState={gameState}
-            onGameStateChange={setGameState}
-            auto={auto}
-            onAutoChange={(on) => {
-              if (!on) setSelected(shown);
-              setAuto(on);
-            }}
-          />
+        <Box
+          component="main"
+          bg="dark.8"
+          style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 320 }}
+        >
           <section
             aria-label="Canvas"
-            style={{ border: '1px solid gray', minHeight: '12rem', marginBottom: '1rem' }}
+            style={{ position: 'relative', flex: 1, minHeight: 0, overflow: 'hidden' }}
           >
             {fonts === null ? (
-              <p>Loading fonts…</p>
+              <Text p="md">Loading fonts…</Text>
             ) : images === null ? (
-              <p>Loading images…</p>
+              <Text p="md">Loading images…</Text>
             ) : (
               selectedFile !== undefined &&
               live !== null &&
@@ -215,57 +263,94 @@ export function DashboardView({ dashboardPackage, warnings }: Props) {
                   dashboard={selectedFile.dashboard}
                   screen={live.screen}
                   assets={assets}
+                  onWarnings={onDrawWarnings}
                 />
               )
             )}
           </section>
-          <FormulaProblems
-            problems={[...(live?.problems ?? []), ...layerProblems]}
-            itemPathOf={(problem) =>
-              layerProblems.includes(problem) ? null : problemItemPath(screenItems, problem)
-            }
-            onSelectItem={(path) => {
-              selectItem(path);
-              setTab('inspector');
-            }}
-          />
-          <ScreenProblems problems={choice?.problems ?? []} />
-          <section aria-label="Item tree">
-            <h3>
-              Items of {shown.fileName} › {screenLabel(selectedScreen?.Name, shown.screenIndex)}
-            </h3>
-            <ItemTree
-              items={screenItems}
-              label="Items"
-              selected={selectedPath}
-              onSelect={selectItem}
-            />
-          </section>
-        </div>
-
-        <SidePanel label="Test values">
-          <TestValuesPanel
-            inputs={inputs}
-            values={setValues}
-            onChange={setSetValues}
-            hardware={hardwareList}
-            hardwareValues={setHardware}
-            onHardwareChange={setSetHardware}
-            variables={variables}
-            field={field}
-            onFieldChange={setField}
-            tab={tab}
-            onTabChange={setTab}
-            inspector={
-              <InspectorTab
-                inspected={inspection.inspected}
-                shown={inspection.shown}
-                problems={live?.problems ?? []}
+          <div style={editing}>
+            <StatusLine
+              baseSize={`${String(BaseWidth ?? '?')} × ${String(BaseHeight ?? '?')}`}
+              problemCount={
+                formulaProblems.length +
+                screenProblems.length +
+                drawWarnings.length +
+                allWarnings.length
+              }
+            >
+              <FormulaProblems
+                problems={formulaProblems}
+                itemPathOf={(problem) =>
+                  layerProblems.includes(problem) ? null : problemItemPath(screenItems, problem)
+                }
+                onSelectItem={(path) => {
+                  selectItem(path);
+                  setTab('properties');
+                  setRightCollapsed(false);
+                }}
               />
-            }
-          />
-        </SidePanel>
-      </div>
+              <ScreenProblems problems={screenProblems} />
+              {drawWarnings.length > 0 && (
+                <ProblemSection label="Drawing warnings" count={drawWarnings.length}>
+                  <ul aria-label="Rendering warnings">
+                    {drawWarnings.map((warning, index) => (
+                      <li key={index}>{warning}</li>
+                    ))}
+                  </ul>
+                </ProblemSection>
+              )}
+              <ProblemSection label="Warnings" count={allWarnings.length}>
+                {allWarnings.length > 0 && (
+                  <ul>
+                    {allWarnings.map((warning, index) => (
+                      <li key={index}>{warning}</li>
+                    ))}
+                  </ul>
+                )}
+              </ProblemSection>
+            </StatusLine>
+          </div>
+        </Box>
+
+        <div style={editing}>
+          <SidePanel
+            side="right"
+            label="Properties and test values"
+            defaultWidth={380}
+            minWidth={380}
+            maxWidth={900}
+            collapsed={rightCollapsed}
+            onCollapsedChange={setRightCollapsed}
+          >
+            <Tabs value={tab} onChange={setTab} style={{ overflow: 'auto', minHeight: 0 }}>
+              <Tabs.List pos="sticky" top={0} bg="var(--mantine-color-body)" style={{ zIndex: 2 }}>
+                <Tabs.Tab value="properties">Properties</Tabs.Tab>
+                <Tabs.Tab value="values">Test values</Tabs.Tab>
+              </Tabs.List>
+              <Tabs.Panel value="properties" p="sm">
+                <InspectorTab
+                  inspected={inspection.inspected}
+                  shown={inspection.shown}
+                  problems={live?.problems ?? []}
+                />
+              </Tabs.Panel>
+              <Tabs.Panel value="values" p="sm">
+                <TestValuesPanel
+                  inputs={inputs}
+                  values={setValues}
+                  onChange={setSetValues}
+                  hardware={hardwareList}
+                  hardwareValues={setHardware}
+                  onHardwareChange={setSetHardware}
+                  variables={variables}
+                  field={field}
+                  onFieldChange={setField}
+                />
+              </Tabs.Panel>
+            </Tabs>
+          </SidePanel>
+        </div>
+      </Box>
     </>
   );
 }
