@@ -1,18 +1,17 @@
 import { fileURLToPath } from 'node:url';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { items, openProblems, status, toggle, topLevelItems, treeItem } from './editor';
 
 const problems = fileURLToPath(new URL('./fixtures/Problems', import.meta.url));
 const fixture = fileURLToPath(new URL('../fixtures/revision-endurance/', import.meta.url));
 const folder = `${fixture}Revision Endurance`;
 const simhubdash = `${fixture}Revision Endurance.simhubdash`;
 
-const topLevelItem = (items: Locator, name: string) =>
-  items.locator(':scope > li').filter({ hasText: `"${name}"` });
-
 async function expectRevisionEndurance(page: Page) {
-  const dashboard = page.getByRole('region', { name: 'Dashboard', exact: true });
-  await expect(dashboard.getByRole('heading', { name: 'Revision Endurance' })).toBeVisible();
-  await expect(dashboard).toContainText('1024 × 768');
+  await expect(
+    page.getByRole('banner').getByRole('heading', { name: 'Revision Endurance' }),
+  ).toBeVisible();
+  await expect(status(page)).toContainText('1024 × 768');
 
   const mainScreens = page.getByRole('list', { name: 'Screens of Revision Endurance.djson' });
   await expect(mainScreens.getByRole('button')).toHaveText(['Main', 'Garage']);
@@ -21,22 +20,21 @@ async function expectRevisionEndurance(page: Page) {
     'true',
   );
 
-  const items = page.getByRole('list', { name: 'Items' });
-  await expect(items.locator(':scope > li')).toHaveCount(17);
-  await expect(items.getByText('"Gear"')).toBeVisible();
+  await expect(topLevelItems(page)).toHaveCount(17);
+  const gear = treeItem(page, 'GroupItem', 'Gear');
+  await toggle(gear);
+  await expect(gear.getByRole('treeitem', { name: 'TextItem gear has formulas' })).toBeVisible();
+  const tower = treeItem(page, '[A-Za-z]+', 'timing tower');
+  await toggle(tower);
+  await toggle(tower.getByRole('treeitem', { name: /table labels/ }));
   await expect(
-    topLevelItem(items, 'Gear').locator('ul > li').filter({ hasText: '"gear"' }),
-  ).toHaveText(
-    /^TextItem "gear" · Left: 0 · Top: 0 · Width: 153 · Height: 140 .*· Text: "N".* · 1 binding$/,
-  );
-  await expect(topLevelItem(items, 'timing tower').locator('ul li')).toContainText([
-    '"best label"',
-  ]);
+    tower.getByRole('treeitem').filter({ hasText: 'best label' }).first(),
+  ).toBeAttached();
 
   await mainScreens.getByRole('button', { name: 'Garage' }).click();
-  await expect(items.locator(':scope > li')).toHaveCount(2);
-  await expect(items).toContainText('"ready"');
-  await expect(items).toContainText('"date"');
+  await expect(topLevelItems(page)).toHaveCount(2);
+  await expect(items(page)).toContainText('ready');
+  await expect(items(page)).toContainText('date');
 }
 
 async function expectRevisionEnduranceWidgets(page: Page) {
@@ -51,9 +49,8 @@ async function expectRevisionEnduranceWidgets(page: Page) {
     .getByRole('button')
     .first()
     .click();
-  const items = page.getByRole('list', { name: 'Items' });
-  await expect(items.locator(':scope > li')).toHaveCount(5);
-  await expect(items).toContainText('"best"');
+  await expect(topLevelItems(page)).toHaveCount(5);
+  await expect(items(page)).toContainText('best');
 }
 
 /**
@@ -107,10 +104,12 @@ test('shows warnings and unsupported items', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('Open a dashboard folder').setInputFiles(problems);
 
-  const dashboard = page.getByRole('region', { name: 'Dashboard', exact: true });
-  await expect(dashboard.getByRole('heading', { name: 'Problems' })).toBeVisible();
+  await expect(page.getByRole('banner').getByRole('heading', { name: 'Problems' })).toBeVisible();
+  // Two import and font warnings, and two things the renderer could not draw.
+  await expect(status(page).getByRole('button')).toHaveText('4 problems');
 
-  const warnings = page.getByRole('region', { name: 'Warnings' });
+  await openProblems(page);
+  const warnings = page.getByRole('region', { name: 'Warnings', exact: true });
   await expect(warnings.getByRole('heading')).toHaveText('Warnings (2)');
   await expect(warnings.getByRole('listitem')).toHaveText([
     'Problems.djson: 2 items of type "DialGaugeItem" cannot be edited or drawn yet; kept unchanged.',
@@ -120,10 +119,9 @@ test('shows warnings and unsupported items', async ({ page }) => {
   await expect(
     page.getByRole('list', { name: 'Screens of Problems.djson' }).getByRole('button').first(),
   ).toHaveText('Main');
-  const unsupported = page
-    .getByRole('list', { name: 'Items' })
-    .getByRole('listitem')
-    .filter({ hasText: /^unsupported: \S*DialGaugeItem/ });
+  const unsupported = items(page)
+    .getByRole('treeitem')
+    .filter({ hasText: /unsupported: \S*DialGaugeItem/ });
   await expect(unsupported).toHaveCount(2);
 });
 

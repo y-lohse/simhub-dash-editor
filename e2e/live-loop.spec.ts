@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { openProblems, status } from './editor';
 
 const live = fileURLToPath(new URL('./fixtures/Live', import.meta.url));
 
@@ -98,9 +99,13 @@ test('a screen bound to constant formulas is not redrawn while idle, a blinking 
   await openLive(page, 'Bound');
   // The bound background colour shows that the formulas apply.
   await expect.poll(() => centreRed(page)).toBe(0x31);
+  await openProblems(page);
   await expect(
     page.getByRole('region', { name: 'Formula problems' }).getByRole('heading'),
   ).toHaveText('Formula problems (0)');
+  // Closing the list gives the canvas its room back; let that redraw happen.
+  await status(page).getByRole('button', { expanded: true }).click();
+  await page.waitForTimeout(500);
   const settled = await draws(page);
   await page.waitForTimeout(1000);
   expect(await draws(page)).toBe(settled);
@@ -134,6 +139,7 @@ test('the live loop pauses while the page is hidden', async ({ page }) => {
 
 test('a broken formula is listed with its location', async ({ page }) => {
   await openLive(page, 'Broken');
+  await openProblems(page);
   const problems = page.getByRole('region', { name: 'Formula problems' });
   await expect(problems.getByRole('heading')).toHaveText('Formula problems (1)');
   await expect(problems.getByRole('listitem')).toHaveText([

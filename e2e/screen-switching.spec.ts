@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { openProblems, openTestValues } from './editor';
 
 const fixture = fileURLToPath(new URL('./fixtures/ScreenSwitching', import.meta.url));
 
@@ -26,7 +27,7 @@ async function expectShown(page: Page, name: keyof typeof RED) {
     'true',
   );
   await expect(page.getByRole('region', { name: 'Item tree' }).getByRole('heading')).toHaveText(
-    `Items of ScreenSwitching.djson › ${name}`,
+    `Items on ${name}`,
   );
   await expect.poll(() => centreRed(page)).toBe(RED[name]);
 }
@@ -65,8 +66,9 @@ test('Auto shows the screen of the game state, driving by default', async ({ pag
 
 test('an input that turns a screen formula off moves Auto to another screen', async ({ page }) => {
   await expectShown(page, 'Race');
+  await openTestValues(page);
   const lapInvalidated = page
-    .getByRole('complementary', { name: 'Test values' })
+    .getByRole('complementary', { name: 'Properties and test values' })
     .getByRole('group', { name: 'DataCorePlugin.GameData.LapInvalidated', exact: true })
     .getByRole('switch');
   await lapInvalidated.check();
@@ -95,6 +97,7 @@ test('a screen picked by hand overrides Auto until Auto is back on', async ({ pa
 });
 
 test('a screen formula that fails is listed with the screen name', async ({ page }) => {
+  await openProblems(page);
   const problems = page.getByRole('region', { name: 'Screen formula problems' });
   await expect(problems.getByRole('listitem')).toHaveCount(1);
   await expect(problems.getByRole('listitem')).toContainText(

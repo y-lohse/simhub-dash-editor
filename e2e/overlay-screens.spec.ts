@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { openTestValues } from './editor';
 
 const fixture = fileURLToPath(new URL('./fixtures/Overlays', import.meta.url));
 
@@ -29,8 +30,9 @@ test('the layer screens are drawn with the screen, the overlay while its input i
   await expect.poll(() => colourAt(page, 50, 50)).toBe('0,0,255');
   await expect.poll(() => colourAt(page, 400, 240)).toBe('255,0,0');
 
+  await openTestValues(page);
   const fuelAlert = page
-    .getByRole('complementary', { name: 'Test values' })
+    .getByRole('complementary', { name: 'Properties and test values' })
     .getByRole('group', {
       name: 'DataCorePlugin.GameData.CarSettings_FuelAlertActive',
       exact: true,

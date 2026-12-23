@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { openProblems, openTestValues } from './editor';
 
 const fixture = fileURLToPath(new URL('./fixtures/TestValues', import.meta.url));
 
@@ -46,9 +47,11 @@ async function openFixture(page: Page) {
   const ink = async (digest: Promise<unknown>) => Number(String(await digest).split(':')[0]);
   await expect.poll(() => ink(speedText(page))).toBeGreaterThan(0);
   await expect.poll(() => ink(gearText(page))).toBeGreaterThan(0);
+  await openTestValues(page);
 }
 
-const panel = (page: Page) => page.getByRole('complementary', { name: 'Test values' });
+const panel = (page: Page) =>
+  page.getByRole('complementary', { name: 'Properties and test values' });
 const row = (page: Page, name: string) => panel(page).getByRole('group', { name, exact: true });
 
 test('lists the inputs the dashboard uses, grouped, at their starting values', async ({ page }) => {
@@ -82,6 +85,7 @@ test('lists the inputs the dashboard uses, grouped, at their starting values', a
     row(page, 'DataCorePlugin.GameData.LapInvalidated').getByRole('switch'),
   ).not.toBeChecked();
   // Every listed input has a value, so none of the bindings reads null.
+  await openProblems(page);
   await expect(
     page.getByRole('region', { name: 'Formula problems' }).getByRole('heading'),
   ).toHaveText('Formula problems (0)');

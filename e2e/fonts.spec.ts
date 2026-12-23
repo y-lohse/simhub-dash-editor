@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { openProblems } from './editor';
 
 const regression = fileURLToPath(new URL('../fixtures/regression', import.meta.url));
 const problems = fileURLToPath(new URL('./fixtures/Problems', import.meta.url));
@@ -39,7 +40,8 @@ const width = (page: Page, font: string, text: string) =>
     return ctx.measureText(${JSON.stringify(text)}).width;
   })()`);
 
-const warnings = (page: Page) => page.getByRole('region', { name: 'Warnings' }).getByRole('list');
+const warnings = (page: Page) =>
+  page.getByRole('region', { name: 'Warnings', exact: true }).getByRole('list');
 
 test('loads the bundled fonts, with their weight range, before drawing', async ({ page }) => {
   await page.goto('/');
@@ -59,6 +61,8 @@ test('loads the bundled fonts, with their weight range, before drawing', async (
   const normal = await ink(page, `400 ${mono}`, 'Lap 12');
   expect(await ink(page, `700 ${mono}`, 'Lap 12')).toBeGreaterThan(normal * 1.3);
   expect(await ink(page, `100 ${mono}`, 'Lap 12')).toBeLessThan(normal * 0.7);
+  await openProblems(page);
+  await expect(page.getByRole('region', { name: 'Warnings', exact: true })).toBeVisible();
   await expect(warnings(page).getByText(/text items? ha/)).toHaveCount(0);
 });
 
@@ -87,6 +91,7 @@ test('draws the derived D-DIN family with the bundled ink and no font warning', 
     face.family === 'D-DIN DINCondensed' && face.weight === '700' &&
     face.style === 'normal' && face.status === 'loaded')?.stretch`),
   ).toBe('75%');
+  await openProblems(page);
   await expect(warnings(page)).not.toContainText('Font "D-DIN DINCondensed"');
   await expect(warnings(page)).toContainText('Font "Arial"');
 });
@@ -125,6 +130,7 @@ test('warns about fonts the dashboard does not bundle, and drops the previous fo
   await page.getByLabel('Open a dashboard folder').setInputFiles(problems);
   await expect(page.getByRole('heading', { name: 'Problems', exact: true })).toBeVisible();
   await expect(page.getByRole('img', { name: 'Screen preview' })).toBeVisible();
+  await openProblems(page);
   await expect(warnings(page)).toContainText(
     `Problems.djson: 1 text item has Font "Arial", which is not one of the dashboard's loaded fonts (Turret Road); drawn with sans-serif.`,
   );

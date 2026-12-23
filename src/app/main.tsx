@@ -12,7 +12,7 @@ if (root === null) {
 
 createRoot(root).render(
   <StrictMode>
-    <MantineProvider>
+    <MantineProvider forceColorScheme="dark">
       <App />
     </MantineProvider>
   </StrictMode>,

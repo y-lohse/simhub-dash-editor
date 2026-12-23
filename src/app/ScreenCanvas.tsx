@@ -8,6 +8,8 @@ interface Props {
   dashboard: Dashboard;
   screen: Screen;
   assets: ScreenAssets<ImageBitmap | HTMLCanvasElement>;
+  /** What the renderer could not draw, after each draw; empty once unmounted. Must be stable. */
+  onWarnings: (warnings: readonly string[]) => void;
 }
 
 /** The room the canvas may take, in CSS pixels, and the device pixels per CSS pixel. */
@@ -17,17 +19,21 @@ interface Room {
   devicePixelRatio: number;
 }
 
-const MAX_HEIGHT_SHARE_OF_VIEWPORT = 0.7;
-
 /**
- * The screen drawn at the largest size that fits the available width and most of the viewport
- * height. Draws only when a prop or the room changes.
+ * The screen drawn at the largest size that fits its container, keeping its aspect ratio. Draws
+ * only when a prop or the room changes.
  */
-export function ScreenCanvas({ dashboard, screen, assets }: Props) {
+export function ScreenCanvas({ dashboard, screen, assets, onWarnings }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [room, setRoom] = useState<Room | null>(null);
-  const [warnings, setWarnings] = useState<string[]>([]);
+
+  useEffect(
+    () => () => {
+      onWarnings([]);
+    },
+    [onWarnings],
+  );
 
   useEffect(() => {
     const container = containerRef.current;
@@ -35,7 +41,7 @@ export function ScreenCanvas({ dashboard, screen, assets }: Props) {
     const measure = () => {
       const next: Room = {
         width: container.clientWidth,
-        height: window.innerHeight * MAX_HEIGHT_SHARE_OF_VIEWPORT,
+        height: container.clientHeight,
         devicePixelRatio: window.devicePixelRatio,
       };
       setRoom((previous) =>
@@ -46,8 +52,8 @@ export function ScreenCanvas({ dashboard, screen, assets }: Props) {
           : next,
       );
     };
-    // Drawing resizes the container, so measuring waits for the next frame: a draw caused by the
-    // observer's callback makes the browser report a ResizeObserver loop.
+    // Measuring waits for the next frame: a draw caused by the observer's callback makes the
+    // browser report a ResizeObserver loop.
     let frame = 0;
     const scheduleMeasure = () => {
       cancelAnimationFrame(frame);
@@ -74,21 +80,24 @@ export function ScreenCanvas({ dashboard, screen, assets }: Props) {
       canvas.style.width = `${String(base.width * scale)}px`;
       canvas.style.height = `${String(base.height * scale)}px`;
     }
-    setWarnings(
+    onWarnings(
       drawScreen(canvas, dashboard, screen, assets, scale * room.devicePixelRatio).warnings,
     );
-  }, [dashboard, screen, assets, room]);
+  }, [dashboard, screen, assets, room, onWarnings]);
 
   return (
-    <div ref={containerRef}>
-      <canvas ref={canvasRef} role="img" aria-label="Screen preview" style={{ display: 'block' }} />
-      {warnings.length > 0 && (
-        <ul aria-label="Rendering warnings">
-          {warnings.map((warning, index) => (
-            <li key={index}>{warning}</li>
-          ))}
-        </ul>
-      )}
+    <div
+      ref={containerRef}
+      style={{
+        position: 'absolute',
+        inset: 16,
+        overflow: 'hidden',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <canvas ref={canvasRef} role="img" aria-label="Screen preview" style={{ flexShrink: 0 }} />
     </div>
   );
 }
