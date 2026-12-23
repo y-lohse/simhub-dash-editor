@@ -46,6 +46,12 @@ function imageItem(name: string, props: Partial<ImageItemProps> = {}): Item {
   };
 }
 
+/** Adds keys the model does not declare, as a parsed file would hold them. */
+function withKeys(item: Item, keys: Record<string, unknown>): Item {
+  Object.assign(item.props, keys);
+  return item;
+}
+
 interface DrawImageCall {
   args: number[];
   globalAlpha: number;
@@ -187,6 +193,71 @@ describe('ImageItem', () => {
     expect(warnings).toEqual([
       `ImageItem "missing" shows image "nowhere", which is not loaded (see the dashboard's warnings); a placeholder is drawn.`,
     ]);
+  });
+
+  it('names the keys the editor does not know in one warning', () => {
+    // Keys SimHub files may hold that the model does not declare.
+    const unknown = { UseFillColor: true, SomeFilter: 1 };
+    const { drawn, warnings } = render([withKeys(imageItem('filtered'), unknown)]);
+    expect(drawn).toHaveLength(1);
+    expect(warnings).toEqual([
+      'ImageItem "filtered" has keys the editor does not know (UseFillColor, SomeFilter); any effect they have is not drawn.',
+    ]);
+  });
+
+  it('does not warn about declared keys, keys without effect on the drawing, or blur and skew', () => {
+    const undeclared = {
+      IsFreezed: true,
+      Sid: 3,
+      Id: '5316b127-79f7-487f-84ba-21c77ac5c7df',
+      OriginalName: 'Image',
+      Behavior: {},
+      IsEffectiveDelayConstrainer: false,
+      BlurRadius: 5,
+      SkewAngleX: 10,
+      SkewAngleY: 10,
+    };
+    const { warnings } = render([
+      withKeys(
+        imageItem('plain', {
+          Opacity: 100,
+          Rotation: 0,
+          BlinkEnabled: false,
+          BlinkDelay: 250,
+          BlinkPhasisInverted: false,
+          RenderingSkip: 0,
+          MinimumRefreshIntervalMS: 0,
+          BackgroundColor: '#00FFFFFF',
+          BorderStyle: {},
+          Bindings: {},
+          AutoSizeScale: 1,
+        }),
+        undeclared,
+      ),
+    ]);
+    expect(warnings).toEqual([]);
+  });
+
+  it('warns once per item about unknown keys, however many copies are drawn', () => {
+    const layer: Item = {
+      kind: 'Layer',
+      props: {
+        $type: 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.Layer, SimHub.Plugins',
+        Visible: true,
+        Repetitions: 3,
+        Childrens: [
+          withKeys(imageItem('twin'), { SomeFilter: 1 }),
+          withKeys(imageItem('twin'), { SomeFilter: 1 }),
+        ],
+      },
+    };
+    const warning =
+      'ImageItem "twin" has keys the editor does not know (SomeFilter); any effect they have is not drawn.';
+    for (let frame = 0; frame < 2; frame++) {
+      const { drawn, warnings } = render([layer]);
+      expect(drawn).toHaveLength(8);
+      expect(warnings).toEqual([warning, warning]);
+    }
   });
 
   it('draws only the background and border, with a warning, when it has no Image', () => {

@@ -51,6 +51,12 @@ const unary = new Map<string, UnaryOperator>([
   ['~', '~'],
 ]);
 
+/** Every spelling of the unary and binary operators. */
+export const operatorSpellings = {
+  unary: [...unary.keys()],
+  binary: [...binary.keys()],
+};
+
 type Context =
   | { kind: 'root' }
   | { kind: 'group'; open: number }
