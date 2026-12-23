@@ -25,6 +25,7 @@ export function nextAutoChoice(shown: AutoChoice | null, choice: ScreenChoice): 
         other !== undefined &&
         problem.file === other.file &&
         problem.screen === other.screen &&
+        problem.property === other.property &&
         problem.reason === other.reason
       );
     })

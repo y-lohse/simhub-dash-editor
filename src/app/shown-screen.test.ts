@@ -7,7 +7,12 @@ function choice(screenIndex: number | null, reasons: string[] = []): ScreenChoic
     screenIndex,
     mode: 'inGame',
     enabled: [],
-    problems: reasons.map((reason) => ({ file: 'Test.djson', screen: 'Race', reason })),
+    problems: reasons.map((reason) => ({
+      file: 'Test.djson',
+      screen: 'Race',
+      property: 'ScreenEnabledExpression',
+      reason,
+    })),
   };
 }
 
@@ -21,7 +26,9 @@ describe('nextAutoChoice', () => {
     const shown = nextAutoChoice(null, choice(1, ['a']));
     expect(nextAutoChoice(shown, choice(2, ['a']))).toEqual({
       screenIndex: 2,
-      problems: [{ file: 'Test.djson', screen: 'Race', reason: 'a' }],
+      problems: [
+        { file: 'Test.djson', screen: 'Race', property: 'ScreenEnabledExpression', reason: 'a' },
+      ],
     });
     expect(nextAutoChoice(shown, choice(1, ['b']))).not.toBe(shown);
     expect(nextAutoChoice(shown, choice(1))).not.toBe(shown);

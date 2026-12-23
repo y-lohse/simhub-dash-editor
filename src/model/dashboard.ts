@@ -239,8 +239,11 @@ export interface Screen extends SimHubObject {
   IsOverlayLayer?: boolean;
   IsBackgroundLayer?: boolean;
   IsForegroundLayer?: boolean;
+  AllowOverlays?: boolean;
   ScreenEnabledExpression?: Formula;
   OverlayTriggerExpression?: Formula;
+  OverlayMinDuration?: number;
+  OverlayMaxDuration?: number;
   BackgroundColor?: string;
   /** Name of an entry in the dashboard's `Images` (docs/format/simhub-item-model.md, "Drawing"). */
   Background?: string;

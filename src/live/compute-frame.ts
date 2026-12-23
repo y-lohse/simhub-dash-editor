@@ -1,7 +1,14 @@
-// The order of one frame: docs/format/simhub-item-model.md, "Dashboard variables" and "Screen choice".
+// The order of one frame: docs/format/simhub-item-model.md, "Dashboard variables", "Screen choice"
+// and "Overlay and layer screens".
 import type { DashboardFile } from '../model/dashboard';
-import { computeScreen, type LiveScreen } from './compute-screen';
+import {
+  computeLayerScreen,
+  computeScreen,
+  type LiveLayerScreen,
+  type LiveScreen,
+} from './compute-screen';
 import { computeVariablesBeforeScreenRoles } from './dashboard-variables';
+import { chooseLayerScreens } from './layer-screens';
 import type { FrameTime, TestValues } from './live-formula';
 import type { LiveState } from './live-state';
 import { chooseScreen, type GameState, type ScreenChoice } from './screen-choice';
@@ -12,13 +19,28 @@ export interface ScreenPick {
   readonly screenIndex: number;
 }
 
+/** The layer screens drawn with the shown screen, computed, each list the first lowest. */
+export interface LiveLayers {
+  /** Background layers, under the shown screen. */
+  readonly below: readonly LiveLayerScreen[];
+  /** Foreground layers, then overlays, over the shown screen. */
+  readonly above: readonly LiveLayerScreen[];
+}
+
 export interface DashboardFrame {
-  /** The main file's automatic screen choice, made every frame even while a screen is picked. */
+  /**
+   * The main file's automatic screen choice, made every frame even while a screen is picked; its
+   * problems include those of the overlay triggers.
+   */
   readonly choice: ScreenChoice;
   /** The screen computed: the picked one, or the automatic choice; null when there is none. */
   readonly shown: ScreenPick | null;
   readonly live: LiveScreen | null;
+  /** None when the shown screen is not one of the main file's, or is itself a layer screen. */
+  readonly layers: LiveLayers;
 }
+
+const NO_LAYERS: LiveLayers = { below: [], above: [] };
 
 /**
  * Computes one frame of the package whose main file is `main`: the variables before screen roles,
@@ -35,10 +57,22 @@ export function computeDashboardFrame(
   state: LiveState,
 ): DashboardFrame {
   const before = computeVariablesBeforeScreenRoles(main, testValues, time, state);
-  const choice = chooseScreen(main, gameState, testValues, time, state);
+  const screenChoice = chooseScreen(main, gameState, testValues, time, state);
   const shown: ScreenPick | null =
-    pick ?? (choice.screenIndex === null ? null : { file: main, screenIndex: choice.screenIndex });
-  if (shown === null) return { choice, shown, live: null };
+    pick ??
+    (screenChoice.screenIndex === null
+      ? null
+      : { file: main, screenIndex: screenChoice.screenIndex });
+  const layerChoice = chooseLayerScreens(
+    main,
+    shown?.file === main ? shown.screenIndex : null,
+    screenChoice.enabled,
+    testValues,
+    time,
+    state,
+  );
+  const choice = { ...screenChoice, problems: [...screenChoice.problems, ...layerChoice.problems] };
+  if (shown === null) return { choice, shown, live: null, layers: NO_LAYERS };
   const screen = shown.file.dashboard.Screens?.[shown.screenIndex];
   if (screen === undefined) {
     throw new Error(`${shown.file.fileName} has no screen ${String(shown.screenIndex)}`);
@@ -47,5 +81,9 @@ export function computeDashboardFrame(
     shown.file === main
       ? computeScreen(main, screen, widgetFiles, testValues, time, state, before)
       : computeScreen(shown.file, screen, widgetFiles, testValues, time, state);
-  return { choice, shown, live };
+  const layer = (index: number) =>
+    computeLayerScreen(main, index, widgetFiles, testValues, time, state);
+  const below = layerChoice.background.map(layer);
+  const above = [...layerChoice.foreground, ...layerChoice.overlays].map(layer);
+  return { choice, shown, live, layers: { below, above } };
 }

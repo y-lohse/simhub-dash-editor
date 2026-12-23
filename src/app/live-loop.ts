@@ -1,3 +1,4 @@
+import type { LiveLayers } from '../live/compute-frame';
 import type { BindingProblem, LiveScreen, LiveWidgetScreen } from '../live/compute-screen';
 import { createLiveState, type LiveState } from '../live/live-state';
 import type { DashboardPackage, Item, Screen } from '../model/dashboard';
@@ -46,6 +47,35 @@ export function nextShownFrame(shown: ShownFrame | null, computed: LiveScreen): 
     return shown;
   }
   return computed;
+}
+
+/** `shown` itself when `computed` draws the same layer screens with the same problems. */
+export function nextShownLayers(shown: LiveLayers | null, computed: LiveLayers): LiveLayers {
+  if (
+    shown !== null &&
+    sameLayerScreens(shown.below, computed.below) &&
+    sameLayerScreens(shown.above, computed.above)
+  ) {
+    return shown;
+  }
+  return computed;
+}
+
+function sameLayerScreens(a: LiveLayers['below'], b: LiveLayers['below']): boolean {
+  return (
+    a.length === b.length &&
+    a.every((layer, i) => {
+      const other = b[i];
+      return (
+        other !== undefined &&
+        layer.screenIndex === other.screenIndex &&
+        layer.screen === other.screen &&
+        sameWidgets(layer.widgets, other.widgets) &&
+        sameLayerCopies(layer.layerCopies, other.layerCopies) &&
+        sameProblems(layer.problems, other.problems)
+      );
+    })
+  );
 }
 
 function sameWidgets(

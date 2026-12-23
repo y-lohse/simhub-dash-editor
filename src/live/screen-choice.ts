@@ -11,10 +11,13 @@ export type GameState = 'driving' | 'inPits' | 'idle';
 /** The role the chosen screen carries; `any` when no enabled screen has a role that fits. */
 export type ScreenMode = 'inGame' | 'pit' | 'idle' | 'any';
 
+export type ScreenFormulaProperty = 'ScreenEnabledExpression' | 'OverlayTriggerExpression';
+
 /** A screen formula the editor could not compute, for the editor's problem list. */
 export interface ScreenProblem {
   readonly file: string;
   readonly screen: string;
+  readonly property: ScreenFormulaProperty;
   readonly reason: string;
 }
 
@@ -48,11 +51,8 @@ export function chooseScreen(
 ): ScreenChoice {
   const screens = file.dashboard.Screens ?? [];
   const problems = new Map<string, ScreenProblem>();
-  const enabled = screens.map((screen, index) =>
-    screenEnabled(file, screen, index, testValues, time, state, (reason) => {
-      const problem = { file: file.fileName, screen: screenLabel(screen, index), reason };
-      problems.set(JSON.stringify(Object.values(problem)), problem);
-    }),
+  const enabled = screens.map((_, index) =>
+    screenFormulaOn(file, index, 'ScreenEnabledExpression', testValues, time, state, problems),
   );
   const candidates = screens.flatMap((screen, index) =>
     enabled[index] === true && !isLayerScreen(screen) ? [index] : [],
@@ -100,32 +100,46 @@ function firstScreen(screens: readonly Screen[]): number | null {
   return index < 0 ? 0 : index;
 }
 
-function screenEnabled(
+const OFF: Record<ScreenFormulaProperty, string> = {
+  ScreenEnabledExpression: 'the screen counts as off',
+  OverlayTriggerExpression: 'the overlay counts as not triggered',
+};
+
+/**
+ * Computes a screen formula of the file's screen `index`: whether its result is above zero. A
+ * blank `ScreenEnabledExpression` is on, a blank `OverlayTriggerExpression` off; a formula that
+ * fails is off, with its problem added to `problems`. Its memory is kept per screen and property.
+ */
+export function screenFormulaOn(
   file: DashboardFile,
-  screen: Screen,
   index: number,
+  property: ScreenFormulaProperty,
   testValues: TestValues,
   time: FrameTime,
   state: LiveState,
-  report: (reason: string) => void,
+  problems: Map<string, ScreenProblem>,
 ): boolean {
-  const formula = screen.ScreenEnabledExpression;
+  const screen = file.dashboard.Screens?.[index];
+  if (screen === undefined) throw new Error(`${file.fileName} has no screen ${String(index)}`);
+  const report = (reason: string) => {
+    const problem = { file: file.fileName, screen: screenLabel(screen, index), property, reason };
+    problems.set(JSON.stringify(Object.values(problem)), problem);
+  };
+  const formula = screen[property];
   const expression = formula?.Expression ?? '';
-  if (expression.trim() === '') return true;
+  if (expression.trim() === '') return property === 'ScreenEnabledExpression';
+  const off = OFF[property];
   const interpreter = formula?.Interpreter ?? 0;
   if (interpreter !== 0) {
     report(
       interpreter === 1
-        ? 'JavaScript formulas are not supported; the screen counts as off'
-        : `formula Interpreter ${String(interpreter)} is unknown; the screen counts as off`,
+        ? `JavaScript formulas are not supported; ${off}`
+        : `formula Interpreter ${String(interpreter)} is unknown; ${off}`,
     );
     return false;
   }
   const last = state.rootScreenName;
-  const { memory } = bindingState(
-    state,
-    `${file.fileName}/screen ${String(index)}/ScreenEnabledExpression`,
-  );
+  const { memory } = bindingState(state, `${file.fileName}/screen ${String(index)}/${property}`);
   const result = computeFormula(
     expression,
     {
@@ -141,14 +155,14 @@ function screenEnabled(
     report,
   );
   if ('reason' in result) {
-    report(`${result.reason}; the screen counts as off`);
+    report(`${result.reason}; ${off}`);
     return false;
   }
   const number = toDouble(result.value);
   if (number === undefined) {
     const shown =
       typeof result.value === 'string' ? `"${result.value}"` : conversionText(result.value);
-    report(`${shown} is not a number; the screen counts as off`);
+    report(`${shown} is not a number; ${off}`);
     return false;
   }
   return number > 0;
