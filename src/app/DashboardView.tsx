@@ -26,6 +26,7 @@ import { SidePanel } from './SidePanel';
 import { localDateTicks } from './temporal-text';
 import { NO_SET_VALUES, testValuesFor, type SetValues } from './test-values';
 import { TestValuesPanel } from './TestValuesPanel';
+import { useCanvasView } from './use-canvas-view';
 import { useItemInspection } from './use-item-inspection';
 import { useLiveScreen } from './use-live-screen';
 
@@ -107,6 +108,11 @@ export function DashboardView({ dashboardPackage, warnings, onOpenFile, onOpenFo
   const selectedFile = files.find((file) => file.fileName === shown.fileName);
   const selectedScreen = selectedFile?.dashboard.Screens?.[shown.screenIndex];
   const shownFileName = shown.fileName;
+  const canvasView = useCanvasView(
+    selectedFile?.dashboard,
+    `${shownFileName}/${String(shown.screenIndex)}`,
+    preview,
+  );
   const loadedAssets = useMemo(() => {
     const { main: mainFile, widgets: widgetFiles } = dashboardPackage;
     const file = [mainFile, ...widgetFiles].find((each) => each.fileName === shownFileName);
@@ -263,6 +269,7 @@ export function DashboardView({ dashboardPackage, warnings, onOpenFile, onOpenFo
                   dashboard={selectedFile.dashboard}
                   screen={live.screen}
                   assets={assets}
+                  view={canvasView}
                   onWarnings={onDrawWarnings}
                 />
               )
@@ -271,6 +278,7 @@ export function DashboardView({ dashboardPackage, warnings, onOpenFile, onOpenFo
           <div style={editing}>
             <StatusLine
               baseSize={`${String(BaseWidth ?? '?')} × ${String(BaseHeight ?? '?')}`}
+              view={canvasView}
               problemCount={
                 formulaProblems.length +
                 screenProblems.length +
