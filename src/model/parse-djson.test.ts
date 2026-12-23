@@ -87,10 +87,6 @@ describe('parseDjson', () => {
     };
     const { dashboard, warnings } = parse(json);
 
-    expect(dashboard.Screens?.[0]).toMatchObject({
-      BackgroundLayerScreenId: '00000000-0000-4000-8000-000000000001',
-      ForegroundLayerScreenId: '00000000-0000-4000-8000-000000000002',
-    });
     const [layer, dial, untyped, rectangle] = dashboard.Screens?.[0]?.Items ?? [];
     if (layer?.kind !== 'Layer') throw new Error('Expected a Layer');
     const group = layer.props.Childrens?.[0];
@@ -193,6 +189,17 @@ describe('parseDjson', () => {
     expect(warnings).toEqual([
       'Dash.djson (screen "Bad"): "Items" should be a list of objects, not 5; ignored.',
       'Dash.djson: "Images" should be a list of objects, not "none"; ignored.',
+    ]);
+  });
+
+  it('reads the layer screen ids of a screen as strings', () => {
+    const { dashboard, warnings } = parse({
+      Screens: [{ Name: 'Race', BackgroundLayerScreenId: 5, ForegroundLayerScreenId: null }],
+    });
+    expect(dashboard.Screens?.[0]?.BackgroundLayerScreenId).toBeUndefined();
+    expect(warnings).toEqual([
+      'Dash.djson (screen "Race"): "BackgroundLayerScreenId" should be a string, not 5; ignored.',
+      'Dash.djson (screen "Race"): "ForegroundLayerScreenId" should be a string, not null; ignored.',
     ]);
   });
 
