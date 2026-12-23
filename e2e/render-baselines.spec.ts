@@ -1,9 +1,9 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import type { RenderRequest, RenderResponse } from '../scripts/render/protocol';
 import { readInput } from '../scripts/render/read-input';
 import { readDashboardFolder } from '../src/model/dashboard-files';
 import { parseDjson } from '../src/model/parse-djson';
+import { renderOnPage } from './render-on-page';
 
 const fixtures = [
   { folder: 'regression', includeWidgets: false },
@@ -36,17 +36,10 @@ for (const { folder, includeWidgets } of fixtures) {
       const screenName = `${String(index).padStart(2, '0')} ${title}`;
       const snapshot = `${dashboard} - ${screenName}`.replace(/[^\w .()-]+/g, '_');
       test(`${dashboard} / ${screenName}`, async ({ page }) => {
-        const request: RenderRequest = { files, widget, screen: String(index) };
-        let error: string | null | undefined;
-        await page.exposeFunction('renderRequest', () => request);
-        await page.exposeFunction('renderResponse', (response: RenderResponse) => {
-          error = response.ok ? null : response.error;
-        });
-        await page.goto('/scripts/render/page.html');
+        const request = { files, widget, screen: String(index), live: null };
+        const response = await renderOnPage(page, request);
 
-        await expect
-          .poll(() => error, { message: 'Render page finished without error' })
-          .toBeNull();
+        expect(response.ok ? null : response.error, 'Render page error').toBeNull();
         const canvas = page.locator(`canvas[data-screen-index="${String(index)}"]`);
         await expect(canvas).toBeVisible();
         await expect(canvas).toHaveAttribute('width', String(BaseWidth));

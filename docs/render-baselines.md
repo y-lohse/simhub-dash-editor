@@ -5,6 +5,11 @@ Playwright compares our current renders with the committed PNGs in
 canvas at its base resolution using the same render page as `npm run render`.
 The baselines capture the editor’s output, not pixel comparisons with SimHub.
 
+`e2e/revision-endurance-live.spec.ts` does the same for Revision Endurance
+computed live: the render page computes one frame from the fixed test values,
+clock and `rand` of `e2e/revision-endurance-live.ts`, then draws it. Those tests
+also expect the frame's formula problems to be exactly the listed ones.
+
 Playwright counted no differences at threshold zero in five Linux runs per
 screen, so we allow no above-threshold pixels and use a `0.01` color threshold
 only for tiny anti-aliasing variation.
