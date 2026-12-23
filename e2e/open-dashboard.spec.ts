@@ -106,7 +106,7 @@ test('shows warnings and unsupported items', async ({ page }) => {
 
   await expect(page.getByRole('banner').getByRole('heading', { name: 'Problems' })).toBeVisible();
   // Two import and font warnings, and two things the renderer could not draw.
-  await expect(status(page).getByRole('button')).toHaveText('4 problems');
+  await expect(status(page).getByRole('button', { name: /problem/ })).toHaveText('4 problems');
 
   await openProblems(page);
   const warnings = page.getByRole('region', { name: 'Warnings', exact: true });

@@ -128,6 +128,43 @@ test('the game state, the hand-picked screen and Auto stay through a rename', as
   await expect(screen(page, 'Race')).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('an edit keeps the zoom, and the keys that zoom do nothing while a name is typed', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  await openFolder(page);
+  await expect.poll(() => drawnText(page)).toContain('on Race');
+  const level = page.getByLabel('Zoom level');
+  await page.getByRole('button', { name: 'Zoom to 100%' }).click();
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await expect(level).toHaveText('150%');
+  await expect.poll(async () => (await canvas(page).boundingBox())?.width).toBeGreaterThan(0);
+  await canvas(page).hover();
+  await page.mouse.wheel(30, 20);
+  await page.waitForTimeout(100);
+  const before = await canvas(page).boundingBox();
+
+  await page.evaluate(`
+    window.prevented = [];
+    document.addEventListener('keydown', (event) => {
+      window.prevented.push(event.defaultPrevented);
+    }, true);
+  `);
+  await screen(page, 'Race').dblclick();
+  await page.keyboard.press('Control+0');
+  // Control itself, then the 0: only the browser's own zoom is prevented.
+  expect(await page.evaluate('window.prevented')).toEqual([false, true]);
+  await page.keyboard.type('Stint');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => drawnText(page)).toContain('on Stint');
+  await expect(level).toHaveText('150%');
+  expect(await canvas(page).boundingBox()).toEqual(before);
+  expect(errors).toEqual([]);
+});
+
 /** The files of a fresh export, by path. */
 async function exportFiles(page: Page, testInfo: TestInfo, name: string) {
   const download = page.waitForEvent('download');

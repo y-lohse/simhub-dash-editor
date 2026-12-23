@@ -2,6 +2,7 @@ import { Button, Group, Menu, Title } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import type { GameState } from '../live/screen-choice';
 import { GameStateControl } from './GameStateControl';
+import { isTextField } from './text-field';
 
 interface Props {
   title: string;
@@ -33,7 +34,7 @@ export function TopBar({
   useEffect(() => {
     if (!preview || menuOpen) return;
     const leave = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !isField(event.target)) onPreviewChange(false);
+      if (event.key === 'Escape' && !isTextField(event.target)) onPreviewChange(false);
     };
     // Capture: an open menu or field is judged before it reacts to the key itself.
     window.addEventListener('keydown', leave, true);
@@ -90,15 +91,5 @@ export function TopBar({
         </Button>
       </Group>
     </Group>
-  );
-}
-
-/** Whether `target` is somewhere text is typed or picked, which keeps Escape for itself. */
-function isField(target: EventTarget | null): boolean {
-  if (target instanceof HTMLInputElement) return !['checkbox', 'radio'].includes(target.type);
-  return (
-    target instanceof HTMLTextAreaElement ||
-    target instanceof HTMLSelectElement ||
-    (target instanceof HTMLElement && target.isContentEditable)
   );
 }

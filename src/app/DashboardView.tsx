@@ -26,6 +26,7 @@ import { SidePanel } from './SidePanel';
 import { localDateTicks } from './temporal-text';
 import { NO_SET_VALUES, testValuesFor, type SetValues } from './test-values';
 import { TestValuesPanel } from './TestValuesPanel';
+import { useCanvasView } from './use-canvas-view';
 import { useDashboardFonts, useDashboardImages } from './use-dashboard-resources';
 import { useItemInspection } from './use-item-inspection';
 import { useLiveScreen } from './use-live-screen';
@@ -90,13 +91,16 @@ export function DashboardView({
   const [leftCollapsed, setLeftCollapsed] = useState(false);
   const [rightCollapsed, setRightCollapsed] = useState(false);
   const [drawWarnings, setDrawWarnings] = useState<readonly string[]>([]);
-  // Every draw reports; only a change re-renders.
+  // Every draw reports, up to 60 times a second: React takes setting a state that often from an
+  // effect for an endless loop, even to the same value.
+  const reportedWarnings = useRef<readonly string[]>([]);
   const onDrawWarnings = useCallback((next: readonly string[]) => {
-    setDrawWarnings((previous) =>
-      previous.length === next.length && previous.every((warning, i) => warning === next[i])
-        ? previous
-        : next,
-    );
+    const previous = reportedWarnings.current;
+    if (previous.length === next.length && previous.every((warning, i) => warning === next[i])) {
+      return;
+    }
+    reportedWarnings.current = next;
+    setDrawWarnings(next);
   }, []);
   const [selectedItem, setSelectedItem] = useState<ItemRef | null>(null);
   // The inspection follows the shown screen, known only after the live loop's hook; the loop
@@ -125,6 +129,11 @@ export function DashboardView({
         ? undefined
         : [source.main, ...source.widgets].find((file) => file.fileName === shownFileName),
     [source, shownFileName],
+  );
+  const canvasView = useCanvasView(
+    drawnFile?.dashboard,
+    `${shownFileName}/${String(shown.screenIndex)}`,
+    preview,
   );
   const loadedAssets = useMemo(
     () =>
@@ -290,6 +299,7 @@ export function DashboardView({
                   dashboard={drawnFile.dashboard}
                   screen={live.screen}
                   assets={assets}
+                  view={canvasView}
                   onWarnings={onDrawWarnings}
                 />
               )
@@ -298,6 +308,7 @@ export function DashboardView({
           <div style={editing}>
             <StatusLine
               baseSize={`${String(BaseWidth ?? '?')} × ${String(BaseHeight ?? '?')}`}
+              view={canvasView}
               problemCount={
                 formulaProblems.length +
                 screenProblems.length +
