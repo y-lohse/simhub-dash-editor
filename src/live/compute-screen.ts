@@ -515,7 +515,8 @@ function extraCopies(props: Layer['props']): number {
 
 /**
  * Computes the layer's children once per copy, each copy with its own number for `repeatindex()`
- * and its own paths; the extra copies' children go to `layerCopies`.
+ * and its own paths; the extra copies' children go to `layerCopies`. A layer without extra copies
+ * leaves the enclosing copies' numbers as they are.
  */
 function computeLayer(props: Layer['props'], site: Site): Layer['props'] {
   const { frame, path } = site;
@@ -527,8 +528,12 @@ function computeLayer(props: Layer['props'], site: Site): Layer['props'] {
     const copyPath = copy === 1 ? path : `${path}@${String(copy)}`;
     const copyFrame: Frame = {
       ...frame,
-      formulas: { ...frame.formulas, repeatIndices: [...frame.formulas.repeatIndices, copy] },
-      copies: extra === 0 ? frame.copies : [...frame.copies, `${site.item} copy ${String(copy)}`],
+      ...(extra === 0
+        ? {}
+        : {
+            formulas: { ...frame.formulas, repeatIndices: [...frame.formulas.repeatIndices, copy] },
+            copies: [...frame.copies, `${site.item} copy ${String(copy)}`],
+          }),
       extraCopy: frame.extraCopy || copy > 1,
     };
     const computed = children.map((child, i) =>

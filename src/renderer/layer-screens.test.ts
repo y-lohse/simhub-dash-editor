@@ -105,25 +105,38 @@ describe('layer screens', () => {
     expect(pixel(50, 50)).toEqual(YELLOW);
   });
 
-  it('paint the dashboard background once, under everything, and each screen’s own', () => {
+  it('paint the dashboard background once, under everything, and no layer screen’s own', () => {
     const { pixel } = draw(
       [
-        screen('Race', [], '#00000000'),
-        screen('Back', [square('#FFFF0000', 20)]),
-        screen('Tint', [], '#800000FF'),
+        screen('Race', [], '#800000FF'),
+        screen('Back', [square('#FFFF0000', 20)], '#FF00FF00'),
+        screen('Front', [square('#FFFFFFFF', 10)], '#FFFFFF00'),
       ],
-      ([, back, tint]) => ({ below: [layer(back)], above: [layer(tint)] }),
+      ([, back, front]) => ({ below: [], above: [layer(back), layer(front)] }),
     );
-    expect(pixel(50, 50)).toEqual([127, 0, 128, 255]);
+    // Without a background layer the screen paints its own background over the dashboard's.
     expect(pixel(5, 5)).toEqual([0, 0, 128, 255]);
+    expect(pixel(42, 42)).toEqual(RED);
+    expect(pixel(50, 50)).toEqual(WHITE);
   });
 
-  it('hide the background layers under a screen with an opaque background', () => {
-    const { pixel } = draw(
-      [screen('Race', [], '#FF00FF00'), screen('Back', [square('#FFFF0000', 100)])],
+  it('show the background layer under an opaque screen, which paints no background', () => {
+    const { pixel, warnings } = draw(
+      [
+        { ...screen('Race', [square('#FF00FF00', 20)], '#FF0000FF'), Background: 'missing' },
+        screen('Back', [square('#FFFF0000', 60)], '#FFFFFF00'),
+      ],
       ([, back]) => ({ below: [layer(back)], above: [] }),
     );
     expect(pixel(50, 50)).toEqual(GREEN);
+    expect(pixel(25, 25)).toEqual(RED);
+    expect(pixel(5, 5)).toEqual(BLACK);
+    expect(warnings).toEqual([]);
+  });
+
+  it('paint the screen’s background in a static render', () => {
+    const { pixel } = draw([screen('Race', [], '#FF0000FF')], () => ({ below: [], above: [] }));
+    expect(pixel(50, 50)).toEqual(BLUE);
   });
 
   it('draw each layer screen with its own computed layer copies', () => {

@@ -17,6 +17,8 @@
       "PitScreen": true,
       "ScreenId": "00000000-0000-4000-8000-000000000970",
       "AllowOverlays": true,
+      "BackgroundLayerScreenId": "00000000-0000-4000-8000-000000000971",
+      "ForegroundLayerScreenId": "00000000-0000-4000-8000-000000000972",
       "IsForegroundLayer": false,
       "IsOverlayLayer": false,
       "OverlayTriggerExpression": {

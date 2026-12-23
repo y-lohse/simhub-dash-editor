@@ -3,17 +3,23 @@
 import type { DashboardFile, Screen } from '../model/dashboard';
 import type { FrameTime, TestValues } from './live-formula';
 import type { LiveState } from './live-state';
-import { screenFormulaOn, type ScreenProblem } from './screen-choice';
+import { screenLabel } from './compute-screen';
+import {
+  isLayerScreen,
+  screenFormulaOn,
+  type LayerScreenIdProperty,
+  type ScreenProblem,
+} from './screen-choice';
 
 /** The layer screens drawn with a main screen this frame, by index in the file's `Screens`. */
 export interface LayerScreenChoice {
-  /** Under the main screen, the first lowest. */
+  /** Under the main screen: the one its `BackgroundLayerScreenId` names, or none. */
   readonly background: readonly number[];
-  /** Over the main screen, the first lowest. */
+  /** Over the main screen: the one its `ForegroundLayerScreenId` names, or none. */
   readonly foreground: readonly number[];
   /** Over the foreground layers, the first lowest. */
   readonly overlays: readonly number[];
-  /** Each problem of the overlay triggers once. */
+  /** Each problem of the overlay triggers and of the layer screen ids once. */
   readonly problems: readonly ScreenProblem[];
 }
 
@@ -25,20 +31,11 @@ export interface OverlayState {
   expired: boolean;
 }
 
-type LayerKind = 'background' | 'foreground' | 'overlay';
-
-/** The kind of layer the screen is; null for a screen that is not a layer. */
-export function layerKind(screen: Screen): LayerKind | null {
-  if (screen.IsOverlayLayer === true) return 'overlay';
-  if (screen.IsBackgroundLayer === true) return 'background';
-  if (screen.IsForegroundLayer === true) return 'foreground';
-  return null;
-}
-
 /**
  * Computes every overlay screen's trigger and showing for this frame, then picks the layer screens
  * drawn with the main screen `mainIndex` (null when it is not one of the file's screens: then no
- * layer is drawn, but the overlays still follow their triggers). `enabled` is this frame's
+ * layer is drawn, but the overlays still follow their triggers): the background and foreground
+ * layers it names by `ScreenId`, and the overlays shown. `enabled` is this frame's
  * `ScreenChoice.enabled`: a layer screen that is off is not drawn.
  */
 export function chooseLayerScreens(
@@ -53,7 +50,7 @@ export function chooseLayerScreens(
   const problems = new Map<string, ScreenProblem>();
   const shownOverlays = new Set<number>();
   for (const [index, screen] of screens.entries()) {
-    if (layerKind(screen) !== 'overlay') continue;
+    if (screen.IsOverlayLayer !== true) continue;
     const triggered = screenFormulaOn(
       file,
       index,
@@ -68,20 +65,34 @@ export function chooseLayerScreens(
     }
   }
   const main = mainIndex === null ? undefined : screens[mainIndex];
-  const drawn = (kind: LayerKind) =>
-    main === undefined || layerKind(main) !== null
-      ? []
-      : screens.flatMap((screen, index) =>
-          layerKind(screen) === kind &&
-          enabled[index] === true &&
-          (kind !== 'overlay' || (shownOverlays.has(index) && main.AllowOverlays !== false))
-            ? [index]
-            : [],
-        );
+  if (mainIndex === null || main === undefined || isLayerScreen(main)) {
+    return { background: [], foreground: [], overlays: [], problems: [...problems.values()] };
+  }
+  const attached = (property: LayerScreenIdProperty, kind: string): number[] => {
+    const id = main[property];
+    if (id === undefined) return [];
+    const index = screens.findIndex((screen) => screen.ScreenId === id);
+    if (index < 0) {
+      const problem = {
+        file: file.fileName,
+        screen: screenLabel(main, mainIndex),
+        property,
+        reason: `no screen has ScreenId "${id}"; no ${kind} layer is drawn`,
+      };
+      problems.set(JSON.stringify(Object.values(problem)), problem);
+      return [];
+    }
+    return enabled[index] === true ? [index] : [];
+  };
   return {
-    background: drawn('background'),
-    foreground: drawn('foreground'),
-    overlays: drawn('overlay'),
+    background: attached('BackgroundLayerScreenId', 'background'),
+    foreground: attached('ForegroundLayerScreenId', 'foreground'),
+    overlays:
+      main.AllowOverlays === false
+        ? []
+        : screens.flatMap((_, index) =>
+            shownOverlays.has(index) && enabled[index] === true ? [index] : [],
+          ),
     problems: [...problems.values()],
   };
 }

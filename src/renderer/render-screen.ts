@@ -78,7 +78,8 @@ export interface ScreenAssets<Bitmap> {
   layerCopies: ReadonlyMap<string, readonly Item[]>;
   /**
    * Layer screens of the same dashboard drawn with the screen, each list the first lowest: `below`
-   * under it, `above` over it. Static renders draw none.
+   * under it, `above` over it. Static renders draw none. Layer screens don't paint their own
+   * background, nor does the screen when a layer is drawn under it.
    */
   layerScreens: { below: readonly LayerScreen[]; above: readonly LayerScreen[] };
   createSurface: (width: number, height: number) => { ctx: ScreenContext<Bitmap>; bitmap: Bitmap };
@@ -134,10 +135,13 @@ export function renderScreen<Bitmap extends Size>(
   const { below, above } = assets.layerScreens;
   const main = { screen, widgetScreens: assets.widgetScreens, layerCopies: assets.layerCopies };
   for (const layer of [...below, main, ...above]) {
+    // docs/format/simhub-item-model.md, "Overlay and layer screens": backgrounds.
+    const ownBackground = layer === main && below.length === 0;
     drawScreenLayer(
       ctx,
       base,
       layer.screen,
+      ownBackground,
       '',
       {
         ...assets,
@@ -168,23 +172,26 @@ function drawScreenContents<Bitmap extends Size>(
   warnings: string[],
 ): void {
   fillBackground(ctx, base, dashboard.BackgroundColor, 'The dashboard', warnings);
-  drawScreenLayer(ctx, base, screen, pathPrefix, assets, warnings);
+  drawScreenLayer(ctx, base, screen, true, pathPrefix, assets, warnings);
 }
 
-/** The screen's own background and items, over what is already drawn. */
+/** The screen's items, over what is already drawn, after its own background if `ownBackground`. */
 function drawScreenLayer<Bitmap extends Size>(
   ctx: ScreenContext<Bitmap>,
   base: Size,
   screen: Screen,
+  ownBackground: boolean,
   pathPrefix: string,
   assets: ActiveAssets<Bitmap>,
   warnings: string[],
 ): void {
-  fillBackground(ctx, base, screen.BackgroundColor, 'The screen', warnings);
-  if (screen.Background !== undefined && screen.Background !== '') {
-    warnings.push(
-      `The screen's background image "${screen.Background}" (Background) is not drawn yet.`,
-    );
+  if (ownBackground) {
+    fillBackground(ctx, base, screen.BackgroundColor, 'The screen', warnings);
+    if (screen.Background !== undefined && screen.Background !== '') {
+      warnings.push(
+        `The screen's background image "${screen.Background}" (Background) is not drawn yet.`,
+      );
+    }
   }
   for (const [index, item] of (screen.Items ?? []).entries()) {
     renderItem(ctx, base, item, `${pathPrefix}${String(index)}`, assets, warnings);

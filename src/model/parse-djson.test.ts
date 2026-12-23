@@ -41,6 +41,8 @@ describe('parseDjson', () => {
         {
           Name: 'Main',
           AllowOverlays: true,
+          BackgroundLayerScreenId: '00000000-0000-4000-8000-000000000001',
+          ForegroundLayerScreenId: '00000000-0000-4000-8000-000000000002',
           Items: [
             {
               $type: T('Layer'),
@@ -85,6 +87,10 @@ describe('parseDjson', () => {
     };
     const { dashboard, warnings } = parse(json);
 
+    expect(dashboard.Screens?.[0]).toMatchObject({
+      BackgroundLayerScreenId: '00000000-0000-4000-8000-000000000001',
+      ForegroundLayerScreenId: '00000000-0000-4000-8000-000000000002',
+    });
     const [layer, dial, untyped, rectangle] = dashboard.Screens?.[0]?.Items ?? [];
     if (layer?.kind !== 'Layer') throw new Error('Expected a Layer');
     const group = layer.props.Childrens?.[0];

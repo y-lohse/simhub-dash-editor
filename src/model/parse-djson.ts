@@ -607,6 +607,8 @@ const SCREEN_SHAPE: Shape<Screen> = {
   IsBackgroundLayer: 'boolean',
   IsForegroundLayer: 'boolean',
   AllowOverlays: 'boolean',
+  BackgroundLayerScreenId: 'string',
+  ForegroundLayerScreenId: 'string',
   ScreenEnabledExpression: 'formula',
   OverlayTriggerExpression: 'formula',
   OverlayMinDuration: 'number',

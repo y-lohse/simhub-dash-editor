@@ -13,11 +13,13 @@ export type ScreenMode = 'inGame' | 'pit' | 'idle' | 'any';
 
 export type ScreenFormulaProperty = 'ScreenEnabledExpression' | 'OverlayTriggerExpression';
 
-/** A screen formula the editor could not compute, for the editor's problem list. */
+export type LayerScreenIdProperty = 'BackgroundLayerScreenId' | 'ForegroundLayerScreenId';
+
+/** A screen formula the editor could not compute, or a layer screen it could not find, for the editor's problem list. */
 export interface ScreenProblem {
   readonly file: string;
   readonly screen: string;
-  readonly property: ScreenFormulaProperty;
+  readonly property: ScreenFormulaProperty | LayerScreenIdProperty;
   readonly reason: string;
 }
 
@@ -107,8 +109,7 @@ const OFF: Record<ScreenFormulaProperty, string> = {
 
 /**
  * Computes a screen formula of the file's screen `index`: whether its result is above zero. A
- * blank `ScreenEnabledExpression` is on, a blank `OverlayTriggerExpression` off; a formula that
- * fails is off, with its problem added to `problems`. Its memory is kept per screen and property.
+ * blank formula is on; a formula that fails is off, with its problem added to `problems`. Its memory is kept per screen and property.
  */
 export function screenFormulaOn(
   file: DashboardFile,
@@ -127,7 +128,7 @@ export function screenFormulaOn(
   };
   const formula = screen[property];
   const expression = formula?.Expression ?? '';
-  if (expression.trim() === '') return property === 'ScreenEnabledExpression';
+  if (expression.trim() === '') return true;
   const off = OFF[property];
   const interpreter = formula?.Interpreter ?? 0;
   if (interpreter !== 0) {

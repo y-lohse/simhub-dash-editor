@@ -94,9 +94,22 @@ describe('overlay screens', () => {
     ).toEqual([[], ['Pop'], ['Pop'], []]);
   });
 
-  it('are never drawn with a blank trigger', () => {
-    const dashboard = file([screen('Race'), overlay('Pop', ' '), overlay('None', '')]);
-    expect(shownOverlays(dashboard, [{ nowMs: 0 }])).toEqual([[]]);
+  it('are always drawn with a blank or missing trigger', () => {
+    const dashboard = file([
+      screen('Race'),
+      overlay('Blank', ' '),
+      overlay('Empty', ''),
+      screen('Missing', { IsOverlayLayer: true }),
+    ]);
+    expect(
+      shownOverlays(dashboard, [
+        { nowMs: 0, inputs: off },
+        { nowMs: 100, inputs: on },
+      ]),
+    ).toEqual([
+      ['Blank', 'Empty', 'Missing'],
+      ['Blank', 'Empty', 'Missing'],
+    ]);
   });
 
   it('stay drawn for the minimum duration, in seconds, after the trigger drops', () => {
@@ -239,26 +252,92 @@ describe('overlay screens', () => {
 });
 
 describe('background and foreground layer screens', () => {
+  const id = (n: number) => `00000000-0000-4000-8000-00000000000${String(n)}`;
   const dashboard = file([
-    screen('Front', { IsForegroundLayer: true }),
-    screen('Race'),
-    screen('Back', { IsBackgroundLayer: true }),
+    screen('Front', { IsForegroundLayer: true, ScreenId: id(1) }),
+    screen('Race', { BackgroundLayerScreenId: id(3), ForegroundLayerScreenId: id(1) }),
+    screen('Other back', { IsBackgroundLayer: true, ScreenId: id(2) }),
+    screen('Back', { IsBackgroundLayer: true, ScreenId: id(3) }),
     overlay('Pop', 'true'),
-    screen('Back 2', { IsBackgroundLayer: true, InGameScreen: false }),
+    screen('Other front', { IsForegroundLayer: true, ScreenId: id(4) }),
   ]);
 
-  it('are drawn under and over the main screen, whatever its roles, overlays last', () => {
+  it('are the ones the main screen names by ScreenId, under and over it, overlays last', () => {
     const [frame] = frames(dashboard, [{ nowMs: 0 }]);
     expect(frame?.shown?.screenIndex).toBe(1);
-    expect(names(frame?.layers.below ?? [])).toEqual(['Back', 'Back 2']);
+    expect(names(frame?.layers.below ?? [])).toEqual(['Back']);
     expect(names(frame?.layers.above ?? [])).toEqual(['Front', 'Pop']);
+    expect(frame?.choice.problems).toEqual([]);
+  });
+
+  it('are not drawn with a main screen that names none', () => {
+    const bare = file([
+      screen('Race'),
+      screen('Back', { IsBackgroundLayer: true, ScreenId: id(1) }),
+      screen('Front', { IsForegroundLayer: true, ScreenId: id(2) }),
+      overlay('Pop', 'true'),
+    ]);
+    const [frame] = frames(bare, [{ nowMs: 0 }]);
+    expect(names(frame?.layers.below ?? [])).toEqual([]);
+    expect(names(frame?.layers.above ?? [])).toEqual(['Pop']);
+  });
+
+  it('follow the main screen: each screen draws its own', () => {
+    const two = file([
+      screen('Race', { BackgroundLayerScreenId: id(1), ForegroundLayerScreenId: id(3) }),
+      screen('Garage', {
+        InGameScreen: false,
+        IdleScreen: true,
+        BackgroundLayerScreenId: id(2),
+        ForegroundLayerScreenId: id(4),
+      }),
+      screen('Race back', { IsBackgroundLayer: true, ScreenId: id(1) }),
+      screen('Garage back', { IsBackgroundLayer: true, ScreenId: id(2) }),
+      screen('Race front', { IsForegroundLayer: true, ScreenId: id(3) }),
+      screen('Garage front', { IsForegroundLayer: true, ScreenId: id(4) }),
+    ]);
+    const drawn = frames(two, [{ nowMs: 0 }, { nowMs: 100, gameState: 'idle' }]).map(
+      ({ layers }) => [names(layers.below), names(layers.above)],
+    );
+    expect(drawn).toEqual([
+      [['Race back'], ['Race front']],
+      [['Garage back'], ['Garage front']],
+    ]);
+  });
+
+  it('draw nothing for a ScreenId no screen has, and list it as a problem', () => {
+    const missing = file([
+      screen('Race', { BackgroundLayerScreenId: id(8), ForegroundLayerScreenId: id(9) }),
+      screen('Back', { IsBackgroundLayer: true, ScreenId: id(1) }),
+      screen('Front', { IsForegroundLayer: true, ScreenId: id(2) }),
+    ]);
+    const [frame] = frames(missing, [{ nowMs: 0 }]);
+    expect(frame?.layers).toEqual({ below: [], above: [] });
+    expect(frame?.choice.problems).toEqual([
+      {
+        file: 'Test.djson',
+        screen: 'Race',
+        property: 'BackgroundLayerScreenId',
+        reason: `no screen has ScreenId "${id(8)}"; no background layer is drawn`,
+      },
+      {
+        file: 'Test.djson',
+        screen: 'Race',
+        property: 'ForegroundLayerScreenId',
+        reason: `no screen has ScreenId "${id(9)}"; no foreground layer is drawn`,
+      },
+    ]);
   });
 
   it('are drawn with any main screen, whatever its AllowOverlays', () => {
     const refusing = file([
-      screen('Race', { AllowOverlays: false }),
-      screen('Back', { IsBackgroundLayer: true }),
-      screen('Front', { IsForegroundLayer: true }),
+      screen('Race', {
+        AllowOverlays: false,
+        BackgroundLayerScreenId: id(1),
+        ForegroundLayerScreenId: id(2),
+      }),
+      screen('Back', { IsBackgroundLayer: true, ScreenId: id(1) }),
+      screen('Front', { IsForegroundLayer: true, ScreenId: id(2) }),
     ]);
     const [frame] = frames(refusing, [{ nowMs: 0 }]);
     expect(names(frame?.layers.below ?? [])).toEqual(['Back']);
@@ -267,9 +346,10 @@ describe('background and foreground layer screens', () => {
 
   it('are not drawn while their screen formula is off', () => {
     const switched = file([
-      screen('Race'),
+      screen('Race', { BackgroundLayerScreenId: id(1) }),
       screen('Back', {
         IsBackgroundLayer: true,
+        ScreenId: id(1),
         ScreenEnabledExpression: { Expression: '[Alert]' },
       }),
       overlay('Pop', 'true', { ScreenEnabledExpression: { Expression: '[Alert]' } }),
@@ -287,24 +367,13 @@ describe('background and foreground layer screens', () => {
       dashboard,
       [],
       'driving',
-      { file: dashboard, screenIndex: 2 },
+      { file: dashboard, screenIndex: 3 },
       testValues({}),
       { nowMs: 0, random: () => 0.5 },
       state,
     );
-    expect(frame.shown?.screenIndex).toBe(2);
+    expect(frame.shown?.screenIndex).toBe(3);
     expect(frame.layers).toEqual({ below: [], above: [] });
-  });
-
-  it('take the first matching flag when a screen has several', () => {
-    const mixed = file([
-      screen('Race'),
-      screen('Both', { IsBackgroundLayer: true, IsForegroundLayer: true }),
-      overlay('Pop', 'false', { IsBackgroundLayer: true }),
-    ]);
-    const [frame] = frames(mixed, [{ nowMs: 0 }]);
-    expect(names(frame?.layers.below ?? [])).toEqual(['Both']);
-    expect(names(frame?.layers.above ?? [])).toEqual([]);
   });
 });
 

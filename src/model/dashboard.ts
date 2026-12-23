@@ -240,6 +240,10 @@ export interface Screen extends SimHubObject {
   IsBackgroundLayer?: boolean;
   IsForegroundLayer?: boolean;
   AllowOverlays?: boolean;
+  /** The `ScreenId` of the screen drawn under this one (docs/format/simhub-item-model.md, "Overlay and layer screens"). */
+  BackgroundLayerScreenId?: string;
+  /** The `ScreenId` of the screen drawn over this one. */
+  ForegroundLayerScreenId?: string;
   ScreenEnabledExpression?: Formula;
   OverlayTriggerExpression?: Formula;
   OverlayMinDuration?: number;
