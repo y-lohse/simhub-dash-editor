@@ -3,6 +3,19 @@ import { wheelPixels, wheelZoomFactor } from './canvas-view';
 import { isTextField } from './text-field';
 import type { CanvasView } from './use-canvas-view';
 
+const SAFARI_GESTURES = ['gesturestart', 'gesturechange', 'gestureend'] as const;
+
+/** Safari's own event, which TypeScript's DOM types do not have. */
+interface SafariGestureEvent extends Event {
+  readonly scale: number;
+  readonly clientX: number;
+  readonly clientY: number;
+}
+
+function isSafariGesture(event: Event): event is SafariGestureEvent {
+  return 'scale' in event;
+}
+
 /**
  * The wheel, pinch and Space + drag on the canvas area. Returns the cursor to show over it.
  */
@@ -34,9 +47,22 @@ export function useCanvasGestures(
         panBy(-x, -y);
       }
     };
+    // Safari reports a pinch as gesture events, not as Ctrl + wheel. `scale` counts from the start.
+    let pinched = 1;
+    const onGesture = (event: Event) => {
+      event.preventDefault();
+      if (event.type === 'gesturestart') pinched = 1;
+      if (event.type !== 'gesturechange' || !isSafariGesture(event)) return;
+      const { scale, clientX, clientY } = event;
+      const { left, top } = element.getBoundingClientRect();
+      zoomBy(scale / pinched, { x: clientX - left, y: clientY - top });
+      pinched = scale;
+    };
     element.addEventListener('wheel', onWheel, { passive: false });
+    for (const type of SAFARI_GESTURES) element.addEventListener(type, onGesture);
     return () => {
       element.removeEventListener('wheel', onWheel);
+      for (const type of SAFARI_GESTURES) element.removeEventListener(type, onGesture);
     };
   }, [areaRef, zoomBy, panBy]);
 

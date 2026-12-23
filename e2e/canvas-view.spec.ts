@@ -92,6 +92,31 @@ test('zooms around the pointer, pans and fits, without zooming the page', async 
   expect(await page.evaluate('[devicePixelRatio, visualViewport.scale]')).toEqual([2, 1]);
 });
 
+test('a Safari pinch zooms around the pointer, without zooming the page', async ({ page }) => {
+  await open(page);
+  // Small enough for the canvas to be the whole screen.
+  await button(page, 'Zoom to 100%').click();
+  await button(page, 'Zoom out').click();
+  await expect(level(page)).toHaveText('67%');
+  const before = await drawn(page);
+  const x = before.x + before.width * 0.4;
+  const y = before.y + before.height * 0.6;
+  // Chromium has no gesture events: these are Safari's, two pinches that halve the zoom.
+  const kept = await page.evaluate<boolean[]>(`
+    [['gesturestart', 1], ['gesturechange', 0.9], ['gesturechange', 0.8], ['gestureend', 0.8],
+     ['gesturestart', 1], ['gesturechange', 0.625], ['gestureend', 0.625]].map(([type, scale]) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.assign(event, { scale, clientX: ${String(x)}, clientY: ${String(y)} });
+      return !document.querySelector('canvas[aria-label="Screen preview"]').dispatchEvent(event);
+    })
+  `);
+  expect(kept).toEqual(Array(7).fill(true));
+  await expect(level(page)).toHaveText('33%');
+  const after = await drawn(page);
+  expect(after.x + after.width * 0.4).toBeCloseTo(x, 0);
+  expect(after.y + after.height * 0.6).toBeCloseTo(y, 0);
+});
+
 test('at 1600 % draws only what the canvas area shows, and keeps some in view', async ({
   page,
 }) => {
