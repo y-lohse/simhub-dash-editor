@@ -141,7 +141,7 @@ How the live computation (`src/live/refresh-limits.ts`, applied in `computeScree
 | **GroupItem** | ChildsPositioning (stacking), alignments, GroupPadding, ChildsMargin; see "Serialisation details" | core |
 | **ButtonItem** | IsEnabled, PressedOpacity, DisabledOpacity, Image, PressedImage; the action: TriggerAction, TriggerSimHubInputName, TriggerControlMapperRoleName or a simulated key. It can hold items like a group ([9.1.6 release notes][sh-9.1.6]) | M3 |
 | **ArcGaugeItem** | Value, SweepMinValue, SweepMaxValue, SweepStartAngle, SweepAngle, SweepAngleCounterClockWise, ArcThickness, SweepColor, SweepBackgroundColor, UseEllipse, SweepRangeSteps | M3 |
-| **CircularGaugeItem** | Value, MinValue, MaxValue, MinAngle, MaxAngle, StrokeThickness, CircleGaugeColor, CircleGaugeBackgroundColor. The predecessor of the arc gauge: SimHub still draws it, but since 9.7.8 it "can't be added anymore" ([release notes][sh-9.7.8]) | later, existing items only |
+| CircularGaugeItem | The predecessor of the arc gauge: since 9.7.8 it "can't be added anymore" ([release notes][sh-9.7.8]) | none: retired by SimHub, so not supported |
 | DialGaugeItem, ToggleImageItem, ShiftLightItem, IntegratedLedItem, OutlinedTextItem, ready-made texts (`BuiltIn.*`, e.g. `BuiltIn.SpeedText`) | not yet mapped in detail; keys seen in public dashboards are on their issues | later |
 | RadarItem, GeneratedStaticMapItem, GeneratedMapItem, ETSMap, WebPageItem, VideoItem, MediaCoverItem, ScreenCaptureItem | game-data/system driven | later |
 
