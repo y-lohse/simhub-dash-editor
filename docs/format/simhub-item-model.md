@@ -37,7 +37,7 @@ Sources (Dec 2026):
 ### Applying bindings in a frame
 How the live computation (`src/live/`) applies a screen's bindings. Everything here is **assumed**; "guess" marks what no source covers. Sources: [OpenDash, "Bindings"][od-bindings-section] and ["What a binding can target, and what silently does not"][od-targets] (decompiled `BindingHelper`, `EditorModel.ApplyBindings`, `PropertyItemWrapper`, partly run on a VM), ["A dashboard can remember which screen it was on"][od-frame] (order of one frame), and the [SimHub wiki, Dash Studio Bindings][wiki-bindings].
 
-- **Targets.** A binding's key is the name of a property of the item's type, looked up by reflection ([OpenDash][od-targets]). The editor's table of targets is `src/live/bindable-properties.ts`: every key the model declares on each item kind and on `BorderStyle`, `PaddingStyle` (`TextPadding`, `GroupPadding`) and `MarginStyle` (`ChildsMargin`). A key not in the table is listed as a problem and left alone, as SimHub silently ignores it; so is a key whose type is not one of the six bindable ones (enums such as `HorizontalAlignment`, `TextWrapping`, `ChildsPositioning`; `FontWeight`/`FontStyle`; sub-objects; child lists; widget `Variables`). Keys SimHub has but the model doesn't declare (`IsFreezed`, a layer's hidden `Left`, …) are reported the same way.
+- **Targets.** A binding's key is the name of a property of the item's type, looked up by reflection ([OpenDash][od-targets]). The editor's table of targets is `src/live/bindable-properties.ts`: every key the model declares on each item kind and on `BorderStyle`, `PaddingStyle` (`TextPadding`, `GroupPadding`) and `MarginStyle` (`ChildsMargin`). A key not in the table is listed as a problem and left alone, as SimHub silently ignores it; so is a key whose type is not one of the six bindable ones (enums such as `HorizontalAlignment`, `TextWrapping`, `ChildsPositioning`; `FontWeight`/`FontStyle`; sub-objects; child lists; widget `Variables`). Keys SimHub has but the model doesn't declare (`IsFreezed`, a layer's hidden `Left`, …) are reported the same way; for `BlurRadius`, `ShadowColor` and other effect keys that report is wrong, as SimHub does apply them ("Effects").
 - **Sub-objects.** `BorderStyle`, `TextPadding`, `GroupPadding` and `ChildsMargin` take their own `Bindings`, applied to their own properties ([OpenDash][od-targets]: every bindable sub-property; `GroupPadding`/`ChildsMargin` are the same `SubPropertyBindingBase` types, see "Serialisation details").
 - **Types.** `string`, `int`, `double`, `bool`, `Color`, `Brush` ([OpenDash][od-targets]). Per property: shared `Left`/`Top`/`Width`/`Height`/`Opacity`/`Rotation` double, `Visible`/`Blink*` bool and `BlinkDelay` int (see "Common properties"); `BorderStyle` widths and radii and every `Padding*`/`Margin*` int (decompile, see "Defaults of omitted keys"); `TextItem.FontSize` double, `ShadowDepth`/`ShadowBlur` int; colours `Color`; `GradientItem.Color` a `Brush`; `Repetitions`, `Steps`, `InitialScreenIndex` int. **Guesses** (WPF lengths are doubles): `CharWidth`, `SpecialCharsWidth`, `EllipseThickness`, `AutoSizeScale`, `RepeatTopOffset`, `RepeatLeftOffset`, `PAW`, `Value`, `Minimum`, `Maximum` double. `Font` and `CharWidth` are `[NoBinding]` but still applied by SimHub ([OpenDash][od-targets]), so the editor applies them.
 - **Order.** `Visible` is computed first, and on a `Layer` `Repetitions` next; an item that is then hidden (`Visible` false, computed or written, or a layer whose `Repetitions` is −1 or less, see "Repeated layers in a frame") computes nothing else ([OpenDash][od-targets]). **Guess**: its sub-objects and children are not computed either. Visible items compute their own bindings in file order, then their sub-objects', then their children.
@@ -131,15 +131,21 @@ How the live computation (`src/live/refresh-limits.ts`, applied in `computeScree
 | **TextItem** | Text (+FormatString), TextColor, FontSize, Font (no-bind), FontWeight/FontStyle/HAlign/VAlign/wrap (enums, static), TextPadding.*, UseMonospacedText + CharWidth/SpecialCharsWidth/SpecialChars | core |
 | **RectangleItem** | BorderStyle (radii → rounded rects/pills) | core |
 | **EllipseItem** | FillColor, EllipseColor (stroke), EllipseThickness | core |
-| **ImageItem** | Image (name of embedded asset, string → swappable by binding), AutoSize/AutoSizeScale. Stretches to box. No tint. | core |
+| **ImageItem** | Image (name of embedded asset, string → swappable by binding), AutoSize/AutoSizeScale. Stretches to box. Colour filters since 9.13.4, see "Effects". | core |
 | **Layer** | Visible/Opacity/Blink for the group (its Rotation is ignored, see Layers below); Repetitions + RepeatTopOffset/RepeatLeftOffset, children use `repeatindex()` | core (group + repeater) |
 | **LinearGaugeItem** | Value, Minimum, Maximum, GaugeColor, AlternateGaugeColor, UseAlternateStyle; orientation, alignment, Steps (segments), optional GaugeImage | core |
 | **WidgetItem** | FileName (another .djson), InitialScreenIndex (bound = live page switch), Variables passed in | core (computed live, see "Widgets in a frame") |
 | **GradientItem** | Color (serialised WPF brush; see GradientItem below) | core |
-| **ChartItem** | CurrentValue, ChartEnabled, LineColor; Min/Max, PointsCount | phase 2 |
-| **ImageFromFileItem / ImageFromUrlItem** | ImagePath / ImageUrl (string) | phase 2 |
-| **DialGaugeItem**, Arc gauge, Shift light, LEDs (IntegratedLedItem), Outlined text, Toggle image, GroupItem (stacking layout), Button | not yet mapped in detail | later / mostly replicable with core items |
-| RadarItem, GeneratedStaticMapItem, dynamic map, ETS2 map, WebPage, Video, Media cover, Screen capture | game-data/system driven | placeholder box only |
+| **ChartItem** | CurrentValue, ChartEnabled, LineColor; Min/Max, PointsCount | later |
+| **ImageFromFileItem / ImageFromUrlItem** | ImagePath / ImageUrl (string) | later |
+| **GroupItem** | ChildsPositioning (stacking), alignments, GroupPadding, ChildsMargin; see "Serialisation details" | core |
+| **ButtonItem** | IsEnabled, PressedOpacity, DisabledOpacity, Image, PressedImage; the action: TriggerAction, TriggerSimHubInputName, TriggerControlMapperRoleName or a simulated key. It can hold items like a group ([9.1.6 release notes][sh-9.1.6]) | M3 |
+| **ArcGaugeItem** | Value, SweepMinValue, SweepMaxValue, SweepStartAngle, SweepAngle, SweepAngleCounterClockWise, ArcThickness, SweepColor, SweepBackgroundColor, UseEllipse, SweepRangeSteps | M3 |
+| **CircularGaugeItem** | Value, MinValue, MaxValue, MinAngle, MaxAngle, StrokeThickness, CircleGaugeColor, CircleGaugeBackgroundColor. The predecessor of the arc gauge: SimHub still draws it, but since 9.7.8 it "can't be added anymore" ([release notes][sh-9.7.8]) | later, existing items only |
+| DialGaugeItem, ToggleImageItem, ShiftLightItem, IntegratedLedItem, OutlinedTextItem, ready-made texts (`BuiltIn.*`, e.g. `BuiltIn.SpeedText`) | not yet mapped in detail; keys seen in public dashboards are on their issues | later |
+| RadarItem, GeneratedStaticMapItem, GeneratedMapItem, ETSMap, WebPageItem, VideoItem, MediaCoverItem, ScreenCaptureItem | game-data/system driven | later |
+
+The keys of the types marked M3 or later are **assumed**, from the public dashboards described under "Effects".
 
 ## Dashboard-level
 - **Screens**: name, roles (InGame/Idle/Pit), `ScreenEnabledExpression`, layer flags (`IsOverlayLayer`, `IsBackgroundLayer`, `IsForegroundLayer`) with `AllowOverlays`, the layer screens attached to it (`BackgroundLayerScreenId`, `ForegroundLayerScreenId`), `OverlayTriggerExpression`, `OverlayMinDuration`, `OverlayMaxDuration`, background colour. Navigation via NextScreen/PreviousScreen actions. How the editor picks the shown screen: "Screen choice" below; the layer screens drawn with it: "Overlay and layer screens".
@@ -385,7 +391,7 @@ How the editor differs (known; not SimHub facts):
 - Glyph shapes, kerning and advance widths come from the browser's text shaping, not DirectWrite's, so widths can differ by a fraction of a pixel per glyph.
 - The face whose line metrics a family uses is picked by an approximation of DirectWrite's `GetFirstMatchingFont(Normal, Normal, Normal)`: upright before italic or oblique, then the weight nearest to 400 (a variable font's `wght` range counts as 0 when it holds 400), ties going to the first face by file path. DirectWrite also weighs stretch and, for Normal, prefers 500 over lighter weights, then lighter weights before heavier ones (e.g. it picks 500 out of 300 and 500, where the editor ties and takes the first by path). No corpus family has faces where these differ.
 - A font that is not one of the dashboard's loaded fonts is drawn in the browser's `sans-serif` (`package.md`, "Fonts"), with that font's ascent + descent as the line height and no line gap.
-- The text shadow (`ShadowDepth`, `ShadowBlur`, `ShadowColor`, `ShadowDirection`) and `TextMask` are not drawn yet; the shadow is reported as a warning.
+- The text shadow and `TextMask` are not drawn yet ("Effects").
 
 ## Seen in SimHub: owner screenshots
 Each case is named by its label.
@@ -477,5 +483,23 @@ WidgetItem
 - **Assumed**: an embedded screen paints its dashboard and screen backgrounds in the same order as a standalone screen (dashboard first). This is consistent with the black backgrounds of the Revision Endurance widgets as seen in `Revision Endurance.djson.png`, but neither that preview nor the opaque frames in the owner screenshot distinguish the layers. `Widget dashboard blue, screen half green` on the `Widget` screen of `fixtures/regression/` distinguishes them.
 - **Assumed**: an `AutoSize` widget rotates about the centre of its native-size box, following the shared rotation rule (see “Drawing”) and the verified native-size placement above. `AutoSize true, box 360x180, Rotation 90` on the `Widget` screen of `fixtures/regression/` distinguishes that centre from the written box's centre.
 
+## Effects
+Effects SimHub applies to items. Everything here is **assumed**; "guess" marks what no source covers. Sources: SimHub's release notes, the wiki's [Dash Studio Editor Overview][wiki-editor-overview] ("Effects": `BlurRadius`, `Opacity`, `Rotation`), issues on SHWotever/SimHub, and 1,504 distinct `.djson` files in the current format from public GitHub repositories (the research for [#122](https://github.com/y-lohse/simhub-dash-editor/issues/122); backup copies included, so the number of sources says more than the number of files). `Opacity` and `Rotation` are under "Drawing".
+
+- **Blur.** `BlurRadius` blurs an item ([wiki][wiki-editor-overview]: "Blur the outside of the component"). It is on items of ten types in public dashboards, among them `TextItem`, `RectangleItem`, `EllipseItem`, `ImageItem` and `LinearGaugeItem` (e.g. `Jaizu/SSDD-Dashboard@7f9a1cafe389:SSDD/SSDD.djson`); none of them is a `Layer` or `GroupItem`. Missing means 0, no blur. It is a `double` (written `1.0`, `20.0`) and takes a formula: 456 linear gauges bind it, and [#1128][sh-1128] reports that a bound blur works on the desktop. Some files write a negative radius. **Guess**: it is WPF's [`BlurEffect`](https://learn.microsoft.com/en-us/dotnet/api/system.windows.media.effects.blureffect) over the whole item, background and border included, and a negative radius does nothing.
+- **Skew.** SimHub 9.9.0 "Added Skew effect to controls" ([release notes][sh-9.9.0]). The keys are `SkewAngleX` and `SkewAngleY`, a `SkewTransform` on every drawable item but `Layer` ("Layers" under "Drawing", from the decompile). No public dashboard collected uses them.
+- **Text shadow.** `TextItem` has `ShadowDepth`, `ShadowBlur`, `ShadowColor` and `ShadowDirection`; 107 public files from 8 sources set a depth. The defaults of the last two are `#FF808080` and 315: files in the old format write those values on nearly every text, and files in the current format, which omits defaults, never do. `ShadowColor` takes a formula. The shadow comes out darker than its colour ([#1892][sh-1892], 9.7.15, still open).
+- **Text mask.** `TextItem` has `TextMask` (mostly `0000000000`) and `TextMaskColor` (default `#FF808080`, by the same reasoning). **Guess**: it draws the mask behind the text, like the unlit segments of an LCD display. When it shows is unknown.
+- **Image filters.** SimHub 9.13.4 "Added image filters (color, gray levels, brightness) on images and SVGs" ([release notes][sh-9.13.4]). The keys are unknown: no public dashboard collected uses them.
+
+What the editor does today: it keeps every effect on export. It warns that a text shadow is not drawn. It does not draw blur, skew, text masks or image filters either, and says nothing about them. A formula on `BlurRadius` or `ShadowColor` is wrongly listed as a problem ("the item has no such property"), because the model does not declare those keys.
+
+[sh-9.1.6]: https://github.com/SHWotever/SimHub/releases/tag/9.1.6
+[sh-9.7.8]: https://github.com/SHWotever/SimHub/releases/tag/9.7.8
+[sh-9.9.0]: https://github.com/SHWotever/SimHub/releases/tag/9.9.0
+[sh-9.13.4]: https://github.com/SHWotever/SimHub/releases/tag/9.13.4
+[sh-1128]: https://github.com/SHWotever/SimHub/issues/1128
+[sh-1892]: https://github.com/SHWotever/SimHub/issues/1892
+
 ## Things SimHub can't do (editor should not offer them)
-Vector paths, boolean ops, gradients on shapes (except GradientItem), drop shadows/blur, letter-spacing, image tinting, text on path, auto-layout (except GroupItem stacking), per-run text styling.
+Drawing vector paths and boolean operations (vector artwork comes in as an SVG image, [9.13.4 release notes][sh-9.13.4]), gradients on shapes (except GradientItem), shadows on anything but text, letter-spacing, text on path, auto-layout (except GroupItem and ButtonItem stacking), per-run text styling.
