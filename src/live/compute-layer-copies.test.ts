@@ -165,11 +165,42 @@ describe('repeatindex() in a repeated layer', () => {
     ]);
   });
 
-  it('counts a layer without extra copies as a level whose only copy is 1', () => {
-    const inner = layer({ Name: 'cells', Repetitions: 1 }, text('repeatindex(1)'));
-    const result = frame(file('Main.djson', [layer({ Repetitions: 0 }, inner)]));
-    const outer = childrenOf(result.screen.Items?.[0]);
-    expect(copyTexts(result, '0.0', childrenOf(outer[0]))).toEqual(['1', '1']);
+  it('passes the enclosing copy’s number through a layer without extra copies', () => {
+    const inner = layer({ Name: 'inner', Repetitions: 0 }, text('repeatindex()'));
+    const result = frame(file('Main.djson', [layer({ Repetitions: 2 }, inner)]));
+    const original = childrenOf(result.screen.Items?.[0]);
+    const innerOf = (children: readonly Item[]) => childrenOf(children[0]);
+    expect(textOf(innerOf(original)[0])).toBe('1');
+    expect(textOf(innerOf(result.layerCopies.get('0@2') ?? [])[0])).toBe('2');
+    expect(textOf(innerOf(result.layerCopies.get('0@3') ?? [])[0])).toBe('3');
+    expect([...result.layerCopies.keys()]).toEqual(['0@2', '0@3']);
+    expect(result.problems).toEqual([]);
+  });
+
+  it('counts only layers with extra copies for the depth', () => {
+    const cells = layer(
+      { Name: 'cells', Repetitions: 1 },
+      layer({ Name: 'plain' }, text('repeatindex(1) * 10 + repeatindex()')),
+    );
+    const result = frame(
+      file('Main.djson', [layer({ Repetitions: 1 }, layer({ Name: 'between' }, cells))]),
+    );
+    const cellsOf = (rows: readonly Item[]) => childrenOf(childrenOf(rows[0])[0]);
+    const texts = (rowKey: string, rows: readonly Item[]) => {
+      const original = cellsOf(rows);
+      const copy = result.layerCopies.get(`${rowKey}.0.0@2`) ?? [];
+      return [textOf(childrenOf(original[0])[0]), textOf(childrenOf(copy[0])[0])];
+    };
+    expect(texts('0', childrenOf(result.screen.Items?.[0]))).toEqual(['11', '12']);
+    expect(texts('0@2', result.layerCopies.get('0@2') ?? [])).toEqual(['21', '22']);
+    expect(result.problems).toEqual([]);
+  });
+
+  it('fails in a layer without extra copies outside every repeated one', () => {
+    const result = frame(file('Main.djson', [layer({ Repetitions: 0 }, text('repeatindex()'))]));
+    expect(result.problems.map(({ item, reason }) => `${item}: ${reason}`)).toEqual([
+      'TextItem "label": formula error at 0: repeatindex: no repeated layer at depth 0',
+    ]);
   });
 
   it('fails outside every layer and past the outermost one, naming the depth', () => {
@@ -241,8 +272,8 @@ describe('the number of copies', () => {
   });
 
   it('computes only the original for a count that is not a whole number', () => {
-    const result = frame(file('Main.djson', [layer({ Repetitions: 1.5 }, text('repeatindex()'))]));
-    expect(textOf(childrenOf(result.screen.Items?.[0])[0])).toBe('1');
+    const result = frame(file('Main.djson', [layer({ Repetitions: 1.5 }, text('1 + 1'))]));
+    expect(textOf(childrenOf(result.screen.Items?.[0])[0])).toBe('2');
     expect(result.layerCopies.size).toBe(0);
   });
 

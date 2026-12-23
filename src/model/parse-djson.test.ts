@@ -41,6 +41,8 @@ describe('parseDjson', () => {
         {
           Name: 'Main',
           AllowOverlays: true,
+          BackgroundLayerScreenId: '00000000-0000-4000-8000-000000000001',
+          ForegroundLayerScreenId: '00000000-0000-4000-8000-000000000002',
           Items: [
             {
               $type: T('Layer'),
@@ -187,6 +189,17 @@ describe('parseDjson', () => {
     expect(warnings).toEqual([
       'Dash.djson (screen "Bad"): "Items" should be a list of objects, not 5; ignored.',
       'Dash.djson: "Images" should be a list of objects, not "none"; ignored.',
+    ]);
+  });
+
+  it('reads the layer screen ids of a screen as strings', () => {
+    const { dashboard, warnings } = parse({
+      Screens: [{ Name: 'Race', BackgroundLayerScreenId: 5, ForegroundLayerScreenId: null }],
+    });
+    expect(dashboard.Screens?.[0]?.BackgroundLayerScreenId).toBeUndefined();
+    expect(warnings).toEqual([
+      'Dash.djson (screen "Race"): "BackgroundLayerScreenId" should be a string, not 5; ignored.',
+      'Dash.djson (screen "Race"): "ForegroundLayerScreenId" should be a string, not null; ignored.',
     ]);
   });
 
