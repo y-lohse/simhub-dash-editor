@@ -10,7 +10,10 @@ interface Props {
   children: ReactNode;
 }
 
-/** The line under the canvas: the base size, the zoom and its buttons, and the problem count that opens the problem lists. */
+/**
+ * The line under the canvas: the base size, the zoom and its buttons, and the problem count that
+ * opens the problem lists.
+ */
 export function StatusLine({ baseSize, view, problemCount, children }: Props) {
   const [open, setOpen] = useState(false);
   const border = '1px solid var(--mantine-color-default-border)';
