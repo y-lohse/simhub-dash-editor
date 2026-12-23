@@ -1,7 +1,7 @@
 import { createFormulaMemory, type FormulaMemory } from '../formula/formula-memory';
 import type { ParseResult } from '../formula/parse-formula';
 import type { FormulaValue } from '../formula/values';
-import type { Item, Screen } from '../model/dashboard';
+import type { Formula, Item, Screen } from '../model/dashboard';
 import type { LiveValue } from './convert-result';
 import type { VariableProblem } from './dashboard-variables';
 import type { OverlayState } from './layer-screens';
@@ -13,6 +13,8 @@ export interface BindingState {
   readonly memory: FormulaMemory;
   /** The last value the binding set; SimHub leaves it when the binding fails. */
   last?: LiveValue;
+  /** The property's written value at the last computation; `last` does not outlive a change of it. */
+  written?: unknown;
   /** Its formula's result in its last computation; undefined when the formula failed. */
   result?: FormulaValue;
   /** What its last computation reported, listed again while its item is not recomputed. */
@@ -26,6 +28,8 @@ export interface VariableState {
   value: FormulaValue;
   /** Whether the variable was computed on an earlier frame, for `EvaluateOnlyOnce`. */
   computed: boolean;
+  /** The formula it was last computed from; `EvaluateOnlyOnce` computes a changed one again. */
+  formula?: Formula;
   /**
    * For a variable a `WidgetItem` passes: what its last computation reported, listed again while
    * the item is not recomputed.
@@ -36,9 +40,16 @@ export interface VariableState {
 /** One widget instance: its own live state, and the screen it froze on (`FreezePageChanges`). */
 export interface WidgetState {
   readonly state: LiveState;
-  frozenScreenIndex?: number;
+  frozen?: FrozenScreen;
   /** What its variables' last computation reported, listed again while it is not recomputed. */
   variableProblems: readonly VariableProblem[];
+}
+
+/** The screen a widget keeps showing, and the written values it was chosen from. */
+export interface FrozenScreen {
+  readonly index: number;
+  readonly InitialScreenIndex?: number;
+  readonly FreezePageChanges?: boolean;
 }
 
 /** An object computed from `source` on an earlier frame. */

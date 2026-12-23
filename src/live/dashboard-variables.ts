@@ -10,7 +10,7 @@ import {
   type FrameTime,
   type TestValues,
 } from './live-formula';
-import { variableState, type LiveState } from './live-state';
+import { variableState, type LiveState, type VariableState } from './live-state';
 
 /** A dashboard variable the editor could not compute, or warns about. */
 export interface VariableProblem {
@@ -73,10 +73,12 @@ export function computeVariables(frame: FormulaFrame, beforeScreenRoles: boolean
     ) {
       current.value = frame.passed.get(name) ?? null;
       current.computed = true;
+      current.formula = variable.ValueExpression;
       return;
     }
-    if (variable.EvaluateOnlyOnce === true && current.computed) return;
+    if (keepsOnlyValue(variable, current)) return;
     current.computed = true;
+    current.formula = variable.ValueExpression;
     const result = computeVariable(variable, frame, current.memory, (reason) => {
       report(variable, reason);
     });
@@ -84,6 +86,15 @@ export function computeVariables(frame: FormulaFrame, beforeScreenRoles: boolean
     else report(variable, result.reason);
   });
   return { values: variableValues(file, state), problems: [...problems.values()] };
+}
+
+/** Whether `EvaluateOnlyOnce` leaves the variable as it is: its formula has already been computed. */
+export function keepsOnlyValue(variable: DashboardVariable, current: VariableState): boolean {
+  return (
+    variable.EvaluateOnlyOnce === true &&
+    current.computed &&
+    current.formula === variable.ValueExpression
+  );
 }
 
 /** Computes one variable's formula: a dashboard variable, or one a `WidgetItem` passes. */

@@ -1,0 +1,175 @@
+{
+  "Variables": {
+    "DashboardVariables": [
+      {
+        "VariableName": "N",
+        "ValueExpression": {
+          "Expression": "if(isnull([variable.N]), 0, [variable.N]) + 1"
+        }
+      }
+    ]
+  },
+  "DashboardDebugManager": {},
+  "Version": 2,
+  "Id": "6f0c1a52-6c33-4d5e-9b1a-1d3b9f0e0a95",
+  "BaseHeight": 480,
+  "BaseWidth": 800,
+  "BackgroundColor": "#FF000000",
+  "Screens": [
+    {
+      "RenderingSkip": 0,
+      "Name": "Race",
+      "InGameScreen": true,
+      "IdleScreen": false,
+      "PitScreen": false,
+      "ScreenId": "00000000-0000-4000-8000-000000000951",
+      "BackgroundColor": "#FF000000",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.Layer, SimHub.Plugins",
+          "Name": "back",
+          "Visible": true,
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0,
+          "Childrens": [
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+              "Name": "count",
+              "Left": 20,
+              "Top": 20,
+              "Width": 760,
+              "Height": 60,
+              "Visible": true,
+              "RenderingSkip": 0,
+              "MinimumRefreshIntervalMS": 0,
+              "Font": "Turret Road",
+              "FontSize": 40,
+              "Text": "",
+              "TextColor": "#FFFFFFFF",
+              "BackgroundColor": "#00000000",
+              "Bindings": {
+                "Text": {
+                  "Formula": {
+                    "Expression": "'frames ' + [variable.N]"
+                  },
+                  "Mode": 2
+                }
+              },
+              "UndeclaredKey": {
+                "b": 1,
+                "a": null
+              },
+              "FontStyle": 5,
+              "IsTextItem": true
+            }
+          ]
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "Name": "title",
+          "Left": 20,
+          "Top": 100,
+          "Width": 760,
+          "Height": 60,
+          "Visible": true,
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0,
+          "Font": "Turret Road",
+          "FontSize": 40,
+          "Text": "",
+          "TextColor": "#FFFFFFFF",
+          "BackgroundColor": "#00000000",
+          "Bindings": {
+            "Text": {
+              "Formula": {
+                "Expression": "'on ' + activescreenname()"
+              },
+              "Mode": 2
+            }
+          }
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "Name": "speed",
+          "Left": 20,
+          "Top": 180,
+          "Width": 760,
+          "Height": 60,
+          "Visible": true,
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0,
+          "Font": "Turret Road",
+          "FontSize": 40,
+          "Text": "",
+          "TextColor": "#FFFFFFFF",
+          "BackgroundColor": "#00000000",
+          "Bindings": {
+            "Text": {
+              "Formula": {
+                "Expression": "'speed ' + [SpeedKmh]"
+              },
+              "Mode": 2
+            }
+          }
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.DialGaugeItem, SimHub.Plugins",
+          "Name": "dial",
+          "Left": 600,
+          "Top": 300,
+          "Width": 100,
+          "Height": 100,
+          "Visible": true,
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        }
+      ]
+    },
+    {
+      "RenderingSkip": 0,
+      "Name": "Garage",
+      "InGameScreen": false,
+      "IdleScreen": true,
+      "PitScreen": false,
+      "ScreenId": "00000000-0000-4000-8000-000000000952",
+      "BackgroundColor": "#FF000000",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "Name": "garage title",
+          "Left": 20,
+          "Top": 100,
+          "Width": 760,
+          "Height": 60,
+          "Visible": true,
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0,
+          "Font": "Turret Road",
+          "FontSize": 40,
+          "Text": "",
+          "TextColor": "#FFFFFFFF",
+          "BackgroundColor": "#00000000",
+          "Bindings": {
+            "Text": {
+              "Formula": {
+                "Expression": "'on ' + activescreenname()"
+              },
+              "Mode": 2
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "Images": [],
+  "Metadata": {
+    "ScreenCount": 2,
+    "InGameScreensIndexs": [
+      0
+    ],
+    "IdleScreensIndexs": [
+      1
+    ],
+    "Title": "Editing"
+  }
+}

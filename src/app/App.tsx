@@ -3,13 +3,12 @@ import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { DashboardView } from './DashboardView';
 import { droppedFiles, type PickedFile } from './dropped-files';
 import { loadPickedFiles, type LoadResult } from './load-dashboard';
+import { editDocument, type OpenDocument } from './open-document';
 import { OpenDashboard } from './OpenDashboard';
-
-type Loaded = Extract<LoadResult, { ok: true }> & { id: number };
 
 export function App() {
   // The open dashboard stays while another one loads, and when that one cannot be opened.
-  const [opened, setOpened] = useState<Loaded | null>(null);
+  const [opened, setOpened] = useState<OpenDocument | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -31,8 +30,15 @@ export function App() {
         // A later open supersedes this one.
         if (id !== lastOpen.current) return;
         setLoading(false);
-        if (result.ok) setOpened({ ...result, id });
-        else setError(result.error);
+        if (result.ok) {
+          setOpened({
+            id,
+            dashboardPackage: result.dashboardPackage,
+            warnings: result.warnings,
+          });
+        } else {
+          setError(result.error);
+        }
       });
   };
 
@@ -128,6 +134,9 @@ export function App() {
             key={opened.id}
             dashboardPackage={opened.dashboardPackage}
             warnings={opened.warnings}
+            onEdit={(edit) => {
+              setOpened((document) => editDocument(document, opened.id, edit));
+            }}
             onOpenFile={openFile}
             onOpenFolder={openFolder}
           />

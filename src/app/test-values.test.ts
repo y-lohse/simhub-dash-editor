@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StandardInputType } from '../formula/standard-inputs';
+import { double } from '../formula/values';
 import type { InputUse } from '../model/input-finder';
 import {
   controlType,
@@ -187,6 +188,15 @@ describe('setting and resetting', () => {
     expect(currentValue(flag, reset)).toEqual({ type: 'number', value: 0 });
     expect([...reset.keys()]).toEqual(['A.B']);
     expect(set.has(flag.name)).toBe(true);
+  });
+});
+
+describe('an input that leaves the dashboard and comes back', () => {
+  it('has the value the user set for it again', () => {
+    const speed = input('Speed', 'decimal');
+    const set = setTestValue(NO_SET_VALUES, 'Speed', { type: 'number', value: 42 });
+    expect(testValuesFor([], set, 0n).inputs.size).toBe(0);
+    expect(testValuesFor([speed], set, 0n).inputs.get('Speed')).toEqual(double(42));
   });
 });
 

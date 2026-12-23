@@ -125,9 +125,10 @@ export function useCanvasView(
         fit();
       }
     };
-    window.addEventListener('keydown', onKeyDown);
+    // Capture: a name being edited keeps its keys from the page, and the browser must still not zoom.
+    window.addEventListener('keydown', onKeyDown, true);
     return () => {
-      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keydown', onKeyDown, true);
     };
   }, [zoomBy, actualSize, fit]);
 

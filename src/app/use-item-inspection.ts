@@ -34,7 +34,7 @@ export function useItemInspection(
     [fileName, screenIndex, path, item],
   );
   const [shown, setShown] = useState<{
-    source: InspectedItem;
+    key: string;
     inspection: ShownInspection;
   } | null>(null);
   // Read by the live loop's sample, so that another selection doesn't restart the loop.
@@ -45,22 +45,30 @@ export function useItemInspection(
   const sample = useCallback((state: LiveState) => {
     const source = current.current;
     if (source === null) return;
+    const key = inspectionKey(source);
     const inspection = inspectItem(
       state,
       source.location,
       source.bindings.map((binding) => binding.property),
     );
     setShown((previous) =>
-      previous !== null &&
-      previous.source === source &&
-      sameInspection(previous.inspection, inspection)
+      previous !== null && previous.key === key && sameInspection(previous.inspection, inspection)
         ? previous
-        : { source, inspection },
+        : { key, inspection },
     );
   }, []);
   return {
     inspected,
-    shown: shown !== null && shown.source === inspected ? shown.inspection : null,
+    shown:
+      shown !== null && inspected !== null && shown.key === inspectionKey(inspected)
+        ? shown.inspection
+        : null,
     sample,
   };
+}
+
+/** The same while an edit of the item leaves what is inspected: its place and its bound properties. */
+function inspectionKey({ location, bindings }: InspectedItem): string {
+  const { fileName, screenIndex, path } = location;
+  return JSON.stringify([fileName, screenIndex, path, ...bindings.map(({ property }) => property)]);
 }

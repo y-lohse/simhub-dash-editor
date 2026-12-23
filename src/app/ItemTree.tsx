@@ -1,9 +1,10 @@
 import { Box, Group, Text, Tree, useTree, type TreeNodeData } from '@mantine/core';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Item } from '../model/dashboard';
 import { itemBindings } from './item-bindings';
 import { childItems, itemName, itemType } from './item-summary';
 import { itemAtPath } from './problem-item';
+import { RenameField } from './RenameField';
 
 /** A selection; a new object asks for the item to be revealed again. */
 export interface ItemSelection {
@@ -16,6 +17,7 @@ interface Props {
   label: string;
   selection: ItemSelection | null;
   onSelect: (path: string) => void;
+  onRename: (path: string, name: string) => void;
 }
 
 const ICONS: Record<Item['kind'], string> = {
@@ -33,9 +35,9 @@ const ICONS: Record<Item['kind'], string> = {
 
 /**
  * The items front to back, the reverse of file order, with containers collapsed until opened.
- * Paths stay file-order indices.
+ * Paths stay file-order indices. A double-click or F2 renames an item.
  */
-export function ItemTree({ items, label, selection, onSelect }: Props) {
+export function ItemTree({ items, label, selection, onSelect, onRename }: Props) {
   const data = useMemo(() => treeNodes(items, ''), [items]);
   const path = selection?.path ?? null;
   const [expandedState, setExpandedState] = useState<Record<string, boolean>>({});
@@ -45,6 +47,7 @@ export function ItemTree({ items, label, selection, onSelect }: Props) {
     onExpandedStateChange: setExpandedState,
   });
   const root = useRef<HTMLUListElement>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
 
   // Opens the containers of a new selection, while rendering rather than in an effect.
   const [revealed, setRevealed] = useState<ItemSelection | null>(null);
@@ -62,8 +65,8 @@ export function ItemTree({ items, label, selection, onSelect }: Props) {
   useEffect(() => {
     if (selection === null) return;
     const frame = requestAnimationFrame(() => {
-      root.current
-        ?.querySelector(`[role="treeitem"][data-value="${selection.path}"] > div`)
+      treeItem(root.current, selection.path)
+        ?.querySelector(':scope > div')
         ?.scrollIntoView({ block: 'nearest' });
     });
     return () => {
@@ -81,9 +84,11 @@ export function ItemTree({ items, label, selection, onSelect }: Props) {
       expandOnClick={false}
       levelOffset="md"
       onKeyDown={(event) => {
-        if (event.key !== 'Enter' || !(event.target instanceof HTMLElement)) return;
+        if (!(event.target instanceof HTMLElement)) return;
         const value = event.target.dataset['value'];
-        if (value !== undefined) onSelect(value);
+        if (value === undefined) return;
+        if (event.key === 'Enter') onSelect(value);
+        else if (event.key === 'F2') setRenaming(value);
       }}
       renderNode={({ node, expanded, hasChildren, selected, elementProps }) => {
         const item = itemAtPath(items, node.value);
@@ -101,6 +106,9 @@ export function ItemTree({ items, label, selection, onSelect }: Props) {
               elementProps.onClick(event);
               onSelect(node.value);
             }}
+            onDoubleClick={() => {
+              setRenaming(node.value);
+            }}
           >
             <Box
               component="span"
@@ -115,10 +123,28 @@ export function ItemTree({ items, label, selection, onSelect }: Props) {
                 event.stopPropagation();
                 tree.toggleExpanded(node.value);
               }}
+              onDoubleClick={(event) => {
+                if (hasChildren) event.stopPropagation();
+              }}
             >
               {hasChildren ? (expanded ? '▾' : '▸') : ''}
             </Box>
-            <ItemRow item={item} />
+            <ItemRow item={item}>
+              {renaming === node.value && (
+                <RenameField
+                  name={itemName(item) ?? ''}
+                  label={`Name of ${itemName(item) || itemType(item)}`}
+                  emptyRefusal={null}
+                  onAccept={(name) => {
+                    onRename(node.value, name);
+                  }}
+                  onClose={(byKey) => {
+                    setRenaming(null);
+                    if (byKey) treeItem(root.current, node.value)?.focus();
+                  }}
+                />
+              )}
+            </ItemRow>
           </Group>
         );
       }}
@@ -126,7 +152,12 @@ export function ItemTree({ items, label, selection, onSelect }: Props) {
   );
 }
 
-function ItemRow({ item }: { item: Item }) {
+function treeItem(tree: HTMLElement | null, path: string): HTMLElement | null {
+  return tree?.querySelector<HTMLElement>(`[role="treeitem"][data-value="${path}"]`) ?? null;
+}
+
+/** The item's icon, name and formula mark; `children` stand in for the name while it is edited. */
+function ItemRow({ item, children }: { item: Item; children: ReactNode }) {
   const type = itemType(item);
   return (
     <>
@@ -135,15 +166,17 @@ function ItemRow({ item }: { item: Item }) {
           {ICONS[item.kind]}
         </span>
       </Box>
-      <Text size="sm" truncate style={{ flex: 1 }}>
-        {itemName(item) ?? '(unnamed)'}
-        {item.kind === 'Opaque' && (
-          <Text span size="xs" c="yellow">
-            {' '}
-            {type}
-          </Text>
-        )}
-      </Text>
+      {children || (
+        <Text size="sm" truncate style={{ flex: 1 }}>
+          {itemName(item) || '(unnamed)'}
+          {item.kind === 'Opaque' && (
+            <Text span size="xs" c="yellow">
+              {' '}
+              {type}
+            </Text>
+          )}
+        </Text>
+      )}
       {itemBindings(item).length > 0 && (
         <Text span size="sm" c="violet.4" fs="italic" role="img" aria-label="has formulas">
           ƒ

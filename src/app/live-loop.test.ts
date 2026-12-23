@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { computeScreen, type LiveLayerScreen } from '../live/compute-screen';
-import type { DashboardFile, DashboardPackage, Item, Screen } from '../model/dashboard';
+import { createLiveState } from '../live/live-state';
+import type { DashboardFile, Item, Screen } from '../model/dashboard';
 import {
   createFrameThrottle,
   FRAME_INTERVAL_MS,
-  liveSession,
   nextShownFrame,
   nextShownLayers,
-  type LiveSession,
   type ShownFrame,
 } from './live-loop';
 import { NO_TEST_VALUES } from './test-values';
@@ -48,10 +47,6 @@ function dashboardFile(...screens: Item[][]): DashboardFile {
     metadata: null,
     images: null,
   };
-}
-
-function dashboardPackage(main: DashboardFile): DashboardPackage {
-  return { folderName: 'Test', main, widgets: [], fonts: [], otherFiles: [] };
 }
 
 function screenOf(file: DashboardFile, index: number): Screen {
@@ -106,34 +101,23 @@ describe('createFrameThrottle', () => {
 });
 
 describe('nextShownFrame', () => {
-  const frame = (
-    file: DashboardFile,
-    nowMs: number,
-    session = liveSession(null, dashboardPackage(file)),
-  ) =>
-    computeScreen(
-      file,
-      screenOf(file, 0),
-      [],
-      NO_TEST_VALUES,
-      { nowMs, random: () => 0 },
-      session.state,
-    );
+  const frame = (file: DashboardFile, nowMs: number, state = createLiveState()) =>
+    computeScreen(file, screenOf(file, 0), [], NO_TEST_VALUES, { nowMs, random: () => 0 }, state);
 
   it('keeps the shown frame while a static screen stays the same', () => {
     const file = dashboardFile([text('static')]);
-    const session = liveSession(null, dashboardPackage(file));
-    const shown = nextShownFrame(null, frame(file, 0, session));
+    const state = createLiveState();
+    const shown = nextShownFrame(null, frame(file, 0, state));
     expect(shown.screen).toBe(screenOf(file, 0));
-    expect(nextShownFrame(shown, frame(file, FRAME_INTERVAL_MS, session))).toBe(shown);
-    expect(nextShownFrame(shown, frame(file, 10_000, session))).toBe(shown);
+    expect(nextShownFrame(shown, frame(file, FRAME_INTERVAL_MS, state))).toBe(shown);
+    expect(nextShownFrame(shown, frame(file, 10_000, state))).toBe(shown);
   });
 
   it('shows a computed screen that differs from the shown one', () => {
     const file = dashboardFile([text('timer', 'loopingtimer(1000)')]);
-    const session = liveSession(null, dashboardPackage(file));
-    const first = nextShownFrame(null, frame(file, 0, session));
-    const computed = frame(file, 100, session);
+    const state = createLiveState();
+    const first = nextShownFrame(null, frame(file, 0, state));
+    const computed = frame(file, 100, state);
     const next = nextShownFrame(first, computed);
     expect(next).not.toBe(first);
     expect(next.screen).toBe(computed.screen);
@@ -247,68 +231,12 @@ describe('nextShownFrame', () => {
 
   it('keeps a broken formula listed once frame after frame without a new frame', () => {
     const file = dashboardFile([text('broken', '1 +')]);
-    const session = liveSession(null, dashboardPackage(file));
-    const shown = nextShownFrame(null, frame(file, 0, session));
+    const state = createLiveState();
+    const shown = nextShownFrame(null, frame(file, 0, state));
     expect(shown.problems).toEqual([
       expect.objectContaining({ item: 'TextItem "broken"', property: 'Text' }),
     ]);
-    expect(nextShownFrame(shown, frame(file, FRAME_INTERVAL_MS, session))).toBe(shown);
-  });
-});
-
-describe('liveSession', () => {
-  it('keeps the state while the same dashboard is open, across screens', () => {
-    const file = dashboardFile([text('timer', 'loopingtimer(1000)')], [text('other')]);
-    const dashboard = dashboardPackage(file);
-    const timerText = (session: LiveSession, nowMs: number) => {
-      const [item] =
-        computeScreen(
-          file,
-          screenOf(file, 0),
-          [],
-          NO_TEST_VALUES,
-          { nowMs, random: () => 0 },
-          session.state,
-        ).screen.Items ?? [];
-      return item?.kind === 'TextItem' ? item.props.Text : undefined;
-    };
-
-    const session = liveSession(null, dashboard);
-    expect(timerText(session, 1000)).toBe('0');
-    const onOtherScreen = liveSession(session, dashboard);
-    computeScreen(
-      file,
-      screenOf(file, 1),
-      [],
-      NO_TEST_VALUES,
-      { nowMs: 1100, random: () => 0 },
-      onOtherScreen.state,
-    );
-    const back = liveSession(onOtherScreen, dashboard);
-    expect(back).toBe(session);
-    expect(timerText(back, 1250)).toBe('250');
-  });
-
-  it('starts from a fresh state when another dashboard is opened', () => {
-    const file = dashboardFile([text('timer', 'loopingtimer(1000)')]);
-    const first = liveSession(null, dashboardPackage(file));
-    computeScreen(
-      file,
-      screenOf(file, 0),
-      [],
-      NO_TEST_VALUES,
-      { nowMs: 1000, random: () => 0 },
-      first.state,
-    );
-    expect(first.state.bindings.size).toBe(1);
-
-    const other = dashboardPackage(file);
-    const next = liveSession(first, other);
-    expect(next.dashboardPackage).toBe(other);
-    expect(next.state).not.toBe(first.state);
-    expect(next.state.bindings.size).toBe(0);
-    expect(next.state.formulas.size).toBe(0);
-    expect(next.state.storedValues.size).toBe(0);
+    expect(nextShownFrame(shown, frame(file, FRAME_INTERVAL_MS, state))).toBe(shown);
   });
 });
 
