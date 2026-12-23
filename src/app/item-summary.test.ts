@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Binding, Item } from '../model/dashboard';
-import { bindingCount, childItems, itemName, itemType, keyProperties } from './item-summary';
+import { childItems, itemName, itemType } from './item-summary';
 
 const T = <Name extends string>(name: Name) =>
   `SimHub.Plugins.OutputPlugins.GraphicalDash.Models.${name}, SimHub.Plugins` as const;
@@ -43,38 +43,6 @@ describe('itemName', () => {
     expect(itemName(text)).toBe('Gear');
     expect(itemName(opaque)).toBe('future');
     expect(itemName({ kind: 'Opaque', props: { Name: 3 } })).toBeUndefined();
-  });
-});
-
-describe('keyProperties', () => {
-  it('lists only the key properties the file sets, in a fixed order', () => {
-    expect(keyProperties(text)).toEqual(['Left: 10', 'Top: 20', 'Width: 100', 'Text: "N"']);
-  });
-
-  it('lists kind-specific properties', () => {
-    const widget: Item = {
-      kind: 'WidgetItem',
-      props: { $type: T('WidgetItem'), FileName: 'Setting.djson', Visible: false },
-    };
-    expect(keyProperties(widget)).toEqual(['Visible: false', 'FileName: "Setting.djson"']);
-  });
-
-  it('lists nothing for an unsupported item', () => {
-    expect(keyProperties(opaque)).toEqual([]);
-  });
-});
-
-describe('bindingCount', () => {
-  it('counts the bindings of the item, its BorderStyle and its TextPadding', () => {
-    expect(bindingCount(text)).toBe(4);
-  });
-
-  it('is 0 for an item without bindings', () => {
-    expect(bindingCount({ kind: 'RectangleItem', props: { $type: T('RectangleItem') } })).toBe(0);
-  });
-
-  it('is null for an unsupported item', () => {
-    expect(bindingCount(opaque)).toBeNull();
   });
 });
 

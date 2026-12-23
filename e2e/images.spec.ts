@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { openProblems } from './editor';
 
 const regression = fileURLToPath(new URL('../fixtures/regression', import.meta.url));
 
@@ -33,6 +34,8 @@ test("draws the dashboard's images", async ({ page }) => {
   const [ringR = 0, ringG = 0, ringB = 0] = await pixel(page, 786, 318);
   expect(ringG).toBeGreaterThan(150);
   expect(Math.max(ringR, ringB)).toBeLessThan(120);
+  await openProblems(page);
+  await expect(page.getByRole('region', { name: 'Problem list' })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Rendering warnings' })).toHaveCount(0);
 });
 
