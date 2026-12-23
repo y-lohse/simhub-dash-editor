@@ -205,6 +205,10 @@ test('Esc writes nothing, leaving the field accepts, and only an item may lose i
   await expect(screen(page, 'Garage')).toBeVisible();
 
   await speedItem(page).press('F2');
+  await page.keyboard.type('Nope');
+  await page.keyboard.press('Escape');
+  await expect(speedItem(page)).toBeFocused();
+  await speedItem(page).press('F2');
   await nameField(page).fill('velocity');
   await screen(page, 'Garage').click();
   await screen(page, 'Race').click();
