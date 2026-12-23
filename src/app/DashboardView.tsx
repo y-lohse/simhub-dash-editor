@@ -4,16 +4,16 @@ import { createDefaultLeaderboardField, type LeaderboardCar } from '../formula/l
 import type { LiveState } from '../live/live-state';
 import type { GameState } from '../live/screen-choice';
 import type { DashboardPackage } from '../model/dashboard';
+import { renameItem, renameScreen } from '../model/edit-dashboard';
 import { writeSimhubdash } from '../model/export-package';
 import { findDashboardInputs } from '../model/input-finder';
-import { loadFonts, unloadFonts, type LoadedFonts } from '../renderer/font-faces';
 import { fontWarnings } from '../renderer/font-resolution';
-import { decodeImageBitmap, loadDashboardImages, type LoadedImages } from '../renderer/images';
 import { browserScreenAssets } from '../renderer/browser-screen-assets';
 import { FormulaProblems } from './FormulaProblems';
 import { InspectorTab } from './InspectorTab';
 import { ItemTree } from './ItemTree';
 import { withLiveFrame } from './live-screen-assets';
+import type { Edit } from './open-document';
 import { itemAtPath, problemItemPath } from './problem-item';
 import { ScreenCanvas } from './ScreenCanvas';
 import { ScreenList, screenLabel } from './ScreenList';
@@ -26,12 +26,14 @@ import { SidePanel } from './SidePanel';
 import { localDateTicks } from './temporal-text';
 import { NO_SET_VALUES, testValuesFor, type SetValues } from './test-values';
 import { TestValuesPanel } from './TestValuesPanel';
+import { useDashboardFonts, useDashboardImages } from './use-dashboard-resources';
 import { useItemInspection } from './use-item-inspection';
 import { useLiveScreen } from './use-live-screen';
 
 interface Props {
   dashboardPackage: DashboardPackage;
-  warnings: string[];
+  warnings: readonly string[];
+  onEdit: (edit: Edit) => void;
   onOpenFile: () => void;
   onOpenFolder: () => void;
 }
@@ -41,21 +43,29 @@ interface ItemRef {
   path: string;
 }
 
-/** The editor of a loaded dashboard: top bar, screens and items, canvas, properties and test values. */
-export function DashboardView({ dashboardPackage, warnings, onOpenFile, onOpenFolder }: Props) {
+/**
+ * The editor of the open dashboard: top bar, screens and items, canvas, properties and test values.
+ * All its state belongs to that dashboard: mount another one for another dashboard, not for an edit.
+ */
+export function DashboardView({
+  dashboardPackage,
+  warnings,
+  onEdit,
+  onOpenFile,
+  onOpenFolder,
+}: Props) {
   const { main, widgets } = dashboardPackage;
   const files = [main, ...widgets];
   const [selected, setSelected] = useState<ScreenRef>({ fileName: main.fileName, screenIndex: 0 });
   const [auto, setAuto] = useState(true);
   const [gameState, setGameState] = useState<GameState>('driving');
-  const fonts = useDashboardFonts(dashboardPackage);
+  const fonts = useDashboardFonts(dashboardPackage.fonts);
   const images = useDashboardImages(dashboardPackage);
   const allWarnings = [
     ...warnings,
     ...(fonts === null ? [] : [...fonts.warnings, ...fontWarnings(dashboardPackage, fonts)]),
     ...(images === null ? [] : [...images.values()].flatMap((loaded) => loaded.warnings)),
   ];
-  // This view is remounted for each opened dashboard, so its values start over.
   const [setValues, setSetValues] = useState<SetValues>(NO_SET_VALUES);
   const [field, setField] = useState<readonly LeaderboardCar[]>(createDefaultLeaderboardField);
   const [setHardware, setSetHardware] = useState<SetValues>(NO_SET_VALUES);
@@ -98,6 +108,7 @@ export function DashboardView({ dashboardPackage, warnings, onOpenFile, onOpenFo
   const {
     frame: live,
     shown: liveShown,
+    source,
     layers,
     variables,
     choice,
@@ -107,13 +118,21 @@ export function DashboardView({ dashboardPackage, warnings, onOpenFile, onOpenFo
   const selectedFile = files.find((file) => file.fileName === shown.fileName);
   const selectedScreen = selectedFile?.dashboard.Screens?.[shown.screenIndex];
   const shownFileName = shown.fileName;
-  const loadedAssets = useMemo(() => {
-    const { main: mainFile, widgets: widgetFiles } = dashboardPackage;
-    const file = [mainFile, ...widgetFiles].find((each) => each.fileName === shownFileName);
-    return file === undefined || fonts === null || images === null
-      ? null
-      : browserScreenAssets(dashboardPackage, file, fonts, images);
-  }, [dashboardPackage, shownFileName, fonts, images]);
+  // What is drawn all comes from the version of the dashboard the live frame was computed from.
+  const drawnFile = useMemo(
+    () =>
+      source === null
+        ? undefined
+        : [source.main, ...source.widgets].find((file) => file.fileName === shownFileName),
+    [source, shownFileName],
+  );
+  const loadedAssets = useMemo(
+    () =>
+      source === null || drawnFile === undefined || fonts === null || images === null
+        ? null
+        : browserScreenAssets(source, drawnFile, fonts, images),
+    [source, drawnFile, fonts, images],
+  );
   const screenItems = selectedScreen?.Items ?? [];
   const selection =
     selectedItem !== null && sameScreen(selectedItem.screen, shown) ? selectedItem : null;
@@ -211,6 +230,9 @@ export function DashboardView({ dashboardPackage, warnings, onOpenFile, onOpenFo
                     setSelected(screen);
                     setAuto(false);
                   }}
+                  onRename={(screenIndex, name) => {
+                    onEdit((current) => renameScreen(current, file.fileName, screenIndex, name));
+                  }}
                 />
               ))}
             </Box>
@@ -236,6 +258,11 @@ export function DashboardView({ dashboardPackage, warnings, onOpenFile, onOpenFo
                   label="Items"
                   selection={selection}
                   onSelect={selectItem}
+                  onRename={(path, name) => {
+                    onEdit((current) =>
+                      renameItem(current, shown.fileName, shown.screenIndex, path, name),
+                    );
+                  }}
                 />
               </Box>
             </Box>
@@ -256,11 +283,11 @@ export function DashboardView({ dashboardPackage, warnings, onOpenFile, onOpenFo
             ) : images === null ? (
               <Text p="md">Loading images…</Text>
             ) : (
-              selectedFile !== undefined &&
+              drawnFile !== undefined &&
               live !== null &&
               assets !== null && (
                 <ScreenCanvas
-                  dashboard={selectedFile.dashboard}
+                  dashboard={drawnFile.dashboard}
                   screen={live.screen}
                   assets={assets}
                   onWarnings={onDrawWarnings}
@@ -353,63 +380,6 @@ export function DashboardView({ dashboardPackage, warnings, onOpenFile, onOpenFo
       </Box>
     </>
   );
-}
-
-/** The package's fonts, added to the page while it is shown; null until they are ready to draw. */
-function useDashboardFonts(dashboardPackage: DashboardPackage): LoadedFonts | null {
-  const [state, setState] = useState<{ owner: DashboardPackage; fonts: LoadedFonts } | null>(null);
-  useEffect(() => {
-    let current: LoadedFonts | null = null;
-    let cancelled = false;
-    void loadFonts(dashboardPackage.fonts, document.fonts).then((fonts) => {
-      if (cancelled) {
-        unloadFonts(fonts, document.fonts);
-        return;
-      }
-      current = fonts;
-      setState({ owner: dashboardPackage, fonts });
-    });
-    return () => {
-      cancelled = true;
-      if (current !== null) unloadFonts(current, document.fonts);
-    };
-  }, [dashboardPackage]);
-  // Fonts of the previously shown package are already unloaded.
-  return state?.owner === dashboardPackage ? state.fonts : null;
-}
-
-/** Each dashboard file's decoded images, by file name; null until they are all decoded. */
-function useDashboardImages(
-  dashboardPackage: DashboardPackage,
-): ReadonlyMap<string, LoadedImages<ImageBitmap>> | null {
-  const [state, setState] = useState<{
-    owner: DashboardPackage;
-    images: ReadonlyMap<string, LoadedImages<ImageBitmap>>;
-  } | null>(null);
-  useEffect(() => {
-    let current: ReadonlyMap<string, LoadedImages<ImageBitmap>> = new Map();
-    let cancelled = false;
-    void loadDashboardImages(dashboardPackage, decodeImageBitmap).then((images) => {
-      if (cancelled) {
-        closeImages(images);
-        return;
-      }
-      current = images;
-      setState({ owner: dashboardPackage, images });
-    });
-    return () => {
-      cancelled = true;
-      closeImages(current);
-    };
-  }, [dashboardPackage]);
-  // Images of the previously shown package are already closed.
-  return state?.owner === dashboardPackage ? state.images : null;
-}
-
-function closeImages(images: ReadonlyMap<string, LoadedImages<ImageBitmap>>): void {
-  for (const loaded of images.values()) {
-    for (const { bitmap } of loaded.images.values()) bitmap.close();
-  }
 }
 
 /** Downloads the package as `<folder>.simhubdash`. */

@@ -1,0 +1,12 @@
+{
+  "ScreenCount": 2,
+  "InGameScreensIndexs": [
+    0
+  ],
+  "IdleScreensIndexs": [
+    1
+  ],
+  "MainPreviewIndex": 0,
+  "Category": null,
+  "Title": "Editing"
+}

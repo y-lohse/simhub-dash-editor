@@ -1,7 +1,6 @@
 import type { LiveLayers } from '../live/compute-frame';
 import type { BindingProblem, LiveScreen, LiveWidgetScreen } from '../live/compute-screen';
-import { createLiveState, type LiveState } from '../live/live-state';
-import type { DashboardPackage, Item, Screen } from '../model/dashboard';
+import type { Item, Screen } from '../model/dashboard';
 
 export const FRAME_INTERVAL_MS = 1000 / 60;
 
@@ -121,20 +120,4 @@ function sameProblems(a: readonly BindingProblem[], b: readonly BindingProblem[]
       );
     })
   );
-}
-
-/** The live state of the open dashboard, kept across screen switches. */
-export interface LiveSession {
-  readonly dashboardPackage: DashboardPackage;
-  readonly state: LiveState;
-}
-
-/** `previous` while the same dashboard is open; a fresh state for another one. */
-export function liveSession(
-  previous: LiveSession | null,
-  dashboardPackage: DashboardPackage,
-): LiveSession {
-  return previous?.dashboardPackage === dashboardPackage
-    ? previous
-    : { dashboardPackage, state: createLiveState() };
 }

@@ -1,5 +1,7 @@
 import { Badge, Box, Group, Text, UnstyledButton } from '@mantine/core';
+import { useEffect, useRef, useState } from 'react';
 import type { DashboardFile } from '../model/dashboard';
+import { RenameField } from './RenameField';
 import type { ScreenRef } from './shown-screen';
 
 interface Props {
@@ -10,10 +12,11 @@ interface Props {
   /** The main file's screen the automatic choice picks; null for a widget file or none. */
   autoScreenIndex: number | null;
   onSelect: (screen: ScreenRef) => void;
+  onRename: (screenIndex: number, name: string) => void;
 }
 
-/** A file's screens, each a button that shows it. */
-export function ScreenList({ file, isMain, shown, autoScreenIndex, onSelect }: Props) {
+/** A file's screens, each a button that shows it; a double-click or F2 renames it. */
+export function ScreenList({ file, isMain, shown, autoScreenIndex, onSelect, onRename }: Props) {
   const screens = file.dashboard.Screens ?? [];
   return (
     <>
@@ -24,40 +27,91 @@ export function ScreenList({ file, isMain, shown, autoScreenIndex, onSelect }: P
         <Text size="sm">No screens.</Text>
       ) : (
         <Box component="ul" m={0} p={0} aria-label={`Screens of ${file.fileName}`}>
-          {screens.map((screen, screenIndex) => {
-            const isShown = shown.fileName === file.fileName && shown.screenIndex === screenIndex;
-            return (
-              <Group
-                component="li"
-                key={screenIndex}
-                wrap="nowrap"
-                gap="xs"
-                px={6}
-                bg={isShown ? 'var(--mantine-primary-color-light)' : undefined}
-                style={{ listStyle: 'none', borderRadius: 4 }}
-              >
-                <UnstyledButton
-                  fz="sm"
-                  py={2}
-                  aria-pressed={isShown}
-                  style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}
-                  onClick={() => {
-                    onSelect({ fileName: file.fileName, screenIndex });
-                  }}
-                >
-                  {screenLabel(screen.Name, screenIndex)}
-                </UnstyledButton>
-                {autoScreenIndex === screenIndex && (
-                  <Badge size="xs" variant="light" title="The screen Auto screen choice shows">
-                    Auto
-                  </Badge>
-                )}
-              </Group>
-            );
-          })}
+          {screens.map((screen, screenIndex) => (
+            <ScreenRow
+              key={screenIndex}
+              name={screen.Name ?? ''}
+              label={screenLabel(screen.Name, screenIndex)}
+              isShown={shown.fileName === file.fileName && shown.screenIndex === screenIndex}
+              isAuto={autoScreenIndex === screenIndex}
+              onSelect={() => {
+                onSelect({ fileName: file.fileName, screenIndex });
+              }}
+              onRename={(name) => {
+                onRename(screenIndex, name);
+              }}
+            />
+          ))}
         </Box>
       )}
     </>
+  );
+}
+
+interface RowProps {
+  name: string;
+  label: string;
+  isShown: boolean;
+  isAuto: boolean;
+  onSelect: () => void;
+  onRename: (name: string) => void;
+}
+
+function ScreenRow({ name, label, isShown, isAuto, onSelect, onRename }: RowProps) {
+  const [renaming, setRenaming] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const focusButton = useRef(false);
+  // The button is back only once the field is gone.
+  useEffect(() => {
+    if (renaming || !focusButton.current) return;
+    focusButton.current = false;
+    button.current?.focus();
+  }, [renaming]);
+
+  return (
+    <Group
+      component="li"
+      wrap="nowrap"
+      gap="xs"
+      px={6}
+      bg={isShown ? 'var(--mantine-primary-color-light)' : undefined}
+      style={{ listStyle: 'none', borderRadius: 4 }}
+    >
+      {renaming ? (
+        <RenameField
+          name={name}
+          label={`Name of ${label}`}
+          emptyRefusal="A screen needs a name."
+          onAccept={onRename}
+          onClose={(byKey) => {
+            focusButton.current = byKey;
+            setRenaming(false);
+          }}
+        />
+      ) : (
+        <UnstyledButton
+          ref={button}
+          fz="sm"
+          py={2}
+          aria-pressed={isShown}
+          style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}
+          onClick={onSelect}
+          onDoubleClick={() => {
+            setRenaming(true);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'F2') setRenaming(true);
+          }}
+        >
+          {label}
+        </UnstyledButton>
+      )}
+      {isAuto && (
+        <Badge size="xs" variant="light" title="The screen Auto screen choice shows">
+          Auto
+        </Badge>
+      )}
+    </Group>
   );
 }
 

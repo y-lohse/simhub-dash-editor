@@ -34,6 +34,7 @@ import {
   computeVariable,
   computeVariables,
   computeVariablesBeforeScreenRoles,
+  keepsOnlyValue,
   type LiveVariables,
   type VariableProblem,
   variableValues,
@@ -46,8 +47,14 @@ import {
   type TestValues,
 } from './live-formula';
 import { bindingKey, itemKey, screenKey } from './item-inspection';
-import { bindingState, variableState, widgetState, type LiveState } from './live-state';
-import { refreshDue, refreshed } from './refresh-limits';
+import {
+  bindingState,
+  variableState,
+  widgetState,
+  type LiveState,
+  type WidgetState,
+} from './live-state';
+import { refreshDue, refreshed, type RefreshSource } from './refresh-limits';
 import { reuse } from './reuse-computed';
 
 export type { FrameTime, TestValues } from './live-formula';
@@ -312,8 +319,9 @@ function computeRootScreen(
 
 function computeScreenItems(screen: Screen, frame: Frame): Screen {
   const { state, time } = frame.formulas;
-  const frozen = frame.frozen || !refreshDue(state.refreshes, frame.keyPrefix, time.nowMs);
-  if (!frozen) refreshed(state.refreshes, frame.keyPrefix, screen, time.nowMs);
+  const source: RefreshSource = { node: screen, widgetFiles: frame.shared.widgetFiles };
+  const frozen = frame.frozen || !refreshDue(state.refreshes, frame.keyPrefix, source, time.nowMs);
+  if (!frozen) refreshed(state.refreshes, frame.keyPrefix, source, screen, time.nowMs);
   const items = screen.Items;
   const screenFrame = frozen === frame.frozen ? frame : { ...frame, frozen };
   const computed = items?.map((item, i) => computeItem(item, String(i), screenFrame));
@@ -341,7 +349,7 @@ function addVariableProblems(
  * Computes the widget a computed `WidgetItem` shows: the variables it passes, in the parent's
  * frame, then the widget file's frame on the screen it selects, with the instance's own state.
  */
-function computeWidget(props: WidgetItem['props'], site: Site): void {
+function computeWidget(props: WidgetItem['props'], written: WidgetItem['props'], site: Site): void {
   const { frame } = site;
   const passed = computePassedVariables(props.Variables, site);
   const fileName = props.FileName?.toLowerCase();
@@ -367,7 +375,7 @@ function computeWidget(props: WidgetItem['props'], site: Site): void {
     );
   }
   const index =
-    props.FreezePageChanges === true ? (widget.frozenScreenIndex ??= selected) : selected;
+    props.FreezePageChanges === true ? frozenScreen(widget, written, selected) : selected;
   const screen = screens[index];
   // The renderer reports the cycle.
   if (screen === undefined || frame.shown.has(screen)) return;
@@ -412,14 +420,37 @@ function computeWidget(props: WidgetItem['props'], site: Site): void {
   frame.shared.widgets.set(path, { screenIndex: index, screen: computed });
 }
 
+/** The screen a widget with `FreezePageChanges` keeps, chosen again when the user edits the choice. */
+function frozenScreen(
+  widget: WidgetState,
+  { InitialScreenIndex, FreezePageChanges }: WidgetItem['props'],
+  selected: number,
+): number {
+  if (
+    widget.frozen === undefined ||
+    widget.frozen.InitialScreenIndex !== InitialScreenIndex ||
+    widget.frozen.FreezePageChanges !== FreezePageChanges
+  ) {
+    widget.frozen = { index: selected, InitialScreenIndex, FreezePageChanges };
+  }
+  return widget.frozen.index;
+}
+
 function computeItem(item: Item, path: string, frame: Frame): Item {
   const key = itemKey(frame.keyPrefix, path);
   const { state, time } = frame.formulas;
-  const frozen = frame.frozen || !refreshDue(state.refreshes, key, time.nowMs);
+  const holdsItems =
+    item.kind === 'WidgetItem' || item.kind === 'Layer' || item.kind === 'GroupItem';
+  const source: RefreshSource = {
+    node: item,
+    widgetFiles: holdsItems ? frame.shared.widgetFiles : [],
+  };
+  const frozen = frame.frozen || !refreshDue(state.refreshes, key, source, time.nowMs);
   const itemFrame = frozen === frame.frozen ? frame : { ...frame, frozen };
   const computed = computeNewItem(item, path, itemFrame);
   if (!frozen) {
-    refreshed(state.refreshes, key, computed.kind === 'Opaque' ? {} : computed.props, time.nowMs);
+    const limits = computed.kind === 'Opaque' ? {} : computed.props;
+    refreshed(state.refreshes, key, source, limits, time.nowMs);
   }
   return reuse(state.items, key, item, withBlink(computed, path, frame));
 }
@@ -458,7 +489,7 @@ function computeNewItem(item: Item, path: string, frame: Frame): Item {
   const values = new Map<string, LiveValue>();
   for (const property of first) {
     const binding = bindings[property];
-    if (binding !== undefined) applyBinding(binding, property, targets, site, values);
+    if (binding !== undefined) applyBinding(binding, property, targets, item.props, site, values);
   }
   const hidden =
     (values.get('Visible') ?? item.props.Visible) === false ||
@@ -467,7 +498,9 @@ function computeNewItem(item: Item, path: string, frame: Frame): Item {
     return withProps(item, withValues(item.props, values));
   }
   for (const [property, binding] of Object.entries(bindings)) {
-    if (!first.includes(property)) applyBinding(binding, property, targets, site, values);
+    if (!first.includes(property)) {
+      applyBinding(binding, property, targets, item.props, site, values);
+    }
   }
 
   switch (item.kind) {
@@ -493,7 +526,7 @@ function computeNewItem(item: Item, path: string, frame: Frame): Item {
       return withProps(item, withBorderStyle(withValues(item.props, values), site));
     case 'WidgetItem': {
       const props = withBorderStyle(withValues(item.props, values), site);
-      if (!frame.extraCopy) computeWidget(props, site);
+      if (!frame.extraCopy) computeWidget(props, item.props, site);
       return withProps(item, props);
     }
     default:
@@ -558,8 +591,9 @@ function computePassedVariables(
     const current = variableState(site.frame.formulas.state, key);
     if (!site.frame.frozen) {
       const problems: string[] = [];
-      if (variable.EvaluateOnlyOnce !== true || !current.computed) {
+      if (!keepsOnlyValue(variable, current)) {
         current.computed = true;
+        current.formula = variable.ValueExpression;
         const result = computeVariable(variable, site.frame.formulas, current.memory, (reason) => {
           problems.push(reason);
         });
@@ -682,7 +716,7 @@ function computeSubObject<O extends { Bindings?: Bindings }>(
   const values = new Map<string, LiveValue>();
   const sub = { ...site, prefix: `${name}.` };
   for (const [property, binding] of Object.entries(object.Bindings)) {
-    applyBinding(binding, property, targets, sub, values);
+    applyBinding(binding, property, targets, object, sub, values);
   }
   return withValues(object, values);
 }
@@ -691,11 +725,15 @@ function withValues<P extends object>(props: P, values: ReadonlyMap<string, Live
   return values.size === 0 ? props : Object.assign({ ...props }, Object.fromEntries(values));
 }
 
-/** Computes one binding into `values`; leaves `values` alone when SimHub would not set it. */
+/**
+ * Computes one binding of `owner` (an item's props or a sub-object) into `values`; leaves `values`
+ * alone when SimHub would not set it.
+ */
 function applyBinding(
   binding: Binding,
   property: string,
   targets: TargetTable,
+  owner: object,
   site: Site,
   values: Map<string, LiveValue>,
 ): void {
@@ -750,6 +788,9 @@ function applyBinding(
             problems.push(reason);
           });
     state.result = 'value' in result ? result.value : undefined;
+    const written: unknown = Reflect.get(owner, property);
+    if (state.written !== written) state.last = undefined;
+    state.written = written;
     const conversion: Conversion =
       'reason' in result
         ? result
