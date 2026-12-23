@@ -391,7 +391,7 @@ How the editor differs (known; not SimHub facts):
 - Glyph shapes, kerning and advance widths come from the browser's text shaping, not DirectWrite's, so widths can differ by a fraction of a pixel per glyph.
 - The face whose line metrics a family uses is picked by an approximation of DirectWrite's `GetFirstMatchingFont(Normal, Normal, Normal)`: upright before italic or oblique, then the weight nearest to 400 (a variable font's `wght` range counts as 0 when it holds 400), ties going to the first face by file path. DirectWrite also weighs stretch and, for Normal, prefers 500 over lighter weights, then lighter weights before heavier ones (e.g. it picks 500 out of 300 and 500, where the editor ties and takes the first by path). No corpus family has faces where these differ.
 - A font that is not one of the dashboard's loaded fonts is drawn in the browser's `sans-serif` (`package.md`, "Fonts"), with that font's ascent + descent as the line height and no line gap.
-- The text shadow and `TextMask` are not drawn yet ("Effects").
+- The text shadow and `TextMask` are not drawn yet; the editor warns about both ("Effects").
 
 ## Seen in SimHub: owner screenshots
 Each case is named by its label.
@@ -492,7 +492,19 @@ Effects SimHub applies to items. Everything here is **assumed**; "guess" marks w
 - **Text mask.** `TextItem` has `TextMask` (mostly `0000000000`) and `TextMaskColor` (default `#FF808080`, by the same reasoning). **Guess**: it draws the mask behind the text, like the unlit segments of an LCD display. When it shows is unknown.
 - **Image filters.** SimHub 9.13.4 "Added image filters (color, gray levels, brightness) on images and SVGs" ([release notes][sh-9.13.4]). The keys are unknown: no public dashboard collected uses them.
 
-What the editor does today: it keeps every effect on export. It warns that a text shadow is not drawn. It does not draw blur, skew, text masks or image filters either, and says nothing about them. A formula on `BlurRadius` or `ShadowColor` is wrongly listed as a problem ("the item has no such property"), because the model does not declare those keys.
+### Undeclared ImageItem keys
+Since the filter keys are unknown, the editor names every key of an `ImageItem` that the model does not declare, except the ones below. All are **assumed** to leave the drawing alone, from their names and values; `src/renderer/image-item.ts` holds the same list. The sources are public dashboards of the research above.
+
+| Key | Why it does not count | Source |
+|---|---|---|
+| `IsFreezed` | locks the item in Dash Studio ("Common properties") | `fixtures/revision-endurance/` |
+| `Sid`, `Id` | numbers and GUIDs that identify an item | `Sid`: `Diolo147/acr-simhub-dashboard@637ba4c45cf5:build/ACR Rally 21x9/ACR Rally 21x9.djson`; `Id`: `Pirito10/ETS2-Dashboard@7f89864d606a:ETS2 Dashboard.djson` |
+| `IsEffectiveDelayConstrainer` | a flag about refresh delays, on items of many types (**guess**) | `angelalonso/sysangel@98b51e0ffb38:gtr2_dashboard/simhub/DashTemplates/RSC - 8x8 LED Matrix/RSC - 8x8 LED Matrix.djson` |
+| `OriginalName`, `Behavior` | the template a ready-made item came from and what drives it at run time; seen on text, button and gauge items, not yet on an `ImageItem` | `Blumlaut/simhub-dashes@42aac46b6a49:ADU5/ADU5.djson` |
+
+`BlurRadius`, `SkewAngleX` and `SkewAngleY` do change the drawing; they are left to [#179](https://github.com/y-lohse/simhub-dash-editor/issues/179). `UseFillColor` (`fixfactory/bo2-official-overlays@512d233d7e66:Overlays/benofficial2 - iRacing Multi-Class Standings/Class Standings.djson`) is reported: what it does is unknown.
+
+What the editor does today: it keeps every effect on export. It warns that a text shadow is not drawn, that a text mask (a `TextMask` that is not empty, `0000000000` included) is not drawn, and about image keys as above. It does not draw blur or skew either, and says nothing about them. A formula on `BlurRadius` or `ShadowColor` is wrongly listed as a problem ("the item has no such property"), because the model does not declare those keys.
 
 [sh-9.1.6]: https://github.com/SHWotever/SimHub/releases/tag/9.1.6
 [sh-9.7.8]: https://github.com/SHWotever/SimHub/releases/tag/9.7.8
