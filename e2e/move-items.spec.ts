@@ -173,7 +173,9 @@ test('undo keys wait for the drag to end; a short movement is a click', async ({
   await drag(page, [100, 80], [110, 80]);
   await press(page, 110, 80);
   await moveTo(page, 130, 80);
-  await keys(page, 'Control+z');
+  await keys(page, 'Control+z', 's');
+  await expect(page.getByRole('radio', { name: 'Live' })).toBeChecked();
+  await expect(position(page)).toHaveText('Left 70, Top 40');
   await moveTo(page, 140, 80);
   await page.mouse.up();
   await expectPosition(page, 'box', 80, 40);
@@ -272,7 +274,7 @@ test('one blocked item blocks several; a stacked child names its group', async (
   await expect(selected(page)).toHaveAttribute('data-path', '2.0');
   await expect(marker(page)).toHaveText('▣');
   await expect(marker(page)).toHaveAccessibleName(
-    'GroupItem "stack" lines this item up, so moving cannot change its Top.',
+    'The group “stack” lines this item up, so moving cannot change its Top.',
   );
   await drag(page, [500, 70], [530, 120]);
   await expectPosition(page, 'row', 50, 0);

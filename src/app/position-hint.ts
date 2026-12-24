@@ -46,7 +46,7 @@ function sentence({ item, block, path: at }: BlockedItem, path: string, live: bo
         ? `${subject}A formula sets ${keys}, so moving cannot change ${block.keys.length > 1 ? 'them' : 'it'}.`
         : `${subject}A formula sets ${keys}. Moving changes the written value, not the formula.`;
     case 'group':
-      return `${subject}${named(block.group)} lines this item up, so moving cannot change its ${keys}.`;
+      return `${subject}The group ${named(block.group)} lines this item up, so moving cannot change its ${keys}.`;
     case 'position':
       return `${subject}The file gives no Left and Top numbers, so it cannot be moved.`;
   }
@@ -54,7 +54,5 @@ function sentence({ item, block, path: at }: BlockedItem, path: string, live: bo
 
 function named(item: Item): string {
   const name = itemName(item);
-  return name === undefined || name === ''
-    ? `an unnamed ${itemType(item)}`
-    : `${itemType(item)} "${name}"`;
+  return name === undefined || name === '' ? `(unnamed ${itemType(item)})` : `“${name}”`;
 }
