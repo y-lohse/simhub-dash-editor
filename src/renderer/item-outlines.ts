@@ -76,6 +76,8 @@ interface Walk {
   readonly assets: OutlineAssets;
   readonly copyBudget: CopyBudget;
   readonly outlines: ItemOutline[];
+  /** By path, over every copy of the layers around the item. */
+  readonly extents: Map<string, Extent>;
 }
 
 /** What an item sits in. */
@@ -87,7 +89,7 @@ interface Container {
 }
 
 /** The boxes around the visible and around all items of a container, in its coordinates. */
-interface Extent {
+export interface Extent {
   readonly visible: Box | null;
   readonly all: Box | null;
 }
@@ -100,7 +102,20 @@ const NOTHING: Extent = { visible: null, all: null };
  * a layer after them. An item without a box and a layer without contents have none.
  */
 export function itemOutlines(base: Size, screen: Screen, assets: OutlineAssets): ItemOutline[] {
-  return outlinesOf(base, screen, assets, false);
+  return walked(base, screen, assets, false).outlines;
+}
+
+/**
+ * The outlines, and by path how far each item reaches in the coordinates of its container, its
+ * rotation and a layer's copies included: what a group around it has to hold not to cut it off.
+ */
+export function outlinesAndExtents(
+  base: Size,
+  screen: Screen,
+  assets: OutlineAssets,
+): { outlines: ItemOutline[]; extents: ReadonlyMap<string, Extent> } {
+  const { outlines, extents } = walked(base, screen, assets, false);
+  return { outlines, extents };
 }
 
 /**
@@ -114,7 +129,7 @@ export function buttonAtPoint(
   point: Point,
 ): string | null {
   for (const { screen, widgetScreens, layerCopies } of screens.toReversed()) {
-    const outlines = outlinesOf(base, screen, { ...assets, widgetScreens, layerCopies }, true);
+    const { outlines } = walked(base, screen, { ...assets, widgetScreens, layerCopies }, true);
     const hit = outlines.findLast(
       (outline) => outline.button !== undefined && !outline.hidden && holds(outline, point),
     );
@@ -123,28 +138,37 @@ export function buttonAtPoint(
   return null;
 }
 
-function outlinesOf(
-  base: Size,
-  screen: Screen,
-  assets: OutlineAssets,
-  intoWidgets: boolean,
-): ItemOutline[] {
+function walked(base: Size, screen: Screen, assets: OutlineAssets, intoWidgets: boolean): Walk {
   const walk: Walk = {
     activeScreens: new Set([screen]),
     intoWidgets,
     assets,
     copyBudget: newCopyBudget(),
     outlines: [],
+    extents: new Map(),
   };
   const edge = { matrix: IDENTITY, content: { left: 0, top: 0, ...base }, outer: null };
   const root = { matrix: IDENTITY, clips: [edge], hidden: false, inLayerCopy: false };
   for (const [index, item] of (screen.Items ?? []).entries()) {
     addItem(item, String(index), undefined, root, walk);
   }
-  return walk.outlines;
+  return walk;
 }
 
 function addItem(
+  item: Item,
+  path: string,
+  placed: Box | undefined,
+  container: Container,
+  walk: Walk,
+): Extent {
+  const extent = outlineItem(item, path, placed, container, walk);
+  const key = originalPath(path);
+  walk.extents.set(key, union(walk.extents.get(key) ?? NOTHING, extent));
+  return extent;
+}
+
+function outlineItem(
   item: Item,
   path: string,
   placed: Box | undefined,

@@ -4,11 +4,12 @@ import { deleteItems, duplicateItems, inFileOrder, splitByLock } from '../model/
 import type { DashboardPackage, Item } from '../model/dashboard';
 import { canOrder, orderItems, type Order } from '../model/order-items';
 import { pasted, type Clipboard } from './clipboard';
-import type { DrawnItems } from './item-places';
+import { grouped, ungrouped, ungroupRefusal, whyNotUngroupable, type ShownItems } from './grouping';
+import { joined, type DrawnItems } from './item-places';
 import type { ItemMenuEntry } from './ItemMenu';
 import { currentContainer } from './item-selection';
-import { itemShortcut, shortcutLabel, type ItemAction } from './item-shortcuts';
-import { movedInList } from './list-move';
+import { itemShortcut, shortcutLabel, type Grouping, type ItemAction } from './item-shortcuts';
+import { LOCKED_IN_CONTAINER, movableByLock, movedInList } from './list-move';
 import { sameScreen, type ScreenRef } from './shown-screen';
 import { isTextField } from './text-field';
 import { platformOf } from './use-history-keys';
@@ -34,7 +35,7 @@ interface Options {
   /** The shown screen's items. */
   items: readonly Item[];
   /** Those items with where they are drawn now; asked for by an action only. */
-  drawn: () => DrawnItems;
+  drawn: () => ShownItems;
   selection: SelectionControl;
   preview: boolean;
   /** Whether items are being dragged. */
@@ -53,13 +54,15 @@ export interface ItemActions {
   readonly dismiss: () => void;
   /** Puts the shown screen's items at `paths`, in file order, at `place`, as dropped in the list. */
   readonly move: (paths: readonly string[], place: ItemPlace) => void;
+  /** Wraps the selected items, or adds an empty container. */
+  readonly wrap: (action: 'group' | 'layer') => void;
 }
 
 const LOCKED = 'Locked items, and containers holding one, cannot be cut or deleted.';
 
 /**
- * Cut, copy, paste, duplicate, delete and reordering of the selected items, by the menu's entries
- * and by keyboard, and moving items in the list. The clipboard is the open dashboard's own.
+ * Cut, copy, paste, duplicate, delete, reordering and grouping of the selected items, by the menu's
+ * entries and by keyboard, and moving items in the list. The clipboard is the open dashboard's own.
  */
 export function useItemActions({
   dashboardPackage,
@@ -119,6 +122,15 @@ export function useItemActions({
       }
       add(screen.screen, result.dashboardPackage, result.paths);
       tell(result.notice, result.dashboardPackage);
+      return;
+    }
+    if (isGrouping(action)) {
+      const { added, notice: said } =
+        action === 'ungroup'
+          ? ungrouped(dashboardPackage, screen, paths)
+          : grouped(dashboardPackage, action === 'group' ? 'GroupItem' : 'Layer', screen, paths);
+      if (added !== null) add(screen.screen, added.dashboardPackage, added.paths);
+      tell(said, added?.dashboardPackage);
       return;
     }
     if (paths.length === 0) return;
@@ -189,13 +201,18 @@ export function useItemActions({
       const action = itemShortcut(event, platformOf(navigator.userAgent));
       if (action === null || isTextField(event.target)) return;
       // Also when nothing is done with it: the browser would offer to bookmark the page, or go
-      // back.
-      if (action === 'duplicate' || (isOrder(action) && (event.ctrlKey || event.metaKey))) {
+      // back; or to find the next match.
+      if (
+        action === 'duplicate' ||
+        isGrouping(action) ||
+        (isOrder(action) && (event.ctrlKey || event.metaKey))
+      ) {
         event.preventDefault();
       }
       if (preview || dragging || pressed.current) return;
       if (document.querySelector('[role="menu"], [role="dialog"]') !== null) return;
-      if (action === 'paste' ? clipboard === null : paths.length === 0) return;
+      const needsItems = action !== 'paste' && action !== 'group' && action !== 'layer';
+      if (action === 'paste' ? clipboard === null : needsItems && paths.length === 0) return;
       // Selected page text is what the user means to copy.
       if ((action === 'copy' || action === 'cut') && window.getSelection()?.isCollapsed === false) {
         return;
@@ -216,6 +233,13 @@ export function useItemActions({
     },
   });
   const none = paths.length === 0;
+  const held = !none && movableByLock(items, paths).length === 0;
+  const stuck = paths.every((path) => whyNotUngroupable(items, path) !== null);
+  const hints = [
+    locked ? LOCKED : null,
+    held ? LOCKED_IN_CONTAINER : null,
+    stuck ? ungroupRefusal(items, paths) : null,
+  ];
   const order = (action: Order, label: string) =>
     entry(action, label, !canOrder(items, paths, action));
   return {
@@ -230,8 +254,12 @@ export function useItemActions({
       order('forward', 'Bring forward'),
       order('backward', 'Send backward'),
       order('back', 'Send to back'),
+      entry('group', 'Group', held),
+      entry('layer', 'Layer', held),
+      entry('ungroup', 'Ungroup', stuck),
     ],
-    hint: locked ? LOCKED : null,
+    wrap: run,
+    hint: joined(hints),
     notice:
       notice?.screenKey === screenKey && notice.version === dashboardPackage && !preview
         ? notice.text
@@ -240,6 +268,10 @@ export function useItemActions({
       setNotice(null);
     },
   };
+}
+
+function isGrouping(action: ItemAction): action is Grouping {
+  return action === 'group' || action === 'layer' || action === 'ungroup';
 }
 
 function isOrder(action: ItemAction): action is Order {

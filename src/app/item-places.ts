@@ -48,18 +48,36 @@ export function keptOnScreen(
       notice: `The group is not drawn, so what was ${done} may not be where it was.`,
     };
   }
+  const kept = keptAt(source, paths, to);
+  return {
+    items: kept.items,
+    notice: joined([layoutNotice(destination.items, container, done), ...kept.notices]),
+  };
+}
+
+/**
+ * The items at `paths` of `source` as they are to be written where `to` takes their coordinates to
+ * the dashboard's, and what to say of the formulas that will not keep them there.
+ */
+export function keptAt(
+  source: DrawnItems,
+  paths: readonly string[],
+  to: Matrix,
+): { items: Item[]; notices: string[] } {
   const kept = keptPlaces(source.outlines, source.items, paths, to);
-  const notices = [
-    layoutNotice(destination.items, container, done),
-    ...formulaNotices(
+  return {
+    items: kept.map(({ item }) => item),
+    notices: formulaNotices(
       source.items,
       kept.flatMap(({ formulas }) => formulas),
     ),
-  ].filter((notice) => notice !== null);
-  return {
-    items: kept.map(({ item }) => item),
-    notice: notices.length === 0 ? null : notices.join(' '),
   };
+}
+
+/** The sentences as one notice; null when there is none. */
+export function joined(notices: readonly (string | null)[]): string | null {
+  const said = notices.filter((notice) => notice !== null);
+  return said.length === 0 ? null : said.join(' ');
 }
 
 function layoutNotice(
@@ -91,7 +109,8 @@ function listed(words: readonly string[]): string {
   return words.length < 2 ? last : `${words.slice(0, -1).join(', ')} and ${last}`;
 }
 
-function label(item: Item): string {
+/** What a notice calls the item. */
+export function label(item: Item): string {
   return itemName(item) || itemType(item);
 }
 

@@ -9,8 +9,9 @@ import { findDashboardInputs } from '../model/input-finder';
 import { setItemLocks } from '../model/item-lock';
 import { fontWarnings } from '../renderer/font-resolution';
 import { browserScreenAssets } from '../renderer/browser-screen-assets';
-import { itemOutlines } from '../renderer/item-outlines';
+import { outlinesAndExtents } from '../renderer/item-outlines';
 import { baseSize } from '../renderer/render-screen';
+import { ContainerButtons } from './ContainerButtons';
 import { DashboardSettingsPanel } from './DashboardSettingsPanel';
 import { FontsContext } from './font-context';
 import { ImagesContext } from './images-context';
@@ -271,10 +272,10 @@ export function DashboardView({
       return {
         screen: { fileName: shown.fileName, screenIndex: shown.screenIndex },
         items: screenItems,
-        outlines:
-          base === null || drawing === null
-            ? []
-            : itemOutlines(base, drawing.screen, drawing.assets),
+        base: base ?? { width: 0, height: 0 },
+        ...(base === null || drawing === null
+          ? { outlines: [], extents: new Map() }
+          : outlinesAndExtents(base, drawing.screen, drawing.assets)),
       };
     },
     selection: itemSelection,
@@ -390,6 +391,7 @@ export function DashboardView({
               >
                 Items on {screenLabel(selectedScreen?.Name, shown.screenIndex)}
               </Title>
+              <ContainerButtons onWrap={itemActions.wrap} />
               <ItemMenu {...menuOf('list')}>
                 <Box px="xs" pb="xs" style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
                   <ItemTree
