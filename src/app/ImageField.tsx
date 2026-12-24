@@ -54,7 +54,7 @@ export function ImageField({ id, label, fileName, text, onChoose, placeholder }:
           )
         }
         leftSectionWidth={chosen === null || missing ? undefined : 36}
-        renderOption={({ option: { value, label: name } }) => (
+        renderOption={({ option: { label: name } }) => (
           <Group gap="xs" wrap="nowrap">
             {file !== undefined && names.includes(name) && <Thumbnail file={file} name={name} />}
             <Text size="xs" style={{ overflowWrap: 'anywhere' }}>

@@ -1,6 +1,6 @@
 // What the gradient settings write, against docs/format/simhub-item-model.md ("GradientItem").
 import { describe, expect, it } from 'vitest';
-import type { JsonObject } from './dashboard';
+import type { JsonObject, JsonValue } from './dashboard';
 import {
   GRADIENT_DIRECTIONS,
   readGradient,
@@ -15,19 +15,17 @@ const red = { '@xmlns:a': 'first', '@Color': '#FFFF0000', '@Offset': '0' };
 const blue = { '@Color': '#800000FF', '@xmlns:b': 'second', '@Offset': '1' };
 
 /** A brush as SimHub writes it, with keys in an order of its own. */
-function brush(stops: unknown = [red, blue], rest: object = {}): JsonObject {
-  return JSON.parse(
-    JSON.stringify({
-      LinearGradientBrush: {
-        '@Opacity': '0.5',
-        '@StartPoint': '0.5,0',
-        '@EndPoint': '0.5,1',
-        ...rest,
-        '@xmlns': XMLNS,
-        'LinearGradientBrush.GradientStops': { '@xmlns:c': 'list', GradientStop: stops },
-      },
-    }),
-  ) as JsonObject;
+function brush(stops: JsonValue = [red, blue], rest: Record<string, string> = {}): JsonObject {
+  return {
+    LinearGradientBrush: {
+      '@Opacity': '0.5',
+      '@StartPoint': '0.5,0',
+      '@EndPoint': '0.5,1',
+      ...rest,
+      '@xmlns': XMLNS,
+      'LinearGradientBrush.GradientStops': { '@xmlns:c': 'list', GradientStop: stops },
+    },
+  };
 }
 
 /** As text, so that key order counts. */
@@ -115,13 +113,13 @@ describe('the direction', () => {
 });
 
 describe('a brush the editor cannot draw', () => {
-  it.each([
+  it.each<JsonObject>([
     { SolidColorBrush: { '@Color': '#FFFF0000' } },
     { RadialGradientBrush: {} },
     brush([red, blue], { '@SpreadMethod': 'Repeat' }),
     brush([red, blue], { '@StartPoint': '0.5,1' }),
     brush([red, blue], { '@Unknown': '1' }),
   ])('is not editable', (color) => {
-    expect(readGradient(color as JsonObject)).toHaveProperty('problem');
+    expect(readGradient(color)).toHaveProperty('problem');
   });
 });
