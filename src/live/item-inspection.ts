@@ -1,4 +1,5 @@
 import type { FormulaValue } from '../formula/values';
+import type { ItemId } from '../model/dashboard';
 import type { LiveValue } from './convert-result';
 import type { LiveState } from './live-state';
 
@@ -9,14 +10,31 @@ export interface ItemLocation {
   readonly screenIndex: number;
   /** The item's path, as in `LiveScreen.widgets` (`4.2`). */
   readonly path: string;
+  /** The ids of the item's containers, the outermost first, then its own. */
+  readonly ids: readonly (ItemId | undefined)[];
 }
 
 export function screenKey(fileName: string, screenIndex: number): string {
   return `${fileName}/${String(screenIndex)}`;
 }
 
-export function itemKey(screen: string, path: string): string {
-  return `${screen}/${path}`;
+/**
+ * The state of an item goes by its id, so that it follows the item to another place; without an id,
+ * by the place. `copies` names the extra copies of layers it is in (`copyKey`), empty for the
+ * original; a path has them already.
+ */
+export function itemKey(
+  id: ItemId | undefined,
+  screen: string,
+  path: string,
+  copies: string,
+): string {
+  return id === undefined ? `${screen}/${path}` : `#${String(id)}${copies}`;
+}
+
+/** The `copies` of the items in copy `copy` of the layer whose own key is `layer`. */
+export function copyKey(layer: string, copy: number): string {
+  return `@${String(copy)}${layer}`;
 }
 
 export function bindingKey(item: string, property: string): string {
@@ -41,11 +59,9 @@ export function bindingResult(
   location: ItemLocation,
   property: string,
 ): BindingResult | null {
-  const key = bindingKey(
-    itemKey(screenKey(location.fileName, location.screenIndex), location.path),
-    property,
-  );
-  const binding = state.bindings.get(key);
+  const { fileName, screenIndex, path, ids } = location;
+  const item = itemKey(ids.at(-1), screenKey(fileName, screenIndex), path, '');
+  const binding = state.bindings.get(bindingKey(item, property));
   if (binding === undefined) return null;
   return { result: binding.result, value: binding.last, problems: binding.problems };
 }
@@ -67,7 +83,7 @@ export function refreshStatus(state: LiveState, location: ItemLocation): Refresh
     ['screen', screen],
     ...segments.map((_, i): [RefreshHold, string] => [
       i === segments.length - 1 ? 'item' : 'container',
-      itemKey(screen, segments.slice(0, i + 1).join('.')),
+      itemKey(location.ids[i], screen, segments.slice(0, i + 1).join('.'), ''),
     ]),
   ];
   const limits = keys.flatMap(([hold, key]) => {

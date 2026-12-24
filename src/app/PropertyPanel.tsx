@@ -188,11 +188,7 @@ function Panel({ selectedCount, inspected, shown, problems, live, onEdit }: Prop
   const others = bindings.filter((binding) => !offered.has(binding.property));
   return (
     // Keyed by the item, so that nothing typed for one is kept for another.
-    <Stack
-      key={`${location.fileName}/${String(location.screenIndex)}/${location.path}`}
-      gap="md"
-      aria-label="Inspected item"
-    >
+    <Stack key={inspected.key} gap="md" aria-label="Inspected item">
       <div>
         <Title order={2} fz="md" style={{ overflowWrap: 'anywhere' }}>
           {item.kind === 'Opaque' ? itemType(item) : TYPE_NAMES[item.kind]}

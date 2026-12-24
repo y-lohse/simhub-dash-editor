@@ -70,7 +70,7 @@ function frame(dashboard: DashboardFile, state: LiveState, nowMs: number): void 
   );
 }
 
-const at = (path: string) => ({ fileName: 'Test.djson', screenIndex: 1, path });
+const at = (path: string) => ({ fileName: 'Test.djson', screenIndex: 1, path, ids: [] });
 
 describe('bindingResult', () => {
   it("gives the formula's result, the value set and the problems, sub-objects included", () => {

@@ -1,5 +1,7 @@
 import type { Item } from '../model/dashboard';
 
+export { childItems } from '../model/containers';
+
 /** The item's kind, or the raw `$type` of an item the model does not understand. */
 export function itemType(item: Item): string {
   if (item.kind !== 'Opaque') return item.kind;
@@ -10,9 +12,4 @@ export function itemType(item: Item): string {
 export function itemName(item: Item): string | undefined {
   const name = item.props['Name'];
   return typeof name === 'string' ? name : undefined;
-}
-
-/** Children of a `Layer` or `GroupItem`; an unsupported item's children stay raw JSON. */
-export function childItems(item: Item): Item[] {
-  return item.kind === 'Layer' || item.kind === 'GroupItem' ? (item.props.Childrens ?? []) : [];
 }
