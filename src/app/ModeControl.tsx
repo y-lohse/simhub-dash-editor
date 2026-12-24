@@ -1,6 +1,6 @@
 import { SegmentedControl, Tooltip } from '@mantine/core';
-import { useEffect } from 'react';
 import { isTextField } from './text-field';
+import { useKeyDown } from './use-key-down';
 
 /** Live runs the formulas; static draws the values the file writes. */
 export type CanvasMode = 'live' | 'static';
@@ -19,20 +19,14 @@ const MODES: { value: CanvasMode; label: string }[] = [
 
 /** The canvas mode, also switched by the S key. */
 export function ModeControl({ mode, onModeChange, preview }: Props) {
-  useEffect(() => {
+  useKeyDown((event) => {
     if (preview) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
-      if (!isModeKey(event) || isTextField(event.target)) return;
-      // Firefox can be set to search the page as soon as a letter is typed.
-      event.preventDefault();
-      onModeChange(mode === 'live' ? 'static' : 'live');
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [mode, onModeChange, preview]);
+    if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+    if (!isModeKey(event) || isTextField(event.target)) return;
+    // Firefox can be set to search the page as soon as a letter is typed.
+    event.preventDefault();
+    onModeChange(mode === 'live' ? 'static' : 'live');
+  });
 
   return (
     <Tooltip
