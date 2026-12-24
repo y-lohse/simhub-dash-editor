@@ -1,7 +1,9 @@
 // What moving items writes, and what keeps them where they are: docs/decisions/0010-moving-items.md.
+import { childItems, childPath, containerOf, itemAtPath, SCREEN } from './containers';
 import type { DashboardPackage, GroupItem, Item } from './dashboard';
 import { updateItem } from './edit-dashboard';
 import { positionsSetByLayout } from './group-layout';
+import { isLocked } from './item-lock';
 import { withSetting } from './item-settings';
 
 export type PositionKey = 'Left' | 'Top';
@@ -10,21 +12,27 @@ const POSITION_KEYS: readonly PositionKey[] = ['Left', 'Top'];
 
 /** One reason why moving cannot change some positions of an item. */
 export type MoveBlock =
+  | { readonly cause: 'lock'; readonly keys: readonly PositionKey[] }
   | { readonly cause: 'formula'; readonly keys: readonly PositionKey[] }
   | { readonly cause: 'group'; readonly keys: readonly PositionKey[]; readonly group: GroupItem }
   | { readonly cause: 'position'; readonly keys: readonly PositionKey[] };
 
 /**
- * Why `item`, held by the group `holder` (null in a layer or on the screen), cannot be moved. A
- * formula counts in live mode only. A layer has no position: what is in it is asked instead.
+ * Why the item at `path` of a screen with `items` cannot be moved. A formula counts in live mode
+ * only. A layer has no position: apart from its lock, what is in it is asked instead.
  */
-export function whyNotMovable(item: Item, holder: GroupItem | null, live: boolean): MoveBlock[] {
+export function whyNotMovable(items: readonly Item[], path: string, live: boolean): MoveBlock[] {
+  const item = itemAtPath(items, path);
+  if (item === undefined) throw new Error('The move names a place the screen does not have');
+  if (isLocked(items, path)) return [{ cause: 'lock', keys: POSITION_KEYS }];
   if (item.kind === 'Layer') return [];
   if (position(item) === null) return [{ cause: 'position', keys: POSITION_KEYS }];
   const blocks: MoveBlock[] = [];
   const formulas = live ? POSITION_KEYS.filter((key) => hasFormula(item, key)) : [];
   if (formulas.length > 0) blocks.push({ cause: 'formula', keys: formulas });
-  if (holder !== null) {
+  const container = containerOf(path);
+  const holder = container === SCREEN ? undefined : itemAtPath(items, container);
+  if (holder?.kind === 'GroupItem') {
     const set = positionsSetByLayout(holder.props);
     const keys = POSITION_KEYS.filter((key) => (key === 'Left' ? set.left : set.top));
     if (keys.length > 0) blocks.push({ cause: 'group', keys, group: holder });
@@ -63,29 +71,22 @@ export function planMove(
 ): MovePlan {
   const movers: Mover[] = [];
   const blocked: BlockedItem[] = [];
-  const add = (item: Item, path: string, holder: GroupItem | null) => {
-    blocked.push(...whyNotMovable(item, holder, live).map((block) => ({ path, item, block })));
+  const add = (path: string) => {
+    const item = itemAtPath(items, path);
+    if (item === undefined) throw new Error('The move names a place the screen does not have');
+    const blocks = whyNotMovable(items, path, live);
+    blocked.push(...blocks.map((block) => ({ path, item, block })));
+    // A locked layer says it once, not for everything in it.
     if (item.kind === 'Layer') {
-      for (const [index, child] of (item.props.Childrens ?? []).entries()) {
-        add(child, `${path}.${String(index)}`, null);
+      if (blocks.length === 0) {
+        for (const index of childItems(item).keys()) add(childPath(path, index));
       }
       return;
     }
     const at = position(item);
     if (at !== null) movers.push({ path, ...at });
   };
-  for (const path of paths) {
-    let holder: GroupItem | null = null;
-    let list = items;
-    let item: Item | undefined;
-    for (const index of path.split('.')) {
-      holder = item?.kind === 'GroupItem' ? item : null;
-      item = list[Number(index)];
-      if (item === undefined) throw new Error('The move names a place the screen does not have');
-      list = item.kind === 'Layer' || item.kind === 'GroupItem' ? (item.props.Childrens ?? []) : [];
-    }
-    if (item !== undefined) add(item, path, holder);
-  }
+  for (const path of paths) add(path);
   const fixed = (key: PositionKey) => blocked.some(({ block }) => block.keys.includes(key));
   return { movers, blocked, fixed: { left: fixed('Left'), top: fixed('Top') } };
 }

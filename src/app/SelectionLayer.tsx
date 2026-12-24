@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import type { Dashboard, Screen } from '../model/dashboard';
+import { isLocked } from '../model/item-lock';
 import type { Box, Point } from '../renderer/geometry';
 import {
   itemAtPoint,
@@ -70,6 +71,11 @@ export function SelectionLayer({
     const base = baseSize(dashboard);
     return base === null ? [] : itemOutlines(base, screen, assets);
   }, [dashboard, screen, assets]);
+  // What the pointer can reach: it goes through locked items.
+  const pickable = useMemo(
+    () => outlines.filter(({ path }) => !isLocked(screen.Items ?? [], path)),
+    [outlines, screen],
+  );
   const paths = selection?.paths ?? [];
   const container = currentContainer(paths);
   const items = screen.Items ?? [];
@@ -118,7 +124,7 @@ export function SelectionLayer({
     };
   }, [inside]);
 
-  const itemUnder = (at: Point) => itemAtPoint(outlines, pointerToDashboard(at, placement));
+  const itemUnder = (at: Point) => itemAtPoint(pickable, pointerToDashboard(at, placement));
   const targetOf = (hit: string, deep: boolean) => (deep ? hit : clickTarget(container, hit));
 
   const hovered =
@@ -179,7 +185,7 @@ export function SelectionLayer({
     }
     setDrawnBox({ from, to });
     const level = currentContainer(pressed.kept);
-    const touched = itemsTouching(outlines, boxBetween(from, to))
+    const touched = itemsTouching(pickable, boxBetween(from, to))
       .map((path) => childHolding(level, path))
       .filter((path) => path !== null);
     const next = [...new Set([...pressed.kept, ...touched])];

@@ -33,6 +33,7 @@ import {
   type TextItemProps,
   type WidgetItemProps,
 } from './dashboard';
+import { withNewId } from './item-identity';
 
 export type JsonFileErrorKind = 'not-json' | 'legacy-format';
 
@@ -258,7 +259,9 @@ const CONVERTERS: {
   paddingStyle: (value, ctx) => conformed<PaddingStyle>(value, PADDING_STYLE_SHAPE, ctx),
   marginStyle: (value, ctx) => conformed<MarginStyle>(value, MARGIN_STYLE_SHAPE, ctx),
   items: (value, ctx) =>
-    listOf(value, (raw, index) => parseItem(raw, inside(ctx, label('item', raw, index)))),
+    listOf(value, (raw, index) =>
+      withNewId(parseItem(raw, inside(ctx, label('item', raw, index)))),
+    ),
   variables: (value, ctx) => conformed<DashboardVariables>(value, VARIABLES_SHAPE, ctx),
   variableList: (value, ctx) =>
     listOf(value, (raw, index) => {
@@ -480,6 +483,7 @@ const MARGIN_STYLE_SHAPE: Shape<MarginStyle> = {
 
 const ITEM_BASE_SHAPE = {
   Name: 'string',
+  IsFreezed: 'boolean',
   Visible: 'boolean',
   Opacity: 'number',
   Rotation: 'number',

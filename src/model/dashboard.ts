@@ -92,6 +92,7 @@ export interface MarginStyle extends SimHubObject {
 export interface ItemBaseProps<Name extends string> extends SimHubObject {
   $type: SimHubTypeName<Name>;
   Name?: string;
+  IsFreezed?: boolean;
   Visible?: boolean;
   Opacity?: number;
   Rotation?: number;
@@ -195,17 +196,32 @@ export interface WidgetItemProps extends DrawableItemProps<'WidgetItem'> {
   Variables?: DashboardVariables;
 }
 
-export type TextItem = { kind: 'TextItem'; props: TextItemProps };
-export type RectangleItem = { kind: 'RectangleItem'; props: RectangleItemProps };
-export type EllipseItem = { kind: 'EllipseItem'; props: EllipseItemProps };
-export type ImageItem = { kind: 'ImageItem'; props: ImageItemProps };
-export type Layer = { kind: 'Layer'; props: LayerProps };
-export type GroupItem = { kind: 'GroupItem'; props: GroupItemProps };
-export type GradientItem = { kind: 'GradientItem'; props: GradientItemProps };
-export type LinearGaugeItem = { kind: 'LinearGaugeItem'; props: LinearGaugeItemProps };
-export type WidgetItem = { kind: 'WidgetItem'; props: WidgetItemProps };
+/** Symbol key of an item's identity. */
+export const ITEM_ID = Symbol('itemId');
+
+export type ItemId = number;
+
+interface ItemNode<Kind extends string, Props> {
+  /**
+   * The same through every edit, move, undo and redo, and never exported (decision 0007). Import and
+   * `insertItems` give it; an item that is not in a dashboard yet has none.
+   */
+  readonly [ITEM_ID]?: ItemId;
+  kind: Kind;
+  props: Props;
+}
+
+export type TextItem = ItemNode<'TextItem', TextItemProps>;
+export type RectangleItem = ItemNode<'RectangleItem', RectangleItemProps>;
+export type EllipseItem = ItemNode<'EllipseItem', EllipseItemProps>;
+export type ImageItem = ItemNode<'ImageItem', ImageItemProps>;
+export type Layer = ItemNode<'Layer', LayerProps>;
+export type GroupItem = ItemNode<'GroupItem', GroupItemProps>;
+export type GradientItem = ItemNode<'GradientItem', GradientItemProps>;
+export type LinearGaugeItem = ItemNode<'LinearGaugeItem', LinearGaugeItemProps>;
+export type WidgetItem = ItemNode<'WidgetItem', WidgetItemProps>;
 /** An item whose `$type` is missing or not one we model. */
-export type OpaqueItem = { kind: 'Opaque'; props: JsonObject };
+export type OpaqueItem = ItemNode<'Opaque', JsonObject>;
 
 export type Item =
   | TextItem

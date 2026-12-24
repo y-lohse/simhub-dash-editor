@@ -195,6 +195,31 @@ describe('moving items', () => {
     expect(planMove([bound], ['0'], true).fixed).toEqual({ left: false, top: true });
   });
 
+  it.each([
+    ['its own lock', [rectangle(1, 1, { IsFreezed: true }), rectangle(5, 5)], ['0', '1']],
+    ['the lock of its layer', [layer(rectangle(1, 1)), rectangle(5, 5)], ['0', '1']],
+    ['a locked item in a layer', [layer(layer(rectangle(1, 1, { IsFreezed: true })))], ['0']],
+    ['the lock of its group', [group({ IsFreezed: true }, rectangle(1, 1))], ['0.0']],
+  ])('moves nothing with %s, in both modes', (name, items, paths) => {
+    const [first] = items;
+    if (name === 'the lock of its layer' && first !== undefined) {
+      Reflect.set(first.props, 'IsFreezed', true);
+    }
+    for (const live of [true, false]) {
+      const moved = move(items, paths, { left: 5, top: 5 }, live);
+      expect(moved.moved).toBe(moved.source);
+      expect(moved.plan.blocked.map(({ block }) => block.cause)).toEqual(['lock']);
+    }
+  });
+
+  it('moves a group that holds a locked item, which goes with it', () => {
+    const items = [group({}, rectangle(1, 1, { IsFreezed: true }))];
+    expect(move(items, ['0'], { left: 5, top: 5 }).at).toEqual({
+      '0': [105, 105],
+      '0.0': [1, 1],
+    });
+  });
+
   it('returns the dashboard itself when nothing moves', () => {
     const moved = move([rectangle(10, 20)], ['0'], { left: 0.4, top: 0 });
     expect(moved.moved).toBe(moved.source);

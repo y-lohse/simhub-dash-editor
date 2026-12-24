@@ -443,3 +443,72 @@ test('a text field keeps the arrows; a value typed there counts before a drag', 
   await drag(page, [100, 80], [110, 90]);
   await expectPosition(page, 'box', 60, 50);
 });
+
+const lock = (page: Page, name: string) =>
+  page.getByRole('button', { name: `Lock ${name}`, exact: true }).click();
+/** Leaves the list, which keeps the arrow keys to itself. */
+const blur = (page: Page) => page.evaluate('document.activeElement.blur()');
+
+test('a locked item is outlined but moves with neither mouse nor arrows', async ({ page }) => {
+  await open(page);
+  await lock(page, 'box');
+  await treeItem(page, 'RectangleItem', 'box').click();
+  await expect(marker(page)).toHaveText('⊘');
+  await blur(page);
+  await keys(page, 'ArrowRight', 'Shift+ArrowDown');
+  await expectPosition(page, 'box', 40, 40);
+  // A drag that starts on it draws a box.
+  await press(page, 100, 80);
+  await moveTo(page, 130, 100);
+  await expect(page.getByTestId('selection-box')).toBeVisible();
+  await expect(position(page)).toHaveCount(0);
+  await page.mouse.up();
+  await expectPosition(page, 'box', 40, 40);
+});
+
+test('one locked item blocks all that move with it', async ({ page }) => {
+  await open(page);
+  await lock(page, 'box');
+  await treeItem(page, 'RectangleItem', 'box').click();
+  await treeItem(page, 'RectangleItem', 'bound').click({ modifiers: ['ControlOrMeta'] });
+  await expect(marker(page).and(page.locator('[data-path="0"]'))).toHaveAccessibleName(
+    "It is locked, by its own padlock or a container's, so it cannot be moved.",
+  );
+  await blur(page);
+  await keys(page, 'ArrowRight', 'ArrowDown');
+  await press(page, 300, 80);
+  await moveTo(page, 340, 140);
+  await expect(position(page)).toHaveText('Left fixed, Top fixed');
+  await page.mouse.up();
+  await expect(selected(page)).toHaveCount(2);
+  await expectPosition(page, 'box', 40, 40);
+  await expectPosition(page, 'bound', 200, 40);
+});
+
+test('a locked item stops its layer, and goes along with its group', async ({ page }) => {
+  await open(page, selection);
+  await toggle(treeItem(page, 'Layer', 'rows'));
+  await lock(page, 'row');
+  await toggle(treeItem(page, 'GroupItem', 'cluster'));
+  await lock(page, 'needle');
+  const written = async (name: string) => {
+    const item = itemIn(await exported(page, 'Selection.djson'), name);
+    return [item['Left'], item['Top']];
+  };
+
+  await treeItem(page, 'Layer', 'rows').click({ position: { x: 60, y: 8 } });
+  await expect(marker(page)).toHaveText('⊘');
+  await blur(page);
+  await keys(page, 'ArrowRight');
+  const mark = await written('mark');
+  expect(await written('row')).toEqual([40, 300]);
+
+  await treeItem(page, 'GroupItem', 'cluster').click({ position: { x: 60, y: 8 } });
+  await blur(page);
+  await keys(page, 'ArrowRight');
+  expect(await written('cluster')).toEqual([421, 60]);
+  expect(await written('needle')).toEqual([40, 40]);
+  expect(await written('mark')).toEqual(mark);
+  const original = itemIn(readFileSync(`${selection}/Selection.djson`, 'utf8'), 'mark');
+  expect(mark).toEqual([original['Left'], original['Top']]);
+});

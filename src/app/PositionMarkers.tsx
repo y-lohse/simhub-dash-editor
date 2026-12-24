@@ -4,6 +4,7 @@ import type { PositionMarker } from './position-hint';
 
 /** How far into the outline a marker sits, and how close the pointer is for its hint, in CSS pixels. */
 const INSET = 10;
+const HINT_WIDTH = 280;
 
 interface Marked {
   readonly path: string;
@@ -60,11 +61,13 @@ export function PositionMarkers({
           px="xs"
           py={4}
           pos="absolute"
-          left={hinted.at.x}
-          top={hinted.at.y + INSET}
-          w="max-content"
-          maw={280}
-          style={{ transform: 'translateX(-50%)', pointerEvents: 'none' }}
+          w={HINT_WIDTH}
+          style={{
+            // Under the marker, but never cut off at the canvas area's sides or bottom.
+            left: `clamp(0px, ${String(hinted.at.x - HINT_WIDTH / 2)}px, 100% - ${String(HINT_WIDTH)}px)`,
+            top: `min(${String(hinted.at.y + INSET)}px, 100% - 5rem)`,
+            pointerEvents: 'none',
+          }}
         >
           {hinted.marker.hint.map((line, index) => (
             <Text key={index} size="xs">
