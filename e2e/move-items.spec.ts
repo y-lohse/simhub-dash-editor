@@ -140,6 +140,7 @@ test('the arrows leave the list, menus, sliders and Preview alone', async ({ pag
   await page.getByRole('radio', { name: 'Live' }).focus();
   await keys(page, 'ArrowRight', 'ArrowLeft');
   await page.getByRole('button', { name: 'File' }).click();
+  await expect(page.getByRole('menu')).toBeVisible();
   await keys(page, 'ArrowDown', 'ArrowRight', 'Escape');
   await page.getByRole('button', { name: 'Preview' }).click();
   await keys(page, 'ArrowRight');
