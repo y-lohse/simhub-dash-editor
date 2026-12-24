@@ -192,6 +192,8 @@ export interface LinearGaugeItemProps extends DrawableItemProps<'LinearGaugeItem
   GaugeAlignment?: number;
   /** The `Name` of an `Images` descriptor. */
   GaugeImage?: string;
+  /** The `Name` of an `Images` descriptor, drawn under the fill. */
+  BackgroundImage?: string;
   Steps?: number;
 }
 

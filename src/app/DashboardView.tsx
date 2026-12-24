@@ -10,6 +10,7 @@ import { browserScreenAssets } from '../renderer/browser-screen-assets';
 import { itemOutlines } from '../renderer/item-outlines';
 import { baseSize } from '../renderer/render-screen';
 import { FontsContext } from './font-context';
+import { ImagesContext } from './images-context';
 import { FormulaProblems } from './FormulaProblems';
 import { SelectedFormula } from './SelectedFormula';
 import type { Gesture, History } from './history';
@@ -36,7 +37,7 @@ import type { TestState } from './test-state';
 import { testValuesFor } from './test-values';
 import { TestValuesPanel } from './TestValuesPanel';
 import { useCanvasView } from './use-canvas-view';
-import { useDashboardFonts, useDashboardImages } from './use-dashboard-resources';
+import { useDashboardFonts, useDashboardImages, useImagesSource } from './use-dashboard-resources';
 import { useFormulaSession } from './use-formula-session';
 import { useHistoryKeys } from './use-history-keys';
 import { useItemActions, type SelectionMemory } from './use-item-actions';
@@ -86,6 +87,7 @@ export function DashboardView({
   const { setValues, field, setHardware, gameState } = testState;
   const fonts = useDashboardFonts(dashboardPackage.fonts);
   const images = useDashboardImages(dashboardPackage);
+  const imagesSource = useImagesSource(dashboardPackage);
   const allWarnings = [
     ...warnings,
     ...(fonts === null ? [] : [...fonts.warnings, ...fontWarnings(dashboardPackage, fonts)]),
@@ -478,20 +480,22 @@ export function DashboardView({
                 <Tabs.Tab value="values">Test values</Tabs.Tab>
               </Tabs.List>
               <Tabs.Panel value="properties" p="sm">
-                <FontsContext value={fonts}>
-                  <WidgetFilesContext value={widgets}>
-                    <PropertyPanel
-                      selectedCount={selectedPaths.length}
-                      inspected={inspection.inspected}
-                      shown={inspection.shown}
-                      problems={live?.problems ?? []}
-                      live={!drawsStatic}
-                      onEdit={onEdit}
-                      openFormula={formula.property}
-                      onOpenFormula={formula.open}
-                    />
-                  </WidgetFilesContext>
-                </FontsContext>
+                <ImagesContext value={imagesSource}>
+                  <FontsContext value={fonts}>
+                    <WidgetFilesContext value={widgets}>
+                      <PropertyPanel
+                        selectedCount={selectedPaths.length}
+                        inspected={inspection.inspected}
+                        shown={inspection.shown}
+                        problems={live?.problems ?? []}
+                        live={!drawsStatic}
+                        onEdit={onEdit}
+                        openFormula={formula.property}
+                        onOpenFormula={formula.open}
+                      />
+                    </WidgetFilesContext>
+                  </FontsContext>
+                </ImagesContext>
               </Tabs.Panel>
               <Tabs.Panel value="values" p="sm">
                 <TestValuesPanel
