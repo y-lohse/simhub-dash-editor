@@ -1,4 +1,4 @@
-# 0010 — CodeMirror for the formula editor
+# 0012 — CodeMirror for the formula editor
 
 **Context.** Formulas run over many lines with tabs. Writing them needs colouring, matching parentheses, a text undo of its own and, in later issues, error underlines, suggestions and colour swatches inside the text.
 

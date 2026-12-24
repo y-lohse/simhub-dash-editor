@@ -341,6 +341,14 @@ test('adding then removing, or an empty value, leaves the item as it was', async
 });
 
 test('a session ends with another item or screen, and writes to neither', async ({ page }) => {
+  // "flags" has a formula on its text too.
+  await treeItem(page, 'TextItem', 'label').click();
+  await button(page, 'Add formula to text').click();
+  await expect(editor(page)).toBeVisible();
+  await treeItem(page, 'TextItem', 'flags').click();
+  await expect(button(page, 'Edit formula of text')).toBeVisible();
+  await expect(editor(page)).toHaveCount(0);
+
   await treeItem(page, 'TextItem', 'label').click();
   await button(page, 'Add formula to background').click();
   await treeItem(page, 'RectangleItem', 'box').click();

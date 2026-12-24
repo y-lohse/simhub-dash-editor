@@ -1,4 +1,4 @@
-// The formula text, in CodeMirror: docs/decisions/0010-code-editor.md.
+// The formula text, in CodeMirror: docs/decisions/0012-code-editor.md.
 import { defaultKeymap, history, historyKeymap, indentLess, insertTab } from '@codemirror/commands';
 import { indentUnit } from '@codemirror/language';
 import { Annotation, EditorState, type Range } from '@codemirror/state';
