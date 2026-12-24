@@ -59,6 +59,45 @@ export function positionsSetByLayout(group: GroupItemProps): { left: boolean; to
   }
 }
 
+/** Which of a child's sizes the group's layout sets. */
+export function sizesSetByLayout(group: GroupItemProps): { width: boolean; height: boolean } {
+  const positioning = effective(group, GROUP_ITEM_DEFAULTS, 'ChildsPositioning');
+  const stretches = (key: 'ChildAlignmentHorizontal' | 'ChildAlignmentVertical') =>
+    effective(group, GROUP_ITEM_DEFAULTS, key) === 4;
+  switch (positioning) {
+    case 1:
+      return { width: stretches('ChildAlignmentHorizontal'), height: false };
+    case 2:
+      return { width: false, height: stretches('ChildAlignmentVertical') };
+    case 3:
+      return { width: true, height: true };
+    default:
+      return { width: false, height: false };
+  }
+}
+
+/**
+ * Along which of a child's sizes the group places it by that size, centred or against the far side:
+ * changing it moves both of its sides.
+ */
+export function sizesThatShiftChild(group: GroupItemProps): { width: boolean; height: boolean } {
+  const value = (
+    key: 'ChildsPositioningAlignment' | 'ChildAlignmentHorizontal' | 'ChildAlignmentVertical',
+  ) => effective(group, GROUP_ITEM_DEFAULTS, key);
+  // Along the stack 1 centres and 2 is the far side; across it those are 2 and 3.
+  const along = [1, 2].includes(value('ChildsPositioningAlignment'));
+  const across = (key: 'ChildAlignmentHorizontal' | 'ChildAlignmentVertical') =>
+    [2, 3].includes(value(key));
+  switch (effective(group, GROUP_ITEM_DEFAULTS, 'ChildsPositioning')) {
+    case 1:
+      return { width: across('ChildAlignmentHorizontal'), height: along };
+    case 2:
+      return { width: along, height: across('ChildAlignmentVertical') };
+    default:
+      return { width: false, height: false };
+  }
+}
+
 function stackVertically(
   group: GroupItemProps,
   size: Size,

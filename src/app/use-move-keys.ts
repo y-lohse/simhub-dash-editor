@@ -10,6 +10,13 @@ const ARROW_USERS = ['tree', 'slider', 'separator', 'radiogroup', 'tablist', 'li
   .map((role) => `[role="${role}"]`)
   .join(', ');
 
+/** Whether the arrow keys on `target` belong to it, or to an open menu or dialog. */
+export function arrowsTaken(target: EventTarget | null): boolean {
+  if (isTextField(target)) return true;
+  if (target instanceof Element && target.closest(ARROW_USERS) !== null) return true;
+  return document.querySelector('[role="menu"], [role="dialog"]') !== null;
+}
+
 /** The arrow keys move the selected items by 1 px, with Shift by 10. */
 export function useMoveKeys(
   move: ItemMove,
@@ -20,10 +27,8 @@ export function useMoveKeys(
   useKeyDown((event) => {
     const [first] = paths;
     if (first === undefined || event.defaultPrevented) return;
-    // Alt + arrows are the browser's and, with Cmd/Ctrl, kept for resizing.
-    if (event.altKey || event.ctrlKey || event.metaKey || isTextField(event.target)) return;
-    if (event.target instanceof Element && event.target.closest(ARROW_USERS) !== null) return;
-    if (document.querySelector('[role="menu"], [role="dialog"]') !== null) return;
+    // Alt + arrows are the browser's and, with Cmd/Ctrl, resize (use-resize-keys.ts).
+    if (event.altKey || event.ctrlKey || event.metaKey || arrowsTaken(event.target)) return;
     const matrix = containerMatrix(outlines, items, first);
     const length = event.shiftKey ? 10 : 1;
     // When the key was pressed, however long the press before took to show.

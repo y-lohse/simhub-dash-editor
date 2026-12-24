@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import type { DashboardPackage } from '../model/dashboard';
 import {
   allowed,
@@ -9,15 +9,11 @@ import {
   type MovePlan,
 } from '../model/move-items';
 import type { Matrix, Point } from '../renderer/geometry';
-import type { Gesture } from './history';
-import { samePaths } from './item-selection';
 import { arrowDistance, containerDistance } from './move-direction';
 import { itemAtPath } from './problem-item';
 import type { ScreenRef } from './shown-screen';
+import { useEditSession } from './use-edit-session';
 import type { OnEdit } from './use-setting-edit';
-
-/** Arrow presses closer together than this are one undo step (docs/decisions/0010). */
-const ARROW_RUN_MS = 1000;
 
 export interface ItemMove {
   readonly dragging: boolean;
@@ -41,138 +37,79 @@ export interface ItemMove {
   ) => boolean;
 }
 
-/** One drag, or one run of arrow presses. */
-interface Session {
+interface Moving {
   readonly plan: MovePlan;
-  readonly gesture: Gesture;
-  readonly paths: readonly string[];
   readonly matrix: Matrix;
-  /** The version it started from and those it made: any other is an edit from elsewhere. */
-  readonly versions: WeakSet<DashboardPackage>;
-  latest: DashboardPackage;
 }
+
+const REST: Distance = { left: 0, top: 0 };
+// Shift keeps the drag to one axis.
+const MODIFIERS = ['Shift'];
 
 /** Moving items of the shown screen; `live` says whether formulas hold their items in place. */
 export function useItemMove(
   dashboardPackage: DashboardPackage,
-  { fileName, screenIndex }: ScreenRef,
+  screen: ScreenRef,
   live: boolean,
   onEdit: OnEdit,
 ): ItemMove {
-  const drag = useRef<Session | null>(null);
-  const run = useRef<{ session: Session; total: Distance; at: number } | null>(null);
-  const [shown, setShown] = useState<{ plan: MovePlan; by: Distance } | null>(null);
-  const current = useRef({ dashboardPackage, onEdit });
-  useEffect(() => {
-    current.current = { dashboardPackage, onEdit };
-  });
-
-  const begin = useCallback(
-    (paths: readonly string[], matrix: Matrix): Session => {
-      const source = current.current.dashboardPackage;
-      const file = [source.main, ...source.widgets].find((found) => found.fileName === fileName);
-      const items = file?.dashboard.Screens?.[screenIndex]?.Items ?? [];
-      // What is drawn may be a frame older than the dashboard.
-      const present = paths.filter((path) => itemAtPath(items, path) !== undefined);
-      return {
-        plan: planMove(items, present, live),
-        gesture: Symbol(),
-        paths,
-        matrix,
-        versions: new WeakSet([source]),
-        latest: source,
-      };
-    },
-    [fileName, screenIndex, live],
-  );
-  const write = useCallback(
-    (session: Session, distance: Distance) => {
-      // React may apply an edit twice and keep either result, so both calls must give the same one.
-      const results = new WeakMap<DashboardPackage, DashboardPackage>();
-      current.current.onEdit((source) => {
-        if (!session.versions.has(source)) return source;
-        const moved =
-          results.get(source) ?? moveItems(source, fileName, screenIndex, session.plan, distance);
-        results.set(source, moved);
-        session.versions.add(moved);
-        session.latest = moved;
-        return moved;
-      }, session.gesture);
-    },
+  const { fileName, screenIndex } = screen;
+  const apply = useCallback(
+    (source: DashboardPackage, _start: DashboardPackage, { plan }: Moving, by: Distance) =>
+      moveItems(source, fileName, screenIndex, plan, by),
     [fileName, screenIndex],
   );
+  const session = useEditSession(dashboardPackage, screen, live, onEdit, {
+    apply,
+    rest: REST,
+    modifiers: MODIFIERS,
+  });
+  const { shown, current, start: begin, to: give, finish, press } = session;
 
-  const finish = useCallback(() => {
-    drag.current = null;
-    run.current = null;
-    setShown(null);
-  }, []);
-  // Neither a drag nor a run of arrows outlives the screen or mode it started in.
-  useEffect(() => finish, [fileName, screenIndex, live, finish]);
-  useEffect(() => {
-    if (drag.current !== null && !drag.current.versions.has(dashboardPackage)) finish();
-  }, [dashboardPackage, finish]);
-
-  // While dragging, keys would change what is dragged: undo, the mode, the selection. Listens from
-  // the start, ahead of the other shortcuts, so that it is there as soon as a drag is.
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      // Shift keeps the drag to one axis.
-      if (drag.current === null || event.key === 'Shift') return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      if (event.key !== 'Escape') return;
-      write(drag.current, { left: 0, top: 0 });
-      finish();
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown, true);
-    };
-  }, [write, finish]);
-
+  const moving = useCallback(
+    (paths: readonly string[], matrix: Matrix): Moving => {
+      const { items } = current();
+      // What is drawn may be a frame older than the dashboard.
+      const present = paths.filter((path) => itemAtPath(items, path) !== undefined);
+      return { plan: planMove(items, present, live), matrix };
+    },
+    [current, live],
+  );
   const start = useCallback(
     (paths: readonly string[], matrix: Matrix) => {
-      run.current = null;
-      const session = begin(paths, matrix);
-      drag.current = session;
-      setShown({ plan: session.plan, by: { left: 0, top: 0 } });
+      begin(paths, moving(paths, matrix));
     },
-    [begin],
+    [begin, moving],
   );
   const to = useCallback(
     (delta: Point) => {
-      const session = drag.current;
-      if (session === null) return;
-      const by = allowed(session.plan, containerDistance(session.matrix, delta));
-      write(session, by);
-      setShown({ plan: session.plan, by });
+      give(({ plan, matrix }) => allowed(plan, containerDistance(matrix, delta)));
     },
-    [write],
+    [give],
   );
   const nudge = useCallback(
     (paths: readonly string[], matrix: Matrix, key: string, length: number, at: number) => {
       const step = arrowDistance(matrix, key, length);
       if (step === null) return false;
-      const last = run.current;
-      const goesOn =
-        last !== null &&
-        at - last.at < ARROW_RUN_MS &&
-        last.session.latest === current.current.dashboardPackage &&
-        samePaths(last.session.paths, paths);
-      const session = goesOn ? last.session : begin(paths, matrix);
-      const total = goesOn ? last.total : { left: 0, top: 0 };
-      // A blocked direction does not build up a distance.
-      const by = allowed(session.plan, step);
-      const next = { left: total.left + by.left, top: total.top + by.top };
-      run.current = { session, total: next, at };
-      write(session, next);
+      press(
+        paths,
+        at,
+        () => moving(paths, matrix),
+        ({ plan }, total) => {
+          // A blocked direction does not build up a distance.
+          const by = allowed(plan, step);
+          return { left: total.left + by.left, top: total.top + by.top };
+        },
+      );
       return true;
     },
-    [begin, write],
+    [press, moving],
   );
 
-  const position = useMemo(() => (shown === null ? null : positionText(shown)), [shown]);
+  const position = useMemo(
+    () => (shown === null ? null : positionText({ plan: shown.data.plan, by: shown.input })),
+    [shown],
+  );
   const dragging = shown !== null;
   return useMemo(
     () => ({ dragging, position, start, to, finish, nudge }),
