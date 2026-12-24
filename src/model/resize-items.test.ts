@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DashboardPackage, Item, JsonObject } from './dashboard';
+import type { DashboardPackage, Item } from './dashboard';
 import type { Box } from './geometry';
 import {
   HANDLES,
@@ -231,10 +231,11 @@ describe('one item', () => {
           top + height / 2 + dx * Math.sin(radians) + dy * Math.cos(radians),
         ] as const;
       };
-      const [start = box(0, 0, 0, 0)] = [drawnIn(turned)('0').box];
-      for (const keys of [[], ['shift'], ['alt'], ['alt', 'shift']] as Options['keys'][]) {
+      const start = drawnIn(turned)('0').box;
+      const modifiers: NonNullable<Options['keys']>[] = [[], ['shift'], ['alt'], ['alt', 'shift']];
+      for (const keys of modifiers) {
         const [after = start] = dragged(turned, name, x * 33 + 7, y * 21 + 3, { keys });
-        const fixed = keys?.includes('alt') ? [0, 0] : [-x, -y];
+        const fixed = keys.includes('alt') ? [0, 0] : [-x, -y];
         const [was, is] = [start, after].map((each) => point(each, fixed[0] ?? 0, fixed[1] ?? 0));
         expect(after).not.toEqual(start);
         expect(
@@ -481,7 +482,13 @@ describe('blocked values', () => {
     });
     const dial: Item = {
       kind: 'Opaque',
-      props: { $type: `${TYPE}DialGaugeItem`, Left: 0, Top: 0, Width: 9, Height: 9 } as JsonObject,
+      props: {
+        $type: `${TYPE}DialGaugeItem, SimHub.Plugins`,
+        Left: 0,
+        Top: 0,
+        Width: 9,
+        Height: 9,
+      },
     };
     expect(handlesOf([widget(true)])).toEqual([]);
     expect(handlesOf([widget(false)])).toEqual(all);
