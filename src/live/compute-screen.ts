@@ -1,5 +1,6 @@
 // How SimHub applies bindings in one frame: docs/format/simhub-item-model.md, "Bindings".
 import type { FormulaValue } from '../formula/values';
+import { isContainer, type Group } from '../model/containers';
 import {
   ADDED_BINDING,
   ITEM_ID,
@@ -8,7 +9,6 @@ import {
   type DashboardFile,
   type DashboardVariables,
   type DrawableItemProps,
-  type GroupItem,
   type Item,
   type ItemId,
   type JsonValue,
@@ -489,8 +489,7 @@ function frozenScreen(
 function computeItem(item: Item, path: string, frame: Frame): Item {
   const key = itemKey(item[ITEM_ID], frame.keyPrefix, path, frame.copyKey);
   const { state, time } = frame.formulas;
-  const holdsItems =
-    item.kind === 'WidgetItem' || item.kind === 'Layer' || item.kind === 'GroupItem';
+  const holdsItems = item.kind === 'WidgetItem' || isContainer(item);
   const source: RefreshSource = {
     node: item,
     widgetFiles: holdsItems ? frame.shared.widgetFiles : [],
@@ -561,6 +560,8 @@ function computeNewItem(item: Item, site: Site): Item {
     case 'Layer':
       return withProps(item, computeLayer(withValues(item.props, values), site));
     case 'GroupItem':
+      return withProps(item, computeGroup(item.props, values, site));
+    case 'ButtonItem':
       return withProps(item, computeGroup(item.props, values, site));
     case 'TextItem': {
       const props = withBorderStyle(withValues(item.props, values), site);
@@ -664,11 +665,11 @@ function computePassedVariables(
   return passed;
 }
 
-function computeGroup(
-  group: GroupItem['props'],
+function computeGroup<P extends Group['props']>(
+  group: P,
   values: Map<string, LiveValue>,
   site: Site,
-): GroupItem['props'] {
+): P {
   let props = withBorderStyle(withValues(group, values), site);
   const GroupPadding = computeSubObject(
     props.GroupPadding,
@@ -696,7 +697,7 @@ function computeGroup(
 }
 
 /** The group's layout, applied to the computed children as SimHub's model applies it. */
-function layOut(group: GroupItem['props'], children: Item[], site: Site): Item[] {
+function layOut(group: Group['props'], children: Item[], site: Site): Item[] {
   const { Width, Height } = group;
   if (effective(group, GROUP_ITEM_DEFAULTS, 'ChildsPositioning') === 0) return children;
   if (Width === undefined || Height === undefined) return children;

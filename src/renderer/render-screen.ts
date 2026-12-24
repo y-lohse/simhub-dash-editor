@@ -1,13 +1,14 @@
 import {
   type Dashboard,
-  type GroupItem,
   type Item,
   type Layer,
   type Screen,
   type WidgetItem,
 } from '../model/dashboard';
 import { effective, LAYER_DEFAULTS } from '../model/defaults';
+import type { Group } from '../model/containers';
 import { drawArcGaugeContent } from './arc-gauge-item';
+import { buttonLook, drawButtonImage } from './button-item';
 import { compositeOpacity } from './composite-opacity';
 import { cssColor } from './css-color';
 import { drawEllipseContent } from './ellipse-item';
@@ -30,6 +31,7 @@ import {
   shownWidget,
   takeCopyVisits,
   widgetBox,
+  widgetContents,
   widgetFile,
   type CopyBudget,
 } from './item-placement';
@@ -75,6 +77,8 @@ export interface ScreenAssets<Bitmap> {
    */
   layerScreens: { below: readonly LayerScreen[]; above: readonly LayerScreen[] };
   createSurface: (width: number, height: number) => { ctx: ScreenContext<Bitmap>; bitmap: Bitmap };
+  /** The button being held, by `pressedKey`; none in a still picture. */
+  pressed?: string;
 }
 
 export interface WidgetScreen {
@@ -387,7 +391,13 @@ function drawItem<Bitmap extends Size>(
       });
       return;
     case 'GroupItem':
-      drawGroup(ctx, base, item, path, box, assets, warnings);
+      drawGroup(ctx, base, item, path, box, assets, warnings, () => {});
+      return;
+    case 'ButtonItem':
+      drawGroup(ctx, base, item, path, box, assets, warnings, () => {
+        const look = buttonLook(item, path, assets.pressed);
+        drawButtonImage(ctx, base, box, item.props, look, assets.images, label, warnings);
+      });
       return;
     case 'TextItem':
       drawItemBox(ctx, box, item.props, label, warnings, () => {
@@ -459,8 +469,7 @@ function drawWidget<Bitmap extends Size>(
   const box = widgetBox(item, written, base);
   drawItemWithOpacity(ctx, box, item.props, opacity, assets, (target) => {
     drawItemBox(target, box, item.props, label, warnings, () => {
-      const x = box.left + (box.width - base.width) / 2;
-      target.transform(1, 0, 0, 1, x, box.top);
+      transform(target, widgetContents(box, base));
       target.beginPath();
       target.rect(0, 0, base.width, base.height);
       target.clip();
@@ -482,16 +491,19 @@ function drawWidget<Bitmap extends Size>(
 function drawGroup<Bitmap extends Size>(
   ctx: ScreenContext<Bitmap>,
   base: Size,
-  group: GroupItem,
+  group: Group,
   path: string,
   box: Box,
   assets: ActiveAssets<Bitmap>,
   warnings: string[],
+  /** What the item draws of its own, under its items. */
+  drawUnder: () => void,
 ): void {
   const children = group.props.Childrens ?? [];
   if (assets.inLayerCopy && !takeCopyVisits(assets.copyBudget, children.length, warnings)) return;
   const placed = groupChildBoxes(group, box, assets.inLayerCopy, warnings);
   drawItemBox(ctx, box, group.props, itemLabel(group), warnings, () => {
+    drawUnder();
     transform(ctx, groupContents(box));
     for (const [index, child] of children.entries()) {
       renderItem(ctx, base, child, `${path}.${String(index)}`, assets, warnings, placed[index]);

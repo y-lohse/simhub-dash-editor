@@ -7,6 +7,7 @@ import {
   type Binding,
   type Bindings,
   type BorderStyle,
+  type ButtonItemProps,
   type ColorGradientBindingProps,
   type Dashboard,
   type DashboardMetadata,
@@ -31,6 +32,7 @@ import {
   type PaddingStyle,
   type RectangleItemProps,
   type Screen,
+  type SimulatedKey,
   type TextItemProps,
   type WidgetItemProps,
 } from './dashboard';
@@ -192,6 +194,7 @@ interface ValueTypes {
   borderStyle: BorderStyle;
   paddingStyle: PaddingStyle;
   marginStyle: MarginStyle;
+  simulatedKey: SimulatedKey;
   items: Item[];
   variables: DashboardVariables;
   variableList: DashboardVariable[];
@@ -234,6 +237,7 @@ const DESCRIPTIONS: Record<ValueName, string> = {
   borderStyle: 'an object',
   paddingStyle: 'an object',
   marginStyle: 'an object',
+  simulatedKey: 'an object',
   items: 'a list of objects',
   variables: 'an object',
   variableList: 'a list of objects',
@@ -260,6 +264,7 @@ const CONVERTERS: {
   borderStyle: (value, ctx) => conformed<BorderStyle>(value, BORDER_STYLE_SHAPE, ctx),
   paddingStyle: (value, ctx) => conformed<PaddingStyle>(value, PADDING_STYLE_SHAPE, ctx),
   marginStyle: (value, ctx) => conformed<MarginStyle>(value, MARGIN_STYLE_SHAPE, ctx),
+  simulatedKey: (value, ctx) => conformed<SimulatedKey>(value, SIMULATED_KEY_SHAPE, ctx),
   items: (value, ctx) =>
     listOf(value, (raw, index) =>
       withNewId(parseItem(raw, inside(ctx, label('item', raw, index)))),
@@ -378,6 +383,7 @@ const ITEM_KINDS = [
   'ImageItem',
   'Layer',
   'GroupItem',
+  'ButtonItem',
   'GradientItem',
   'LinearGaugeItem',
   'ArcGaugeItem',
@@ -415,6 +421,9 @@ function parseItem(raw: JsonObject, ctx: Context): Item {
       return { kind, props: raw };
     case 'GroupItem':
       conform<GroupItemProps>(raw, GROUP_ITEM_SHAPE, ctx);
+      return { kind, props: raw };
+    case 'ButtonItem':
+      conform<ButtonItemProps>(raw, BUTTON_ITEM_SHAPE, ctx);
       return { kind, props: raw };
     case 'GradientItem':
       conform<GradientItemProps>(raw, GRADIENT_ITEM_SHAPE, ctx);
@@ -485,6 +494,14 @@ const MARGIN_STYLE_SHAPE: Shape<MarginStyle> = {
   MarginLeft: 'number',
   MarginRight: 'number',
   Bindings: 'bindings',
+};
+
+const SIMULATED_KEY_SHAPE: Shape<SimulatedKey> = {
+  KeyCode: 'number',
+  Win: 'boolean',
+  Ctrl: 'boolean',
+  Alt: 'boolean',
+  Shift: 'boolean',
 };
 
 const ITEM_BASE_SHAPE = {
@@ -570,6 +587,24 @@ const GROUP_ITEM_SHAPE: Shape<GroupItemProps> = {
   ChildAlignmentHorizontal: 'number',
   ChildAlignmentVertical: 'number',
   Childrens: 'items',
+};
+
+const BUTTON_ITEM_SHAPE: Shape<ButtonItemProps> = {
+  ...GROUP_ITEM_SHAPE,
+  IsEnabled: 'boolean',
+  PressedOpacity: 'number',
+  DisabledOpacity: 'number',
+  Image: 'string',
+  PressedImage: 'string',
+  AutoSize: 'boolean',
+  AutoSizeScale: 'number',
+  ButtonStyle: 'number',
+  TriggerAction: 'string',
+  TriggerSimHubInputName: 'string',
+  TriggerControlMapperRoleName: 'string',
+  SimulateKey: 'boolean',
+  SimulatedKey: 'number',
+  SimulatedKeyV2: 'simulatedKey',
 };
 
 const GRADIENT_ITEM_SHAPE: Shape<GradientItemProps> = {

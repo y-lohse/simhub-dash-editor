@@ -24,18 +24,18 @@ const UNREPORTED_KEYS: ReadonlySet<string> = new Set([
 
 /** The loaded image an ImageItem shows; undefined when it names none or it is not loaded. */
 export function shownImage<Bitmap>(
-  props: ImageItemProps,
+  props: Pick<ImageItemProps, 'Image'>,
   images: ReadonlyMap<string, LoadedImage<Bitmap>>,
 ): LoadedImage<Bitmap> | undefined {
   return props.Image === undefined ? undefined : images.get(props.Image);
 }
 
 /**
- * The box SimHub draws an ImageItem in: its written box, or with `AutoSize` the image's size times
+ * The box SimHub draws an ImageItem or a button in: its written box, or with `AutoSize` the image's size times
  * `AutoSizeScale` at its `Left`/`Top`. The written box is kept when there is no image to size it by.
  */
 export function imageItemBox(
-  props: ImageItemProps,
+  props: Pick<ImageItemProps, 'AutoSize' | 'AutoSizeScale' | 'Image'>,
   written: Box,
   image: LoadedImage<Size> | undefined,
   label: string,

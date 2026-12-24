@@ -1,6 +1,14 @@
 // What moving items writes, and what keeps them where they are: docs/decisions/0010-moving-items.md.
-import { childItems, childPath, containerOf, itemAtPath, SCREEN } from './containers';
-import type { DashboardPackage, GroupItem, Item } from './dashboard';
+import {
+  childItems,
+  childPath,
+  containerOf,
+  isGroup,
+  itemAtPath,
+  SCREEN,
+  type Group,
+} from './containers';
+import type { DashboardPackage, Item } from './dashboard';
 import { updateItem } from './edit-dashboard';
 import { positionsSetByLayout } from './group-layout';
 import { isLocked } from './item-lock';
@@ -14,7 +22,7 @@ const POSITION_KEYS: readonly PositionKey[] = ['Left', 'Top'];
 export type MoveBlock =
   | { readonly cause: 'lock'; readonly keys: readonly PositionKey[] }
   | { readonly cause: 'formula'; readonly keys: readonly PositionKey[] }
-  | { readonly cause: 'group'; readonly keys: readonly PositionKey[]; readonly group: GroupItem }
+  | { readonly cause: 'group'; readonly keys: readonly PositionKey[]; readonly group: Group }
   | { readonly cause: 'position'; readonly keys: readonly PositionKey[] };
 
 /**
@@ -32,7 +40,7 @@ export function whyNotMovable(items: readonly Item[], path: string, live: boolea
   if (formulas.length > 0) blocks.push({ cause: 'formula', keys: formulas });
   const container = containerOf(path);
   const holder = container === SCREEN ? undefined : itemAtPath(items, container);
-  if (holder?.kind === 'GroupItem') {
+  if (holder !== undefined && isGroup(holder)) {
     const set = positionsSetByLayout(holder.props);
     const keys = POSITION_KEYS.filter((key) => (key === 'Left' ? set.left : set.top));
     if (keys.length > 0) blocks.push({ cause: 'group', keys, group: holder });

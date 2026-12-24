@@ -1,0 +1,182 @@
+{
+  "Version": 2,
+  "Id": "2f4d2b9e-8f0a-4a3e-9d2e-6f7a1c9b5d10",
+  "BaseHeight": 480,
+  "BaseWidth": 800,
+  "BackgroundColor": "#FF000000",
+  "Screens": [
+    {
+      "Name": "Press",
+      "BackgroundColor": "#FF000000",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.ButtonItem, SimHub.Plugins",
+          "SimulatedKey": 0,
+          "SimulatedKeyV2": {
+            "Win": false,
+            "Ctrl": false,
+            "Alt": false,
+            "Shift": false
+          },
+          "SimulateKey": false,
+          "TriggerAction": "None",
+          "TriggerSimHubInputName": "",
+          "TriggerControlMapperRoleName": "",
+          "Unknown": {
+            "Kept": 1
+          },
+          "IsEnabled": true,
+          "Image": "arrow",
+          "PressedImage": "ring",
+          "Childrens": [
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+              "Name": "inner",
+              "Left": 10,
+              "Top": 10,
+              "Width": 30,
+              "Height": 30,
+              "BackgroundColor": "#FFFFFF00",
+              "Visible": true,
+              "RenderingSkip": 0,
+              "MinimumRefreshIntervalMS": 0
+            }
+          ],
+          "BackgroundColor": "#FF804000",
+          "Name": "held",
+          "Left": 40,
+          "Top": 40,
+          "Width": 200,
+          "Height": 160,
+          "Visible": true,
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.ButtonItem, SimHub.Plugins",
+          "SimulatedKey": 0,
+          "SimulatedKeyV2": {
+            "Win": false,
+            "Ctrl": false,
+            "Alt": false,
+            "Shift": false
+          },
+          "SimulateKey": false,
+          "TriggerAction": "None",
+          "TriggerSimHubInputName": "",
+          "TriggerControlMapperRoleName": "",
+          "Unknown": {
+            "Kept": 1
+          },
+          "IsEnabled": false,
+          "Image": "arrow",
+          "PressedImage": "ring",
+          "Childrens": [],
+          "BackgroundColor": "#FF804000",
+          "Name": "disabled",
+          "Left": 300,
+          "Top": 40,
+          "Width": 200,
+          "Height": 160,
+          "Visible": true,
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.ButtonItem, SimHub.Plugins",
+          "SimulatedKey": 0,
+          "SimulatedKeyV2": {
+            "Win": false,
+            "Ctrl": false,
+            "Alt": false,
+            "Shift": false
+          },
+          "SimulateKey": false,
+          "TriggerAction": "None",
+          "TriggerSimHubInputName": "",
+          "TriggerControlMapperRoleName": "",
+          "Unknown": {
+            "Kept": 1
+          },
+          "IsEnabled": true,
+          "Image": "arrow",
+          "PressedImage": "ring",
+          "Childrens": [],
+          "BackgroundColor": "#FF804000",
+          "Name": "hidden",
+          "Left": 40,
+          "Top": 260,
+          "Width": 200,
+          "Height": 160,
+          "Visible": false,
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.ButtonItem, SimHub.Plugins",
+          "SimulatedKey": 0,
+          "SimulatedKeyV2": {
+            "Win": false,
+            "Ctrl": false,
+            "Alt": false,
+            "Shift": false
+          },
+          "SimulateKey": false,
+          "TriggerAction": "None",
+          "TriggerSimHubInputName": "",
+          "TriggerControlMapperRoleName": "",
+          "Unknown": {
+            "Kept": 1
+          },
+          "IsEnabled": true,
+          "Image": "library:Icons\\Arrow.png",
+          "PressedImage": "None",
+          "Childrens": [],
+          "BackgroundColor": "#FF804000",
+          "Name": "library",
+          "Left": 300,
+          "Top": 260,
+          "Width": 200,
+          "Height": 160,
+          "Visible": true,
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "loose",
+          "Left": 560,
+          "Top": 40,
+          "Width": 60,
+          "Height": 60,
+          "BackgroundColor": "#FF00FFFF",
+          "Visible": true,
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        }
+      ]
+    }
+  ],
+  "Images": [
+    {
+      "Name": "arrow",
+      "Extension": ".png",
+      "Modified": false,
+      "Optimized": true,
+      "Width": 64,
+      "Height": 32,
+      "Length": 415,
+      "MD5": "2d0053811ecaa6dda32500da4be0c216"
+    },
+    {
+      "Name": "ring",
+      "Extension": ".png",
+      "Modified": false,
+      "Optimized": true,
+      "Width": 32,
+      "Height": 32,
+      "Length": 1013,
+      "MD5": "47915b375e73523b331ff2d84f1cfcab"
+    }
+  ]
+}

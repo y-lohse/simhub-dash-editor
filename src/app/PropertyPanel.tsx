@@ -2,6 +2,7 @@ import { Accordion, ActionIcon, Stack, Text, Title } from '@mantine/core';
 import { memo, useMemo, useState, type ReactNode } from 'react';
 import type { BindingProblem } from '../live/compute-screen';
 import { sameComputed } from '../live/reuse-computed';
+import { setActions, type ButtonAction } from '../model/button-item';
 import type { Item } from '../model/dashboard';
 import { settingDefault, settingState } from '../model/item-settings';
 import { FormulaButton } from './FormulaButton';
@@ -23,6 +24,7 @@ const TYPE_NAMES: Record<Exclude<Item['kind'], 'Opaque'>, string> = {
   ImageItem: 'Image',
   Layer: 'Layer',
   GroupItem: 'Group',
+  ButtonItem: 'Button',
   GradientItem: 'Gradient',
   LinearGaugeItem: 'Linear gauge',
   ArcGaugeItem: 'Arc gauge',
@@ -73,6 +75,18 @@ function Panel({
 }: Props) {
   // Held here, so that the sections stay as they are when the selection changes.
   const [open, setOpen] = useState<string[]>([]);
+  // The action chosen for a button, which its keys do not say before a name is typed.
+  const [picked, setPicked] = useState<{ item: string; choice: ButtonAction } | null>(null);
+  const actions = inspected?.item.kind === 'ButtonItem' ? setActions(inspected.item.props) : [];
+  const [first] = actions;
+  // What is chosen stays chosen when its name is emptied, so what the file has is picked too.
+  if (
+    inspected !== null &&
+    first !== undefined &&
+    (picked?.item !== inspected.key || !actions.some((action) => action === picked.choice))
+  ) {
+    setPicked({ item: inspected.key, choice: first });
+  }
   // Kept from one result to the next: a row renders again when its button is another element.
   const rowButtons = useMemo(
     () =>
@@ -101,8 +115,18 @@ function Panel({
     ) : null;
   }
   const { item, bindings, location } = inspected;
+  const choice = picked?.item === inspected.key ? picked.choice : 'none';
+  const actionRow = {
+    choice,
+    onPick: (next: ButtonAction) => {
+      setPicked({ item: inspected.key, choice: next });
+    },
+  };
   // As drawn: what a formula gives a switch in live mode, else what the file has.
-  const shows = ({ shownWith }: Setting) => {
+  const shows = ({ shownWith, shownWithAction }: Setting) => {
+    if (shownWithAction !== undefined) {
+      return choice === shownWithAction || actions.some((action) => action === shownWithAction);
+    }
     if (shownWith === undefined) return true;
     const { key, values } = shownWith;
     const index = bindings.findIndex((binding) => binding.property === key);
@@ -164,6 +188,7 @@ function Panel({
           shortLabel={setting.label}
           onEdit={onEdit}
           extra={rowButtons.get(setting.key) ?? null}
+          {...(setting.control === 'action' ? { action: actionRow } : {})}
         />
         {formula && (
           <Text size="xs" c="dimmed" ml={116}>

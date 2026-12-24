@@ -1,13 +1,20 @@
 // The items that hold items, and paths into them: file-order indices joined by `.` (`4.2`).
-import type { GroupItem, Item, Layer } from './dashboard';
+import type { ButtonItem, GroupItem, Item, Layer } from './dashboard';
 
 /** The path of the screen, as a container. */
 export const SCREEN = '';
 
-type Container = Layer | GroupItem;
+/** An item that lays out its items in its own box, in coordinates relative to it. */
+export type Group = GroupItem | ButtonItem;
+
+type Container = Layer | Group;
+
+export function isGroup(item: Item): item is Group {
+  return item.kind === 'GroupItem' || item.kind === 'ButtonItem';
+}
 
 export function isContainer(item: Item): item is Container {
-  return item.kind === 'Layer' || item.kind === 'GroupItem';
+  return item.kind === 'Layer' || isGroup(item);
 }
 
 /** The items a container holds; none for another item (an unsupported one's stay raw JSON). */
@@ -16,9 +23,15 @@ export function childItems(item: Item): Item[] {
 }
 
 export function withChildItems(item: Container, Childrens: Item[]): Container {
-  return item.kind === 'Layer'
-    ? { ...item, props: { ...item.props, Childrens } }
-    : { ...item, props: { ...item.props, Childrens } };
+  // One branch per kind keeps each kind's own props type.
+  switch (item.kind) {
+    case 'Layer':
+      return { ...item, props: { ...item.props, Childrens } };
+    case 'GroupItem':
+      return { ...item, props: { ...item.props, Childrens } };
+    case 'ButtonItem':
+      return { ...item, props: { ...item.props, Childrens } };
+  }
 }
 
 export function itemAtPath(items: readonly Item[], path: string): Item | undefined {

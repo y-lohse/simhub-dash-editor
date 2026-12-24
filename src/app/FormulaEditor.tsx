@@ -26,6 +26,8 @@ interface Props {
   formulaKey: string;
   /** The dashboard variables the formula can read. */
   variables: readonly DashboardVariable[];
+  /** The inputs the dashboard reads, which are suggested first. */
+  dashboardInputs: readonly InputUse[];
   /** What the formula belongs to, e.g. `speed · Text`. */
   title: string;
   /** The kind of formula, e.g. `formula`. */
@@ -50,6 +52,7 @@ interface Props {
 export const FormulaEditor = memo(function FormulaEditor({
   formulaKey,
   variables,
+  dashboardInputs,
   title,
   mode,
   text,
@@ -69,6 +72,10 @@ export const FormulaEditor = memo(function FormulaEditor({
   const [tab, setTab] = useState<string | null>('result');
   const reference = useReferenceView();
   const items = useMemo(() => referenceItems(variables), [variables]);
+  const used = useMemo(
+    () => new Set(dashboardInputs.map((input) => input.name)),
+    [dashboardInputs],
+  );
   const codeEditor = useRef<CodeEditorHandle>(null);
   const insert = useCallback((insertion: Insertion) => {
     codeEditor.current?.insert(insertion);
@@ -168,6 +175,9 @@ export const FormulaEditor = memo(function FormulaEditor({
                 readOnly={locked !== null}
                 label="Formula text"
                 onChange={onChange}
+                items={items}
+                used={used}
+                values={values}
               />
             </Suspense>
           </Box>

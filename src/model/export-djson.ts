@@ -9,6 +9,7 @@ import {
   type DrawableItemProps,
   type InvalidValue,
   type Item,
+  type GroupProps,
   type ItemBaseProps,
   type JsonObject,
   type JsonValue,
@@ -46,11 +47,11 @@ function itemJson(item: Item): JsonObject {
         Childrens: item.props.Childrens?.map(itemJson),
       });
     case 'GroupItem':
+      return objectJson(item.props, groupJson(item.props));
+    case 'ButtonItem':
       return objectJson(item.props, {
-        ...drawableJson(item.props),
-        GroupPadding: item.props.GroupPadding && withBindingsJson(item.props.GroupPadding),
-        ChildsMargin: item.props.ChildsMargin && withBindingsJson(item.props.ChildsMargin),
-        Childrens: item.props.Childrens?.map(itemJson),
+        ...groupJson(item.props),
+        SimulatedKeyV2: item.props.SimulatedKeyV2 && objectJson(item.props.SimulatedKeyV2, {}),
       });
     case 'TextItem':
       return objectJson(item.props, {
@@ -66,6 +67,15 @@ function itemJson(item: Item): JsonObject {
     case 'WidgetItem':
       return objectJson(item.props, drawableJson(item.props));
   }
+}
+
+function groupJson(props: GroupProps<string>): Partial<Record<string, JsonValue>> {
+  return {
+    ...drawableJson(props),
+    GroupPadding: props.GroupPadding && withBindingsJson(props.GroupPadding),
+    ChildsMargin: props.ChildsMargin && withBindingsJson(props.ChildsMargin),
+    Childrens: props.Childrens?.map(itemJson),
+  };
 }
 
 function itemBaseJson(props: ItemBaseProps<string>): Partial<Record<string, JsonValue>> {
