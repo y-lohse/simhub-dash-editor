@@ -248,7 +248,14 @@ describe('one item', () => {
     const text: Item[] = [
       {
         kind: 'TextItem',
-        props: { $type: `${TYPE}TextItem`, Left: 0, Top: 0, Width: 100, Height: 40, FontSize: 30 },
+        props: {
+          $type: `${TYPE}TextItem, SimHub.Plugins`,
+          Left: 0,
+          Top: 0,
+          Width: 100,
+          Height: 40,
+          FontSize: 30,
+        },
       },
     ];
     const plan = planFor(['0'], text);
@@ -463,7 +470,14 @@ describe('blocked values', () => {
   it('gives no handles to a widget with automatic size or an unsupported item', () => {
     const widget = (AutoSize: boolean): Item => ({
       kind: 'WidgetItem',
-      props: { $type: `${TYPE}WidgetItem`, Left: 0, Top: 0, Width: 9, Height: 9, AutoSize },
+      props: {
+        $type: `${TYPE}WidgetItem, SimHub.Plugins`,
+        Left: 0,
+        Top: 0,
+        Width: 9,
+        Height: 9,
+        AutoSize,
+      },
     });
     const dial: Item = {
       kind: 'Opaque',
