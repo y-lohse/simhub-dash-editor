@@ -186,7 +186,7 @@ export function ScreenCanvas({
       )}
       {!view.preview && tool.picked !== null && placement !== null && placement.scale > 0 && (
         <AddLayer
-          key={selection.screenKey}
+          key={`add ${selection.screenKey}`}
           dashboard={dashboard}
           screen={screen}
           assets={assets}

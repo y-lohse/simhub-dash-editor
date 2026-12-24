@@ -13,7 +13,12 @@ function group(name: string, locked: boolean, children: Item[]): Item {
   };
 }
 
-const assets = { images: new Map(), widgets: new Map(), widgetScreens: new Map(), layerCopies: new Map() };
+const assets = {
+  images: new Map(),
+  widgets: new Map(),
+  widgetScreens: new Map(),
+  layerCopies: new Map(),
+};
 
 function target(items: Item[], selected: string[]) {
   const screen: Screen = { Items: items };
