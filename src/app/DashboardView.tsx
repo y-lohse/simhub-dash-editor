@@ -9,12 +9,13 @@ import { fontWarnings } from '../renderer/font-resolution';
 import { browserScreenAssets } from '../renderer/browser-screen-assets';
 import { FontsContext } from './font-context';
 import { FormulaProblems } from './FormulaProblems';
+import { SelectedFormula } from './SelectedFormula';
 import type { Gesture, History } from './history';
 import { ItemTree } from './ItemTree';
 import { withLiveFrame } from './live-screen-assets';
 import type { Edit } from './open-document';
 import type { CanvasMode } from './ModeControl';
-import { problemItemPath } from './problem-item';
+import { itemProblems, problemItemPath } from './problem-item';
 import { ScreenCanvas } from './ScreenCanvas';
 import { ScreenList, screenLabel } from './ScreenList';
 import { ScreenProblems } from './ScreenProblems';
@@ -31,6 +32,7 @@ import { testValuesFor } from './test-values';
 import { TestValuesPanel } from './TestValuesPanel';
 import { useCanvasView } from './use-canvas-view';
 import { useDashboardFonts, useDashboardImages } from './use-dashboard-resources';
+import { useFormulaSession } from './use-formula-session';
 import { useHistoryKeys } from './use-history-keys';
 import { useItemInspection } from './use-item-inspection';
 import { useItemMove } from './use-item-move';
@@ -183,6 +185,7 @@ export function DashboardView({
   useEffect(() => {
     sampleInspection.current = inspection.sample;
   }, [inspection.sample]);
+  const formula = useFormulaSession(inspection.inspected, onEdit);
   const showScreen = (screen: ScreenRef) => {
     setSelected(screen);
     setAuto(false);
@@ -323,7 +326,7 @@ export function DashboardView({
         <Box
           component="main"
           bg="dark.8"
-          style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 320 }}
+          style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 320, minHeight: 0 }}
         >
           <section
             aria-label="Canvas"
@@ -356,6 +359,19 @@ export function DashboardView({
             )}
           </section>
           <div style={editing}>
+            {inspection.inspected !== null && (
+              <SelectedFormula
+                inspected={inspection.inspected}
+                shown={inspection.shown}
+                session={formula}
+                problems={itemProblems(formulaProblems, inspection.inspected.item)
+                  .filter((problem) => problem.property === formula.property)
+                  .map((problem) => problem.reason)
+                  .join('\n')}
+                values={setValues}
+                onTestStateChange={onTestStateChange}
+              />
+            )}
             <StatusLine
               baseSize={`${String(BaseWidth ?? '?')} × ${String(BaseHeight ?? '?')}`}
               view={canvasView}
@@ -425,6 +441,8 @@ export function DashboardView({
                     problems={live?.problems ?? []}
                     live={!drawsStatic}
                     onEdit={onEdit}
+                    openFormula={formula.property}
+                    onOpenFormula={formula.open}
                   />
                 </FontsContext>
               </Tabs.Panel>

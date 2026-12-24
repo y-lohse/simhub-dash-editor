@@ -1,0 +1,77 @@
+import { useCallback } from 'react';
+import { FormulaEditor } from './FormulaEditor';
+import type { ShownInspection } from './item-inspection';
+import { itemType } from './item-summary';
+import { SETTINGS } from './setting-table';
+import type { TestState } from './test-state';
+import type { SetValues } from './test-values';
+import type { FormulaSession } from './use-formula-session';
+import type { InspectedItem } from './use-item-inspection';
+
+const JAVASCRIPT =
+  'This is a JavaScript formula. The editor cannot run or change JavaScript, so it only shows it and keeps it exactly as it is.';
+const UNKNOWN =
+  'The editor does not know this kind of formula, so it cannot change it and keeps it as it is.';
+
+interface Props {
+  inspected: InspectedItem;
+  shown: ShownInspection | null;
+  session: FormulaSession;
+  /** Why the frame could not compute the formula, one reason per line. */
+  problems: string;
+  values: SetValues;
+  onTestStateChange: (change: Partial<TestState>) => void;
+}
+
+/** The formula editor on the item's formula that the session has open. */
+export function SelectedFormula({
+  inspected,
+  shown,
+  session,
+  problems,
+  values,
+  onTestStateChange,
+}: Props) {
+  const { property, binding } = session;
+  const onValuesChange = useCallback(
+    (setValues: SetValues) => {
+      onTestStateChange({ setValues });
+    },
+    [onTestStateChange],
+  );
+  if (property === null) return null;
+  const { item, bindings } = inspected;
+  const index = bindings.findIndex((one) => one.property === property);
+  const setting = SETTINGS.find((one) => one.key === property);
+  const settingName =
+    setting === undefined
+      ? property
+      : setting.set === null
+        ? setting.label
+        : `${setting.set} ${setting.label.toLowerCase()}`;
+  const name = item.props['Name'];
+  const mode = bindings[index]?.mode ?? 'formula';
+  const locked =
+    mode === 'JavaScript (unsupported)' ? JAVASCRIPT : mode === 'unknown' ? UNKNOWN : null;
+  return (
+    <FormulaEditor
+      // Another setting gets its own text undo.
+      key={`${inspected.key}/${property}`}
+      title={`${typeof name === 'string' && name !== '' ? name : itemType(item)} · ${settingName}`}
+      mode={mode}
+      text={binding?.kind === 'Opaque' ? '' : (binding?.props.Formula?.Expression ?? '')}
+      locked={locked}
+      onChange={session.write}
+      onRemove={binding === undefined || locked !== null ? null : session.remove}
+      onClose={session.close}
+      result={shown?.results[index] ?? null}
+      notComputed={
+        binding === undefined
+          ? 'There is no formula yet. Type one.'
+          : problems || 'Not computed yet. A hidden item computes nothing.'
+      }
+      values={values}
+      onValuesChange={onValuesChange}
+    />
+  );
+}

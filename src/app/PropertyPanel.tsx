@@ -1,10 +1,12 @@
 import { Accordion, ActionIcon, Stack, Text, Title } from '@mantine/core';
-import { memo, useState, type ReactNode } from 'react';
+import { memo, useMemo, useState, type ReactNode } from 'react';
 import type { BindingProblem } from '../live/compute-screen';
 import { sameComputed } from '../live/reuse-computed';
 import type { Item } from '../model/dashboard';
 import { settingDefault, settingState, type SettingKey } from '../model/item-settings';
+import { FormulaButton } from './FormulaButton';
 import { FormulaCard } from './FormulaCard';
+import { isBindable } from './formula-target';
 import type { ShownInspection } from './item-inspection';
 import { itemType } from './item-summary';
 import { itemProblems } from './problem-item';
@@ -35,6 +37,9 @@ interface Props {
   /** In live mode a setting with a formula shows the formula; in static mode it can be edited. */
   live: boolean;
   onEdit: OnEdit;
+  /** The property whose formula the editor has open. */
+  openFormula: string | null;
+  onOpenFormula: (property: string) => void;
 }
 
 /**
@@ -49,12 +54,44 @@ export const PropertyPanel = memo(
     a.shown === b.shown &&
     a.live === b.live &&
     a.onEdit === b.onEdit &&
+    a.openFormula === b.openFormula &&
+    a.onOpenFormula === b.onOpenFormula &&
     sameComputed(a.problems, b.problems),
 );
 
-function Panel({ selectedCount, inspected, shown, problems, live, onEdit }: Props) {
+function Panel({
+  selectedCount,
+  inspected,
+  shown,
+  problems,
+  live,
+  onEdit,
+  openFormula,
+  onOpenFormula,
+}: Props) {
   // Held here, so that the sections stay as they are when the selection changes.
   const [open, setOpen] = useState<string[]>([]);
+  // Kept from one result to the next: a row renders again when its button is another element.
+  const rowButtons = useMemo(
+    () =>
+      new Map(
+        inspected === null
+          ? []
+          : SETTINGS.filter(({ key }) => isBindable(inspected.item.kind, key)).map((setting) => [
+              setting.key,
+              <FormulaButton
+                key={setting.key}
+                name={settingName(setting)}
+                has={inspected.bindings.some(({ property }) => property === setting.key)}
+                open={openFormula === setting.key}
+                onClick={() => {
+                  onOpenFormula(setting.key);
+                }}
+              />,
+            ]),
+      ),
+    [inspected, openFormula, onOpenFormula],
+  );
   if (inspected === null) {
     return (
       <Text size="sm">
@@ -94,6 +131,16 @@ function Panel({ selectedCount, inspected, shown, problems, live, onEdit }: Prop
         key={property}
         name={name}
         binding={binding}
+        action={
+          <FormulaButton
+            name={name}
+            has
+            open={openFormula === property}
+            onClick={() => {
+              onOpenFormula(property);
+            }}
+          />
+        }
         result={shown?.results[index] ?? null}
         problems={ownProblems
           .filter((problem) => problem.property === property)
@@ -103,8 +150,7 @@ function Panel({ selectedCount, inspected, shown, problems, live, onEdit }: Prop
   };
 
   const field = (setting: Setting) => {
-    const name =
-      setting.set === null ? setting.label : `${setting.set} ${setting.label.toLowerCase()}`;
+    const name = settingName(setting);
     const formula = hasFormula(setting);
     if (formula && live) return card(name, setting.key);
     return (
@@ -116,7 +162,7 @@ function Panel({ selectedCount, inspected, shown, problems, live, onEdit }: Prop
           label={name}
           shortLabel={setting.label}
           onEdit={onEdit}
-          extra={null}
+          extra={rowButtons.get(setting.key) ?? null}
         />
         {formula && (
           <Text size="xs" c="dimmed" ml={116}>
@@ -250,6 +296,11 @@ function Panel({ selectedCount, inspected, shown, problems, live, onEdit }: Prop
       )}
     </Stack>
   );
+}
+
+/** The setting's name on its own, with its set's. */
+function settingName({ set, label }: Setting): string {
+  return set === null ? label : `${set} ${label.toLowerCase()}`;
 }
 
 /** The settings, those of one set together. */
