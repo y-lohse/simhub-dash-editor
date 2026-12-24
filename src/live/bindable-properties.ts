@@ -1,6 +1,7 @@
 // What a binding may target on each item kind and sub-object, and the CLR type it converts to:
 // docs/format/simhub-item-model.md, "Bindings" (bindable types, guesses marked there).
 import type {
+  ArcGaugeItemProps,
   BorderStyle,
   EllipseItemProps,
   GradientItemProps,
@@ -139,6 +140,23 @@ const LINEAR_GAUGE_ITEM: Targets<LinearGaugeItemProps> = {
   Steps: 'int',
 };
 
+const ARC_GAUGE_ITEM: Targets<ArcGaugeItemProps> = {
+  ...DRAWABLE,
+  Value: 'double',
+  SweepMinValue: 'double',
+  SweepMaxValue: 'double',
+  SweepStartAngle: 'double',
+  SweepAngle: 'double',
+  SweepAngleCounterClockWise: 'bool',
+  ArcThickness: 'double',
+  SweepColor: 'Color',
+  SweepBackgroundColor: 'Color',
+  UseEllipse: 'bool',
+  SweepRangeSteps: 'double',
+  CompleteCircleEnabled: 'bool',
+  CompleteCircleColor: 'Color',
+};
+
 const WIDGET_ITEM: Targets<WidgetItemProps> = {
   ...DRAWABLE,
   FileName: 'string',
@@ -190,6 +208,7 @@ export const ITEM_TARGETS: Readonly<Record<Exclude<Item['kind'], 'Opaque'>, Targ
   GroupItem: table(GROUP_ITEM),
   GradientItem: table(GRADIENT_ITEM),
   LinearGaugeItem: table(LINEAR_GAUGE_ITEM),
+  ArcGaugeItem: table(ARC_GAUGE_ITEM),
   WidgetItem: table(WIDGET_ITEM),
 };
 

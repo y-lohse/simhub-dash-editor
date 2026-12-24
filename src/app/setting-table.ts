@@ -77,6 +77,7 @@ const DRAWABLE = [
   'GroupItem',
   'GradientItem',
   'LinearGaugeItem',
+  'ArcGaugeItem',
   'WidgetItem',
 ] as const;
 const MODELLED = [...DRAWABLE, 'Layer'] as const;
@@ -98,6 +99,7 @@ const image = { set: null, section: 'own', kinds: ['ImageItem'] } as const;
 const sizing = { ...image, sizesImage: true } as const;
 const gradient = { set: null, section: 'own', kinds: ['GradientItem'] } as const;
 const gauge = { set: null, section: 'own', kinds: ['LinearGaugeItem'] } as const;
+const arc = { set: null, section: 'own', kinds: ['ArcGaugeItem'] } as const;
 const monospaced = {
   ...text,
   shownWith: { key: 'UseMonospacedText', values: [true] },
@@ -273,6 +275,28 @@ export const SETTINGS: readonly Setting[] = [
   { key: 'Steps', label: 'Steps', ...gauge, ...whole(0) },
   { key: 'GaugeImage', label: 'Fill image', ...gauge, control: 'image' },
   { key: 'BackgroundImage', label: 'Background image', ...gauge, control: 'image' },
+  { key: 'Value', label: 'Value', ...arc, ...number() },
+  { key: 'SweepMinValue', label: 'Minimum', ...arc, ...number() },
+  { key: 'SweepMaxValue', label: 'Maximum', ...arc, ...number() },
+  { key: 'SweepColor', label: 'Arc colour', ...arc, control: 'colour' },
+  { key: 'SweepBackgroundColor', label: 'Unfilled colour', ...arc, control: 'colour' },
+  { key: 'ArcThickness', label: 'Thickness', ...arc, ...number(0) },
+  { key: 'SweepStartAngle', label: 'Start angle (°)', ...arc, ...number() },
+  { key: 'SweepAngle', label: 'Arc length (°)', ...arc, ...number(-360, 360) },
+  {
+    key: 'SweepAngleCounterClockWise',
+    label: 'Direction',
+    ...arc,
+    control: 'choice',
+    options: [
+      { value: false, label: 'Clockwise' },
+      { value: true, label: 'Counter-clockwise' },
+    ],
+  },
+  { key: 'SweepRangeSteps', label: 'Steps', ...arc, ...number(0) },
+  { key: 'UseEllipse', label: 'Stretch to an ellipse', ...arc, control: 'switch' },
+  { key: 'CompleteCircleEnabled', label: 'Full circle behind', ...arc, control: 'switch' },
+  { key: 'CompleteCircleColor', label: 'Full circle colour', ...arc, control: 'colour' },
   {
     key: 'Repetitions',
     label: 'Extra copies',
