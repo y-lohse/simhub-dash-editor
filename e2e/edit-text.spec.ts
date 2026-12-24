@@ -354,6 +354,8 @@ test('a text a formula sets is typed in static mode, and opens its formula in li
     'formula · Text',
   );
   await expect(field(page)).toHaveCount(0);
+  // It is loaded when first opened, and takes the focus once it is there.
+  await expect(page.locator('.cm-content')).toBeFocused();
   await enter(page);
   await expect(field(page)).toHaveCount(0);
 
