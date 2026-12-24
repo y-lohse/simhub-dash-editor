@@ -10,6 +10,7 @@ import { findDashboardInputs } from '../model/input-finder';
 import { fontWarnings } from '../renderer/font-resolution';
 import { browserScreenAssets } from '../renderer/browser-screen-assets';
 import { FormulaProblems } from './FormulaProblems';
+import type { Gesture, History } from './history';
 import { InspectorTab } from './InspectorTab';
 import { ItemTree } from './ItemTree';
 import { withLiveFrame } from './live-screen-assets';
@@ -28,6 +29,7 @@ import { NO_SET_VALUES, testValuesFor, type SetValues } from './test-values';
 import { TestValuesPanel } from './TestValuesPanel';
 import { useCanvasView } from './use-canvas-view';
 import { useDashboardFonts, useDashboardImages } from './use-dashboard-resources';
+import { useHistoryKeys } from './use-history-keys';
 import { useItemInspection } from './use-item-inspection';
 import { useItemSelection } from './use-item-selection';
 import { useLiveScreen } from './use-live-screen';
@@ -35,7 +37,9 @@ import { useLiveScreen } from './use-live-screen';
 interface Props {
   dashboardPackage: DashboardPackage;
   warnings: readonly string[];
-  onEdit: (edit: Edit) => void;
+  /** Each change of one gesture passes that gesture's symbol. */
+  onEdit: (edit: Edit, gesture?: Gesture) => void;
+  onHistory: (change: (history: History) => History) => void;
   onOpenFile: () => void;
   onOpenFolder: () => void;
 }
@@ -48,6 +52,7 @@ export function DashboardView({
   dashboardPackage,
   warnings,
   onEdit,
+  onHistory,
   onOpenFile,
   onOpenFolder,
 }: Props) {
@@ -84,6 +89,7 @@ export function DashboardView({
   );
   const [tab, setTab] = useState<string | null>('properties');
   const [preview, setPreview] = useState(false);
+  useHistoryKeys(preview, onHistory);
   const [leftCollapsed, setLeftCollapsed] = useState(false);
   const [rightCollapsed, setRightCollapsed] = useState(false);
   const [drawWarnings, setDrawWarnings] = useState<readonly string[]>([]);
@@ -138,7 +144,7 @@ export function DashboardView({
     [source, drawnFile, fonts, images],
   );
   const screenItems = selectedScreen?.Items ?? [];
-  const itemSelection = useItemSelection(shown, screenItems, preview);
+  const itemSelection = useItemSelection(dashboardPackage, shown, screenItems, preview);
   const selectedPaths = itemSelection.selection?.paths ?? [];
   const selectedPath = selectedPaths.length === 1 ? (selectedPaths[0] ?? null) : null;
   const inspection = useItemInspection(

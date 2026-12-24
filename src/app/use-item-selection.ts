@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { Item } from '../model/dashboard';
+import type { DashboardPackage, Item } from '../model/dashboard';
 import { currentContainer, itemsIn, SCREEN, type ItemSelection } from './item-selection';
+import { keptSelection, type ScreenSelection } from './kept-selection';
 import { sameScreen, type ScreenRef } from './shown-screen';
 import { isTextField } from './text-field';
 
@@ -17,20 +18,20 @@ export interface SelectionControl {
  * The selected items of the shown screen, whose items are `items`, and the selection's keyboard
  * shortcuts: Cmd/Ctrl + A selects everything in the current container, Esc goes up to the container,
  * then clears. In Preview they do nothing. The selection of a screen comes back when it is shown
- * again before another one was made.
+ * again before another one was made; items an edit or undo removed are dropped from it.
  */
 export function useItemSelection(
+  dashboardPackage: DashboardPackage,
   { fileName, screenIndex }: ScreenRef,
   items: readonly Item[],
   preview: boolean,
 ): SelectionControl {
-  const [stored, setStored] = useState<{ screen: ScreenRef; selection: ItemSelection } | null>(
-    null,
-  );
+  const [stored, setStored] = useState<ScreenSelection | null>(null);
+  // Cleared rather than hidden: a redo must not bring back the selection of an undone item.
+  const kept = keptSelection(dashboardPackage, stored);
+  if (kept !== stored) setStored(kept);
   const selection =
-    stored !== null && sameScreen(stored.screen, { fileName, screenIndex })
-      ? stored.selection
-      : null;
+    kept !== null && sameScreen(kept.screen, { fileName, screenIndex }) ? kept.selection : null;
   const select = useCallback(
     (paths: readonly string[]) => {
       setStored(

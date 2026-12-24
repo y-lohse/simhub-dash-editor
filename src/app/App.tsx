@@ -1,9 +1,10 @@
 import { Alert, Box, Button, Group, Stack, Text, Title } from '@mantine/core';
-import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import { useCallback, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { DashboardView } from './DashboardView';
 import { droppedFiles, type PickedFile } from './dropped-files';
+import { startHistory, type History } from './history';
 import { loadPickedFiles, type LoadResult } from './load-dashboard';
-import { editDocument, type OpenDocument } from './open-document';
+import { changeDocument, editDocument, type OpenDocument } from './open-document';
 import { OpenDashboard } from './OpenDashboard';
 
 export function App() {
@@ -33,7 +34,7 @@ export function App() {
         if (result.ok) {
           setOpened({
             id,
-            dashboardPackage: result.dashboardPackage,
+            history: startHistory(result.dashboardPackage),
             warnings: result.warnings,
           });
         } else {
@@ -41,6 +42,16 @@ export function App() {
         }
       });
   };
+
+  const openedId = opened?.id;
+  // Stable, so that the keys are not listened to anew on every render.
+  const changeHistory = useCallback(
+    (change: (history: History) => History) => {
+      if (openedId === undefined) return;
+      setOpened((document) => changeDocument(document, openedId, change));
+    },
+    [openedId],
+  );
 
   const openInput = (event: ChangeEvent<HTMLInputElement>) => {
     const files = [...(event.target.files ?? [])];
@@ -132,11 +143,12 @@ export function App() {
         <>
           <DashboardView
             key={opened.id}
-            dashboardPackage={opened.dashboardPackage}
+            dashboardPackage={opened.history.present}
             warnings={opened.warnings}
-            onEdit={(edit) => {
-              setOpened((document) => editDocument(document, opened.id, edit));
+            onEdit={(edit, gesture) => {
+              setOpened((document) => editDocument(document, opened.id, edit, gesture));
             }}
+            onHistory={changeHistory}
             onOpenFile={openFile}
             onOpenFolder={openFolder}
           />

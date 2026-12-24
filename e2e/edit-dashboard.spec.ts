@@ -302,6 +302,82 @@ test('opening a dashboard starts everything over, also the same one again', asyn
   await expect(speed(page)).toHaveValue('0');
 });
 
+async function renameScreenTo(page: Page, from: string, to: string) {
+  await screen(page, from).press('F2');
+  await page.keyboard.type(to);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => drawnText(page)).toContain(`on ${to}`);
+}
+
+test('undo and redo take renames back and forth, on the canvas too', async ({ page }) => {
+  await openFolder(page);
+  await expect.poll(() => drawnText(page)).toContain('on Race');
+  await speedItem(page).click();
+  await renameScreenTo(page, 'Race', 'first');
+  await renameScreenTo(page, 'first', 'second');
+
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => drawnText(page)).toContain('on first');
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => drawnText(page)).toContain('on Race');
+  await expect(screen(page, 'Race')).toBeVisible();
+  await page.keyboard.press('Control+Shift+Z');
+  await expect.poll(() => drawnText(page)).toContain('on first');
+  // The emulated browser says Windows.
+  await page.keyboard.press('Control+y');
+  await expect.poll(() => drawnText(page)).toContain('on second');
+  await expect(speedItem(page)).toHaveAttribute('aria-selected', 'true');
+});
+
+test('in a text field and in Preview the shortcut leaves the dashboard alone', async ({ page }) => {
+  await openFolder(page);
+  await expect.poll(() => drawnText(page)).toContain('on Race');
+  await renameScreenTo(page, 'Race', 'first');
+
+  await screen(page, 'first').press('F2');
+  await page.keyboard.type('typed');
+  await page.keyboard.press('Control+z');
+  // The field undid its own typing.
+  await expect(nameField(page)).toHaveValue('first');
+  await page.keyboard.press('Escape');
+  await expect(screen(page, 'first')).toBeFocused();
+
+  await openTestValues(page);
+  await speed(page).fill('42');
+  await speed(page).press('Control+z');
+  await expect(screen(page, 'first')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Preview' }).click();
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Escape');
+  await expect(screen(page, 'first')).toBeVisible();
+  await page.keyboard.press('Control+z');
+  await expect(screen(page, 'Race')).toBeVisible();
+});
+
+test('undo leaves test values, game state, the screen, the zoom and Auto alone', async ({
+  page,
+}) => {
+  await openFolder(page);
+  await expect.poll(() => drawnText(page)).toContain('on Race');
+  await renameScreenTo(page, 'Race', 'first');
+  await openTestValues(page);
+  await speed(page).fill('42');
+  await page.getByRole('group', { name: 'Game state' }).getByText('Idle').click();
+  await screen(page, 'first').click();
+  await page.getByRole('button', { name: 'Zoom to 100%' }).click();
+
+  await page.keyboard.press('Control+z');
+
+  await expect.poll(() => drawnText(page)).toContain('on Race');
+  await expect.poll(() => drawnText(page)).toContain('speed 42');
+  await expect(speed(page)).toHaveValue('42');
+  await expect(page.getByRole('radio', { name: 'Idle' })).toBeChecked();
+  await expect(page.getByRole('switch', { name: 'Auto screen choice' })).not.toBeChecked();
+  await expect(screen(page, 'Race')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('Zoom level')).toHaveText('100%');
+});
+
 test('an edit keeps the decoded images and the fonts; another dashboard releases them', async ({
   page,
 }) => {
