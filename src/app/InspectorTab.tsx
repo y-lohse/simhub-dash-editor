@@ -7,16 +7,24 @@ import { itemProblems } from './problem-item';
 import type { InspectedItem } from './use-item-inspection';
 
 interface Props {
+  selectedCount: number;
+  /** The selected item when there is only one. */
   inspected: InspectedItem | null;
   shown: ShownInspection | null;
   /** The shown frame's problems. */
   problems: readonly BindingProblem[];
 }
 
-/** The selected item's bindings with their formulas and live results. */
-export function InspectorTab({ inspected, shown, problems }: Props) {
+/** One selected item's bindings with their formulas and live results. */
+export function InspectorTab({ selectedCount, inspected, shown, problems }: Props) {
   if (inspected === null) {
-    return <Text size="sm">Select an item in the item tree to see its formulas.</Text>;
+    return (
+      <Text size="sm">
+        {selectedCount > 1
+          ? `${String(selectedCount)} items selected. Select a single one to see its formulas.`
+          : 'Select an item on the canvas or in the item tree to see its formulas.'}
+      </Text>
+    );
   }
   const { item, bindings } = inspected;
   const name = itemName(item);

@@ -1,0 +1,211 @@
+{
+  "Variables": {
+    "DashboardVariables": []
+  },
+  "DashboardDebugManager": {},
+  "Version": 2,
+  "Id": "6f0c1a52-6c33-4d5e-9b1a-1d3b9f0e1600",
+  "BaseHeight": 480,
+  "BaseWidth": 800,
+  "BackgroundColor": "#FF000000",
+  "Screens": [
+    {
+      "Name": "Race",
+      "InGameScreen": true,
+      "IdleScreen": false,
+      "PitScreen": false,
+      "ScreenId": "00000000-0000-4000-8000-000000001600",
+      "BackgroundColor": "#FF000000",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "panel",
+          "Left": 40,
+          "Top": 40,
+          "Width": 200,
+          "Height": 120,
+          "Visible": true,
+          "BackgroundColor": "#FF1F4E79"
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "front",
+          "Left": 160,
+          "Top": 100,
+          "Width": 120,
+          "Height": 100,
+          "Visible": true,
+          "BackgroundColor": "#FF2E7D32"
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GroupItem, SimHub.Plugins",
+          "Name": "cluster",
+          "Left": 420,
+          "Top": 60,
+          "Width": 240,
+          "Height": 160,
+          "Visible": true,
+          "Rotation": 30,
+          "BackgroundColor": "#FF37474F",
+          "Childrens": [
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+              "Name": "needle",
+              "Left": 40,
+              "Top": 40,
+              "Width": 100,
+              "Height": 30,
+              "Visible": true,
+              "BackgroundColor": "#FFC62828",
+              "Rotation": 20
+            },
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GroupItem, SimHub.Plugins",
+              "Name": "inner",
+              "Left": 120,
+              "Top": 90,
+              "Width": 80,
+              "Height": 50,
+              "Visible": true,
+              "BackgroundColor": "#FF6A1B9A",
+              "Childrens": [
+                {
+                  "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+                  "Name": "dot",
+                  "Left": 10,
+                  "Top": 10,
+                  "Width": 30,
+                  "Height": 30,
+                  "Visible": true,
+                  "BackgroundColor": "#FFFFFFFF"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.Layer, SimHub.Plugins",
+          "Name": "rows",
+          "Visible": true,
+          "Repetitions": 2,
+          "RepeatTopOffset": 50,
+          "RepeatLeftOffset": 0,
+          "Childrens": [
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+              "Name": "row",
+              "Left": 40,
+              "Top": 300,
+              "Width": 150,
+              "Height": 30,
+              "Visible": true,
+              "BackgroundColor": "#FFEF6C00"
+            },
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+              "Name": "mark",
+              "Left": 210,
+              "Top": 300,
+              "Width": 30,
+              "Height": 30,
+              "Visible": true,
+              "BackgroundColor": "#FFFFD54F"
+            }
+          ]
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "ghost",
+          "Left": 560,
+          "Top": 300,
+          "Width": 100,
+          "Height": 60,
+          "Visible": true,
+          "BackgroundColor": "#FFFFFFFF",
+          "Bindings": {
+            "Visible": {
+              "Formula": {
+                "Expression": "1 = 2"
+              },
+              "Mode": 2
+            }
+          }
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.WidgetItem, SimHub.Plugins",
+          "Name": "gauge",
+          "Left": 700,
+          "Top": 380,
+          "Width": 60,
+          "Height": 60,
+          "Visible": true,
+          "FileName": "Gauge.djson",
+          "InitialScreenIndex": 1,
+          "AutoSize": true,
+          "BackgroundColor": "#00000000",
+          "Variables": {
+            "DashboardVariables": []
+          }
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.DialGaugeItem, SimHub.Plugins",
+          "Name": "dial",
+          "Left": 320,
+          "Top": 380,
+          "Width": 80,
+          "Height": 60,
+          "Visible": true
+        }
+      ]
+    },
+    {
+      "Name": "Moving",
+      "InGameScreen": false,
+      "IdleScreen": false,
+      "PitScreen": false,
+      "ScreenId": "00000000-0000-4000-8000-000000001601",
+      "BackgroundColor": "#FF000000",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "mover",
+          "Left": 100,
+          "Top": 100,
+          "Width": 80,
+          "Height": 40,
+          "Visible": true,
+          "BackgroundColor": "#FFC62828",
+          "Bindings": {
+            "Left": {
+              "Formula": {
+                "Expression": "if(blink('m', 400, true), 100, 300)"
+              },
+              "Mode": 2
+            }
+          }
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "blinker",
+          "Left": 100,
+          "Top": 300,
+          "Width": 80,
+          "Height": 40,
+          "Visible": true,
+          "BackgroundColor": "#FF2E7D32",
+          "BlinkEnabled": true,
+          "BlinkDelay": 60000,
+          "BlinkPhasisInverted": false,
+          "Bindings": {
+            "BlinkPhasisInverted": {
+              "Formula": {
+                "Expression": "1 = 2"
+              },
+              "Mode": 2
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

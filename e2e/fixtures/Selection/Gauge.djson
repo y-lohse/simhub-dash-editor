@@ -1,0 +1,53 @@
+{
+  "Variables": {
+    "DashboardVariables": []
+  },
+  "DashboardDebugManager": {},
+  "Version": 2,
+  "Id": "6f0c1a52-6c33-4d5e-9b1a-1d3b9f0e1601",
+  "BaseHeight": 60,
+  "BaseWidth": 60,
+  "BackgroundColor": "#FF000000",
+  "Screens": [
+    {
+      "Name": "Low",
+      "InGameScreen": true,
+      "IdleScreen": false,
+      "PitScreen": false,
+      "ScreenId": "00000000-0000-4000-8000-000000001602",
+      "BackgroundColor": "#FF000000",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "low",
+          "Left": 0,
+          "Top": 0,
+          "Width": 60,
+          "Height": 60,
+          "Visible": true,
+          "BackgroundColor": "#FF455A64"
+        }
+      ]
+    },
+    {
+      "Name": "High",
+      "InGameScreen": true,
+      "IdleScreen": false,
+      "PitScreen": false,
+      "ScreenId": "00000000-0000-4000-8000-000000001603",
+      "BackgroundColor": "#FF000000",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "high",
+          "Left": 5,
+          "Top": 5,
+          "Width": 50,
+          "Height": 50,
+          "Visible": true,
+          "BackgroundColor": "#FF00838F"
+        }
+      ]
+    }
+  ]
+}
