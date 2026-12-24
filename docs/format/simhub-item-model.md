@@ -538,7 +538,7 @@ The editor's render of the gauges of the first four matches these pictures: 98.7
 - **Assumed** (guess; the linear gauge clamps, and no saved gauge has a value outside its range): a value below the range fills nothing, one above fills the whole arc.
 - **Assumed** (guess): equal `SweepMinValue` and `SweepMaxValue` fill nothing.
 - **Assumed** (as the linear gauge, verified there; no arc gauge has it): a `SweepMinValue` above `SweepMaxValue` inverts the fill, by the same formula.
-- **Assumed** (guess): in a box that is not square, without `UseEllipse`, the ring is a circle of the smaller side, centred. Every such gauge found sets `UseEllipse`.
+- **Assumed** (guess): in a box that is not square, without `UseEllipse`, the ring is a circle of the smaller side, centred. The only gauge found that is not square sets `UseEllipse`.
 - **Assumed** (guess; one gauge, Owen's 80 × 247 `Left gauge`, and no picture): with `UseEllipse` the ring is an ellipse filling the box, its thickness the same all round, and an angle is the circle's stretched with it (45° of a 2:1 ellipse is not at 45° from its centre).
 - **Assumed** (guess; SystemMonitor enables it on full circles, where it is hidden): `CompleteCircleEnabled` draws a full ring in `CompleteCircleColor`, as thick as the arc, under both arcs.
 - **Assumed** (guesses, in no dashboard found): a negative `SweepAngle` turns the other way, a length beyond 360 counts as 360, an `ArcThickness` of 0 or less draws no arc, and one over the radius fills the ring to the centre.
