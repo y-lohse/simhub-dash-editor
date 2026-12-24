@@ -346,6 +346,8 @@ test('a text a formula sets is typed in static mode, and opens its formula in li
 }) => {
   const formula = itemIn(await exported(page, 'TextEditing.djson'), 'formula')['Bindings'];
   await expectDrawn(page, 'COMPUTED', true);
+  // Too low for the panel to show the Text settings without scrolling.
+  await page.setViewportSize({ width: 1600, height: 650 });
   await click(page, 80, 360);
   await doubleClick(page, 80, 360);
   await expect(page.getByRole('region', { name: 'Formula editor' })).toContainText(

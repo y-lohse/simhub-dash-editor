@@ -130,6 +130,7 @@ function Panel({
         key={property}
         name={name}
         binding={binding}
+        open={openFormula === property}
         action={
           <FormulaButton
             name={name}
