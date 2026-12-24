@@ -144,6 +144,7 @@ function frame(
     },
     { nowMs, random: () => 0 },
     state,
+    'driving',
   );
 }
 
@@ -542,5 +543,23 @@ describe("widget instances' variables", () => {
   it('list nothing for a dashboard without widgets', () => {
     const main = file('Main.djson', [[text('t', '1')]], [variable('Root', '1')]);
     expect(frame(main, []).variables.widgets.size).toBe(0);
+  });
+});
+
+describe('a changed widget file', () => {
+  it('shows the new widget with nothing left of the old one', () => {
+    const counter = (fileName: string) =>
+      file(
+        fileName,
+        [[text('value', '[variable.N]')]],
+        [variable('N', 'if(isnull([variable.N]), 0, [variable.N]) + 1')],
+      );
+    const widgets = [counter('A.djson'), counter('B.djson')];
+    const state = createLiveState();
+    const shown = (name: string) =>
+      texts(frame(file('Main.djson', [[widget('w', name)]]), widgets, { state }));
+    shown('A.djson');
+    expect(shown('A.djson')).toEqual(['2']);
+    expect(shown('B.djson')).toEqual(['1']);
   });
 });

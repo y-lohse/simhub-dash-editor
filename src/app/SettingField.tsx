@@ -1,15 +1,19 @@
 import { ActionIcon, Box, Group, Switch, Text } from '@mantine/core';
-import { memo, useId, type ReactNode } from 'react';
+import { memo, useContext, useId, type ReactNode } from 'react';
 import type { ItemLocation } from '../live/item-inspection';
 import { formatColor, parseColor } from '../model/color';
 import type { Item } from '../model/dashboard';
 import { settingDefault, settingState, type SettingValue } from '../model/item-settings';
+import { widgetFileNamed } from '../model/widget-files';
 import { ChoiceField } from './ChoiceField';
 import { ColourPickerButton } from './ColourPickerButton';
 import { DraftField } from './DraftField';
 import { DragLabel } from './DragLabel';
 import { FontField } from './FontField';
 import { MultilineField } from './MultilineField';
+import { ScreenField } from './ScreenField';
+import { WidgetFileField } from './WidgetFileField';
+import { WidgetFilesContext } from './widget-context';
 import { evaluateMaths } from './maths';
 import type { Setting } from './setting-table';
 import { useSettingEdit, type OnEdit, type SettingEdit } from './use-setting-edit';
@@ -58,6 +62,7 @@ export function fieldValue(item: Item, settings: readonly Setting[]): FieldValue
 function isValueOf(setting: Setting, value: unknown): value is SettingValue {
   switch (setting.control) {
     case 'number':
+    case 'screen':
       return typeof value === 'number';
     case 'switch':
       return typeof value === 'boolean';
@@ -68,6 +73,7 @@ function isValueOf(setting: Setting, value: unknown): value is SettingValue {
     case 'text':
     case 'lines':
     case 'font':
+    case 'widgetFile':
     case 'colour':
       return typeof value === 'string';
   }
@@ -144,6 +150,7 @@ function Field({ item, location, settings, label, shortLabel, onEdit, extra }: P
       control={
         <Control
           item={item}
+          holder={location.fileName}
           id={id}
           label={label}
           setting={setting}
@@ -212,6 +219,7 @@ export function FieldRow({
 
 function Control({
   item,
+  holder,
   id,
   label,
   setting,
@@ -220,6 +228,8 @@ function Control({
   onChoose,
 }: {
   item: Item;
+  /** The file the item is in. */
+  holder: string;
   id: string;
   label: string;
   setting: Setting;
@@ -229,6 +239,7 @@ function Control({
   onChoose: (value: SettingValue) => void;
 }) {
   const { value, untouched } = shown;
+  const widgets = useContext(WidgetFilesContext);
   const missing = shown.mixed ? 'Mixed' : 'Not set';
   const greyed = untouched ? { color: 'var(--mantine-color-dimmed)' } : {};
   const field = {
@@ -309,6 +320,32 @@ function Control({
       );
     case 'font':
       return <FontField {...field} input={{ placeholder: missing, styles: { input: greyed } }} />;
+    case 'widgetFile':
+      return (
+        <WidgetFileField
+          id={id}
+          label={label}
+          value={value}
+          missing={missing}
+          styles={{ input: greyed }}
+          holder={holder}
+          edit={edit}
+        />
+      );
+    case 'screen': {
+      const file = item.kind === 'WidgetItem' ? item.props.FileName : undefined;
+      return (
+        <ScreenField
+          id={id}
+          label={label}
+          value={value}
+          missing={missing}
+          styles={{ input: greyed }}
+          onChoose={onChoose}
+          screens={widgetFileNamed(widgets, file)?.dashboard.Screens ?? null}
+        />
+      );
+    }
     case 'choice':
     case 'weight': {
       const choice = {

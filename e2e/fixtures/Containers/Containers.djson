@@ -1,0 +1,96 @@
+{
+  "BaseHeight": 300,
+  "BaseWidth": 400,
+  "BackgroundColor": "#FF000000",
+  "Screens": [
+    {
+      "Name": "Main",
+      "InGameScreen": true,
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.Layer, SimHub.Plugins",
+          "Group": false,
+          "Repetitions": 0,
+          "Childrens": [
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+              "Name": "mark",
+              "BackgroundColor": "#FFFFFFFF",
+              "Height": 20,
+              "Left": 10,
+              "Top": 10,
+              "Visible": true,
+              "Width": 30
+            }
+          ],
+          "Visible": true,
+          "Name": "rows"
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GroupItem, SimHub.Plugins",
+          "ChildsPositioning": 0,
+          "ChildsPositioningAlignment": 0,
+          "GroupPadding": {},
+          "ChildsMargin": {},
+          "ChildAlignmentHorizontal": 0,
+          "ChildAlignmentVertical": 0,
+          "Childrens": [
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+              "Name": "first",
+              "BackgroundColor": "#FFFF00FF",
+              "Height": 20,
+              "Left": 0,
+              "Top": 0,
+              "Visible": true,
+              "Width": 40
+            },
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+              "Name": "second",
+              "BackgroundColor": "#FF00FFFF",
+              "Height": 20,
+              "Left": 60,
+              "Top": 40,
+              "Visible": true,
+              "Width": 40
+            }
+          ],
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 100,
+          "Left": 150,
+          "Top": 10,
+          "Visible": true,
+          "Width": 200,
+          "Name": "stack"
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.WidgetItem, SimHub.Plugins",
+          "NextScreenCommand": 0,
+          "PreviousScreenCommand": 0,
+          "AutoSize": false,
+          "FileName": "One.djson",
+          "InitialScreenIndex": 0,
+          "FreezePageChanges": false,
+          "EnableScreenRolesAndActivation": false,
+          "Variables": {
+            "DashboardVariables": [
+              {
+                "VariableName": "Side",
+                "ValueExpression": {
+                  "Expression": "'left'"
+                }
+              }
+            ]
+          },
+          "Height": 60,
+          "Left": 150,
+          "Top": 160,
+          "Visible": true,
+          "Width": 100,
+          "Name": "panel"
+        }
+      ]
+    }
+  ]
+}

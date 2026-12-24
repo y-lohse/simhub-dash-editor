@@ -122,6 +122,7 @@ function frame(file: DashboardFile, { inputs = {}, nowMs = 0, state }: FrameOpti
     },
     { nowMs, random: () => 0 },
     state ?? createLiveState(),
+    'driving',
   );
   return { ...result, items: result.screen.Items ?? [] };
 }
@@ -658,6 +659,7 @@ describe('the model and the formula cache', () => {
         { inputs: new Map(), field: [], hardware: new Map() },
         { nowMs: 0, random: () => 0 },
         createLiveState(),
+        'driving',
       ),
     ).toThrow("The screen is not one of Test.djson's screens");
   });
