@@ -56,6 +56,41 @@ function kindOf(
   }
 }
 
+export interface FormulaName {
+  /** An input includes a variable, as `variable.Name`. */
+  readonly kind: 'function' | 'input' | 'keyword' | 'boolean';
+  readonly name: string;
+}
+
+/** The name at `position`, or ending there; null when there is none. */
+export function nameAt(source: string, position: number): FormulaName | null {
+  const tokens = formulaTokens(source);
+  const read = ({ from, to, kind }: FormulaToken, index: number): FormulaName | null => {
+    const written = source.slice(from, to);
+    if (kind === 'function' || kind === 'input') {
+      return { kind, name: written.startsWith('[') ? written.slice(1, -1) : written };
+    }
+    if (kind === 'keyword' || kind === 'boolean') return { kind, name: written };
+    // `prop('name')` reads an input too.
+    const call = tokens[index - 2];
+    const token = kind === 'text' ? readToken(source, from) : null;
+    return token !== null &&
+      !('error' in token) &&
+      token.kind === 'leaf' &&
+      token.node.kind === 'string' &&
+      call?.kind === 'function' &&
+      source.slice(call.from, call.to).toLowerCase() === 'prop'
+      ? { kind: 'input', name: token.node.value }
+      : null;
+  };
+  const touching = tokens.flatMap((token, index) => {
+    if (position < token.from || position > token.to) return [];
+    const name = read(token, index);
+    return name === null ? [] : [{ name, inside: position < token.to }];
+  });
+  return (touching.find((one) => one.inside) ?? touching[0])?.name ?? null;
+}
+
 /**
  * The offsets of the parenthesis next to `cursor` and of its partner; null without both. A
  * parenthesis inside a text or a name is not one.

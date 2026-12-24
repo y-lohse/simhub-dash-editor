@@ -2,7 +2,7 @@ import { Box, Tabs, Text, Title } from '@mantine/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LiveState } from '../live/live-state';
 import { containerOf, SCREEN } from '../model/containers';
-import type { DashboardPackage } from '../model/dashboard';
+import type { DashboardPackage, DashboardVariable } from '../model/dashboard';
 import { renameItem, renameScreen } from '../model/edit-dashboard';
 import { findDashboardInputs } from '../model/input-finder';
 import { setItemLocks } from '../model/item-lock';
@@ -49,6 +49,8 @@ import { useItemSelection } from './use-item-selection';
 import { useLockKeys } from './use-lock-keys';
 import { useLiveScreen } from './use-live-screen';
 import { writtenScreen } from './written-screen';
+
+const NO_VARIABLES: readonly DashboardVariable[] = [];
 
 interface Props {
   dashboardPackage: DashboardPackage;
@@ -443,6 +445,7 @@ export function DashboardView({
                 inspected={inspection.inspected}
                 shown={inspection.shown}
                 session={formula}
+                variables={selectedFile?.dashboard.Variables?.DashboardVariables ?? NO_VARIABLES}
                 problems={itemProblems(formulaProblems, inspection.inspected.item)
                   .filter((problem) => problem.property === formula.property)
                   .map((problem) => problem.reason)

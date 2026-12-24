@@ -1,7 +1,15 @@
 // The formula text, in CodeMirror: docs/decisions/0012-code-editor.md.
-import { defaultKeymap, history, historyKeymap, indentLess, insertTab } from '@codemirror/commands';
+import { snippet } from '@codemirror/autocomplete';
+import {
+  defaultKeymap,
+  history,
+  historyKeymap,
+  indentLess,
+  insertTab,
+  isolateHistory,
+} from '@codemirror/commands';
 import { indentUnit } from '@codemirror/language';
-import { Annotation, EditorState, type Range } from '@codemirror/state';
+import { Annotation, EditorState, type Range, type TransactionSpec } from '@codemirror/state';
 import {
   Decoration,
   drawSelection,
@@ -11,10 +19,16 @@ import {
   type DecorationSet,
   type ViewUpdate,
 } from '@codemirror/view';
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from 'react';
 import { flushSync } from 'react-dom';
-import { formulaTokens, matchingParentheses } from './formula-tokens';
+import { formulaTokens, matchingParentheses, nameAt, type FormulaName } from './formula-tokens';
 import { applyChanges, textareaText, type TextChange } from './line-endings';
+import type { Insertion } from './reference-items';
+
+export interface CodeEditorHandle {
+  /** Writes at the cursor or over the selection, as one step of the text's undo. */
+  readonly insert: (insertion: Insertion) => void;
+}
 
 interface Props {
   /** The formula as the file holds it, with its own line breaks. */
@@ -22,6 +36,9 @@ interface Props {
   readOnly: boolean;
   label: string;
   onChange: (value: string) => void;
+  /** A name was asked about, with F1 or Cmd/Ctrl + click. */
+  onLookUp: (name: FormulaName) => void;
+  ref: Ref<CodeEditorHandle>;
 }
 
 /** A replacement of the whole text from outside, which is not one of the user's changes. */
@@ -74,16 +91,62 @@ const theme = EditorView.theme(
   { dark: true },
 );
 
-export function CodeEditor({ value, readOnly, label, onChange }: Props) {
+const NAMES = ['function', 'input', 'keyword', 'boolean', 'text']
+  .map((kind) => `.cm-formula-${kind}`)
+  .join(', ');
+
+/** Looks up the name at `position`; false when there is none. */
+function lookUp(view: EditorView, position: number, found: (name: FormulaName) => void): boolean {
+  const name = nameAt(view.state.doc.toString(), position);
+  if (name !== null) found(name);
+  return name !== null;
+}
+
+function insert(view: EditorView, { kind, text }: Insertion): void {
+  const { from, to } = view.state.selection.main;
+  const dispatch = (spec: TransactionSpec) => {
+    view.dispatch({ ...spec, annotations: isolateHistory.of('full'), scrollIntoView: true });
+  };
+  if (kind === 'text') {
+    dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length } });
+  } else {
+    snippet(text)(
+      {
+        state: view.state,
+        dispatch: ({ changes, selection, effects }) => {
+          dispatch({ changes, ...(selection && { selection }), effects });
+        },
+      },
+      null,
+      from,
+      to,
+    );
+  }
+  view.focus();
+}
+
+export function CodeEditor({ value, readOnly, label, onChange, onLookUp, ref }: Props) {
   const parent = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   // `text` is what the editor shows, with the file's line breaks; `start` is the last text given
   // from outside, which undoing back to it must give again exactly.
   const held = useRef({ text: value, start: value });
   const changed = useRef(onChange);
+  const lookedUp = useRef(onLookUp);
   useEffect(() => {
     changed.current = onChange;
-  }, [onChange]);
+    lookedUp.current = onLookUp;
+  }, [onChange, onLookUp]);
+  useImperativeHandle(
+    ref,
+    () => ({
+      insert: (insertion) => {
+        const editor = view.current;
+        if (editor !== null && !editor.state.readOnly) insert(editor, insertion);
+      },
+    }),
+    [],
+  );
 
   useLayoutEffect(() => {
     if (parent.current === null) return;
@@ -113,7 +176,31 @@ export function CodeEditor({ value, readOnly, label, onChange }: Props) {
         extensions: [
           history(),
           drawSelection(),
+          EditorView.domEventHandlers({
+            mousedown: (event, editor) => {
+              if (event.button !== 0 || !(event.ctrlKey || event.metaKey)) return false;
+              // On the name's own text: a click past the end of a line is nearest to it too.
+              const name = event.target instanceof Element && event.target.closest(NAMES);
+              const position = editor.posAtCoords({ x: event.clientX, y: event.clientY });
+              if (!name || position === null) return false;
+              const found = lookUp(editor, position, (one) => {
+                lookedUp.current(one);
+              });
+              // The cursor stays where it is.
+              if (found) event.preventDefault();
+              return found;
+            },
+          }),
           keymap.of([
+            {
+              key: 'F1',
+              run: (editor) => {
+                lookUp(editor, editor.state.selection.main.head, (one) => {
+                  lookedUp.current(one);
+                });
+                return true;
+              },
+            },
             { key: 'Tab', run: insertTab, shift: indentLess },
             ...historyKeymap,
             ...defaultKeymap,
