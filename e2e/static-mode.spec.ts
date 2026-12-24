@@ -50,7 +50,8 @@ const autoBadgeRow = (page: Page) =>
     });
 const speed = (page: Page) =>
   page.getByRole('textbox', { name: 'DataCorePlugin.GameData.SpeedKmh' });
-const result = (page: Page) => page.getByRole('group', { name: 'Text', exact: true });
+// A formula with no row of its own, so its result also shows in static mode.
+const result = (page: Page) => page.getByRole('group', { name: 'TextMask', exact: true });
 const frames = async (page: Page) =>
   Number(/frames (\d+)/.exec(await result(page).getByLabel('Result').innerText())?.[1]);
 const preview = (page: Page) => page.getByRole('button', { name: 'Preview' });

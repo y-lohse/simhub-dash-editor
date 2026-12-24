@@ -18,6 +18,8 @@ export interface ShownResult {
    * earlier frame after a failure); null otherwise.
    */
   readonly value: string | null;
+  /** The property's value when it is a boolean; null otherwise. */
+  readonly on: boolean | null;
   readonly problems: readonly string[];
 }
 
@@ -46,7 +48,8 @@ export function shownResult({ result, value, problems }: BindingResult): ShownRe
   const resultText = result === undefined ? null : formatVariableValue(result);
   const valueText = value === undefined ? null : formatLiveValue(value);
   const same = valueText === resultText || (typeof value === 'string' && value === resultText);
-  return { result: resultText, value: same ? null : valueText, problems };
+  const on = typeof value === 'boolean' ? value : null;
+  return { result: resultText, value: same ? null : valueText, on, problems };
 }
 
 /** A property value as text, a brush as its colour. */

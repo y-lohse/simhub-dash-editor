@@ -23,14 +23,22 @@ export type NumberControl = {
   readonly integer: boolean;
 };
 
+export interface Option {
+  readonly value: SettingValue;
+  readonly label: string;
+}
+
 export type Control =
   | NumberControl
   | { readonly control: 'switch' }
-  | {
-      readonly control: 'choice';
-      readonly options: readonly { readonly value: SettingValue; readonly label: string }[];
-    }
+  | { readonly control: 'choice'; readonly options: readonly Option[] }
+  /** A font weight, the weights of the item's `Font` marked. */
+  | { readonly control: 'weight'; readonly options: readonly Option[] }
+  /** A font name: one of the dashboard's fonts, or any other typed in. */
+  | { readonly control: 'font' }
   | { readonly control: 'text' }
+  /** Text of several lines. */
+  | { readonly control: 'lines' }
   | { readonly control: 'colour' };
 
 export type Setting = Control & {
@@ -42,6 +50,8 @@ export type Setting = Control & {
   readonly section: SectionId;
   /** The items that have the setting and that SimHub does not ignore it on. */
   readonly kinds: readonly Item['kind'][];
+  /** The switch that must be on for the setting to be shown. */
+  readonly shownWith?: SettingKey;
 };
 
 const DRAWABLE = [
@@ -66,6 +76,26 @@ const borderWidth = { set: 'Border width', section: 'border', kinds: DRAWABLE } 
 const radius = { set: 'Corner radius', section: 'border', kinds: DRAWABLE } as const;
 const blinking = { set: null, section: 'blinking', kinds: MODELLED } as const;
 const refresh = { set: null, section: 'refresh', kinds: MODELLED } as const;
+const text = { set: null, section: 'own', kinds: ['TextItem'] } as const;
+const padding = { set: 'Padding', section: 'own', kinds: ['TextItem'] } as const;
+const monospaced = { ...text, shownWith: 'UseMonospacedText' } as const;
+
+/** The names `FontWeight` takes (docs/format/package.md, "Fonts"), without their synonyms. */
+const WEIGHTS = [
+  'Thin',
+  'ExtraLight',
+  'Light',
+  'Normal',
+  'Medium',
+  'SemiBold',
+  'Bold',
+  'ExtraBold',
+  'Black',
+  'ExtraBlack',
+].map((name) => ({ value: name, label: name }));
+
+/** The options of an enum SimHub writes as a number, in the order of the numbers. */
+const numbered = (...labels: string[]) => labels.map((label, value) => ({ value, label }));
 
 export const SETTINGS: readonly Setting[] = [
   { key: 'Name', label: 'Name', set: null, section: 'name', kinds: ALL, control: 'text' },
@@ -129,4 +159,50 @@ export const SETTINGS: readonly Setting[] = [
   },
   { key: 'RenderingSkip', label: 'Skipped frames', ...refresh, ...whole(0) },
   { key: 'MinimumRefreshIntervalMS', label: 'Minimum time (ms)', ...refresh, ...number(0) },
+  { key: 'Text', label: 'Text', ...text, control: 'lines' },
+  { key: 'TextColor', label: 'Text colour', ...text, control: 'colour' },
+  { key: 'Font', label: 'Font', ...text, control: 'font' },
+  // SimHub draws no text at a size of 0 or less.
+  { key: 'FontSize', label: 'Size', ...text, ...number(1) },
+  { key: 'FontWeight', label: 'Weight', ...text, control: 'weight', options: WEIGHTS },
+  {
+    key: 'FontStyle',
+    label: 'Style',
+    ...text,
+    control: 'choice',
+    options: ['Normal', 'Italic', 'Oblique'].map((name) => ({ value: name, label: name })),
+  },
+  {
+    key: 'HorizontalAlignment',
+    label: 'Horizontal align',
+    ...text,
+    control: 'choice',
+    options: numbered('Left', 'Centre', 'Right'),
+  },
+  {
+    key: 'VerticalAlignment',
+    label: 'Vertical align',
+    ...text,
+    control: 'choice',
+    options: numbered('Top', 'Middle', 'Bottom'),
+  },
+  {
+    key: 'TextWrapping',
+    label: 'Wrapping',
+    ...text,
+    control: 'choice',
+    options: [
+      { value: 1, label: 'Off' },
+      { value: 2, label: 'Wrap' },
+      { value: 0, label: 'Wrap, keep long words whole' },
+    ],
+  },
+  { key: 'TextPadding.PaddingTop', label: 'Top', ...padding, ...whole(0) },
+  { key: 'TextPadding.PaddingRight', label: 'Right', ...padding, ...whole(0) },
+  { key: 'TextPadding.PaddingBottom', label: 'Bottom', ...padding, ...whole(0) },
+  { key: 'TextPadding.PaddingLeft', label: 'Left', ...padding, ...whole(0) },
+  { key: 'UseMonospacedText', label: 'Equal-width characters', ...text, control: 'switch' },
+  { key: 'CharWidth', label: 'Character width', ...monospaced, ...number(0) },
+  { key: 'SpecialCharsWidth', label: 'Special width', ...monospaced, ...number(0) },
+  { key: 'SpecialChars', label: 'Special characters', ...monospaced, control: 'text' },
 ];

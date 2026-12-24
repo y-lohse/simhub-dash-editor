@@ -1,15 +1,19 @@
-import { ActionIcon, Box, Group, NativeSelect, Switch, Text } from '@mantine/core';
-import { useId, type ReactNode } from 'react';
+import { ActionIcon, Box, Group, Switch, Text } from '@mantine/core';
+import { memo, useId, type ReactNode } from 'react';
 import type { ItemLocation } from '../live/item-inspection';
 import { formatColor, parseColor } from '../model/color';
 import type { Item } from '../model/dashboard';
 import { settingDefault, settingState, type SettingValue } from '../model/item-settings';
+import { ChoiceField } from './ChoiceField';
 import { ColourPickerButton } from './ColourPickerButton';
 import { DraftField } from './DraftField';
 import { DragLabel } from './DragLabel';
+import { FontField } from './FontField';
+import { MultilineField } from './MultilineField';
 import { evaluateMaths } from './maths';
 import type { Setting } from './setting-table';
 import { useSettingEdit, type OnEdit, type SettingEdit } from './use-setting-edit';
+import { WeightField } from './WeightField';
 
 /** What a field shows: of one setting, or of all those of a set together. */
 export interface FieldValue {
@@ -58,8 +62,12 @@ function isValueOf(setting: Setting, value: unknown): value is SettingValue {
     case 'switch':
       return typeof value === 'boolean';
     case 'choice':
-      return setting.options.some((option) => option.value === value);
+    case 'weight':
+      // A value the list does not know is still shown.
+      return typeof value === typeof setting.options[0]?.value;
     case 'text':
+    case 'lines':
+    case 'font':
     case 'colour':
       return typeof value === 'string';
   }
@@ -78,15 +86,24 @@ interface Props {
   extra: ReactNode;
 }
 
-export function SettingField({
-  item,
-  location,
-  settings,
-  label,
-  shortLabel,
-  onEdit,
-  extra,
-}: Props) {
+/**
+ * One row of the panel. The panel renders again with every new result of a formula, up to 60 times a
+ * second, so a row renders again only when what it is given changes.
+ */
+export const SettingField = memo(
+  Field,
+  (a, b) =>
+    a.item === b.item &&
+    a.location === b.location &&
+    a.settings.length === b.settings.length &&
+    a.settings.every((setting, i) => setting === b.settings[i]) &&
+    a.label === b.label &&
+    a.shortLabel === b.shortLabel &&
+    a.onEdit === b.onEdit &&
+    a.extra === b.extra,
+);
+
+function Field({ item, location, settings, label, shortLabel, onEdit, extra }: Props) {
   const id = useId();
   const [setting] = settings;
   const edit = useSettingEdit(
@@ -126,6 +143,7 @@ export function SettingField({
       }
       control={
         <Control
+          item={item}
           id={id}
           label={label}
           setting={setting}
@@ -193,6 +211,7 @@ export function FieldRow({
 }
 
 function Control({
+  item,
   id,
   label,
   setting,
@@ -200,6 +219,7 @@ function Control({
   edit,
   onChoose,
 }: {
+  item: Item;
   id: string;
   label: string;
   setting: Setting;
@@ -283,26 +303,28 @@ function Control({
           }}
         />
       );
-    case 'choice':
+    case 'lines':
       return (
-        <NativeSelect
-          id={id}
-          size="xs"
-          aria-label={label}
-          styles={{ input: greyed }}
-          value={setting.options.findIndex((option) => option.value === value)}
-          data={[
-            ...(value === null ? [{ value: '-1', label: missing, disabled: true }] : []),
-            ...setting.options.map((option, index) => ({
-              value: String(index),
-              label: option.label,
-            })),
-          ]}
-          onChange={(event) => {
-            const option = setting.options[Number(event.currentTarget.value)];
-            if (option !== undefined) onChoose(option.value);
-          }}
-        />
+        <MultilineField {...field} input={{ placeholder: missing, styles: { input: greyed } }} />
       );
+    case 'font':
+      return <FontField {...field} input={{ placeholder: missing, styles: { input: greyed } }} />;
+    case 'choice':
+    case 'weight': {
+      const choice = {
+        id,
+        label,
+        options: setting.options,
+        value,
+        missing,
+        styles: { input: greyed },
+        onChoose,
+      };
+      return setting.control === 'choice' ? (
+        <ChoiceField {...choice} />
+      ) : (
+        <WeightField {...choice} item={item} />
+      );
+    }
   }
 }

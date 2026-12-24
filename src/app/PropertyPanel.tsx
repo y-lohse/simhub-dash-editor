@@ -3,7 +3,7 @@ import { memo, useState, type ReactNode } from 'react';
 import type { BindingProblem } from '../live/compute-screen';
 import { sameComputed } from '../live/reuse-computed';
 import type { Item } from '../model/dashboard';
-import { settingState } from '../model/item-settings';
+import { settingDefault, settingState, type SettingKey } from '../model/item-settings';
 import { FormulaCard } from './FormulaCard';
 import type { ShownInspection } from './item-inspection';
 import { itemType } from './item-summary';
@@ -65,7 +65,19 @@ function Panel({ selectedCount, inspected, shown, problems, live, onEdit }: Prop
     );
   }
   const { item, bindings, location } = inspected;
-  const settings = SETTINGS.filter((setting) => setting.kinds.includes(item.kind));
+  // As drawn: what a formula gives in live mode, else what the file has.
+  const isOn = (key: SettingKey) => {
+    const index = bindings.findIndex((binding) => binding.property === key);
+    const computed = live && index >= 0 ? (shown?.results[index]?.on ?? null) : null;
+    if (computed !== null) return computed;
+    const written = settingState(item, key);
+    return (written.state === 'set' ? written.value : settingDefault(item.kind, key)) === true;
+  };
+  const settings = SETTINGS.filter(
+    (setting) =>
+      setting.kinds.includes(item.kind) &&
+      (setting.shownWith === undefined || isOn(setting.shownWith)),
+  );
   const ownProblems = itemProblems(problems, item);
   const offered = new Set<string>(settings.map((setting) => setting.key));
   const unlisted = ownProblems.filter(
@@ -172,11 +184,13 @@ function Panel({ selectedCount, inspected, shown, problems, live, onEdit }: Prop
         </Accordion.Item>,
       );
     } else {
+      // The type's own section goes by the type's name.
+      const heading = id === 'own' && item.kind !== 'Opaque' ? TYPE_NAMES[item.kind] : title;
       (id === 'own' ? own : unfolded).push(
-        <Stack key={id} component="section" gap={6} aria-label={title ?? undefined}>
-          {title !== null && (
+        <Stack key={id} component="section" gap={6} aria-label={heading ?? undefined}>
+          {heading !== null && (
             <Title order={3} fz="sm">
-              {title}
+              {heading}
             </Title>
           )}
           {fields(section)}
