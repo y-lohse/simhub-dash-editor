@@ -1,5 +1,5 @@
 import { Badge, Box, Code, Group, Stack, Text } from '@mantine/core';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { FormulaResult } from './FormulaResult';
 import type { ItemBinding } from './item-bindings';
 import type { ShownResult } from './item-inspection';
@@ -10,6 +10,7 @@ export function FormulaCard({
   binding,
   result,
   problems,
+  open,
   action,
 }: {
   name: string;
@@ -17,12 +18,19 @@ export function FormulaCard({
   result: ShownResult | null;
   /** The frame's problems for the binding, shown when it never computed. */
   problems: readonly string[];
+  /** Whether its formula is the one in the editor. */
+  open: boolean;
   /** The button that opens the formula. */
   action: ReactNode;
 }) {
+  const card = useRef<HTMLDivElement>(null);
+  // It may have been opened from the canvas, with the card out of view.
+  useEffect(() => {
+    if (open) card.current?.scrollIntoView({ block: 'nearest' });
+  }, [open]);
   return (
     // The button stays outside the named group, in the column of the other settings' buttons.
-    <Group align="flex-start" wrap="nowrap" gap={4}>
+    <Group ref={card} align="flex-start" wrap="nowrap" gap={4}>
       <Stack gap={4} role="group" aria-label={name} style={{ flex: 1, minWidth: 0 }}>
         <Group justify="space-between" wrap="nowrap" gap="xs">
           <Text size="xs" fw={600} style={{ overflowWrap: 'anywhere' }}>

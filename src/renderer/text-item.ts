@@ -45,20 +45,7 @@ export function drawText(
     return;
   }
 
-  ctx.font = cssFont(resolveFont(props, fonts.families).font, size);
-  const metrics = fonts.lineMetrics.get(props.Font?.toLowerCase() ?? '');
-  let baseline: number;
-  let lineSpacing: number;
-  if (metrics === undefined) {
-    // The browser's fallback font: its own ascent and descent, as no tables are at hand.
-    const measured = ctx.measureText('');
-    baseline = measured.fontBoundingBoxAscent;
-    lineSpacing = measured.fontBoundingBoxAscent + measured.fontBoundingBoxDescent;
-  } else {
-    baseline = metrics.baseline * size;
-    lineSpacing = metrics.lineSpacing * size;
-  }
-
+  const { lineSpacing, baseline } = setFont(ctx, props, fonts, size);
   const area = paddedArea(box, props);
   const input = {
     text: effective(props, TEXT_ITEM_DEFAULTS, 'Text'),
@@ -98,7 +85,37 @@ export function drawText(
   ctx.restore();
 }
 
-function cellWidth(
+/** What measuring text needs of a canvas context. */
+export interface TextMeasure {
+  font: string;
+  measureText: (
+    text: string,
+  ) => Pick<TextMetrics, 'width' | 'fontBoundingBoxAscent' | 'fontBoundingBoxDescent'>;
+}
+
+/** Sets the context's font to the item's, and says how high its lines are. */
+export function setFont(
+  ctx: TextMeasure,
+  props: TextItemProps,
+  fonts: TextFonts,
+  size: number,
+): { font: string; lineSpacing: number; baseline: number } {
+  const font = cssFont(resolveFont(props, fonts.families).font, size);
+  ctx.font = font;
+  const metrics = fonts.lineMetrics.get(props.Font?.toLowerCase() ?? '');
+  if (metrics !== undefined) {
+    return { font, lineSpacing: metrics.lineSpacing * size, baseline: metrics.baseline * size };
+  }
+  // The browser's fallback font: its own ascent and descent, as no tables are at hand.
+  const measured = ctx.measureText('');
+  return {
+    font,
+    lineSpacing: measured.fontBoundingBoxAscent + measured.fontBoundingBoxDescent,
+    baseline: measured.fontBoundingBoxAscent,
+  };
+}
+
+export function cellWidth(
   props: TextItemProps,
   key: 'CharWidth' | 'SpecialCharsWidth',
   label: string,
@@ -111,7 +128,7 @@ function cellWidth(
   return fallback;
 }
 
-function paddedArea(box: Box, props: TextItemProps): Box {
+export function paddedArea(box: Box, props: TextItemProps): Box {
   const padding = props.TextPadding ?? {};
   const side = (key: keyof typeof PADDING_STYLE_DEFAULTS) =>
     Math.max(0, effective(padding, PADDING_STYLE_DEFAULTS, key));
@@ -125,7 +142,7 @@ function paddedArea(box: Box, props: TextItemProps): Box {
   };
 }
 
-function alignment(
+export function alignment(
   props: TextItemProps,
   key: 'HorizontalAlignment' | 'VerticalAlignment',
   label: string,
@@ -137,7 +154,7 @@ function alignment(
   return 0;
 }
 
-function wrapping(props: TextItemProps, label: string, warnings: string[]): TextWrapping {
+export function wrapping(props: TextItemProps, label: string, warnings: string[]): TextWrapping {
   const value = effective(props, TEXT_ITEM_DEFAULTS, 'TextWrapping');
   if (value === 0 || value === 1 || value === 2) return value;
   warnings.push(

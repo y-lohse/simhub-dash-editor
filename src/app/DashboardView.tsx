@@ -50,6 +50,7 @@ import { useItemResize } from './use-item-resize';
 import { useItemSelection } from './use-item-selection';
 import { useLockKeys } from './use-lock-keys';
 import { useLiveScreen } from './use-live-screen';
+import { useTextEdit } from './use-text-edit';
 import { writtenScreen } from './written-screen';
 
 const NO_VARIABLES: readonly DashboardVariable[] = [];
@@ -204,6 +205,19 @@ export function DashboardView({
     sampleInspection.current = inspection.sample;
   }, [inspection.sample]);
   const formula = useFormulaSession(inspection.inspected, onEdit);
+  const textEdit = useTextEdit({
+    screen: shown,
+    items: screenItems,
+    selected: selectedPaths,
+    preview,
+    live: !drawsStatic,
+    onEdit,
+    onOpenFormula: () => {
+      formula.open('Text');
+      setTab('properties');
+      setRightCollapsed(false);
+    },
+  });
   const showScreen = (screen: ScreenRef) => {
     setSelected(screen);
     setAuto(false);
@@ -430,6 +444,7 @@ export function DashboardView({
                     selection={itemSelection}
                     move={itemMove}
                     resize={itemResize}
+                    textEdit={textEdit}
                     live={!drawsStatic}
                     onOpenWidget={(fileName, screenIndex) => {
                       const file = widgets.find(

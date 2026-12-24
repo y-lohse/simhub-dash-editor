@@ -1,14 +1,19 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import { itemAtPath } from '../model/containers';
 import type { Dashboard, Screen } from '../model/dashboard';
+import { updateScreenItem } from '../model/edit-dashboard';
+import { withSetting } from '../model/item-settings';
 import { drawScreen } from '../renderer/draw-screen';
 import { baseSize, type ScreenAssets } from '../renderer/render-screen';
 import { visiblePart } from './canvas-view';
 import { SelectionLayer } from './SelectionLayer';
+import { TextEditor } from './TextEditor';
 import { useCanvasGestures } from './use-canvas-gestures';
 import type { CanvasView } from './use-canvas-view';
 import type { ItemMove } from './use-item-move';
 import type { ItemResize } from './use-item-resize';
 import type { SelectionControl } from './use-item-selection';
+import type { TextEdit } from './use-text-edit';
 
 interface Props {
   dashboard: Dashboard;
@@ -18,6 +23,7 @@ interface Props {
   selection: SelectionControl;
   move: ItemMove;
   resize: ItemResize;
+  textEdit: TextEdit;
   /** Whether `screen` is computed, not as the file writes it. */
   live: boolean;
   /** Shows a screen of the widget file of that name, in any case. */
@@ -38,6 +44,7 @@ export function ScreenCanvas({
   selection,
   move,
   resize,
+  textEdit,
   live,
   onOpenWidget,
   onWarnings,
@@ -83,12 +90,23 @@ export function ScreenCanvas({
     };
   }, [setArea]);
 
+  // The field over it shows the text being typed.
+  const editedPath = textEdit.editing?.path;
+  const drawn = useMemo(
+    () =>
+      // A live frame may be of a version that does not have the item yet.
+      editedPath === undefined || itemAtPath(screen.Items ?? [], editedPath)?.kind !== 'TextItem'
+        ? screen
+        : updateScreenItem(screen, editedPath, (item) => withSetting(item, 'Text', '')),
+    [screen, editedPath],
+  );
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (canvas === null || area === null) return;
     const base = baseSize(dashboard);
     if (base === null || placement === null) {
-      onWarnings(drawScreen(canvas, dashboard, screen, assets, 0).warnings);
+      onWarnings(drawScreen(canvas, dashboard, drawn, assets, 0).warnings);
       return;
     }
     const { pixelRatio, drawing, css } = visiblePart(placement, base, area, area.devicePixelRatio);
@@ -96,8 +114,8 @@ export function ScreenCanvas({
     canvas.style.top = `${String(css.top)}px`;
     canvas.style.width = `${String(css.width)}px`;
     canvas.style.height = `${String(css.height)}px`;
-    onWarnings(drawScreen(canvas, dashboard, screen, assets, pixelRatio, drawing).warnings);
-  }, [dashboard, screen, assets, placement, area, onWarnings]);
+    onWarnings(drawScreen(canvas, dashboard, drawn, assets, pixelRatio, drawing).warnings);
+  }, [dashboard, drawn, assets, placement, area, onWarnings]);
 
   return (
     <div
@@ -105,7 +123,8 @@ export function ScreenCanvas({
       style={{
         position: 'absolute',
         inset: 0,
-        overflow: 'hidden',
+        // Not `hidden`, which the browser scrolls to show a caret near the edge.
+        overflow: 'clip',
         touchAction: 'none',
         cursor,
       }}
@@ -129,6 +148,18 @@ export function ScreenCanvas({
           resize={resize}
           live={live}
           onOpenWidget={onOpenWidget}
+          onEditText={(path) => {
+            textEdit.open(path, Symbol());
+          }}
+        />
+      )}
+      {!view.preview && placement !== null && placement.scale > 0 && (
+        <TextEditor
+          dashboard={dashboard}
+          screen={screen}
+          assets={assets}
+          placement={placement}
+          edit={textEdit}
         />
       )}
     </div>
