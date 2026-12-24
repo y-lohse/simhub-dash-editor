@@ -142,7 +142,7 @@ test('an edit keeps the zoom, and the keys that zoom do nothing while a name is 
   await page.getByRole('button', { name: 'Zoom in' }).click();
   await expect(level).toHaveText('150%');
   await expect.poll(async () => (await canvas(page).boundingBox())?.width).toBeGreaterThan(0);
-  await canvas(page).hover();
+  await page.getByRole('region', { name: 'Canvas' }).hover();
   await page.mouse.wheel(30, 20);
   await page.waitForTimeout(100);
   const before = await canvas(page).boundingBox();
