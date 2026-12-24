@@ -56,9 +56,9 @@ async function openResult(page: Page, name: string) {
   await expect(entry(page, name)).toBeVisible();
 }
 
-// As a string: the tests are typed without the DOM.
-const scrollTop = async (list: Locator) =>
-  Number(await list.evaluate('(element) => element.scrollTop'));
+// The tests are typed without the DOM; the cast names all that is read of the element.
+const scrollTop = (list: Locator) =>
+  list.evaluate((element: unknown) => (element as { scrollTop: number }).scrollTop);
 
 /** Puts the cursor `offset` characters into the formula's first line. */
 async function cursorAt(page: Page, offset: number) {
