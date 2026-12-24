@@ -10,8 +10,10 @@ import { findDashboardInputs } from '../model/input-finder';
 import { fontWarnings } from '../renderer/font-resolution';
 import { browserScreenAssets } from '../renderer/browser-screen-assets';
 import { FormulaProblems } from './FormulaProblems';
+import type { Gesture, History } from './history';
 import { InspectorTab } from './InspectorTab';
 import { ItemTree } from './ItemTree';
+import { keptSelection } from './kept-selection';
 import { withLiveFrame } from './live-screen-assets';
 import type { Edit } from './open-document';
 import type { CanvasMode } from './ModeControl';
@@ -29,6 +31,7 @@ import { NO_SET_VALUES, testValuesFor, type SetValues } from './test-values';
 import { TestValuesPanel } from './TestValuesPanel';
 import { useCanvasView } from './use-canvas-view';
 import { useDashboardFonts, useDashboardImages } from './use-dashboard-resources';
+import { useHistoryKeys } from './use-history-keys';
 import { useItemInspection } from './use-item-inspection';
 import { useLiveScreen } from './use-live-screen';
 import { writtenScreen } from './written-screen';
@@ -36,7 +39,9 @@ import { writtenScreen } from './written-screen';
 interface Props {
   dashboardPackage: DashboardPackage;
   warnings: readonly string[];
-  onEdit: (edit: Edit) => void;
+  /** Each change of one gesture passes that gesture's symbol. */
+  onEdit: (edit: Edit, gesture?: Gesture) => void;
+  onHistory: (change: (history: History) => History) => void;
   onOpenFile: () => void;
   onOpenFolder: () => void;
 }
@@ -54,6 +59,7 @@ export function DashboardView({
   dashboardPackage,
   warnings,
   onEdit,
+  onHistory,
   onOpenFile,
   onOpenFolder,
 }: Props) {
@@ -90,6 +96,7 @@ export function DashboardView({
   );
   const [tab, setTab] = useState<string | null>('properties');
   const [preview, setPreview] = useState(false);
+  useHistoryKeys(preview, onHistory);
   const [mode, setMode] = useState<CanvasMode>('live');
   // Preview is always live.
   const drawsStatic = mode === 'static' && !preview;
@@ -108,6 +115,9 @@ export function DashboardView({
     setDrawWarnings(next);
   }, []);
   const [selectedItem, setSelectedItem] = useState<ItemRef | null>(null);
+  // Cleared rather than hidden: a redo must not bring back the selection of an undone item.
+  const kept = keptSelection(dashboardPackage, selectedItem);
+  if (kept !== selectedItem) setSelectedItem(kept);
   // The inspection follows the shown screen, known only after the live loop's hook; the loop
   // samples through this stable forwarder.
   const sampleInspection = useRef<(state: LiveState) => void>(() => undefined);

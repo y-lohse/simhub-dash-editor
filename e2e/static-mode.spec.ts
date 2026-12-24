@@ -100,6 +100,13 @@ test('static mode draws what the file writes while the live loop goes on', async
   await expect.poll(() => draws(page)).toBeGreaterThan(still);
   await expect(screen(page, 'Stint')).toHaveAttribute('aria-pressed', 'true');
 
+  // So does undoing it.
+  const edited = await draws(page);
+  await page.keyboard.press('Control+z');
+  await expect(screen(page, 'Slow')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => draws(page)).toBeGreaterThan(edited);
+  expect(await drawnText(page)).toContain('written count');
+
   const beforeLive = await frames(page);
   await chooseMode(page, 'Live');
   await expect.poll(() => drawnText(page)).toMatch(/frames \d+.*live popup/);
@@ -142,6 +149,13 @@ test('the shown screen stays in static mode, and Auto goes on in live', async ({
   await expect(autoBadgeRow(page)).toContainText('Fast');
   await expect(screen(page, 'Slow')).toHaveAttribute('aria-pressed', 'true');
   expect(await drawnText(page)).toContain('written count');
+
+  // The panel's results go on for the screen static mode holds, not for Auto's.
+  await treeItem(page, 'TextItem', 'count').click();
+  await page.getByRole('tab', { name: 'Properties' }).click();
+  await expect.poll(() => frames(page)).toBeGreaterThan(0);
+  const counted = await frames(page);
+  await expect.poll(() => frames(page)).toBeGreaterThan(counted + 30);
 
   // Preview is live, so it follows Auto; static mode is back on the screen it held, as zoomed.
   await page.getByRole('button', { name: 'Zoom to 100%' }).click();
