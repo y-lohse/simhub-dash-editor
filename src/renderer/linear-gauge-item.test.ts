@@ -527,6 +527,39 @@ describe('LinearGaugeItem', () => {
     });
   });
 
+  describe('BackgroundImage', () => {
+    it('stretches it over the whole box, under the fill', () => {
+      const { pixel, drawImage, warnings } = render([
+        gauge('under', { BackgroundImage: 'quads', Value: 25 }),
+      ]);
+      expect(drawImage.map((call) => call.slice(1))).toEqual([[10, 20, 200, 40]]);
+      // The fill is [10, 60) and covers the image; past it the image shows.
+      expect(pixel(35, 30)).toEqual(FILL);
+      expect(pixel(85, 30)).toEqual(RED);
+      expect(pixel(135, 30)).toEqual(BLUE);
+      expect(warnings).toEqual([]);
+    });
+
+    it('draws it for an empty gauge, and for one that cannot be filled', () => {
+      const { drawImage } = render([
+        gauge('empty', { BackgroundImage: 'quads', Value: 0 }),
+        gauge('outside enums', { BackgroundImage: 'quads', GaugeOrientation: 7, Top: 100 }),
+      ]);
+      expect(drawImage).toHaveLength(2);
+    });
+
+    it('takes "None" for no image, and warns about one that is not loaded', () => {
+      const { drawImage, warnings } = render([
+        gauge('none', { BackgroundImage: 'None', GaugeImage: 'None' }),
+        gauge('lost', { BackgroundImage: 'nowhere', Top: 100 }),
+      ]);
+      expect(drawImage).toEqual([]);
+      expect(warnings).toEqual([
+        `LinearGaugeItem "lost" shows image "nowhere", which is not loaded (see the dashboard's warnings); it is drawn without it.`,
+      ]);
+    });
+  });
+
   it('warns that AutoSize is not supported, and draws the gauge in its written box', () => {
     const { pixel, warnings } = render([
       gauge('auto', { AutoSize: true }),

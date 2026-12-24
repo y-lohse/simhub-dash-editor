@@ -1,0 +1,38 @@
+{
+  "BaseHeight": 60,
+  "BaseWidth": 200,
+  "BackgroundColor": "#FF000000",
+  "Screens": [
+    {
+      "Name": "Green",
+      "InGameScreen": true,
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "green",
+          "BackgroundColor": "#FF00FF00",
+          "Height": 60,
+          "Left": 0,
+          "Top": 0,
+          "Visible": true,
+          "Width": 100
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.WidgetItem, SimHub.Plugins",
+          "NextScreenCommand": 0,
+          "PreviousScreenCommand": 0,
+          "AutoSize": false,
+          "FileName": "One.djson",
+          "InitialScreenIndex": 0,
+          "FreezePageChanges": false,
+          "Height": 60,
+          "Left": 100,
+          "Top": 0,
+          "Visible": true,
+          "Width": 100,
+          "Name": "inner"
+        }
+      ]
+    }
+  ]
+}
