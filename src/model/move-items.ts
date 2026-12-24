@@ -40,6 +40,25 @@ export function whyNotMovable(items: readonly Item[], path: string, live: boolea
   return blocks;
 }
 
+/**
+ * The items a move or a resize of the items at `paths` writes: themselves, and for a layer
+ * everything in it, through layers in layers. A locked layer stays itself, to say so once.
+ */
+export function writtenItems(
+  items: readonly Item[],
+  paths: readonly string[],
+): { item: Item; path: string }[] {
+  return paths.flatMap((path) => {
+    const item = itemAtPath(items, path);
+    if (item === undefined) throw new Error('The edit names a place the screen does not have');
+    if (item.kind !== 'Layer' || isLocked(items, path)) return [{ item, path }];
+    return writtenItems(
+      items,
+      childItems(item).map((_, index) => childPath(path, index)),
+    );
+  });
+}
+
 /** An item a move writes, with the position the file had when the move started. */
 export interface Mover {
   readonly path: string;
@@ -71,22 +90,11 @@ export function planMove(
 ): MovePlan {
   const movers: Mover[] = [];
   const blocked: BlockedItem[] = [];
-  const add = (path: string) => {
-    const item = itemAtPath(items, path);
-    if (item === undefined) throw new Error('The move names a place the screen does not have');
-    const blocks = whyNotMovable(items, path, live);
-    blocked.push(...blocks.map((block) => ({ path, item, block })));
-    // A locked layer says it once, not for everything in it.
-    if (item.kind === 'Layer') {
-      if (blocks.length === 0) {
-        for (const index of childItems(item).keys()) add(childPath(path, index));
-      }
-      return;
-    }
-    const at = position(item);
+  for (const { item, path } of writtenItems(items, paths)) {
+    blocked.push(...whyNotMovable(items, path, live).map((block) => ({ path, item, block })));
+    const at = item.kind === 'Layer' ? null : position(item);
     if (at !== null) movers.push({ path, ...at });
-  };
-  for (const path of paths) add(path);
+  }
   const fixed = (key: PositionKey) => blocked.some(({ block }) => block.keys.includes(key));
   return { movers, blocked, fixed: { left: fixed('Left'), top: fixed('Top') } };
 }
@@ -140,7 +148,8 @@ function position({ props }: Item): { left: number; top: number } | null {
   return typeof left === 'number' && typeof top === 'number' ? { left, top } : null;
 }
 
-function hasFormula(item: Item, key: PositionKey): boolean {
+/** Whether a formula sets `key` of the item in live mode. */
+export function hasFormula(item: Item, key: string): boolean {
   const binding = member(member(item.props, 'Bindings'), key);
   if (binding === undefined) return false;
   // A binding of a mode we do not know may set the value too.

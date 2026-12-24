@@ -14,9 +14,11 @@ import { dashboardToPointer, pointerToDashboard, type Placement } from './dashbo
 import { childHolding, clickTarget, currentContainer, samePaths, toggled } from './item-selection';
 import { axisLocked, containerMatrix } from './move-direction';
 import { positionMarker } from './position-hint';
+import { ResizeHandles } from './ResizeHandles';
 import { PositionMarkers } from './PositionMarkers';
 import { itemAtPath } from './problem-item';
 import type { ItemMove } from './use-item-move';
+import type { ItemResize } from './use-item-resize';
 import type { SelectionControl } from './use-item-selection';
 import { useMoveKeys } from './use-move-keys';
 
@@ -32,6 +34,7 @@ interface Props {
   panning: boolean;
   control: SelectionControl;
   move: ItemMove;
+  resize: ItemResize;
   /** Whether formulas hold their items in place. */
   live: boolean;
   onOpenWidget: (fileName: string, screenIndex: number) => void;
@@ -53,7 +56,7 @@ interface Press {
 }
 
 /**
- * The layer above the canvas: selects and moves items, and outlines the selected ones and the one a
+ * The layer above the canvas: selects, moves and resizes items, and outlines the selected ones and the one a
  * click would select.
  */
 export function SelectionLayer({
@@ -64,6 +67,7 @@ export function SelectionLayer({
   panning,
   control: { selection, select },
   move,
+  resize,
   live,
   onOpenWidget,
 }: Props) {
@@ -90,6 +94,10 @@ export function SelectionLayer({
   /** A drag is no click, so it starts no double-click either. */
   const lastDragged = useRef(false);
   useMoveKeys(move, paths, outlines, items);
+  const drawing = useMemo(
+    () => ({ items: screen.Items ?? [], outlines, images: assets.images }),
+    [screen, outlines, assets],
+  );
   const { dragging, finish, to: moveTo } = move;
   useEffect(() => finish, [finish]);
   // Shift pressed or released during a drag acts without a movement of the pointer.
@@ -128,7 +136,9 @@ export function SelectionLayer({
   const targetOf = (hit: string, deep: boolean) => (deep ? hit : clickTarget(container, hit));
 
   const hovered =
-    pointer === null || panning || dragging || drawnBox !== null ? null : itemUnder(pointer.at);
+    pointer === null || panning || dragging || resize.dragging || drawnBox !== null
+      ? null
+      : itemUnder(pointer.at);
   const hoverTarget = pointer === null || hovered === null ? null : targetOf(hovered, pointer.deep);
 
   const startMove = ({ hit, deep, shift }: Press & { hit: string }) => {
@@ -145,7 +155,7 @@ export function SelectionLayer({
   };
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
     // A second finger does not take over a drag.
-    if (event.button !== 0 || panning || dragging) return;
+    if (event.button !== 0 || panning || dragging || resize.dragging) return;
     lastDragged.current = false;
     const at = pointIn(event);
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -280,7 +290,18 @@ export function SelectionLayer({
           />
         )}
       </svg>
-      <PositionMarkers marked={marked} pointer={dragging ? null : (pointer?.at ?? null)} />
+      <PositionMarkers
+        marked={marked}
+        pointer={dragging || resize.dragging ? null : (pointer?.at ?? null)}
+      />
+      <ResizeHandles
+        drawing={drawing}
+        paths={paths}
+        placement={placement}
+        resize={resize}
+        hidden={dragging || drawnBox !== null}
+        panning={panning}
+      />
     </div>
   );
 }
