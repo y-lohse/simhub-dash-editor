@@ -7,6 +7,7 @@ import { findDashboardInputs } from '../model/input-finder';
 import { setItemLocks } from '../model/item-lock';
 import { fontWarnings } from '../renderer/font-resolution';
 import { browserScreenAssets } from '../renderer/browser-screen-assets';
+import { FontsContext } from './font-context';
 import { FormulaProblems } from './FormulaProblems';
 import type { Gesture, History } from './history';
 import { ItemTree } from './ItemTree';
@@ -419,14 +420,16 @@ export function DashboardView({
                 <Tabs.Tab value="values">Test values</Tabs.Tab>
               </Tabs.List>
               <Tabs.Panel value="properties" p="sm">
-                <PropertyPanel
-                  selectedCount={selectedPaths.length}
-                  inspected={inspection.inspected}
-                  shown={inspection.shown}
-                  problems={live?.problems ?? []}
-                  live={!drawsStatic}
-                  onEdit={onEdit}
-                />
+                <FontsContext value={fonts}>
+                  <PropertyPanel
+                    selectedCount={selectedPaths.length}
+                    inspected={inspection.inspected}
+                    shown={inspection.shown}
+                    problems={live?.problems ?? []}
+                    live={!drawsStatic}
+                    onEdit={onEdit}
+                  />
+                </FontsContext>
               </Tabs.Panel>
               <Tabs.Panel value="values" p="sm">
                 <TestValuesPanel
