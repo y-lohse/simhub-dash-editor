@@ -357,7 +357,10 @@ test('double-clicking a widget shows the screen it shows, for editing', async ({
   await click(page, 730, 410);
   await expectSelected(page, '5');
   await doubleClick(page, 730, 410);
-  await expect(page.getByRole('button', { name: 'High' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'High', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(treeItem(page, 'RectangleItem', 'high')).toBeVisible();
   await expectSelected(page);
   await expect(page.getByRole('switch', { name: /auto/i })).not.toBeChecked();

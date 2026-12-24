@@ -11,7 +11,6 @@ import type { ImageDrawing, RenderContext } from './render-context';
  * keys").
  */
 const UNREPORTED_KEYS: ReadonlySet<string> = new Set([
-  'IsFreezed',
   'Sid',
   'Id',
   'OriginalName',

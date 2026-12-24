@@ -92,6 +92,7 @@ export interface MarginStyle extends SimHubObject {
 export interface ItemBaseProps<Name extends string> extends SimHubObject {
   $type: SimHubTypeName<Name>;
   Name?: string;
+  IsFreezed?: boolean;
   Visible?: boolean;
   Opacity?: number;
   Rotation?: number;

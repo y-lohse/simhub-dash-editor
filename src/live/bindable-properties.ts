@@ -34,11 +34,11 @@ type TargetFor<Value> = [NonNullable<Value>] extends [boolean]
         ? 'Brush' | 'unbindable'
         : 'unbindable';
 
-/** Every declared key of `Props` except the type marker and the bindings themselves. */
+/** Every declared key of `Props` except the type marker, the bindings and the editor's lock. */
 type Targets<Props> = {
-  readonly [Key in Exclude<Extract<keyof Props, string>, '$type' | 'Bindings'>]-?: TargetFor<
-    Props[Key]
-  >;
+  readonly [
+    Key in Exclude<Extract<keyof Props, string>, '$type' | 'Bindings' | 'IsFreezed'>
+  ]-?: TargetFor<Props[Key]>;
 };
 
 const ITEM = {
