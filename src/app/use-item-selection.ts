@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import type { DashboardPackage, Item } from '../model/dashboard';
 import { isLocked } from '../model/item-lock';
 import { currentContainer, itemsIn, SCREEN, type ItemSelection } from './item-selection';
 import { keptSelection, type ScreenSelection } from './kept-selection';
 import { sameScreen, type ScreenRef } from './shown-screen';
 import { isTextField } from './text-field';
+import { useKeyDown } from './use-key-down';
 
 export interface SelectionControl {
   /** The shown screen, as text. */
@@ -48,9 +49,10 @@ export function useItemSelection(
     [fileName, screenIndex],
   );
 
-  useEffect(() => {
-    if (preview) return;
-    const onKeyDown = (event: KeyboardEvent) => {
+  // Capture: before the key closes an open menu.
+  useKeyDown(
+    (event) => {
+      if (preview) return;
       if (event.defaultPrevented || event.altKey || event.shiftKey || isTextField(event.target)) {
         return;
       }
@@ -65,13 +67,9 @@ export function useItemSelection(
       } else if (!command && event.key === 'Escape' && selection !== null) {
         select(container === SCREEN ? [] : [container]);
       }
-    };
-    // Capture: before the key closes an open menu.
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown, true);
-    };
-  }, [preview, selection, items, select]);
+    },
+    { capture: true },
+  );
 
   const screenKey = `${fileName}/${String(screenIndex)}`;
   return useMemo(() => ({ screenKey, selection, select }), [screenKey, selection, select]);
