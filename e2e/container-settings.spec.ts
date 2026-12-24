@@ -12,20 +12,14 @@ const original = readFileSync(`${fixture}/Containers.djson`, 'utf8');
 
 /** The colour at a place of the screen, in base pixels. */
 const colourAt = (page: Page, x: number, y: number) =>
-  page.getByRole('img', { name: 'Screen preview' }).evaluate(
-    // A string-free function would need the DOM types, which e2e/ compiles without.
-    (element, at) => {
-      const canvas = element as unknown as {
-        width: number;
-        getContext: (kind: '2d') => {
-          getImageData: (x: number, y: number, w: number, h: number) => { data: number[] };
-        };
-      };
+  page.evaluate<string>(
+    // A string, not a function: e2e/ compiles without the DOM types.
+    `((canvas) => {
+      if (!canvas) return '';
       const scale = canvas.width / 400;
-      const { data } = canvas.getContext('2d').getImageData(at.x * scale, at.y * scale, 1, 1);
+      const { data } = canvas.getContext('2d').getImageData(${String(x)} * scale, ${String(y)} * scale, 1, 1);
       return Array.from(data).slice(0, 3).join();
-    },
-    { x, y },
+    })(document.querySelector('[aria-label="Screen preview"]'))`,
   );
 
 const WHITE = '255,255,255';
@@ -60,7 +54,9 @@ function item(text: string, name: string): string {
 }
 
 function changed(name: string, change: Json): string {
-  return JSON.stringify({ ...(JSON.parse(item(original, name)) as Json), ...change });
+  const props: unknown = JSON.parse(item(original, name));
+  if (typeof props !== 'object' || props === null) throw new Error('Not an item');
+  return JSON.stringify({ ...props, ...change });
 }
 
 async function exported(page: Page, name: string): Promise<string> {
@@ -99,12 +95,7 @@ test('a layer’s copies and distances change the canvas, undo and export', asyn
   await expect.poll(() => colourAt(page, 105, 120)).toBe(WHITE);
 
   expect(await exported(page, 'rows')).toBe(
-    JSON.stringify({
-      ...(JSON.parse(item(original, 'rows')) as Json),
-      Repetitions: 2,
-      RepeatTopOffset: 50,
-      RepeatLeftOffset: 40,
-    }),
+    changed('rows', { Repetitions: 2, RepeatTopOffset: 50, RepeatLeftOffset: 40 }),
   );
 
   await undo(page);
