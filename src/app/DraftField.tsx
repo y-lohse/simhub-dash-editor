@@ -9,7 +9,8 @@ interface Props {
   text: string;
   /** The value typed text stands for; undefined when it is not one. */
   parse: (typed: string) => SettingValue | undefined;
-  refusal: string;
+  /** What is shown under text `parse` does not accept. */
+  refusal: string | ((typed: string) => string);
   onStart: () => void;
   onAccept: (value: SettingValue) => void;
   onCancel: () => void;
@@ -55,7 +56,13 @@ export function DraftField({
       autoComplete="off"
       spellCheck={false}
       value={typed ?? text}
-      error={typed !== null && typed !== text && parse(typed) === undefined ? refusal : null}
+      error={
+        typed !== null && typed !== text && parse(typed) === undefined
+          ? typeof refusal === 'string'
+            ? refusal
+            : refusal(typed)
+          : null
+      }
       onChange={(event) => {
         setDraft({ typed: event.currentTarget.value, over: text });
       }}

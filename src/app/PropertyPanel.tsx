@@ -93,13 +93,10 @@ function Panel({
     [inspected, openFormula, onOpenFormula],
   );
   if (inspected === null) {
-    return (
-      <Text size="sm">
-        {selectedCount > 1
-          ? `${String(selectedCount)} items selected.`
-          : 'Select an item on the canvas or in the item tree to see its settings.'}
-      </Text>
-    );
+    // With nothing selected the dashboard's settings stand here.
+    return selectedCount > 1 ? (
+      <Text size="sm">{`${String(selectedCount)} items selected.`}</Text>
+    ) : null;
   }
   const { item, bindings, location } = inspected;
   // As drawn: what a formula gives in live mode, else what the file has.

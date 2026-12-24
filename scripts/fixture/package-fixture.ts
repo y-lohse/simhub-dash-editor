@@ -7,14 +7,15 @@ import { zipSync } from 'fflate';
 
 /**
  * The bytes of a `.simhubdash` holding `folder` (layout: docs/format/package.md). The folder's
- * README.md is left out: it documents the fixture and is not part of the dashboard.
+ * README.md is left out: it documents the fixture and is not part of the dashboard. So are the
+ * packages in it, which are dashboards of their own.
  */
 export function packageDashboardFolder(folder: string): Uint8Array {
   const name = basename(folder);
   const entries: Record<string, Uint8Array> = {};
   for (const path of readdirSync(folder, { recursive: true, encoding: 'utf8' }).sort()) {
     const file = join(folder, path);
-    if (!statSync(file).isFile() || path === 'README.md') continue;
+    if (!statSync(file).isFile() || path === 'README.md' || path.endsWith('.simhubdash')) continue;
     entries[[name, ...relative(folder, file).split(sep)].join('\\')] = new Uint8Array(
       readFileSync(file),
     );

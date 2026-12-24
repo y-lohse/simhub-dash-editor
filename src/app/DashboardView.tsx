@@ -3,12 +3,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LiveState } from '../live/live-state';
 import type { DashboardPackage } from '../model/dashboard';
 import { renameItem, renameScreen } from '../model/edit-dashboard';
+import { parseColor } from '../model/color';
 import { findDashboardInputs } from '../model/input-finder';
 import { setItemLocks } from '../model/item-lock';
 import { fontWarnings } from '../renderer/font-resolution';
 import { browserScreenAssets } from '../renderer/browser-screen-assets';
 import { itemOutlines } from '../renderer/item-outlines';
 import { baseSize } from '../renderer/render-screen';
+import { DashboardSettingsPanel } from './DashboardSettingsPanel';
 import { FontsContext } from './font-context';
 import { FormulaProblems } from './FormulaProblems';
 import { SelectedFormula } from './SelectedFormula';
@@ -57,6 +59,7 @@ interface Props {
   /** Each change of one gesture passes that gesture's symbol. */
   onEdit: (edit: Edit, gesture?: Gesture) => void;
   onHistory: (change: (history: History) => History) => void;
+  onNew: () => void;
   onOpenFile: () => void;
   onOpenFolder: () => void;
 }
@@ -75,6 +78,7 @@ export function DashboardView({
   onExport,
   onEdit,
   onHistory,
+  onNew,
   onOpenFile,
   onOpenFolder,
 }: Props) {
@@ -266,6 +270,7 @@ export function DashboardView({
     <>
       <TopBar
         title={title ?? dashboardPackage.folderName}
+        onNew={onNew}
         onOpenFile={onOpenFile}
         onOpenFolder={onOpenFolder}
         mode={mode}
@@ -477,6 +482,15 @@ export function DashboardView({
                 <Tabs.Tab value="values">Test values</Tabs.Tab>
               </Tabs.List>
               <Tabs.Panel value="properties" p="sm">
+                {selectedPaths.length === 0 && selectedFile !== undefined && (
+                  <DashboardSettingsPanel
+                    key={selectedFile.fileName}
+                    file={selectedFile}
+                    widget={selectedFile !== main}
+                    covered={(parseColor(selectedScreen?.BackgroundColor ?? '')?.a ?? 0) > 0}
+                    onEdit={onEdit}
+                  />
+                )}
                 <FontsContext value={fonts}>
                   <PropertyPanel
                     selectedCount={selectedPaths.length}

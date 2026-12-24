@@ -2,18 +2,36 @@ import { Button, Group, Modal, Stack, Text } from '@mantine/core';
 
 interface Props {
   asking: boolean;
+  /** What replaces the open dashboard. */
+  action: 'open' | 'create';
   onCancel: () => void;
   onDiscard: () => void;
   onExport: () => void;
 }
 
+const WORDS = {
+  open: {
+    title: 'Open another dashboard?',
+    doing: 'opening another one',
+    verb: 'open',
+    Verb: 'Open',
+  },
+  create: {
+    title: 'Create a new dashboard?',
+    doing: 'creating a new one',
+    verb: 'create',
+    Verb: 'Create',
+  },
+};
+
 /** Asks before another dashboard replaces one with changes that were not exported. */
-export function ReplaceDialog({ asking, onCancel, onDiscard, onExport }: Props) {
+export function ReplaceDialog({ asking, action, onCancel, onDiscard, onExport }: Props) {
+  const { title, doing, verb, Verb } = WORDS[action];
   return (
     <Modal
       opened={asking}
       onClose={onCancel}
-      title="Open another dashboard?"
+      title={title}
       closeButtonProps={{ 'aria-label': 'Close' }}
       centered
       size="lg"
@@ -21,16 +39,16 @@ export function ReplaceDialog({ asking, onCancel, onDiscard, onExport }: Props) 
       <Stack>
         <Text>
           The dashboard you have open has changes that you have not exported. The editor keeps only
-          one dashboard, so opening another one loses them.
+          one dashboard, so {doing} loses them.
         </Text>
         <Group justify="flex-end" gap="sm">
           <Button variant="default" onClick={onCancel} data-autofocus>
             Cancel
           </Button>
           <Button variant="default" onClick={onDiscard}>
-            Open without exporting
+            {Verb} without exporting
           </Button>
-          <Button onClick={onExport}>Export and open</Button>
+          <Button onClick={onExport}>Export and {verb}</Button>
         </Group>
       </Stack>
     </Modal>

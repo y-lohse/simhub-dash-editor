@@ -782,6 +782,19 @@ describe('formula context', () => {
     expect(texts(250, true)).toEqual(['True', 'False']);
   });
 
+  it('computes a changed dashboard size at once, also within a refresh limit', () => {
+    const item = text({
+      MinimumRefreshIntervalMS: 60000,
+      Bindings: { Text: formula("'' + dashboardwidth() + 'x' + dashboardheight()") },
+    });
+    const file = dashboardFile([item]);
+    const resized = { ...file, dashboard: { ...file.dashboard, BaseWidth: 400 } };
+    const state = createLiveState();
+
+    expect(propsAt(frame(file, { state }).items, 0).Text).toBe('800x480');
+    expect(propsAt(frame(resized, { state, nowMs: 16 }).items, 0).Text).toBe('400x480');
+  });
+
   it('gives formulas the dashboard size, the screen name and a store kept between frames', () => {
     const file = dashboardFile([
       text({

@@ -4,6 +4,7 @@ import type { Size } from '../renderer/geometry';
 import { baseSize } from '../renderer/render-screen';
 import { panBy, placementOf, zoomAt, zoomedOf, type Zoomed } from './canvas-view';
 import type { Placement, Point } from './dashboard-point';
+import { modalOpen } from './modal-open';
 import { isTextField } from './text-field';
 import { useKeyDown } from './use-key-down';
 
@@ -117,12 +118,12 @@ export function useCanvasView(
       if (event.ctrlKey || event.metaKey) {
         const action = zoomShortcut(event);
         if (action === null) return;
-        // Also in a text field and in Preview: the browser must not zoom the page.
+        // Also in a text field, a dialog and Preview: the browser must not zoom the page.
         event.preventDefault();
-        if (typing) return;
+        if (typing || modalOpen()) return;
         if (action === 'actual') actualSize();
         else zoomBy(action === 'in' ? ZOOM_STEP : 1 / ZOOM_STEP);
-      } else if (event.shiftKey && event.code === 'Digit1' && !typing) {
+      } else if (event.shiftKey && event.code === 'Digit1' && !typing && !modalOpen()) {
         // The physical key: Shift + 1 types another character on some layouts.
         event.preventDefault();
         fit();
