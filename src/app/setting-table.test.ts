@@ -16,6 +16,9 @@ describe('the settings table', () => {
       'BlinkPhasisInverted',
       'RenderingSkip',
       'MinimumRefreshIntervalMS',
+      'Repetitions',
+      'RepeatTopOffset',
+      'RepeatLeftOffset',
     ]);
   });
 

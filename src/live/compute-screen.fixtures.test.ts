@@ -53,6 +53,7 @@ it('computes Revision Endurance with a few inputs, reporting what the missing on
         { inputs, field: createDefaultLeaderboardField(), hardware: new Map() },
         { nowMs, random: () => 0.5 },
         state,
+        'driving',
       );
       problems.push(...result.problems);
       collectTexts(result.screen.Items ?? [], texts);
@@ -101,6 +102,7 @@ it('computes Revision Endurance’s EstimatedRemainingLaps from the laps or the 
       },
       { nowMs: 0, random: () => 0.5 },
       createLiveState(),
+      'driving',
     );
     const texts = new Map<string, unknown>();
     collectTexts(result.screen.Items ?? [], texts);
@@ -144,6 +146,7 @@ it('gives Revision Endurance’s widgets the values their WidgetItems pass', () 
     },
     { nowMs: 0, random: () => 0.5 },
     createLiveState(),
+    'driving',
   );
   const widgetTexts = (path: string) => {
     const texts = new Map<string, unknown>();

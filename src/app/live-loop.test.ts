@@ -102,7 +102,15 @@ describe('createFrameThrottle', () => {
 
 describe('nextShownFrame', () => {
   const frame = (file: DashboardFile, nowMs: number, state = createLiveState()) =>
-    computeScreen(file, screenOf(file, 0), [], NO_TEST_VALUES, { nowMs, random: () => 0 }, state);
+    computeScreen(
+      file,
+      screenOf(file, 0),
+      [],
+      NO_TEST_VALUES,
+      { nowMs, random: () => 0 },
+      state,
+      'driving',
+    );
 
   it('keeps the shown frame while a static screen stays the same', () => {
     const file = dashboardFile([text('static')]);

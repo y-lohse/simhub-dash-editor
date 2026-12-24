@@ -200,6 +200,8 @@ export interface WidgetItemProps extends DrawableItemProps<'WidgetItem'> {
   InitialScreenIndex?: number;
   AutoSize?: boolean;
   FreezePageChanges?: boolean;
+  /** Whether the widget's screen roles and screen formulas apply. */
+  EnableScreenRolesAndActivation?: boolean;
   Variables?: DashboardVariables;
 }
 
