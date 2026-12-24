@@ -1,4 +1,7 @@
+import { snippet } from '@codemirror/autocomplete';
+import { EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
+import { parseFormula } from '../formula/parse-formula';
 import { nameAt } from './formula-tokens';
 import {
   findReferenceItem,
@@ -35,6 +38,31 @@ describe('insertionOf', () => {
     ['variable:held', 'text', '[variable.Held]'],
   ])('%s', (key, kind, text) => {
     expect(insertionOf(item(key))).toEqual({ kind, text });
+  });
+
+  it('writes a formula that reads, for everything it can insert', () => {
+    const written = items.flatMap((one) => {
+      const insertion = insertionOf(one);
+      if (insertion === null) return [];
+      if (insertion.kind === 'text') return [insertion.text];
+      let state = EditorState.create();
+      snippet(insertion.text)(
+        {
+          state,
+          dispatch: (transaction) => {
+            state = transaction.state;
+          },
+        },
+        null,
+        0,
+        0,
+      );
+      return [state.doc.toString()];
+    });
+    expect(written.filter((text) => 'error' in parseFormula(text))).toEqual([]);
+    expect(written).toContain('#12/31/2026 14:30:00#');
+    expect(written).toContain("'sc#R,G,B'");
+    expect(written).toContain('driversectorbestlap(position, sector, includePrevious)');
   });
 
   it('has nothing for a format code, numbers, or a name no bracket can hold', () => {

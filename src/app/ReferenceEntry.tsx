@@ -47,7 +47,7 @@ export function ReferenceEntry({ item, values, onInsert, onBack }: Props) {
           ‹ Back
         </Button>
       </Group>
-      <Title order={3} fz="sm" ff="monospace" style={{ overflowWrap: 'anywhere' }}>
+      <Title order={3} fz="xs" ff="monospace" style={{ overflowWrap: 'anywhere' }}>
         {heading(item)}
       </Title>
       {item.kind === 'entry' && (

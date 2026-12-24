@@ -1,12 +1,13 @@
 .row {
   display: block;
   width: 100%;
-  padding: 3px var(--mantine-spacing-sm);
+  padding: 2px var(--mantine-spacing-sm);
   border: 0;
   background: none;
   color: inherit;
   font: inherit;
   font-size: var(--mantine-font-size-xs);
+  line-height: 1.35;
   text-align: left;
   cursor: pointer;
 }

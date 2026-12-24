@@ -228,9 +228,7 @@ test('the keyboard searches, moves, opens and inserts; the items stay put', asyn
   ).toHaveValue('20');
 });
 
-test('an input shows its test value as it is now; variables and groups are listed', async ({
-  page,
-}) => {
+test('an input shows its test value as it is now; groups can be browsed', async ({ page }) => {
   await button(page, 'Add formula to text').click();
   await find(page, 'flag yellow');
   await openResult(page, 'Flag_Yellow');
@@ -260,4 +258,20 @@ test('a JavaScript formula offers no insertion', async ({ page }) => {
   await find(page, 'abs');
   await openResult(page, 'abs');
   await expect(insert(page)).toHaveCount(0);
+});
+
+test('the dashboard variables are found and inserted', async ({ page }) => {
+  const other = fileURLToPath(new URL('./fixtures/OtherValues', import.meta.url));
+  await page.getByLabel('Open a dashboard folder').setInputFiles(other);
+  await treeItem(page, 'TextItem', 'wheel 3').click();
+  await page
+    .getByLabel('Inspected item')
+    .getByRole('button', { name: /formula (of|to) text$/ })
+    .click();
+  await find(page, 'doubled');
+  await openResult(page, 'Doubled');
+  await expect(entry(page, 'Doubled')).toContainText('[SpeedKmh] * 2');
+  await formula(page).press('Control+a');
+  await insert(page).click();
+  await expect(formula(page)).toHaveText('[variable.Doubled]');
 });
