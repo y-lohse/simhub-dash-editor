@@ -354,6 +354,18 @@ test('a widget is not pasted into its own file', async ({ page }) => {
   expect((await exported(page, 'Gauge.djson'))[1]).toHaveLength(1);
 });
 
+test('what was copied ends when another dashboard is opened', async ({ page }) => {
+  await open(page);
+  await rectangle(page, 'panel').click();
+  await command(page, 'c');
+  await open(page);
+  await click(page, 790, 470);
+  await command(page, 'v');
+  await expect(topLevelItems(page)).toHaveCount(7);
+  await rightClick(page, 790, 470);
+  await expect(entry(page, 'Paste')).toBeDisabled();
+});
+
 test('the keys are left to text fields, Preview, dragging and selected text', async ({ page }) => {
   await open(page);
   await rectangle(page, 'panel').click();
