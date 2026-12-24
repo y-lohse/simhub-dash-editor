@@ -1,11 +1,18 @@
-import { Badge, Box, Button, Group, Stack, Text, Title } from '@mantine/core';
-import { lazy, memo, Suspense, useMemo, useRef, useState } from 'react';
+import { Badge, Box, Button, Group, Stack, Tabs, Text, Title } from '@mantine/core';
+import { lazy, memo, Suspense, useCallback, useMemo, useRef, useState } from 'react';
+import type { DashboardVariable } from '../model/dashboard';
 import type { InputUse } from '../model/input-finder';
+import type { CodeEditorHandle } from './CodeEditor';
 import { formulaInputs } from './formula-inputs';
 import { FormulaResult } from './FormulaResult';
 import { InputRow } from './InputRow';
 import type { ShownResult } from './item-inspection';
+import type { FormulaName } from './formula-tokens';
+import { findReferenceItem, referenceItems, type Insertion } from './reference-items';
+import { ReferencePanel } from './ReferencePanel';
 import { currentValue, resetTestValue, setTestValue, type SetValues } from './test-values';
+import { useKeyDown } from './use-key-down';
+import { useReferenceView } from './use-reference-view';
 
 // Loaded when a formula is first opened: it is a large piece of code.
 const CodeEditor = lazy(async () => ({ default: (await import('./CodeEditor')).CodeEditor }));
@@ -15,6 +22,10 @@ const MAX_HEIGHT = 600;
 const KEY_STEP = 20;
 
 interface Props {
+  /** Another formula gets its own text undo. */
+  formulaKey: string;
+  /** The dashboard variables the formula can read. */
+  variables: readonly DashboardVariable[];
   /** What the formula belongs to, e.g. `speed · Text`. */
   title: string;
   /** The kind of formula, e.g. `formula`. */
@@ -37,6 +48,8 @@ interface Props {
 
 /** One formula, with its result and the test values of the inputs it reads. */
 export const FormulaEditor = memo(function FormulaEditor({
+  formulaKey,
+  variables,
   title,
   mode,
   text,
@@ -53,6 +66,25 @@ export const FormulaEditor = memo(function FormulaEditor({
   const drag = useRef<{ startY: number; startHeight: number } | null>(null);
   const clamp = (next: number) => Math.min(Math.max(next, MIN_HEIGHT), MAX_HEIGHT);
   const inputs = useMemo(() => formulaInputs(text), [text]);
+  const [tab, setTab] = useState<string | null>('result');
+  const reference = useReferenceView();
+  const items = useMemo(() => referenceItems(variables), [variables]);
+  const codeEditor = useRef<CodeEditorHandle>(null);
+  const insert = useCallback((insertion: Insertion) => {
+    codeEditor.current?.insert(insertion);
+  }, []);
+  const { show } = reference;
+  const lookUp = useCallback(
+    (name: FormulaName) => {
+      setTab('reference');
+      show(findReferenceItem(items, name)?.key ?? null, name.name);
+    },
+    [items, show],
+  );
+  // While a formula is open, F1 asks about its names and never opens the browser's help.
+  useKeyDown((event) => {
+    if (event.key === 'F1') event.preventDefault();
+  });
   const border = '1px solid var(--mantine-color-default-border)';
 
   return (
@@ -129,6 +161,9 @@ export const FormulaEditor = memo(function FormulaEditor({
               }
             >
               <CodeEditor
+                key={formulaKey}
+                ref={codeEditor}
+                onLookUp={lookUp}
                 value={text}
                 readOnly={locked !== null}
                 label="Formula text"
@@ -137,30 +172,53 @@ export const FormulaEditor = memo(function FormulaEditor({
             </Suspense>
           </Box>
         </Box>
-        <Stack
-          gap="xs"
-          p="sm"
+        <Tabs
+          value={tab}
+          onChange={setTab}
+          keepMounted={false}
           w="40%"
           miw={220}
           maw={320}
-          style={{ flexShrink: 0, overflow: 'auto', borderLeft: border }}
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            flexShrink: 0,
+            borderLeft: border,
+          }}
         >
-          <Stack component="section" gap={4} aria-label="Result now">
-            <Title order={3} fz="xs" c="dimmed">
+          <Tabs.List style={{ flexShrink: 0 }}>
+            <Tabs.Tab value="result" fz="xs" py={6}>
               Result now
-            </Title>
-            {result === null ? (
-              <Text size="xs" style={{ whiteSpace: 'pre-line' }}>
-                {notComputed}
-              </Text>
-            ) : (
-              <FormulaResult result={result} />
-            )}
-          </Stack>
-          {inputs.length > 0 && (
-            <InputValues inputs={inputs} values={values} onChange={onValuesChange} />
-          )}
-        </Stack>
+            </Tabs.Tab>
+            <Tabs.Tab value="reference" fz="xs" py={6}>
+              Reference
+            </Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="result" p="sm" style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
+            <Stack gap="xs">
+              <Stack component="section" gap={4} aria-label="Result now">
+                {result === null ? (
+                  <Text size="xs" style={{ whiteSpace: 'pre-line' }}>
+                    {notComputed}
+                  </Text>
+                ) : (
+                  <FormulaResult result={result} />
+                )}
+              </Stack>
+              {inputs.length > 0 && (
+                <InputValues inputs={inputs} values={values} onChange={onValuesChange} />
+              )}
+            </Stack>
+          </Tabs.Panel>
+          <Tabs.Panel value="reference" style={{ flex: 1, minHeight: 0 }}>
+            <ReferencePanel
+              items={items}
+              view={reference}
+              values={values}
+              onInsert={locked === null ? insert : null}
+            />
+          </Tabs.Panel>
+        </Tabs>
       </Box>
     </Box>
   );
