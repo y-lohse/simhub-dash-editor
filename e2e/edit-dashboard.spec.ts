@@ -196,7 +196,9 @@ test('a renamed item is in the export, and nothing else changed', async ({ page 
     'aria-selected',
     'true',
   );
-  await expect(page.getByLabel('Inspected item')).toContainText('TextItem "frame counter"');
+  await expect(
+    page.getByLabel('Inspected item').getByRole('textbox', { name: 'Name' }),
+  ).toHaveValue('frame counter');
   // The inspector keeps its results instead of waiting for new ones.
   expect(await page.evaluate('window.sawUncomputed')).toBe(false);
   const after = await exportFiles(page, testInfo, 'after.simhubdash');

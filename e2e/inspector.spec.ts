@@ -28,7 +28,10 @@ test('a selected item shows its formulas and their live results', async ({ page 
   await expect(text.getByLabel('Formula')).toHaveText('[SpeedKmh] * 2');
   await expect(text).toContainText('formula');
   await expect(text.getByLabel('Result')).toHaveText('0');
-  const border = binding(page, 'BorderStyle.BorderColor');
+  await panel(page)
+    .getByRole('button', { name: /^Border/ })
+    .click();
+  const border = binding(page, 'Border colour');
   await expect(border.getByLabel('Formula')).toHaveText("'Red'");
   await expect(border.getByLabel('Result')).toHaveText('"Red"');
   await expect(border.getByLabel('Value')).toHaveText('"#FFFF0000"');
@@ -69,6 +72,6 @@ test('clicking a problem selects its item and shows Properties', async ({ page }
     'true',
   );
   await expect(treeItem(page, 'TextItem', 'broken')).toHaveAttribute('aria-selected', 'true');
-  await expect(panel(page)).toContainText('TextItem "broken"');
+  await expect(panel(page).getByRole('textbox', { name: 'Name' })).toHaveValue('broken');
   await expect(binding(page, 'Text').getByLabel('Formula')).toHaveText("'lap ' * 2");
 });

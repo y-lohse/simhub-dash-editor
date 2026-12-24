@@ -91,14 +91,14 @@ test('the tree lists the front item first and selects the right item', async ({ 
 
   const inspected = right(page).getByLabel('Inspected item');
   await topLevelItems(page).first().click();
-  await expect(inspected).toContainText('TextItem "front"');
+  await expect(inspected.getByRole('textbox', { name: 'Name' })).toHaveValue('front');
   await treeItem(page, 'Layer', 'back').getByRole('treeitem').first().click();
-  await expect(inspected).toContainText('TextItem "fine"');
+  await expect(inspected.getByRole('textbox', { name: 'Name' })).toHaveValue('fine');
 
   // By keyboard: down to the next row and Enter selects it.
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
-  await expect(inspected).toContainText('TextItem "broken"');
+  await expect(inspected.getByRole('textbox', { name: 'Name' })).toHaveValue('broken');
 });
 
 test('selecting under Auto acts on the screen Auto shows', async ({ page }) => {
@@ -130,7 +130,9 @@ test('a problem click reveals and selects its item and shows Properties', async 
     'aria-selected',
     'true',
   );
-  await expect(right(page).getByLabel('Inspected item')).toContainText('TextItem "broken"');
+  await expect(
+    right(page).getByLabel('Inspected item').getByRole('textbox', { name: 'Name' }),
+  ).toHaveValue('broken');
 });
 
 test('the File menu opens a file or a folder', async ({ page }) => {
