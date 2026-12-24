@@ -1,0 +1,35 @@
+.row {
+  display: block;
+  width: 100%;
+  padding: 2px var(--mantine-spacing-sm);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--mantine-font-size-xs);
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row:hover,
+.row:focus-visible {
+  background: var(--mantine-color-default-hover);
+}
+
+.name {
+  font-family: var(--mantine-font-family-monospace);
+  overflow-wrap: anywhere;
+}
+
+.summary {
+  overflow: hidden;
+  color: var(--mantine-color-dimmed);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group {
+  composes: row;
+  font-weight: 700;
+}
