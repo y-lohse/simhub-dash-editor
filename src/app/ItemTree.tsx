@@ -1,6 +1,7 @@
 import { Box, Group, Text, Tree, useTree, type TreeNodeData } from '@mantine/core';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Item } from '../model/dashboard';
+import { itemsWithPaths, SCREEN } from '../model/containers';
+import { ITEM_ID, type Item, type ItemId } from '../model/dashboard';
 import { hasOwnLock } from '../model/item-lock';
 import { itemBindings } from './item-bindings';
 import { childItems, itemName, itemType } from './item-summary';
@@ -39,12 +40,23 @@ const ICONS: Record<Item['kind'], string> = {
 export function ItemTree({ items, label, selection, onSelect, onRename, onLock }: Props) {
   const data = useMemo(() => treeNodes(items, ''), [items]);
   const paths = selection?.paths ?? [];
-  const [expandedState, setExpandedState] = useState<Record<string, boolean>>({});
+  // By item, not by place: adding and removing items moves the others' paths.
+  const [expanded, setExpanded] = useState<ReadonlySet<ItemId | string>>(new Set());
+  const keys = useMemo(
+    () =>
+      new Map(itemsWithPaths(items, SCREEN).map(({ item, path }) => [path, item[ITEM_ID] ?? path])),
+    [items],
+  );
+  const expandedState = Object.fromEntries(
+    [...keys].map(([path, key]) => [path, expanded.has(key)]),
+  );
   const tree = useTree({
     multiple: true,
     selectedState: [...paths],
     expandedState,
-    onExpandedStateChange: setExpandedState,
+    onExpandedStateChange: (next) => {
+      setExpanded(new Set([...keys].flatMap(([path, key]) => (next[path] === true ? [key] : []))));
+    },
   });
   const root = useRef<HTMLUListElement>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -55,10 +67,10 @@ export function ItemTree({ items, label, selection, onSelect, onRename, onLock }
     setRevealed(selection);
     if (selection !== null) {
       const ancestors = selection.paths.flatMap(ancestorPaths);
-      setExpandedState((previous) => ({
-        ...previous,
-        ...Object.fromEntries(ancestors.map((ancestor) => [ancestor, true])),
-      }));
+      setExpanded(
+        (previous) =>
+          new Set([...previous, ...ancestors.flatMap((ancestor) => keys.get(ancestor) ?? [])]),
+      );
     }
   }
 
@@ -120,6 +132,10 @@ export function ItemTree({ items, label, selection, onSelect, onRename, onLock }
             onDoubleClick={(event) => {
               if (event.shiftKey || event.metaKey || event.ctrlKey) return;
               setRenaming(node.value);
+            }}
+            // Before the menu opens: it acts on the selection.
+            onContextMenu={() => {
+              if (!paths.includes(node.value)) onSelect([node.value]);
             }}
           >
             <Box

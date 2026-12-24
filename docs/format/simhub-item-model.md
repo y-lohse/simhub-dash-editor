@@ -125,6 +125,11 @@ How the live computation (`src/live/refresh-limits.ts`, applied in `computeScree
 | RenderingSkip / MinimumRefreshIntervalMS | int / double | ✅ (**guess**) | refresh limits, also on screens: see "Refresh limits in a frame" |
 | Name, IsFreezed | — | — | editor; see "Locking" |
 
+### Names and ids on items
+- **Verified** (corpus, `Revision Endurance.djson`, screen `Main`): items of one screen may share a `Name` (`Tyre Indicator` and `Brake Indicator` four times each, `bg` twice).
+- **Verified** (corpus, `Revision Endurance.djson`): each of the 15 `WidgetItem`s has its own `WidgetUniqueInstanceId`, a GUID. **Assumed** (editor issue [#192](https://github.com/y-lohse/simhub-dash-editor/issues/192)): SimHub needs it to be unique.
+- **Assumed** (public dashboards): some items carry `Sid`, a number, and `Id`, a GUID. In `Diolo147/acr-simhub-dashboard@637ba4c45cf5:build/ACR Rally 21x9/ACR Rally 21x9.djson` every `Sid` differs, counting up over the dashboard. In `Pirito10/ETS2-Dashboard@7f89864d606a:ETS2 Dashboard.djson` several items write `Sid` 0, read as none, and several share an `Id`, so SimHub may not need `Id` to be unique. The editor gives a copy a new `WidgetUniqueInstanceId` and `Id`, and the file's next free `Sid` where the original's is above 0.
+
 ### Locking
 `IsFreezed` is the padlock of Dash Studio's item list: the item can no longer be clicked on the canvas, only selected in the list, and a click reaches what is under it (**assumed**, [SimHub wiki, Dash Studio Editor Overview][wiki-editor-overview]: "These can be locked in place by clicking the 'Padlock' symbol on the right, when locked it is possible to select components placed under the locked component"). Unlocked items do not write the key ("Serialisation details"). **Assumed** (editor issue [#161](https://github.com/y-lohse/simhub-dash-editor/issues/161)): locking a `Layer` or `GroupItem` also locks everything inside it, whose own `IsFreezed` stays as it is.
 

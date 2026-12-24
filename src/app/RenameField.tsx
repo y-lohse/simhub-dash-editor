@@ -66,6 +66,11 @@ export function RenameField({ name, label, emptyRefusal, onAccept, onClose }: Pr
       onDoubleClick={(event) => {
         event.stopPropagation();
       }}
+      // The browser's own menu, not the items'.
+      onContextMenu={(event) => {
+        event.stopPropagation();
+      }}
+      styles={{ input: { userSelect: 'text' } }}
     />
   );
 }
