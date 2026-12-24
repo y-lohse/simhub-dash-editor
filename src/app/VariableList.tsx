@@ -57,8 +57,8 @@ export const VariableList = memo(function VariableList({
           +
         </ActionIcon>
       </Group>
-      <Text size="xs" c="dimmed" mb={4} truncate title={fileName}>
-        Of {fileName}, the file of the screen shown
+      <Text size="xs" c="dimmed" mb={4} style={{ overflowWrap: 'anywhere' }}>
+        {fileName}, the file of the shown screen
       </Text>
       {rows.length === 0 ? (
         <Text size="sm">No variables.</Text>
