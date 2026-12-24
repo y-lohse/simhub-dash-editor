@@ -337,7 +337,11 @@ function computeRootScreen(
 
 function computeScreenItems(screen: Screen, frame: Frame): Screen {
   const { state, time } = frame.formulas;
-  const source: RefreshSource = { node: screen, widgetFiles: frame.shared.widgetFiles };
+  const source: RefreshSource = {
+    node: screen,
+    widgetFiles: frame.shared.widgetFiles,
+    size: sizeOf(frame.formulas.file),
+  };
   const frozen = frame.frozen || !refreshDue(state.refreshes, frame.keyPrefix, source, time.nowMs);
   if (!frozen) refreshed(state.refreshes, frame.keyPrefix, source, screen, time.nowMs);
   const items = screen.Items;
@@ -346,6 +350,10 @@ function computeScreenItems(screen: Screen, frame: Frame): Screen {
   return items === undefined || sameList(items, computed)
     ? screen
     : reuse(frame.formulas.state.screens, frame.keyPrefix, screen, { ...screen, Items: computed });
+}
+
+function sizeOf({ dashboard }: DashboardFile): string {
+  return `${String(dashboard.BaseWidth)}x${String(dashboard.BaseHeight)}`;
 }
 
 function addVariableProblems(
@@ -476,6 +484,7 @@ function computeItem(item: Item, path: string, frame: Frame): Item {
   const source: RefreshSource = {
     node: item,
     widgetFiles: holdsItems ? frame.shared.widgetFiles : [],
+    size: sizeOf(frame.formulas.file),
   };
   const frozen = frame.frozen || !refreshDue(state.refreshes, key, source, time.nowMs);
   const itemFrame = frozen === frame.frozen ? frame : { ...frame, frozen };

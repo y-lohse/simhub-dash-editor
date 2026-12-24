@@ -13,17 +13,25 @@ export function updateScreen(
   screenIndex: number,
   update: (screen: Screen) => Screen,
 ): DashboardPackage {
-  const updateFile = (file: DashboardFile): DashboardFile => {
+  return updateFile(dashboardPackage, fileName, (file) => {
     const dashboard = withScreen(file.dashboard, screenIndex, update);
     return dashboard === file.dashboard ? file : { ...file, dashboard };
-  };
+  });
+}
+
+/** As `updateScreen`, for a whole file. */
+export function updateFile(
+  dashboardPackage: DashboardPackage,
+  fileName: string,
+  update: (file: DashboardFile) => DashboardFile,
+): DashboardPackage {
   const { main, widgets } = dashboardPackage;
   if (main.fileName === fileName) {
-    const updated = updateFile(main);
+    const updated = update(main);
     return updated === main ? dashboardPackage : { ...dashboardPackage, main: updated };
   }
   const index = widgets.findIndex((file) => file.fileName === fileName);
-  const updated = updateAt(widgets, index, updateFile);
+  const updated = updateAt(widgets, index, update);
   return updated === widgets ? dashboardPackage : { ...dashboardPackage, widgets: updated };
 }
 

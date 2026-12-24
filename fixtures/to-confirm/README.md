@@ -14,6 +14,10 @@ Every screen covers one topic. Each case is labelled by a grey text item above i
 
 The JSON is indented for diffs; SimHub reads it like its own compact files. Edit it by hand, keeping each case inside its grid cell.
 
+## New dashboard
+
+`new-dashboard.simhubdash` is a second dashboard, made by the editor's "New dashboard" and settings (`src/model/new-dashboard.test.ts` checks that it is still what the code produces; `UPDATE_FIXTURE=1 npx vitest run src/model/new-dashboard.test.ts` writes it again). It is not part of `to-confirm.simhubdash`. Double-click it, and check: SimHub imports it without a message; the list shows it as **New dashboard é (renamed)**, not by its folder **New dashboard é**, with an empty picture; Dash Studio opens it at 800 × 480 with one empty screen **Main**, plain blue (`#1E5AA8`, the dashboard's background, seen through the screen).
+
 ## Screens
 
 | Screen | Cases | Open question |
