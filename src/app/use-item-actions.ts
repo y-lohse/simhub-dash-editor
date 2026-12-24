@@ -18,7 +18,7 @@ import { currentContainer } from './item-selection';
 import { itemShortcut, shortcutLabel, type Grouping, type ItemAction } from './item-shortcuts';
 import { LOCKED_IN_CONTAINER, movableByLock, movedInList } from './list-move';
 import { sameScreen, type ScreenRef } from './shown-screen';
-import { isTextField } from './text-field';
+import { hasOwnKeys, isTextField } from './text-field';
 import { platformOf } from './use-history-keys';
 import type { SelectionControl } from './use-item-selection';
 import { useKeyDown } from './use-key-down';
@@ -208,7 +208,7 @@ export function useItemActions({
   useKeyDown(
     (event) => {
       const action = itemShortcut(event, platformOf(navigator.userAgent));
-      if (action === null || isTextField(event.target)) return;
+      if (action === null || isTextField(event.target) || hasOwnKeys(event.target)) return;
       // Also when nothing is done with it: the browser would offer to bookmark the page, or go
       // back; or to find the next match.
       if (

@@ -23,7 +23,7 @@ interface Props {
   children: ReactElement;
 }
 
-/** The right-click menu of the items, on the canvas and in the list. */
+/** The right-click menu of the items, on the canvas and in the list, and of the screens. */
 export function ItemMenu({ entries, hint, opened, onOpenChange, disabled, children }: Props) {
   return (
     <Menu
