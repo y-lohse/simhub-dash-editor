@@ -342,6 +342,8 @@ test('dragging selects first; a layer copy and an unknown item follow the pointe
 test('Revision Endurance: "pit lap" moves only vertically in live mode, both ways in static', async ({
   page,
 }) => {
+  // The largest dashboard, computed live, and several exports of it.
+  test.slow();
   await open(page, revision);
   const original = itemIn(readFileSync(`${revision}/Revision Endurance.djson`, 'utf8'), 'pit lap');
   const written = async () => {
@@ -378,6 +380,13 @@ test('Revision Endurance: "pit lap" moves only vertically in live mode, both way
     await page.mouse.move(x + dx, y + dy, { steps: 5 });
     await page.mouse.up();
   };
+
+  // The file locks the layer it is in.
+  await expect(marker(page)).toHaveText('⊘');
+  await page.evaluate('document.activeElement.blur()');
+  await keys(page, 'ArrowUp');
+  expect(await written()).toEqual([547, 659]);
+  await page.getByRole('button', { name: 'Unlock stints view', exact: true }).click();
 
   await expect(marker(page)).toHaveText('ƒ');
   await dragSelected(60, -40);
