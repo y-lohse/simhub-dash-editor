@@ -117,18 +117,17 @@ describe('the "New items" screen of fixtures/to-confirm', () => {
     top: 60 + Math.floor(index / 3) * CELL.height,
   });
 
-  function expected(): Record<string, unknown>[] {
-    return KINDS.map((kind, index) => {
-      const item = newItem(
-        kind,
-        `${NEW_ITEMS[kind].label} 1`,
-        { ...cell(index), top: cell(index).top + 30, ...NEW_ITEMS[kind].size },
-        false,
-      );
-      return JSON.parse(JSON.stringify(item.props)) as Record<string, unknown>;
+  const expected = (): Item[] =>
+    KINDS.map((kind, index) => {
+      const { left, top } = cell(index);
+      const size = NEW_ITEMS[kind].size;
+      return newItem(kind, `${NEW_ITEMS[kind].label} 1`, { left, top: top + 30, ...size }, false);
     });
-  }
 
+  const nameOf = ({ props }: Item) => {
+    const name: unknown = props['Name'];
+    return typeof name === 'string' ? name : '';
+  };
   const label = (name: string, left: number, top: number, size: number) => ({
     $type: 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins',
     IsTextItem: true,
@@ -150,21 +149,21 @@ describe('the "New items" screen of fixtures/to-confirm', () => {
     MinimumRefreshIntervalMS: 0,
   });
 
-  interface Screen {
-    Name: string;
-    Items: Record<string, unknown>[];
+  function screen() {
+    const read = parseDjson(readFileSync(file), 'to-confirm.djson');
+    if (!read.ok) throw new Error(read.error.message);
+    return read.value.Screens?.find((candidate) => candidate.Name === SCREEN_NAME);
   }
-  const read = () => JSON.parse(readFileSync(file, 'utf8')) as { Screens: Screen[] };
-  // The one value that is new every time.
-  const comparable = ({ WidgetUniqueInstanceId, ...item }: Record<string, unknown>) => ({
-    ...item,
-    hasInstanceId: typeof WidgetUniqueInstanceId === 'string',
-  });
+  // Without the one value that is new every time.
+  const comparable = ({ props }: Item) =>
+    Object.entries(props).map(([key, value]: [string, unknown]) =>
+      key === 'WidgetUniqueInstanceId' ? [key, typeof value] : [key, value],
+    );
 
   if (process.env['UPDATE_FIXTURE'] === '1') {
     const text = readFileSync(file, 'utf8');
-    if (!read().Screens.some((screen) => screen.Name === SCREEN_NAME)) {
-      const screen = {
+    if (screen() === undefined) {
+      const added = {
         RenderingSkip: 0,
         Name: SCREEN_NAME,
         InGameScreen: false,
@@ -184,20 +183,19 @@ describe('the "New items" screen of fixtures/to-confirm', () => {
         Items: [
           label(SCREEN_NAME, 12, 6, 24),
           ...expected().flatMap((item, index) => [
-            label(String(item['Name']), cell(index).left, cell(index).top, 14),
-            item,
+            label(nameOf(item), cell(index).left, cell(index).top, 14),
+            item.props,
           ]),
         ],
       };
       // Appended as text, so that the rest of the hand-written file stays as it is.
-      const added = JSON.stringify(screen, null, 2).replaceAll('\n', '\n    ');
-      writeFileSync(file, text.replace(/\n {4}\}\n {2}\]/, `\n    },\n    ${added}\n  ]`));
+      const json = JSON.stringify(added, null, 2).replaceAll('\n', '\n    ');
+      writeFileSync(file, text.replace(/\n {4}\}\n {2}\]/, `\n    },\n    ${json}\n  ]`));
     }
   }
 
   it('is what the editor adds', () => {
-    const screen = read().Screens.find((candidate) => candidate.Name === SCREEN_NAME);
-    const items = screen?.Items.filter((item) => !String(item['Name']).startsWith('label: '));
+    const items = screen()?.Items?.filter((item) => !nameOf(item).startsWith('label: '));
 
     expect(items?.map(comparable)).toEqual(expected().map(comparable));
   });

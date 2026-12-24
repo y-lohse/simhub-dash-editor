@@ -50,9 +50,9 @@ const boxOf = async (page: Page, name: string, file = 'Adding.djson') => {
 
 /** The names of the items directly in the container named `name`. */
 async function childrenOf(page: Page, name: string): Promise<unknown[]> {
-  const children = itemIn(await exported(page, 'Adding.djson'), name)['Childrens'];
+  const children: unknown = itemIn(await exported(page, 'Adding.djson'), name)['Childrens'];
   if (!Array.isArray(children)) throw new Error(`${name} holds nothing`);
-  return children.map((child: unknown) =>
+  return children.map((child: unknown): unknown =>
     typeof child === 'object' && child !== null ? Reflect.get(child, 'Name') : child,
   );
 }

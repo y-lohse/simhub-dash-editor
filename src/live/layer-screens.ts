@@ -1,6 +1,8 @@
 // Which layer screens are drawn with the main screen: docs/format/simhub-item-model.md, "Overlay
 // and layer screens".
 import type { DashboardFile, Screen } from '../model/dashboard';
+import { screenIdentity } from '../model/screen-identity';
+import { screenKey } from './item-inspection';
 import type { FormulaFrame, FrameTime, TestValues } from './live-formula';
 import type { LiveState } from './live-state';
 import {
@@ -62,7 +64,7 @@ export function chooseLayerScreens(
   for (const [index, screen] of screens.entries()) {
     if (screen.IsOverlayLayer !== true) continue;
     const triggered = screenFormulaOn(formulas, index, 'OverlayTriggerExpression', problems);
-    if (overlayShown(screen, overlayState(state, file, index), triggered, time.nowMs)) {
+    if (overlayShown(screen, overlayState(state, file, screen, index), triggered, time.nowMs)) {
       shownOverlays.add(index);
     }
   }
@@ -99,8 +101,13 @@ export function chooseLayerScreens(
   };
 }
 
-function overlayState(state: LiveState, file: DashboardFile, index: number): OverlayState {
-  const key = `${file.fileName}/screen ${String(index)}`;
+function overlayState(
+  state: LiveState,
+  file: DashboardFile,
+  screen: Screen,
+  index: number,
+): OverlayState {
+  const key = screenKey(file.fileName, screenIdentity(screen, index));
   let overlay = state.overlays.get(key);
   if (overlay === undefined) {
     overlay = { shownSinceMs: null, expired: false };

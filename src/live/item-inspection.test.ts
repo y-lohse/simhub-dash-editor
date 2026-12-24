@@ -71,7 +71,13 @@ function frame(dashboard: DashboardFile, state: LiveState, nowMs: number): void 
   );
 }
 
-const at = (path: string) => ({ fileName: 'Test.djson', screenIndex: 1, path, ids: [] });
+const at = (path: string) => ({
+  fileName: 'Test.djson',
+  screenIndex: 1,
+  screen: '1',
+  path,
+  ids: [],
+});
 
 describe('bindingResult', () => {
   it("gives the formula's result, the value set and the problems, sub-objects included", () => {
@@ -110,7 +116,7 @@ describe('bindingResult', () => {
     const state = createLiveState();
     frame(file([text({ Bindings: { Text: formula('1') } })]), state, 0);
     expect(bindingResult(state, at('0'), 'TextColor')).toBeNull();
-    expect(bindingResult(state, { ...at('0'), screenIndex: 0 }, 'Text')).toBeNull();
+    expect(bindingResult(state, { ...at('0'), screen: '0' }, 'Text')).toBeNull();
   });
 });
 

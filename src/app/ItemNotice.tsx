@@ -6,7 +6,8 @@ export function ItemNotice({ text, onClose }: { text: string | null; onClose: ()
   // An alert, which a screen reader announces as it appears.
   return (
     <Alert
-      style={{ pointerEvents: 'auto' }}
+      mah="60%"
+      style={{ overflow: 'auto', pointerEvents: 'auto' }}
       color="yellow"
       variant="filled"
       c="black"

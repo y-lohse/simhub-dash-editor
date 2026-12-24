@@ -26,7 +26,14 @@ export interface SimHubObject {
 type SimHubTypeName<Name extends string> =
   `SimHub.Plugins.OutputPlugins.GraphicalDash.Models.${Name}, SimHub.Plugins`;
 
+/**
+ * Symbol key of the formula a rename rewrote into this one, and the text it wrote (`beforeRenames`).
+ * Never exported.
+ */
+export const RENAMED_FROM = Symbol('renamedFrom');
+
 export interface Formula extends SimHubObject {
+  [RENAMED_FROM]?: { readonly formula: Formula; readonly expression: string };
   Expression?: string;
   PreExpression?: string;
   Interpreter?: number;
@@ -300,7 +307,15 @@ export type Item =
   | WidgetItem
   | OpaqueItem;
 
+/** Symbol key of a variable's identity. */
+export const VARIABLE_IDENTITY = Symbol('variableIdentity');
+
 export interface DashboardVariable extends SimHubObject {
+  /**
+   * The same through every edit, move, undo and redo, and never exported (decision 0007). Import and
+   * `addVariable` give it.
+   */
+  readonly [VARIABLE_IDENTITY]?: number;
   VariableName?: string;
   ValueExpression?: Formula;
   EvaluateOnlyOnce?: boolean;
@@ -312,7 +327,12 @@ export interface DashboardVariables extends SimHubObject {
   DashboardVariables?: DashboardVariable[];
 }
 
+/** Symbol key of a screen's identity. */
+export const SCREEN_IDENTITY = Symbol('screenIdentity');
+
 export interface Screen extends SimHubObject {
+  /** As `ITEM_ID`, for a screen; `ScreenId` may be missing or repeated. */
+  readonly [SCREEN_IDENTITY]?: number;
   Name?: string;
   ScreenId?: string;
   InGameScreen?: boolean;

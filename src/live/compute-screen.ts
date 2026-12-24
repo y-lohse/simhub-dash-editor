@@ -24,6 +24,8 @@ import {
 } from '../model/defaults';
 import type { Box } from '../model/geometry';
 import { layoutGroupChildren } from '../model/group-layout';
+import { indexOfScreen, screenIdentity } from '../model/screen-identity';
+import { beforeRenames } from '../model/variable-identity';
 import { widgetFileNamed } from '../model/widget-files';
 import {
   BORDER_STYLE_TARGETS,
@@ -324,7 +326,7 @@ function computeRootScreen(
       repeatIndices: [],
     },
     screenLabel: screenLabel(screen, index),
-    keyPrefix: screenKey(file.fileName, index),
+    keyPrefix: screenKey(file.fileName, screenIdentity(screen, index)),
     shared,
     instance: null,
     shown: new Set([screen]),
@@ -392,7 +394,7 @@ function computeWidget(props: WidgetItem['props'], written: WidgetItem['props'],
   }
   // A fixed page wins over roles and activation: SimHub deletes the other screens.
   const fixed =
-    props.FreezePageChanges === true ? frozenScreen(widget, written, selected) : undefined;
+    props.FreezePageChanges === true ? frozenScreen(widget, screens, written, selected) : undefined;
   const activated = fixed === undefined && props.EnableScreenRolesAndActivation === true;
   const path = `${frame.instance?.pathPrefix ?? ''}${site.path}`;
   const label = [
@@ -420,8 +422,10 @@ function computeWidget(props: WidgetItem['props'], written: WidgetItem['props'],
   };
   const before = frame.frozen ? null : computeVariables(formulas, true);
   if (activated) {
-    if (frame.frozen) index = widget.state.screenChoice.current ?? selected;
-    else {
+    if (frame.frozen) {
+      const current = indexOfScreen(screens, widget.state.screenChoice.current ?? '');
+      index = current < 0 ? selected : current;
+    } else {
       const chosen = chooseWidgetScreen(formulas, frame.shared.gameState, widget, selected);
       index = chosen.screenIndex;
       widget.screenProblems = chosen.problems;
@@ -448,7 +452,7 @@ function computeWidget(props: WidgetItem['props'], written: WidgetItem['props'],
   const computed = computeScreenItems(screen, {
     formulas: { ...formulas, screenNames: names },
     screenLabel: screenLabel(screen, index),
-    keyPrefix: screenKey(file.fileName, index),
+    keyPrefix: screenKey(file.fileName, screenIdentity(screen, index)),
     shared: frame.shared,
     instance,
     shown: new Set([...frame.shown, screen]),
@@ -463,17 +467,24 @@ function computeWidget(props: WidgetItem['props'], written: WidgetItem['props'],
 /** The screen a widget with `FreezePageChanges` keeps, chosen again when the user edits the choice. */
 function frozenScreen(
   widget: WidgetState,
+  screens: readonly Screen[],
   { InitialScreenIndex, FreezePageChanges }: WidgetItem['props'],
   selected: number,
 ): number {
-  if (
-    widget.frozen === undefined ||
-    widget.frozen.InitialScreenIndex !== InitialScreenIndex ||
-    widget.frozen.FreezePageChanges !== FreezePageChanges
-  ) {
-    widget.frozen = { index: selected, InitialScreenIndex, FreezePageChanges };
+  const named = InitialScreenIndex ?? 0;
+  const screen = screens[named];
+  const written = screen === undefined ? String(named) : screenIdentity(screen, named);
+  const kept = widget.frozen;
+  const index = kept === undefined ? -1 : indexOfScreen(screens, kept.screen);
+  if (index >= 0 && kept?.written === written && kept.FreezePageChanges === FreezePageChanges) {
+    return index;
   }
-  return widget.frozen.index;
+  widget.frozen = {
+    screen: screenIdentity(screens[selected], selected),
+    written,
+    FreezePageChanges,
+  };
+  return selected;
 }
 
 function computeItem(item: Item, path: string, frame: Frame): Item {
@@ -640,7 +651,7 @@ function computePassedVariables(
       const problems: string[] = [];
       if (!keepsOnlyValue(variable, current)) {
         current.computed = true;
-        current.formula = variable.ValueExpression;
+        current.formula = beforeRenames(variable.ValueExpression);
         const result = computeVariable(variable, site.frame.formulas, current.memory, (reason) => {
           problems.push(reason);
         });

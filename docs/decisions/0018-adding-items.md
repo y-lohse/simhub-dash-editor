@@ -1,4 +1,4 @@
-# 0017 — Adding items from the canvas
+# 0018 — Adding items from the canvas
 
 **Context.** A floating bar adds items by a click or a drag (#191). Where the item goes, what box it gets and what is left of it have more than one reasonable answer, and later ways of adding items should agree.
 

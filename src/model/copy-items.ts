@@ -195,8 +195,27 @@ function copiesFor(
   items: readonly Item[],
 ): Item[] {
   const taken = namesOn(dashboardPackage, screen);
-  const { main, widgets } = dashboardPackage;
-  const file = [main, ...widgets].find((candidate) => candidate.fileName === screen.fileName);
+  const renew = simHubIdRenewal(dashboardPackage, screen.fileName);
+
+  return items.map((item) => {
+    const copy = renew(item);
+    const name = member(copy.props, 'Name');
+    if (typeof name !== 'string' || name === '') return copy;
+    const free = freeName(name, taken);
+    taken.add(free);
+    return free === name ? copy : withProps(copy, { Name: free });
+  });
+}
+
+/**
+ * Gives each copy of an item of the file `fileName` new values for the ids SimHub writes on it and
+ * in it.
+ */
+export function simHubIdRenewal(
+  { main, widgets }: DashboardPackage,
+  fileName: string,
+): (item: Item) => Item {
+  const file = [main, ...widgets].find((candidate) => candidate.fileName === fileName);
   let lastSid = (file?.dashboard.Screens ?? [])
     .flatMap((each) => (each.Items ?? []).flatMap(everyProps))
     .reduce((highest, props) => {
@@ -204,15 +223,7 @@ function copiesFor(
       return typeof sid === 'number' ? Math.max(highest, sid) : highest;
     }, 0);
   const nextSid = () => ++lastSid;
-
-  return items.map((item) => {
-    const copy = withNewSimHubIds(item, nextSid);
-    const name = member(copy.props, 'Name');
-    if (typeof name !== 'string' || name === '') return copy;
-    const free = freeName(name, taken);
-    taken.add(free);
-    return free === name ? copy : withProps(copy, { Name: free });
-  });
+  return (item) => withNewSimHubIds(item, nextSid);
 }
 
 /** The names of the screen's items, at any depth. */

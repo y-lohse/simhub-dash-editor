@@ -37,6 +37,8 @@ import {
   type WidgetItemProps,
 } from './dashboard';
 import { withNewId } from './item-identity';
+import { asNewScreen } from './screen-identity';
+import { asNewVariable } from './variable-identity';
 
 export type JsonFileErrorKind = 'not-json' | 'legacy-format';
 
@@ -273,12 +275,12 @@ const CONVERTERS: {
     listOf(value, (raw, index) => {
       const variable = inside(ctx, label('variable', raw, index, 'VariableName'));
       conform<DashboardVariable>(raw, VARIABLE_SHAPE, variable);
-      return raw;
+      return asNewVariable(raw);
     }),
   screens: (value, ctx) =>
     listOf(value, (raw, index) => {
       conform<Screen>(raw, SCREEN_SHAPE, inside(ctx, label('screen', raw, index)));
-      return raw;
+      return asNewScreen(raw);
     }),
   images: (value, ctx) =>
     listOf(value, (raw, index) => {

@@ -1,0 +1,7 @@
+{
+  "ScreenCount": 3,
+  "InGameScreensIndexs": [0],
+  "IdleScreensIndexs": [0],
+  "MainPreviewIndex": 0,
+  "PitScreensIndexs": [0, 1]
+}
