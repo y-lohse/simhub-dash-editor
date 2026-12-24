@@ -47,6 +47,8 @@ export function useItemSelection(
       if (event.defaultPrevented || event.altKey || event.shiftKey || isTextField(event.target)) {
         return;
       }
+      // Its own Esc closes it.
+      if (document.querySelector('[role="menu"], [role="dialog"]') !== null) return;
       const command = event.ctrlKey || event.metaKey;
       const container = currentContainer(selection?.paths ?? []);
       if (command && event.key.toLowerCase() === 'a') {
@@ -57,9 +59,10 @@ export function useItemSelection(
         select(container === SCREEN ? [] : [container]);
       }
     };
-    window.addEventListener('keydown', onKeyDown);
+    // Capture: before the key closes an open menu.
+    window.addEventListener('keydown', onKeyDown, true);
     return () => {
-      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keydown', onKeyDown, true);
     };
   }, [preview, selection, items, select]);
 

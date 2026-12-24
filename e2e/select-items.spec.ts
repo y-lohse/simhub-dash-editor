@@ -245,6 +245,31 @@ test('an item hidden by its formula, selected in the list, shows a dashed outlin
   await expect(selected(page)).not.toHaveAttribute('stroke-dasharray', /./);
 });
 
+test('static mode selects what the file writes, and keeps the selection', async ({ page }) => {
+  await open(page);
+  await click(page, 60, 60);
+  await page.keyboard.press('s');
+  await expect(page.getByRole('radio', { name: 'Static' })).toBeChecked();
+  await expectSelected(page, '0');
+  // Only its formula hides "ghost".
+  await click(page, 610, 330);
+  await expectSelected(page, '4');
+  await expect(selected(page)).not.toHaveAttribute('stroke-dasharray', /./);
+  await page.keyboard.press('s');
+  await expect(selected(page)).toHaveAttribute('stroke-dasharray', /\d/);
+  await expectSelected(page, '4');
+});
+
+test('Esc closes an open menu, and only that', async ({ page }) => {
+  await open(page);
+  await click(page, 60, 60);
+  await page.getByRole('button', { name: 'File' }).click();
+  await expect(page.getByRole('menu')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expectSelected(page, '0');
+});
+
 test('the list selects several items, of one container', async ({ page }) => {
   await open(page);
   await treeItem(page, 'RectangleItem', 'panel').click();
@@ -295,6 +320,10 @@ test('outlines and clicks stay right when zoomed and panned; Space + drag pans',
   await page.keyboard.down('Space');
   // From an item, which a press would otherwise select.
   await drag(page, [270, 190], [400, 250]);
+  await page.mouse.up();
+  // And from an empty place, where it would otherwise draw a box.
+  await drag(page, [760, 20], [700, 30]);
+  await expect(page.getByTestId('selection-box')).toHaveCount(0);
   await page.mouse.up();
   await page.keyboard.up('Space');
   await expectSelected(page, '0');
