@@ -388,6 +388,27 @@ test('Preview selects nothing and keeps the selection', async ({ page }) => {
   await expectSelected(page, '0');
 });
 
+test('the shortcuts listen once, however often the screen renders', async ({ page }) => {
+  // Listening again during a key press would lose that press.
+  await page.addInitScript(`
+    window.keyListeners = 0;
+    const add = window.addEventListener;
+    window.addEventListener = function (type, ...rest) {
+      if (type === 'keydown') window.keyListeners++;
+      return add.call(this, type, ...rest);
+    };
+  `);
+  await open(page);
+  await page.getByRole('button', { name: 'Moving' }).click();
+  await treeItem(page, 'RectangleItem', 'mover').click();
+  await expect(selected(page)).toHaveCount(1);
+  const listeners = await page.evaluate<number>('window.keyListeners');
+  expect(listeners).toBeGreaterThan(0);
+  const drawn = await draws(page);
+  await expect.poll(() => draws(page)).toBeGreaterThan(drawn + 4);
+  expect(await page.evaluate('window.keyListeners')).toBe(listeners);
+});
+
 test('a text field keeps its keys', async ({ page }) => {
   await open(page);
   await click(page, 60, 60);
