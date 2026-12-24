@@ -3,7 +3,10 @@ import type { ItemResize } from './use-item-resize';
 import { useKeyDown } from './use-key-down';
 import { arrowsTaken } from './use-move-keys';
 
-/** Cmd/Ctrl + Alt/Option + arrows resize the selected items by 1 px, with Shift by 10. */
+/**
+ * Ctrl + Alt/Option + arrows resize the selected items by 1 px, with Shift by 10. Cmd does too, but
+ * Chrome on a Mac keeps Cmd + Option + Left and Right for changing tabs.
+ */
 export function useResizeKeys(
   resize: ItemResize,
   paths: readonly string[],

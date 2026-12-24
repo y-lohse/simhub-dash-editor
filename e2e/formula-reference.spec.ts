@@ -175,6 +175,25 @@ test('F1 and Ctrl + click open the entry of a name, and only of a name', async (
   await expect(tab(page, 'Reference')).toHaveAttribute('aria-selected', 'true');
   await expect(entry(page, 'Flag_Yellow')).toBeVisible();
 
+  // A name looks like a link while Cmd or Ctrl is held over it, a text does not.
+  const cursor = () =>
+    page.evaluate<string>(
+      `getComputedStyle([...document.querySelectorAll('.cm-content :hover')].at(-1)).cursor`,
+    );
+  await formula(page).getByText('[Flag_Yellow]').hover();
+  expect(await cursor()).not.toBe('pointer');
+  for (const key of ['Meta', 'Control']) {
+    await page.keyboard.down(key);
+    await expect.poll(cursor).toBe('pointer');
+    await page.keyboard.up(key);
+    await expect.poll(cursor).not.toBe('pointer');
+  }
+  await page.keyboard.down('Control');
+  await formula(page).getByText("'clear'").hover();
+  await expect(page.locator('.cm-editor[data-look-up]')).toHaveCount(1);
+  expect(await cursor()).not.toBe('pointer');
+  await page.keyboard.up('Control');
+
   // In a text there is no name.
   await tab(page, 'Result now').click();
   await formula(page).getByText("'clear'").click();
