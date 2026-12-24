@@ -30,7 +30,7 @@ function parseFixtureDashboard(dashboard: FixtureDashboard) {
 function allLoaded(fonts: { family: string | null }[]): LoadedFonts {
   const families = new Map<string, string>();
   for (const { family } of fonts) if (family !== null) families.set(family.toLowerCase(), family);
-  return { families, lineMetrics: new Map(), faces: [], warnings: [] };
+  return { families, lineMetrics: new Map(), weights: new Map(), faces: [], warnings: [] };
 }
 
 const expectedDescriptors: Record<string, ReturnType<typeof faceDescriptors>> = {

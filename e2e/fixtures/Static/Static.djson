@@ -42,6 +42,12 @@
                 "Expression": "'frames ' + [variable.N]"
               },
               "Mode": 2
+            },
+            "TextMask": {
+              "Formula": {
+                "Expression": "'frames ' + [variable.N]"
+              },
+              "Mode": 2
             }
           },
           "IsTextItem": true

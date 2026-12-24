@@ -141,7 +141,13 @@ describe('fontWarnings', () => {
     metadata: null,
     images: null,
   });
-  const loaded: LoadedFonts = { families, lineMetrics: new Map(), faces: [], warnings: [] };
+  const loaded: LoadedFonts = {
+    families,
+    lineMetrics: new Map(),
+    weights: new Map(),
+    faces: [],
+    warnings: [],
+  };
 
   it('counts each problem once per file, over its screens and nested items', () => {
     const dashboardPackage: DashboardPackage = {
