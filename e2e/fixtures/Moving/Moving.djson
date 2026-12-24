@@ -1,0 +1,65 @@
+{
+  "Version": 2,
+  "Id": "6f0c1a52-6c33-4d5e-9b1a-1d3b9f0e1620",
+  "BaseHeight": 480,
+  "BaseWidth": 800,
+  "BackgroundColor": "#FF000000",
+  "Screens": [
+    {
+      "Name": "Race",
+      "InGameScreen": true,
+      "IdleScreen": false,
+      "PitScreen": false,
+      "ScreenId": "00000000-0000-4000-8000-000000001620",
+      "BackgroundColor": "#FF000000",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "box",
+          "Left": 40,
+          "Top": 40,
+          "Width": 120,
+          "Height": 80,
+          "Visible": true,
+          "BackgroundColor": "#FF1F4E79"
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "bound",
+          "Left": 200,
+          "Top": 40,
+          "Width": 120,
+          "Height": 80,
+          "Visible": true,
+          "BackgroundColor": "#FF2E7D32",
+          "Bindings": {
+            "Left": { "Formula": { "Expression": "240" }, "Mode": 2 }
+          }
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GroupItem, SimHub.Plugins",
+          "Name": "stack",
+          "Left": 440,
+          "Top": 40,
+          "Width": 240,
+          "Height": 200,
+          "Visible": true,
+          "BackgroundColor": "#FF37474F",
+          "ChildsPositioning": 1,
+          "Childrens": [
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+              "Name": "row",
+              "Left": 20,
+              "Top": 0,
+              "Width": 160,
+              "Height": 60,
+              "Visible": true,
+              "BackgroundColor": "#FFC62828"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
