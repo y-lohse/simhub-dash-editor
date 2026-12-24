@@ -120,6 +120,17 @@ export function computeVariable(
   return computeFormula(expression, frame, memory, undefinedVariable);
 }
 
+/** The current value of the file's variable at `index`; undefined when it never computed. */
+export function computedValue(
+  state: LiveState,
+  file: DashboardFile,
+  index: number,
+): { value: FormulaValue } | undefined {
+  const variable = file.dashboard.Variables?.DashboardVariables?.[index];
+  const current = state.variables.get(variableKey(file, variable, index));
+  return current?.computed === true ? { value: current.value } : undefined;
+}
+
 /** The file's variables' current values in `state`, as `LiveVariables.values` lists them. */
 export function variableValues(file: DashboardFile, state: LiveState): Map<string, FormulaValue> {
   const values = new Map<string, FormulaValue>();

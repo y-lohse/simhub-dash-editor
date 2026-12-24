@@ -7,3 +7,8 @@ export function isTextField(target: EventTarget | null): boolean {
     (target instanceof HTMLElement && target.isContentEditable)
   );
 }
+
+/** Whether `target` is in a list with keys of its own, such as Delete, which are not the items'. */
+export function hasOwnKeys(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('[data-own-keys]') !== null;
+}

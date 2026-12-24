@@ -33,6 +33,8 @@ interface Props {
   text: string;
   /** Why the formula cannot be changed; null when it can. */
   locked: string | null;
+  /** Whether the cursor goes into the text as the formula appears. */
+  autoFocus: boolean;
   onChange: (text: string) => void;
   /** Null when there is no formula to remove. */
   onRemove: (() => void) | null;
@@ -54,6 +56,7 @@ export const FormulaEditor = memo(function FormulaEditor({
   mode,
   text,
   locked,
+  autoFocus,
   onChange,
   onRemove,
   onClose,
@@ -166,6 +169,7 @@ export const FormulaEditor = memo(function FormulaEditor({
                 onLookUp={lookUp}
                 value={text}
                 readOnly={locked !== null}
+                autoFocus={autoFocus}
                 label="Formula text"
                 onChange={onChange}
               />

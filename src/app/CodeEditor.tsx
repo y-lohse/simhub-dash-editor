@@ -34,6 +34,8 @@ interface Props {
   /** The formula as the file holds it, with its own line breaks. */
   value: string;
   readOnly: boolean;
+  /** Whether the cursor goes into the editor as it appears. */
+  autoFocus: boolean;
   label: string;
   onChange: (value: string) => void;
   /** A name was asked about, with F1 or Cmd/Ctrl + click. */
@@ -152,9 +154,10 @@ function insert(view: EditorView, { kind, text }: Insertion): void {
   view.focus();
 }
 
-export function CodeEditor({ value, readOnly, label, onChange, onLookUp, ref }: Props) {
+export function CodeEditor({ value, readOnly, autoFocus, label, onChange, onLookUp, ref }: Props) {
   const parent = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
+  const focusFirst = useRef(autoFocus);
   // `text` is what the editor shows, with the file's line breaks; `start` is the last text given
   // from outside, which undoing back to it must give again exactly.
   const held = useRef({ text: value, start: value });
@@ -250,7 +253,7 @@ export function CodeEditor({ value, readOnly, label, onChange, onLookUp, ref }: 
         ],
       }),
     });
-    created.focus();
+    if (focusFirst.current) created.focus();
     view.current = created;
     return () => {
       created.destroy();
