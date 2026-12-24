@@ -1,7 +1,7 @@
 // How WPF's Border turns widths and radii into shapes: docs/format/simhub-item-model.md,
 // "Background and BorderStyle".
 import type { Sides } from '../model/geometry';
-import type { Box } from './geometry';
+import { insideBox, type Box, type Point } from './geometry';
 
 export type { Sides } from '../model/geometry';
 
@@ -72,6 +72,24 @@ export function deflate(box: Box, widths: Sides): Box {
     width: Math.max(0, box.width - widths.left - widths.right),
     height: Math.max(0, box.height - widths.top - widths.bottom),
   };
+}
+
+/** Whether the point lies in the box and not outside one of its rounded corners. */
+export function insideRoundedBox(shape: RoundedBox, { x, y }: Point): boolean {
+  const { left, top, width, height } = shape.box;
+  // How far the point is into each corner's quarter ellipse, from the ellipse's centre outwards.
+  const cutBy = (corner: CornerSize, fromSideX: number, fromSideY: number) =>
+    fromSideX < corner.x &&
+    fromSideY < corner.y &&
+    ((corner.x - fromSideX) / corner.x) ** 2 + ((corner.y - fromSideY) / corner.y) ** 2 > 1;
+  const [toRight, toBottom] = [left + width - x, top + height - y];
+  return (
+    insideBox(shape.box, { x, y }) &&
+    !cutBy(shape.topLeft, x - left, y - top) &&
+    !cutBy(shape.topRight, toRight, y - top) &&
+    !cutBy(shape.bottomRight, toRight, toBottom) &&
+    !cutBy(shape.bottomLeft, x - left, toBottom)
+  );
 }
 
 type CornerSizes = Omit<RoundedBox, 'box'>;

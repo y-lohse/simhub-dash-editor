@@ -1,0 +1,67 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { Item } from '../model/dashboard';
+import { currentContainer, itemsIn, SCREEN, type ItemSelection } from './item-selection';
+import { sameScreen, type ScreenRef } from './shown-screen';
+import { isTextField } from './text-field';
+
+export interface SelectionControl {
+  /** The shown screen, as text. */
+  readonly screenKey: string;
+  /** What is selected on the shown screen, null for nothing. */
+  readonly selection: ItemSelection | null;
+  /** Selects the items at `paths`, all in the same container; none clears the selection. */
+  readonly select: (paths: readonly string[]) => void;
+}
+
+/**
+ * The selected items of the shown screen, whose items are `items`, and the selection's keyboard
+ * shortcuts: Cmd/Ctrl + A selects everything in the current container, Esc goes up to the container,
+ * then clears. In Preview they do nothing. The selection of a screen comes back when it is shown
+ * again before another one was made.
+ */
+export function useItemSelection(
+  { fileName, screenIndex }: ScreenRef,
+  items: readonly Item[],
+  preview: boolean,
+): SelectionControl {
+  const [stored, setStored] = useState<{ screen: ScreenRef; selection: ItemSelection } | null>(
+    null,
+  );
+  const selection =
+    stored !== null && sameScreen(stored.screen, { fileName, screenIndex })
+      ? stored.selection
+      : null;
+  const select = useCallback(
+    (paths: readonly string[]) => {
+      setStored(
+        paths.length === 0 ? null : { screen: { fileName, screenIndex }, selection: { paths } },
+      );
+    },
+    [fileName, screenIndex],
+  );
+
+  useEffect(() => {
+    if (preview) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.shiftKey || isTextField(event.target)) {
+        return;
+      }
+      const command = event.ctrlKey || event.metaKey;
+      const container = currentContainer(selection?.paths ?? []);
+      if (command && event.key.toLowerCase() === 'a') {
+        // The browser would select the page's text.
+        event.preventDefault();
+        select(itemsIn(items, container));
+      } else if (!command && event.key === 'Escape' && selection !== null) {
+        select(container === SCREEN ? [] : [container]);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [preview, selection, items, select]);
+
+  const screenKey = `${fileName}/${String(screenIndex)}`;
+  return useMemo(() => ({ screenKey, selection, select }), [screenKey, selection, select]);
+}

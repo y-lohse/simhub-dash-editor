@@ -20,7 +20,7 @@ import { ScreenList, screenLabel } from './ScreenList';
 import { ScreenProblems } from './ScreenProblems';
 import { ProblemSection, StatusLine } from './StatusLine';
 import { TopBar } from './TopBar';
-import { sameScreen, type ScreenRef } from './shown-screen';
+import type { ScreenRef } from './shown-screen';
 import { hardwareFields, hardwareTestValues } from './hardware-values';
 import { SidePanel } from './SidePanel';
 import { localDateTicks } from './temporal-text';
@@ -29,6 +29,7 @@ import { TestValuesPanel } from './TestValuesPanel';
 import { useCanvasView } from './use-canvas-view';
 import { useDashboardFonts, useDashboardImages } from './use-dashboard-resources';
 import { useItemInspection } from './use-item-inspection';
+import { useItemSelection } from './use-item-selection';
 import { useLiveScreen } from './use-live-screen';
 
 interface Props {
@@ -37,11 +38,6 @@ interface Props {
   onEdit: (edit: Edit) => void;
   onOpenFile: () => void;
   onOpenFolder: () => void;
-}
-
-interface ItemRef {
-  screen: ScreenRef;
-  path: string;
 }
 
 /**
@@ -102,7 +98,6 @@ export function DashboardView({
     reportedWarnings.current = next;
     setDrawWarnings(next);
   }, []);
-  const [selectedItem, setSelectedItem] = useState<ItemRef | null>(null);
   // The inspection follows the shown screen, known only after the live loop's hook; the loop
   // samples through this stable forwarder.
   const sampleInspection = useRef<(state: LiveState) => void>(() => undefined);
@@ -143,9 +138,9 @@ export function DashboardView({
     [source, drawnFile, fonts, images],
   );
   const screenItems = selectedScreen?.Items ?? [];
-  const selection =
-    selectedItem !== null && sameScreen(selectedItem.screen, shown) ? selectedItem : null;
-  const selectedPath = selection?.path ?? null;
+  const itemSelection = useItemSelection(shown, screenItems, preview);
+  const selectedPaths = itemSelection.selection?.paths ?? [];
+  const selectedPath = selectedPaths.length === 1 ? (selectedPaths[0] ?? null) : null;
   const inspection = useItemInspection(
     shown.fileName,
     shown.screenIndex,
@@ -155,8 +150,9 @@ export function DashboardView({
   useEffect(() => {
     sampleInspection.current = inspection.sample;
   }, [inspection.sample]);
-  const selectItem = (path: string) => {
-    setSelectedItem({ screen: shown, path });
+  const showScreen = (screen: ScreenRef) => {
+    setSelected(screen);
+    setAuto(false);
   };
   const widgetScreens = live?.widgets;
   const layerCopies = live?.layerCopies;
@@ -235,10 +231,7 @@ export function DashboardView({
                   isMain={file === main}
                   shown={shown}
                   autoScreenIndex={file === main ? (choice?.screenIndex ?? null) : null}
-                  onSelect={(screen) => {
-                    setSelected(screen);
-                    setAuto(false);
-                  }}
+                  onSelect={showScreen}
                   onRename={(screenIndex, name) => {
                     onEdit((current) => renameScreen(current, file.fileName, screenIndex, name));
                   }}
@@ -265,8 +258,8 @@ export function DashboardView({
                   key={`${shown.fileName}/${String(shown.screenIndex)}`}
                   items={screenItems}
                   label="Items"
-                  selection={selection}
-                  onSelect={selectItem}
+                  selection={itemSelection.selection}
+                  onSelect={itemSelection.select}
                   onRename={(path, name) => {
                     onEdit((current) =>
                       renameItem(current, shown.fileName, shown.screenIndex, path, name),
@@ -300,6 +293,13 @@ export function DashboardView({
                   screen={live.screen}
                   assets={assets}
                   view={canvasView}
+                  selection={itemSelection}
+                  onOpenWidget={(fileName, screenIndex) => {
+                    const file = widgets.find(
+                      (widget) => widget.fileName.toLowerCase() === fileName.toLowerCase(),
+                    );
+                    if (file !== undefined) showScreen({ fileName: file.fileName, screenIndex });
+                  }}
                   onWarnings={onDrawWarnings}
                 />
               )
@@ -322,7 +322,7 @@ export function DashboardView({
                   layerProblems.includes(problem) ? null : problemItemPath(screenItems, problem)
                 }
                 onSelectItem={(path) => {
-                  selectItem(path);
+                  itemSelection.select([path]);
                   setTab('properties');
                   setRightCollapsed(false);
                 }}
@@ -367,6 +367,7 @@ export function DashboardView({
               </Tabs.List>
               <Tabs.Panel value="properties" p="sm">
                 <InspectorTab
+                  selectedCount={selectedPaths.length}
                   inspected={inspection.inspected}
                   shown={inspection.shown}
                   problems={live?.problems ?? []}
