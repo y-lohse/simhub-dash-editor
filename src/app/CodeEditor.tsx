@@ -49,6 +49,11 @@ function decorations(view: EditorView): DecorationSet {
   const marks: Range<Decoration>[] = formulaTokens(source).map(({ from, to, kind }) =>
     Decoration.mark({ class: `cm-formula-${kind}` }).range(from, to),
   );
+  for (const { from, to } of formulaTokens(source)) {
+    if (nameAt(source, from) !== null && nameAt(source, to - 1) !== null) {
+      marks.push(Decoration.mark({ class: 'cm-formula-name' }).range(from, to));
+    }
+  }
   const { main } = view.state.selection;
   const pair = main.empty ? matchingParentheses(source, main.head) : null;
   for (const at of pair ?? []) {
@@ -70,6 +75,31 @@ const colouring = ViewPlugin.fromClass(
   { decorations: (plugin) => plugin.decorations },
 );
 
+/** Marks the editor while Cmd or Ctrl is held, when a click on a name looks it up. */
+const lookUpKeys = ViewPlugin.fromClass(
+  class {
+    readonly show = (event: KeyboardEvent | MouseEvent) => {
+      this.view.dom.toggleAttribute('data-look-up', event.ctrlKey || event.metaKey);
+    };
+    readonly hide = () => {
+      this.view.dom.removeAttribute('data-look-up');
+    };
+    constructor(readonly view: EditorView) {
+      window.addEventListener('keydown', this.show, true);
+      window.addEventListener('keyup', this.show, true);
+      // A key pressed or released while another window had the focus.
+      view.dom.addEventListener('mousemove', this.show);
+      window.addEventListener('blur', this.hide);
+    }
+    destroy() {
+      window.removeEventListener('keydown', this.show, true);
+      window.removeEventListener('keyup', this.show, true);
+      this.view.dom.removeEventListener('mousemove', this.show);
+      window.removeEventListener('blur', this.hide);
+    }
+  },
+);
+
 const colour = (name: string) => ({ color: `var(--mantine-color-${name})` });
 
 const theme = EditorView.theme(
@@ -83,6 +113,7 @@ const theme = EditorView.theme(
     '.cm-formula-text': colour('green-4'),
     '.cm-formula-number, .cm-formula-date': colour('orange-4'),
     '.cm-formula-boolean, .cm-formula-keyword': colour('grape-4'),
+    '&[data-look-up] .cm-formula-name:hover': { cursor: 'pointer', textDecoration: 'underline' },
     '.cm-formula-match': {
       backgroundColor: 'var(--mantine-color-dark-4)',
       outline: '1px solid var(--mantine-color-dark-1)',
@@ -90,10 +121,6 @@ const theme = EditorView.theme(
   },
   { dark: true },
 );
-
-const NAMES = ['function', 'input', 'keyword', 'boolean', 'text']
-  .map((kind) => `.cm-formula-${kind}`)
-  .join(', ');
 
 /** Looks up the name at `position`; false when there is none. */
 function lookUp(view: EditorView, position: number, found: (name: FormulaName) => void): boolean {
@@ -180,7 +207,8 @@ export function CodeEditor({ value, readOnly, label, onChange, onLookUp, ref }: 
             mousedown: (event, editor) => {
               if (event.button !== 0 || !(event.ctrlKey || event.metaKey)) return false;
               // On the name's own text: a click past the end of a line is nearest to it too.
-              const name = event.target instanceof Element && event.target.closest(NAMES);
+              const name =
+                event.target instanceof Element && event.target.closest('.cm-formula-name');
               const position = editor.posAtCoords({ x: event.clientX, y: event.clientY });
               if (!name || position === null) return false;
               const found = lookUp(editor, position, (one) => {
@@ -216,6 +244,7 @@ export function CodeEditor({ value, readOnly, label, onChange, onLookUp, ref }: 
             spellcheck: 'false',
           }),
           colouring,
+          lookUpKeys,
           theme,
           listener,
         ],

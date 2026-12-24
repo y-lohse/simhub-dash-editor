@@ -1,6 +1,6 @@
 # 0011 — Resizing items
 
-**Context.** Items are resized with eight handles and with Cmd/Ctrl + Alt/Option + arrows (#163). An item may be turned, inside a turned group, or one of several, and formulas, locks and group layouts set some of its values. SimHub has a width and a height, no scale and no skew.
+**Context.** Items are resized with eight handles and with Ctrl + Alt/Option + arrows (#163), also on a Mac: Chrome changes tabs with Cmd + Option + Left and Right and does not let a page have them. An item may be turned, inside a turned group, or one of several, and formulas, locks and group layouts set some of its values. SimHub has a width and a height, no scale and no skew.
 
 **Decision.**
 
