@@ -194,12 +194,7 @@ function copiesFor(
   screen: OnScreen,
   items: readonly Item[],
 ): Item[] {
-  const taken = new Set(
-    itemsOn(dashboardPackage, screen)
-      .flatMap(everyProps)
-      .map((props) => member(props, 'Name'))
-      .filter((name) => typeof name === 'string'),
-  );
+  const taken = namesOn(dashboardPackage, screen);
   const { main, widgets } = dashboardPackage;
   const file = [main, ...widgets].find((candidate) => candidate.fileName === screen.fileName);
   let lastSid = (file?.dashboard.Screens ?? [])
@@ -218,6 +213,16 @@ function copiesFor(
     taken.add(free);
     return free === name ? copy : withProps(copy, { Name: free });
   });
+}
+
+/** The names of the screen's items, at any depth. */
+export function namesOn(dashboardPackage: DashboardPackage, screen: OnScreen): Set<string> {
+  return new Set(
+    itemsOn(dashboardPackage, screen)
+      .flatMap(everyProps)
+      .map((props) => member(props, 'Name'))
+      .filter((name) => typeof name === 'string'),
+  );
 }
 
 /** `name` if it is not taken, else its next free number: "Text 1" gives "Text 2". */
@@ -278,7 +283,7 @@ function newIds(props: object, nextSid: () => number): Record<string, string | n
 }
 
 /** A random GUID. It only has to differ from the others, so it need not be a secure one. */
-function newGuid(): string {
+export function newGuid(): string {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (digit) => {
     const random = Math.floor(Math.random() * 16);
     // The variant of a random GUID is one of 8, 9, a and b.

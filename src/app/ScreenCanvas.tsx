@@ -6,6 +6,10 @@ import { withSetting } from '../model/item-settings';
 import { drawScreen } from '../renderer/draw-screen';
 import { baseSize, type ScreenAssets } from '../renderer/render-screen';
 import { visiblePart } from './canvas-view';
+import type { Box } from '../renderer/geometry';
+import type { NewItemKind } from '../model/new-items';
+import { AddLayer } from './AddLayer';
+import type { AddTarget } from './add-target';
 import { PreviewPressLayer } from './PreviewPressLayer';
 import { SelectionLayer } from './SelectionLayer';
 import { TextEditor } from './TextEditor';
@@ -15,6 +19,7 @@ import type { ItemMove } from './use-item-move';
 import type { ItemResize } from './use-item-resize';
 import type { SelectionControl } from './use-item-selection';
 import type { TextEdit } from './use-text-edit';
+import type { Tool } from './use-tool';
 
 interface Props {
   dashboard: Dashboard;
@@ -25,6 +30,8 @@ interface Props {
   move: ItemMove;
   resize: ItemResize;
   textEdit: TextEdit;
+  tool: Tool;
+  onPlace: (kind: NewItemKind, target: AddTarget, box: Box, drawn: boolean) => void;
   /** Whether `screen` is computed, not as the file writes it. */
   live: boolean;
   /** Whether drags snap. */
@@ -48,6 +55,8 @@ export function ScreenCanvas({
   move,
   resize,
   textEdit,
+  tool,
+  onPlace,
   live,
   snapping,
   onOpenWidget,
@@ -168,9 +177,28 @@ export function ScreenCanvas({
           resize={resize}
           live={live}
           snapping={snapping}
+          placing={tool.picked !== null}
           onOpenWidget={onOpenWidget}
           onEditText={(path) => {
             textEdit.open(path, Symbol());
+          }}
+        />
+      )}
+      {!view.preview && tool.picked !== null && placement !== null && placement.scale > 0 && (
+        <AddLayer
+          key={selection.screenKey}
+          dashboard={dashboard}
+          screen={screen}
+          assets={assets}
+          placement={placement}
+          panning={cursor !== undefined}
+          kind={tool.picked}
+          selected={selection.selection?.paths ?? []}
+          snapping={snapping}
+          drawingRef={tool.drawingRef}
+          onPlace={(...placed) => {
+            tool.pick(null);
+            onPlace(...placed);
           }}
         />
       )}
