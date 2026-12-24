@@ -50,10 +50,10 @@ const positions = (
   { outlines }: ReturnType<typeof drawn>,
   axis: 'x' | 'y',
   excluded: string[] = [],
-) =>
-  snapTargets(outlines, base, excluded)
-    [axis].slice(3)
-    .map(({ at }) => Math.round(at * 100) / 100);
+) => {
+  const targets = snapTargets(outlines, base, excluded);
+  return targets[axis].slice(3).map(({ at }) => Math.round(at * 100) / 100);
+};
 
 describe('snapTargets', () => {
   it('takes a rotated item by its surrounding box', () => {
