@@ -280,7 +280,10 @@ test('the list scrolls when the drag is near its edge', async ({ page }) => {
   const box = await scroller.boundingBox();
   const from = await row(dial(page)).boundingBox();
   if (box === null || from === null) throw new Error('Not in view');
-  const top = () => scroller.evaluate((element) => element.scrollTop);
+  const top = () =>
+    page.evaluate<number>(
+      `document.querySelector('[role="tree"]').parentElement.parentElement.scrollTop`,
+    );
   expect(await top()).toBe(0);
   await page.mouse.move(from.x + 60, from.y + from.height / 2);
   await page.mouse.down();

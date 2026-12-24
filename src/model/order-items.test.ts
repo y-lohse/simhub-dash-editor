@@ -24,9 +24,10 @@ function packageOf(Items: object[]): DashboardPackage {
 const screen = { fileName: 'T.djson', screenIndex: 0 };
 const itemsOf = (dashboardPackage: DashboardPackage): Item[] =>
   dashboardPackage.main.dashboard.Screens?.[0]?.Items ?? [];
-const names = (items: readonly Item[]) => items.map((item) => item.props['Name']).join('');
+const names = (items: readonly Item[]) =>
+  items.map((item) => (typeof item.props['Name'] === 'string' ? item.props['Name'] : '')).join('');
 
-const flat = () => packageOf([...'abcde'].map(rectangle));
+const flat = () => packageOf(['a', 'b', 'c', 'd', 'e'].map(rectangle));
 const ordered = (order: Order, ...paths: string[]) =>
   names(itemsOf(orderItems(flat(), screen, paths, order)));
 
