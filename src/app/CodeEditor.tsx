@@ -1,29 +1,34 @@
 // The formula text, in CodeMirror: docs/decisions/0012-code-editor.md.
-import { snippet } from '@codemirror/autocomplete';
-import {
-  defaultKeymap,
-  history,
-  historyKeymap,
-  indentLess,
-  insertTab,
-  isolateHistory,
-} from '@codemirror/commands';
+import { defaultKeymap, history, historyKeymap, indentLess, insertTab } from '@codemirror/commands';
 import { indentUnit } from '@codemirror/language';
-import { Annotation, EditorState, type Range, type TransactionSpec } from '@codemirror/state';
+import { Annotation, EditorState, type Range } from '@codemirror/state';
 import {
   Decoration,
   drawSelection,
   EditorView,
   keymap,
+  repositionTooltips,
   ViewPlugin,
   type DecorationSet,
   type ViewUpdate,
 } from '@codemirror/view';
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from 'react';
-import { flushSync } from 'react-dom';
+import {
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Ref,
+} from 'react';
+import { createPortal, flushSync } from 'react-dom';
+import { formulaHelp, writeInsertion, type Help, type Hovered } from './code-help';
 import { formulaTokens, matchingParentheses, nameAt, type FormulaName } from './formula-tokens';
 import { applyChanges, textareaText, type TextChange } from './line-endings';
-import type { Insertion } from './reference-items';
+import { ReferenceDetails } from './ReferenceEntry';
+import type { Insertion, ReferenceItem } from './reference-items';
+import { suggester } from './suggestions';
+import type { SetValues } from './test-values';
 
 export interface CodeEditorHandle {
   /** Writes at the cursor or over the selection, as one step of the text's undo. */
@@ -38,6 +43,11 @@ interface Props {
   onChange: (value: string) => void;
   /** A name was asked about, with F1 or Cmd/Ctrl + click. */
   onLookUp: (name: FormulaName) => void;
+  /** What the suggestions and tips are made of. */
+  items: readonly ReferenceItem[];
+  /** Full names of the inputs the dashboard reads. */
+  used: ReadonlySet<string>;
+  values: SetValues;
   ref: Ref<CodeEditorHandle>;
 }
 
@@ -129,30 +139,17 @@ function lookUp(view: EditorView, position: number, found: (name: FormulaName) =
   return name !== null;
 }
 
-function insert(view: EditorView, { kind, text }: Insertion): void {
-  const { from, to } = view.state.selection.main;
-  const dispatch = (spec: TransactionSpec) => {
-    view.dispatch({ ...spec, annotations: isolateHistory.of('full'), scrollIntoView: true });
-  };
-  if (kind === 'text') {
-    dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length } });
-  } else {
-    snippet(text)(
-      {
-        state: view.state,
-        dispatch: ({ changes, selection, effects }) => {
-          dispatch({ changes, ...(selection && { selection }), effects });
-        },
-      },
-      null,
-      from,
-      to,
-    );
-  }
-  view.focus();
-}
-
-export function CodeEditor({ value, readOnly, label, onChange, onLookUp, ref }: Props) {
+export function CodeEditor({
+  value,
+  readOnly,
+  label,
+  onChange,
+  onLookUp,
+  items,
+  used,
+  values,
+  ref,
+}: Props) {
   const parent = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   // `text` is what the editor shows, with the file's line breaks; `start` is the last text given
@@ -164,12 +161,25 @@ export function CodeEditor({ value, readOnly, label, onChange, onLookUp, ref }: 
     changed.current = onChange;
     lookedUp.current = onLookUp;
   }, [onChange, onLookUp]);
+  const suggest = useMemo(() => suggester(items), [items]);
+  const help = useRef<Help>({ items, suggest, used });
+  useLayoutEffect(() => {
+    help.current = { items, suggest, used };
+  }, [items, suggest, used]);
+  const [hovered, setHovered] = useState<Hovered | null>(null);
+  // The entry is rendered after the tooltip was placed, which its size decides.
+  useLayoutEffect(() => {
+    if (hovered !== null && view.current !== null) repositionTooltips(view.current);
+  }, [hovered]);
   useImperativeHandle(
     ref,
     () => ({
       insert: (insertion) => {
         const editor = view.current;
-        if (editor !== null && !editor.state.readOnly) insert(editor, insertion);
+        if (editor === null || editor.state.readOnly) return;
+        const { from, to } = editor.state.selection.main;
+        writeInsertion(editor, insertion, from, to, null, []);
+        editor.focus();
       },
     }),
     [],
@@ -195,6 +205,9 @@ export function CodeEditor({ value, readOnly, label, onChange, onLookUp, ref }: 
       });
     });
     const doc = textareaText(held.current.text);
+    // Absolute and without a height: it takes no room and makes no stacking context.
+    const host = document.body.appendChild(document.createElement('div'));
+    host.style.cssText = 'position: absolute; top: 0; left: 0; width: 0; height: 0';
     const created = new EditorView({
       parent: parent.current,
       state: EditorState.create({
@@ -202,6 +215,8 @@ export function CodeEditor({ value, readOnly, label, onChange, onLookUp, ref }: 
         selection: { anchor: doc.length },
         extensions: [
           history(),
+          // Nothing helps to write what cannot be written.
+          readOnly ? [] : formulaHelp(host, () => help.current, setHovered),
           drawSelection(),
           EditorView.domEventHandlers({
             mousedown: (event, editor) => {
@@ -254,6 +269,7 @@ export function CodeEditor({ value, readOnly, label, onChange, onLookUp, ref }: 
     view.current = created;
     return () => {
       created.destroy();
+      host.remove();
       view.current = null;
     };
   }, [readOnly, label]);
@@ -268,5 +284,11 @@ export function CodeEditor({ value, readOnly, label, onChange, onLookUp, ref }: 
     });
   }, [value]);
 
-  return <div ref={parent} style={{ height: '100%' }} />;
+  return (
+    <>
+      <div ref={parent} style={{ height: '100%' }} />
+      {hovered !== null &&
+        createPortal(<ReferenceDetails item={hovered.item} values={values} />, hovered.dom)}
+    </>
+  );
 }

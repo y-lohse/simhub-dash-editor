@@ -469,6 +469,7 @@ export function DashboardView({
                 shown={inspection.shown}
                 session={formula}
                 variables={selectedFile?.dashboard.Variables?.DashboardVariables ?? NO_VARIABLES}
+                dashboardInputs={inputs}
                 problems={itemProblems(formulaProblems, inspection.inspected.item)
                   .filter((problem) => problem.property === formula.property)
                   .map((problem) => problem.reason)
