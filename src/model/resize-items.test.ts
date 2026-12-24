@@ -468,6 +468,18 @@ describe('blocked values', () => {
     expect(handlesOf([row], ['0.0'])).toEqual(['n', 'ne', 'e', 'se', 's']);
   });
 
+  it('hides the directions in which a group places the item by its size', () => {
+    // Stacked vertically and centred across: a wider item would grow to both sides.
+    const centred = group({ ChildsPositioning: 1, ChildAlignmentHorizontal: 2 }, free);
+    expect(handlesOf([centred], ['0.0'])).toEqual(['s']);
+    // Stacked against the bottom: a higher item would grow upwards.
+    const bottom = group({ ChildsPositioning: 1, ChildsPositioningAlignment: 2 }, free);
+    expect(handlesOf([bottom], ['0.0'])).toEqual(['e', 'w']);
+    // Against the left is where it stays anyway.
+    const left = group({ ChildsPositioning: 1, ChildAlignmentHorizontal: 1 }, free);
+    expect(handlesOf([left], ['0.0'])).toEqual(['e', 'se', 's']);
+  });
+
   it('gives no handles to a widget with automatic size or an unsupported item', () => {
     const widget = (AutoSize: boolean): Item => ({
       kind: 'WidgetItem',

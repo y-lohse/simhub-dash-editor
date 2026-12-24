@@ -5,6 +5,7 @@
 **Decision.**
 
 - **A handle needs exactly the values it changes.** It is shown when all of them are free, for every item it resizes. So a turned item needs its position for almost any handle, and an upright one only for the left and top ones.
+- **A group that places a child by its size blocks that size.** Centred or against the far side, a wider or higher child moves on both sides, so no handle could keep the opposite one in place. The child has no handles in that direction, as when the group stretches it.
 - **Shift and Alt/Option act only when what they change is free too.** Otherwise the drag goes on without them, and the status line says so.
 - **A resize is computed from the values at its start,** in whole pixels, sizes first: the position is then rounded to keep the opposite side or corner in place, within one dashboard pixel.
 - **One item is resized along its own axes.** Several items, and a layer's contents, scale within the upright box around them, in their container's coordinates.

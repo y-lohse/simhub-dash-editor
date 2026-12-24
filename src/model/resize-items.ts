@@ -4,7 +4,7 @@ import type { DashboardPackage, GroupItem, Item } from './dashboard';
 import { effective, IMAGE_ITEM_DEFAULTS } from './defaults';
 import { updateItem } from './edit-dashboard';
 import type { Box, Size } from './geometry';
-import { sizesSetByLayout } from './group-layout';
+import { sizesSetByLayout, sizesThatShiftChild } from './group-layout';
 import { isLocked } from './item-lock';
 import { withSetting } from './item-settings';
 import { hasFormula, whyNotMovable, writtenItems } from './move-items';
@@ -35,7 +35,13 @@ export const HANDLES: readonly Handle[] = [
 /** One reason why resizing cannot change some sizes of an item, leaving its position aside. */
 export type SizeBlock =
   | { readonly cause: 'formula'; readonly keys: readonly SizeKey[] }
-  | { readonly cause: 'group'; readonly keys: readonly SizeKey[]; readonly group: GroupItem }
+  | {
+      readonly cause: 'group';
+      readonly keys: readonly SizeKey[];
+      readonly group: GroupItem;
+      /** The group stretches the item, or places it by its size. */
+      readonly how: 'stretches' | 'aligns';
+    }
   | { readonly cause: 'widget' }
   | { readonly cause: 'unsupported' };
 
@@ -104,11 +110,17 @@ export function whyNotResizable(items: readonly Item[], path: string, live: bool
   if (formulas.length > 0) blocks.push({ cause: 'formula', keys: formulas });
   const container = containerOf(path);
   const holder = container === SCREEN ? undefined : itemAtPath(items, container);
-  // An automatic size is the image's, whatever box the layout gives it.
-  if (holder?.kind === 'GroupItem' && !image) {
-    const set = sizesSetByLayout(holder.props);
-    const stretched = keys.filter((key) => (key === 'Width' ? set.width : set.height));
-    if (stretched.length > 0) blocks.push({ cause: 'group', keys: stretched, group: holder });
+  if (holder?.kind === 'GroupItem') {
+    const block = (how: 'stretches' | 'aligns', set: { width: boolean; height: boolean }) => {
+      // A scale changes both sizes.
+      const found = keys.filter((key) =>
+        key === 'Width' ? set.width : key === 'Height' ? set.height : set.width || set.height,
+      );
+      if (found.length > 0) blocks.push({ cause: 'group', keys: found, group: holder, how });
+    };
+    // An automatic size is the image's, whatever box the layout gives it.
+    if (!image) block('stretches', sizesSetByLayout(holder.props));
+    block('aligns', sizesThatShiftChild(holder.props));
   }
   return blocks;
 }

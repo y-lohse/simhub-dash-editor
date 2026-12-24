@@ -64,8 +64,12 @@ function sizeSentence(
         ? `${subject}A formula sets ${keys}, so resizing cannot change ${block.keys.length > 1 ? 'them' : 'it'}.`
         : `${subject}A formula sets ${keys}. Resizing changes the written value, not the formula.`;
     }
-    case 'group':
-      return `${subject}The group ${named(block.group)} stretches this item, so resizing cannot change its ${block.keys.join(' and ')}.`;
+    case 'group': {
+      const keys = block.keys.join(' and ');
+      return block.how === 'stretches'
+        ? `${subject}The group ${named(block.group)} stretches this item, so resizing cannot change its ${keys}.`
+        : `${subject}The group ${named(block.group)} places this item by its size, so no side would stay in place: resizing cannot change its ${keys}.`;
+    }
     case 'widget':
       return `${subject}The widget sizes itself, so it cannot be resized.`;
     case 'unsupported':
