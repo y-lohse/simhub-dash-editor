@@ -27,6 +27,8 @@ interface Props {
   textEdit: TextEdit;
   /** Whether `screen` is computed, not as the file writes it. */
   live: boolean;
+  /** Whether drags snap. */
+  snapping: boolean;
   /** Shows a screen of the widget file of that name, in any case. */
   onOpenWidget: (fileName: string, screenIndex: number) => void;
   /** What the renderer could not draw, after each draw; empty once unmounted. Must be stable. */
@@ -47,6 +49,7 @@ export function ScreenCanvas({
   resize,
   textEdit,
   live,
+  snapping,
   onOpenWidget,
   onWarnings,
 }: Props) {
@@ -164,6 +167,7 @@ export function ScreenCanvas({
           move={move}
           resize={resize}
           live={live}
+          snapping={snapping}
           onOpenWidget={onOpenWidget}
           onEditText={(path) => {
             textEdit.open(path, Symbol());

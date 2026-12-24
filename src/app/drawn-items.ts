@@ -1,5 +1,6 @@
 // Where the renderer draws the items a resize changes, as the model takes it.
 import type { Item } from '../model/dashboard';
+import type { Size } from '../model/geometry';
 import type { DrawnItem, ResizePlan } from '../model/resize-items';
 import { multiply, rotationAboutCentre, type Matrix } from '../renderer/geometry';
 import { shownImage } from '../renderer/image-item';
@@ -13,6 +14,8 @@ export interface Drawing {
   readonly items: readonly Item[];
   readonly outlines: readonly ItemOutline[];
   readonly images: ScreenAssets<unknown>['images'];
+  /** The dashboard's size; null when it has none. */
+  readonly base: Size | null;
 }
 
 const outlineAt = (outlines: readonly ItemOutline[], path: string) =>

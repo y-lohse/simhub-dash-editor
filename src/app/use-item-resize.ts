@@ -11,9 +11,12 @@ import {
 } from '../model/resize-items';
 import { applyInverse, IDENTITY, type Matrix, type Point } from '../renderer/geometry';
 import { drawnItem, frameMatrix, type Drawing } from './drawn-items';
-import { arrowDistance } from './move-direction';
+import { arrowDistance, containerMatrix } from './move-direction';
 import { itemAtPath } from './problem-item';
 import type { ScreenRef } from './shown-screen';
+import type { SnapLine } from './snap';
+import { snapResize, type ResizeSnap } from './snap-resize';
+import { shiftedByResize, snapTargets } from './snap-targets';
 import { useEditSession } from './use-edit-session';
 import type { OnEdit } from './use-setting-edit';
 
@@ -23,10 +26,15 @@ export interface ItemResize {
   readonly size: string | null;
   /** What resizing the items at `paths` changes; null when they cannot be resized. */
   readonly plan: (paths: readonly string[], drawing: Drawing) => ResizePlan | null;
+  /** The lines the drag is snapped to. */
+  readonly lines: readonly SnapLine[];
   /** Starts dragging `handle` of the items at `paths`. */
   readonly start: (paths: readonly string[], drawing: Drawing, handle: Handle) => void;
-  /** Puts the handle `movement` dashboard pixels from where the drag started. */
-  readonly to: (movement: Point, modifiers: Modifiers) => void;
+  /**
+   * Puts the handle `movement` dashboard pixels from where the drag started; `reach` is the
+   * snapping distance in dashboard pixels, null without snapping.
+   */
+  readonly to: (movement: Point, modifiers: Modifiers, reach: number | null) => void;
   /** Ends the drag, keeping the items as they are. */
   readonly finish: () => void;
   /**
@@ -47,16 +55,25 @@ interface Resizing {
   readonly handle: Handle;
   /** From the plan's frame to the dashboard. */
   readonly matrix: Matrix;
+  /** Null for arrow keys, which do not snap. */
+  readonly snap: ResizeSnap | null;
 }
 
 interface Input {
   /** How far the handle went, in the frame's coordinates. */
   readonly delta: Point;
   readonly modifiers: Modifiers;
+  readonly lines: readonly SnapLine[];
 }
 
-const REST: Input = { delta: { x: 0, y: 0 }, modifiers: { keepRatio: false, fromCentre: false } };
-const MODIFIERS = ['Shift', 'Alt'];
+const NO_LINES: readonly SnapLine[] = [];
+const REST: Input = {
+  delta: { x: 0, y: 0 },
+  modifiers: { keepRatio: false, fromCentre: false },
+  lines: NO_LINES,
+};
+// Cmd/Ctrl switches snapping off during the drag.
+const MODIFIERS = ['Shift', 'Alt', 'Control', 'Meta'];
 /** The arrows drag this corner, so the top-left one stays. */
 const ARROW_HANDLE: Handle = { x: 1, y: 1 };
 
@@ -106,15 +123,16 @@ export function useItemResize(
     (paths: readonly string[], drawing: Drawing, handle: Handle) => {
       const found = planFor(paths, drawing);
       if (found === null) return;
-      begin(paths, { plan: found, handle, matrix: frameMatrix(drawing, found) });
+      const snap = resizeSnap(drawing, found);
+      begin(paths, { plan: found, handle, matrix: frameMatrix(drawing, found), snap });
     },
     [planFor, begin],
   );
   const to = useCallback(
-    (movement: Point, modifiers: Modifiers) => {
-      give(({ matrix }) => {
+    (movement: Point, modifiers: Modifiers, reach: number | null) => {
+      give(({ plan: started, handle, matrix, snap }) => {
         const local = applyInverse({ ...matrix, e: 0, f: 0 }, movement);
-        return { delta: { x: Math.round(local.x), y: Math.round(local.y) }, modifiers };
+        return { ...snapResize(snap, started, handle, local, modifiers, reach), modifiers };
       });
     },
     [give],
@@ -131,7 +149,7 @@ export function useItemResize(
       press(
         paths,
         at,
-        () => ({ plan: found, handle: ARROW_HANDLE, matrix }),
+        () => ({ plan: found, handle: ARROW_HANDLE, matrix, snap: null }),
         ({ plan: started }, total) => {
           const next = nudged(started, total.delta, along?.left === 0 ? 'y' : 'x', grow);
           return changesFreeOnly(started, ARROW_HANDLE, next, REST.modifiers)
@@ -146,10 +164,25 @@ export function useItemResize(
 
   const size = useMemo(() => (shown === null ? null : sizeText(shown.data, shown.input)), [shown]);
   const dragging = shown !== null;
+  const lines = shown?.input.lines ?? NO_LINES;
   return useMemo(
-    () => ({ dragging, size, plan, start, to, finish, nudge }),
-    [dragging, size, plan, start, to, finish, nudge],
+    () => ({ dragging, size, lines, plan, start, to, finish, nudge }),
+    [dragging, size, lines, plan, start, to, finish, nudge],
   );
+}
+
+/** What resizing by the plan snaps with. */
+function resizeSnap(
+  { items, outlines, base }: Drawing,
+  { targets: [first, ...others] }: ResizePlan,
+): ResizeSnap | null {
+  if (first === undefined || base === null) return null;
+  const paths = [first, ...others].map(({ path }) => path);
+  const excluded = [...paths, ...shiftedByResize(items, paths)];
+  return {
+    targets: snapTargets(outlines, base, excluded),
+    container: containerMatrix(outlines, items, first.path),
+  };
 }
 
 /** The run's distance with `by` more along `axis`; never past a size of 1 px, where it would stick. */

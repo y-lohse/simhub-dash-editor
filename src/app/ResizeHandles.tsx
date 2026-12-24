@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { resizeHandles, type Handle } from '../model/resize-items';
 import { boxCorners } from '../renderer/geometry';
 import {
@@ -9,6 +9,8 @@ import {
 } from './dashboard-point';
 import { frameMatrix, type Drawing } from './drawn-items';
 import { handlePlaces } from './handle-places';
+import { snapReach } from './snap';
+import { platformOf } from './use-history-keys';
 import type { ItemResize } from './use-item-resize';
 import { useResizeKeys } from './use-resize-keys';
 
@@ -26,6 +28,8 @@ interface Props {
   hidden: boolean;
   /** Whether a press pans the canvas. */
   panning: boolean;
+  /** Whether drags snap, unless Cmd/Ctrl is held. */
+  snapping: boolean;
 }
 
 interface Press {
@@ -40,21 +44,40 @@ interface Press {
 }
 
 /** The handles that resize the selected items, and what else resizing them listens to. */
-export function ResizeHandles({ drawing, paths, placement, resize, hidden, panning }: Props) {
+export function ResizeHandles({
+  drawing,
+  paths,
+  placement,
+  resize,
+  hidden,
+  panning,
+  snapping,
+}: Props) {
   const [pressed, setPressed] = useState<Press | null>(null);
   const press = useRef<Press | null>(null);
   useResizeKeys(resize, paths, drawing);
   const { finish, to, dragging } = resize;
   useEffect(() => finish, [finish]);
-  // Shift and Alt pressed or released during a drag act without a movement of the pointer.
+  const { scale } = placement;
+  const dragTo = useCallback(
+    (
+      movement: Point,
+      held: { shiftKey: boolean; altKey: boolean; metaKey: boolean; ctrlKey: boolean },
+    ) => {
+      const modifiers = { keepRatio: held.shiftKey, fromCentre: held.altKey };
+      to(movement, modifiers, snapReach(snapping, held, scale));
+    },
+    [to, snapping, scale],
+  );
+  // Shift, Alt or Cmd/Ctrl pressed or released during a drag acts without a movement of the pointer.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Shift' && event.key !== 'Alt') return;
+      if (!['Shift', 'Alt', 'Control', 'Meta'].includes(event.key)) return;
       const movement = press.current?.movement;
       if (movement == null) return;
       // Releasing Alt alone would open the browser's menu.
       event.preventDefault();
-      to(movement, { keepRatio: event.shiftKey, fromCentre: event.altKey });
+      dragTo(movement, event);
     };
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKey);
@@ -62,7 +85,7 @@ export function ResizeHandles({ drawing, paths, placement, resize, hidden, panni
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKey);
     };
-  }, [to]);
+  }, [dragTo]);
 
   const plan = hidden || paths.length === 0 ? null : resize.plan(paths, drawing);
   const corners =
@@ -107,6 +130,8 @@ export function ResizeHandles({ drawing, paths, placement, resize, hidden, panni
         style={{ cursor: pressed?.cursor }}
         onPointerDown={(event) => {
           if (event.button !== 0 || panning) return;
+          // On a Mac, Ctrl + click is a right-click.
+          if (event.ctrlKey && platformOf(navigator.userAgent) === 'mac') return;
           event.stopPropagation();
           const name =
             event.target instanceof Element ? event.target.getAttribute('data-handle') : null;
@@ -142,7 +167,7 @@ export function ResizeHandles({ drawing, paths, placement, resize, hidden, panni
             resize.start(paths, drawing, current.handle);
           }
           current.movement = movement;
-          to(movement, { keepRatio: event.shiftKey, fromCentre: event.altKey });
+          dragTo(movement, event);
         }}
         onPointerUp={(event) => {
           if (press.current?.pointerId !== event.pointerId) return;
