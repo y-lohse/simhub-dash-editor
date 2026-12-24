@@ -28,24 +28,20 @@ async function box(locator: Locator) {
 /** Wholly inside the 1280 × 720 window, and nothing drawn over its corners. */
 async function expectFullyVisible(locator: Locator) {
   await expect(locator).toBeVisible();
+  const style = await locator.getAttribute('class');
+  const selector = `.${(style ?? '').split(' ').join('.')}`;
   await expect
-    .poll(async () =>
-      locator.evaluate((element) => {
+    .poll(() =>
+      locator.page().evaluate<boolean>(`(() => {
+        const element = document.querySelector('${selector}');
         const { left, top, right, bottom } = element.getBoundingClientRect();
-        const corners = [
-          [left + 3, top + 3],
-          [right - 3, top + 3],
-          [left + 3, bottom - 3],
-          [right - 3, bottom - 3],
-        ];
+        const inside = (x, y) => element.contains(document.elementFromPoint(x, y));
         return (
-          left >= 0 &&
-          top >= 0 &&
-          right <= 1280 &&
-          bottom <= 720 &&
-          corners.every(([x = 0, y = 0]) => element.contains(document.elementFromPoint(x, y)))
+          left >= 0 && top >= 0 && right <= 1280 && bottom <= 720 &&
+          inside(left + 3, top + 3) && inside(right - 3, top + 3) &&
+          inside(left + 3, bottom - 3) && inside(right - 3, bottom - 3)
         );
-      }),
+      })()`),
     )
     .toBe(true);
 }
@@ -83,7 +79,7 @@ test('write if([Flag_Yellow], 1, 0) using suggestions only', async ({ page }) =>
   await page.keyboard.type('if');
   await expect(activeName(page)).toHaveText('if');
   await expect(active(page)).toContainText('depending on a condition');
-  await expectFullyVisible(list(page));
+  await expectFullyVisible(page.locator('.cm-tooltip-autocomplete'));
   // A screen reader follows the active option from the text.
   await expect(formula(page)).toHaveAttribute(
     'aria-activedescendant',
@@ -207,7 +203,7 @@ test('the current argument is named above the line, in nested calls', async ({ p
 
   // The list and the reminder do not cover each other.
   await page.keyboard.type('ab');
-  await expectFullyVisible(list(page));
+  await expectFullyVisible(page.locator('.cm-tooltip-autocomplete'));
   await expectFullyVisible(reminder(page));
   await page.keyboard.press('Escape');
   await formula(page).press('Backspace');
@@ -222,7 +218,7 @@ test('at the foot of the editor the list and the reminder both stay clear', asyn
   await page.keyboard.type('round(');
   for (let i = 0; i < 9; i++) await page.keyboard.press('Enter');
   await page.keyboard.type('ab');
-  await expectFullyVisible(list(page));
+  await expectFullyVisible(page.locator('.cm-tooltip-autocomplete'));
   await expectFullyVisible(reminder(page));
   const line = await box(formula(page).locator('.cm-line').last());
   for (const shown of [await box(list(page)), await box(reminder(page))]) {
