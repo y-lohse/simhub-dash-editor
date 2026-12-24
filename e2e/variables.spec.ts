@@ -85,6 +85,12 @@ test('adds, uses, renames, reorders and deletes a variable, undoing each', async
   await write(page, '[variable.Speed] * 2');
   await expect(result(page)).toHaveText('24');
   await expect(value(page, 'Variable1')).toHaveText('24');
+  // All that was typed is one step.
+  await undo(page);
+  await expect(formula(page)).toHaveText('');
+  await expect(rows(page)).toHaveCount(4);
+  await page.keyboard.press('Control+Shift+z');
+  await expect(formula(page)).toHaveText('[variable.Speed] * 2');
 
   // Use it in a text.
   await tab(page, 'Items');
@@ -182,6 +188,14 @@ test('drags a variable to another place, and Esc leaves the selection', async ({
   await open(page);
   const held = rows(page).filter({ hasText: 'Held' });
   await held.dragTo(rows(page).filter({ hasText: 'Speed' }), { targetPosition: { x: 20, y: 3 } });
+  await expect.poll(() => names(page)).toEqual(['Held', 'Speed', 'Script']);
+  await undo(page);
+  await expect.poll(() => names(page)).toEqual(['Speed', 'Held', 'Script']);
+  // Down, to right below the next one.
+  const { height } = (await held.boundingBox()) ?? { height: 0 };
+  await rows(page)
+    .filter({ hasText: 'Speed' })
+    .dragTo(held, { targetPosition: { x: 20, y: height - 3 } });
   await expect.poll(() => names(page)).toEqual(['Held', 'Speed', 'Script']);
   await undo(page);
   await expect.poll(() => names(page)).toEqual(['Speed', 'Held', 'Script']);
