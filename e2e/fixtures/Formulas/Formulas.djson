@@ -1,0 +1,80 @@
+{
+  "BaseHeight": 480,
+  "BaseWidth": 800,
+  "BackgroundColor": "#FF000000",
+  "Screens": [
+    {
+      "Name": "Main",
+      "InGameScreen": true,
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "Name": "label",
+          "Text": "hello",
+          "FontSize": 40,
+          "Left": 20,
+          "Top": 40,
+          "Width": 300,
+          "Height": 80,
+          "Visible": true,
+          "BackgroundColor": "#FF202060"
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "Name": "flags",
+          "FontSize": 40,
+          "Left": 20,
+          "Top": 200,
+          "Width": 300,
+          "Height": 80,
+          "Visible": true,
+          "Bindings": {
+            "Text": {
+              "TargetPropertyName": "Text",
+              "Formula": {
+                "Expression": "if(\r\n\t[Flag_Yellow],\r\n\t'yellow',\r\n\t'clear'\r\n)\r\n",
+                "PreExpression": "kept"
+              },
+              "Mode": 2
+            }
+          }
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "box",
+          "Left": 500,
+          "Top": 300,
+          "Width": 100,
+          "Height": 100,
+          "Visible": true,
+          "BackgroundColor": "#FF808080"
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "script",
+          "Left": 500,
+          "Top": 40,
+          "Width": 100,
+          "Height": 100,
+          "Visible": true,
+          "BackgroundColor": "#FF008000",
+          "Bindings": {
+            "Left": {
+              "Formula": {
+                "JSExt": 0,
+                "Interpreter": 1,
+                "Expression": "return 500;"
+              },
+              "Mode": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Resting",
+      "IdleScreen": true,
+      "Items": []
+    }
+  ]
+}

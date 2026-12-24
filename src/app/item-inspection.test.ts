@@ -6,6 +6,7 @@ describe('shownResult', () => {
   it('shows the result alone when the value says the same', () => {
     expect(shownResult({ result: double(84), value: '84', problems: [] })).toEqual({
       result: '84',
+      type: 'number',
       value: null,
       on: null,
       problems: [],
@@ -22,6 +23,7 @@ describe('shownResult', () => {
     );
     expect(shownResult({ result: int32(3000), value: '#FF00FF00', problems: [] })).toEqual({
       result: '3000',
+      type: 'number',
       value: '"#FF00FF00"',
       on: null,
       problems: [],
@@ -37,6 +39,7 @@ describe('shownResult', () => {
   it('shows a failed formula as its problems and the value kept', () => {
     expect(shownResult({ value: '84', problems: ['formula error at 0: Null operand'] })).toEqual({
       result: null,
+      type: null,
       value: '"84"',
       on: null,
       problems: ['formula error at 0: Null operand'],
@@ -45,6 +48,7 @@ describe('shownResult', () => {
       shownResult({ result: null, problems: ['the result is null, which is not a number'] }),
     ).toEqual({
       result: 'null',
+      type: 'nothing',
       value: null,
       on: null,
       problems: ['the result is null, which is not a number'],

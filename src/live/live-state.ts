@@ -19,6 +19,8 @@ export interface BindingState {
   result?: FormulaValue;
   /** What its last computation reported, listed again while its item is not recomputed. */
   problems: readonly string[];
+  /** The binding's `ADDED_BINDING`: another one is another binding, which starts afresh. */
+  readonly added: number | undefined;
 }
 
 export interface VariableState {
@@ -122,10 +124,10 @@ export function widgetState(state: LiveState, key: string): WidgetState {
   return widget;
 }
 
-export function bindingState(state: LiveState, key: string): BindingState {
+export function bindingState(state: LiveState, key: string, added?: number): BindingState {
   let binding = state.bindings.get(key);
-  if (binding === undefined) {
-    binding = { memory: createFormulaMemory(), problems: [] };
+  if (binding === undefined || binding.added !== added) {
+    binding = { memory: createFormulaMemory(), problems: [], added };
     state.bindings.set(key, binding);
   }
   return binding;
