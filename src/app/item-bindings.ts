@@ -29,6 +29,7 @@ export function itemBindings(item: Item): ItemBinding[] {
         ...listed('TextPadding.', item.props.TextPadding?.Bindings),
       ];
     case 'GroupItem':
+    case 'ButtonItem':
       return [
         ...listed('', item.props.Bindings),
         ...listed('BorderStyle.', item.props.BorderStyle?.Bindings),

@@ -3,6 +3,7 @@
 import type {
   ArcGaugeItemProps,
   BorderStyle,
+  ButtonItemProps,
   DrawableItemProps,
   GroupItemProps,
   ImageItemProps,
@@ -72,6 +73,16 @@ export const GROUP_ITEM_DEFAULTS = {
   ChildAlignmentHorizontal: 0,
   ChildAlignmentVertical: 0,
 } as const satisfies Defaults<GroupItemProps>;
+
+export const BUTTON_ITEM_DEFAULTS = {
+  ...GROUP_ITEM_DEFAULTS,
+  IsEnabled: true,
+  PressedOpacity: 100,
+  DisabledOpacity: 50,
+  AutoSize: false,
+  AutoSizeScale: 1,
+  ButtonStyle: 0,
+} as const satisfies Defaults<ButtonItemProps>;
 
 export const PADDING_STYLE_DEFAULTS = {
   PaddingTop: 0,

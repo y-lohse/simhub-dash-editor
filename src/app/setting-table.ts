@@ -1,5 +1,6 @@
 // Every setting the property panel offers. A new setting is a new row here: the panel has no code
 // per item type.
+import type { ButtonAction } from '../model/button-item';
 import type { Item } from '../model/dashboard';
 import { MAX_LAYER_REPETITIONS } from '../model/defaults';
 import type { SettingKey, SettingValue } from '../model/item-settings';
@@ -45,7 +46,10 @@ export type Control =
   | { readonly control: 'widgetFile' }
   /** The index of a screen of the item's widget file, offered by the screen's name. */
   | { readonly control: 'screen' }
-  | { readonly control: 'text' }
+  /** `blank` is what SimHub writes for none, shown as an empty field. */
+  | { readonly control: 'text'; readonly blank?: string }
+  /** A button's action, with the key of a key press. */
+  | { readonly control: 'action' }
   /** Text of several lines. */
   | { readonly control: 'lines' }
   | { readonly control: 'colour' }
@@ -65,6 +69,8 @@ export type Setting = Control & {
   readonly kinds: readonly Item['kind'][];
   /** A change also writes the box of an automatically sized image. */
   readonly sizesImage?: true;
+  /** The setting is shown only while the button's action is this one, or also has it. */
+  readonly shownWithAction?: ButtonAction;
   /** The setting is shown only while the item's `key` holds one of `values`. */
   readonly shownWith?: { readonly key: SettingKey; readonly values: readonly SettingValue[] };
 };
@@ -75,6 +81,7 @@ const DRAWABLE = [
   'EllipseItem',
   'ImageItem',
   'GroupItem',
+  'ButtonItem',
   'GradientItem',
   'LinearGaugeItem',
   'ArcGaugeItem',
@@ -106,11 +113,14 @@ const monospaced = {
 } as const;
 
 const layer = { set: null, section: 'own', kinds: ['Layer'] } as const;
-const group = { set: null, section: 'own', kinds: ['GroupItem'] } as const;
+const button = { set: null, section: 'own', kinds: ['ButtonItem'] } as const;
+const buttonSizing = { ...button, sizesImage: true } as const;
+const action = { ...button, control: 'text' } as const;
+const group = { set: null, section: 'own', kinds: ['GroupItem', 'ButtonItem'] } as const;
 const column = { ...group, shownWith: { key: 'ChildsPositioning', values: [1] } } as const;
 const row = { ...group, shownWith: { key: 'ChildsPositioning', values: [2] } } as const;
-const groupPadding = { set: 'Inner padding', section: 'own', kinds: ['GroupItem'] } as const;
-const childMargin = { set: 'Item margin', section: 'own', kinds: ['GroupItem'] } as const;
+const groupPadding = { ...group, set: 'Inner padding' } as const;
+const childMargin = { ...group, set: 'Item margin' } as const;
 const widget = { set: null, section: 'own', kinds: ['WidgetItem'] } as const;
 
 /** The names `FontWeight` takes (docs/format/package.md, "Fonts"), without their synonyms. */
@@ -297,6 +307,49 @@ export const SETTINGS: readonly Setting[] = [
   { key: 'UseEllipse', label: 'Stretch to an ellipse', ...arc, control: 'switch' },
   { key: 'CompleteCircleEnabled', label: 'Full circle behind', ...arc, control: 'switch' },
   { key: 'CompleteCircleColor', label: 'Full circle colour', ...arc, control: 'colour' },
+  { key: 'IsEnabled', label: 'Enabled', ...button, control: 'switch' },
+  { key: 'SimulatedKeyV2', label: 'Action', ...button, control: 'action' },
+  {
+    key: 'TriggerAction',
+    label: 'Action name',
+    ...action,
+    shownWithAction: 'simhub',
+    blank: 'None',
+  },
+  {
+    key: 'TriggerSimHubInputName',
+    label: 'Input name',
+    ...action,
+    shownWithAction: 'input',
+    blank: '',
+  },
+  {
+    key: 'TriggerControlMapperRoleName',
+    label: 'Role name',
+    ...action,
+    shownWithAction: 'role',
+    blank: '',
+  },
+  {
+    key: 'ButtonStyle',
+    label: 'Press mode',
+    ...button,
+    control: 'choice',
+    options: numbered('Momentary', 'Toggle'),
+  },
+  { key: 'PressedOpacity', label: 'Pressed opacity', ...button, ...whole(0), max: 100 },
+  { key: 'DisabledOpacity', label: 'Disabled opacity', ...button, ...whole(0), max: 100 },
+  { key: 'Image', label: 'Image', ...buttonSizing, control: 'image' },
+  { key: 'PressedImage', label: 'Pressed image', ...button, control: 'image' },
+  { key: 'AutoSize', label: 'Automatic size', ...buttonSizing, control: 'switch' },
+  {
+    key: 'AutoSizeScale',
+    label: 'Scale',
+    ...buttonSizing,
+    shownWith: { key: 'AutoSize', values: [true] },
+    ...number(0),
+    step: 0.01,
+  },
   {
     key: 'Repetitions',
     label: 'Extra copies',

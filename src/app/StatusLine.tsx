@@ -1,4 +1,4 @@
-import { Box, Button, Group, Text, Title, UnstyledButton } from '@mantine/core';
+import { Box, Button, Group, Switch, Text, Title, UnstyledButton } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 import { ZOOM_STEP, type CanvasView } from './use-canvas-view';
 
@@ -7,16 +7,26 @@ interface Props {
   view: CanvasView;
   /** Where the dragged items are, or their size; null without a drag. */
   position: string | null;
+  snapping: boolean;
+  onSnappingChange: (snapping: boolean) => void;
   problemCount: number;
   /** The problem lists the count opens. */
   children: ReactNode;
 }
 
 /**
- * The line under the canvas: the base size, the zoom and its buttons, and the problem count that
- * opens the problem lists.
+ * The line under the canvas: the base size, the Snap switch, the zoom and its buttons, and the
+ * problem count that opens the problem lists.
  */
-export function StatusLine({ baseSize, view, position, problemCount, children }: Props) {
+export function StatusLine({
+  baseSize,
+  view,
+  position,
+  snapping,
+  onSnappingChange,
+  problemCount,
+  children,
+}: Props) {
   const [open, setOpen] = useState(false);
   const border = '1px solid var(--mantine-color-default-border)';
   return (
@@ -53,6 +63,14 @@ export function StatusLine({ baseSize, view, position, problemCount, children }:
             </Text>
           )}
         </Group>
+        <Switch
+          size="xs"
+          label="Snap"
+          checked={snapping}
+          onChange={(event) => {
+            onSnappingChange(event.currentTarget.checked);
+          }}
+        />
         <ZoomControls view={view} />
         <UnstyledButton
           fz="xs"

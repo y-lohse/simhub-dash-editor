@@ -1,4 +1,6 @@
 import type { ScreenChoice, ScreenProblem } from '../live/screen-choice';
+import type { DashboardPackage, Screen } from '../model/dashboard';
+import { indexOfScreen, screenIdentity } from '../model/screen-identity';
 
 /** A screen of one of the open package's files. */
 export interface ScreenRef {
@@ -37,4 +39,44 @@ export function nextAutoChoice(shown: AutoChoice | null, choice: ScreenChoice): 
 
 export function sameScreen(a: ScreenRef | null, b: ScreenRef | null): boolean {
   return a?.fileName === b?.fileName && a?.screenIndex === b?.screenIndex;
+}
+
+/** A screen by its identity, with the place it was last seen at. */
+export interface HeldScreen extends ScreenRef {
+  readonly identity: string;
+}
+
+export function holdScreen(dashboardPackage: DashboardPackage, screen: ScreenRef): HeldScreen {
+  const screens = screensOf(dashboardPackage, screen.fileName);
+  return { ...screen, identity: screenIdentity(screens[screen.screenIndex], screen.screenIndex) };
+}
+
+/**
+ * Where the held screen is in this version of the dashboard, `held` itself when it is still there.
+ * One that is gone gives the screen now nearest its place.
+ */
+export function heldPlace(dashboardPackage: DashboardPackage, held: HeldScreen): HeldScreen {
+  const screens = screensOf(dashboardPackage, held.fileName);
+  const found = indexOfScreen(screens, held.identity);
+  if (found === held.screenIndex) return held;
+  const screenIndex =
+    found >= 0 ? found : Math.max(Math.min(held.screenIndex, screens.length - 1), 0);
+  const next = holdScreen(dashboardPackage, { fileName: held.fileName, screenIndex });
+  return next.screenIndex === held.screenIndex && next.identity === held.identity ? held : next;
+}
+
+/** The place in `to` of the screen at `screen` in `from`; null when `to` does not have it. */
+export function placeIn(
+  to: DashboardPackage,
+  from: DashboardPackage,
+  { fileName, screenIndex }: ScreenRef,
+): ScreenRef | null {
+  const { identity } = holdScreen(from, { fileName, screenIndex });
+  const found = indexOfScreen(screensOf(to, fileName), identity);
+  return found < 0 ? null : { fileName, screenIndex: found };
+}
+
+function screensOf({ main, widgets }: DashboardPackage, fileName: string): Screen[] {
+  const file = [main, ...widgets].find((candidate) => candidate.fileName === fileName);
+  return file?.dashboard.Screens ?? [];
 }

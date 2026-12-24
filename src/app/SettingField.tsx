@@ -1,14 +1,17 @@
-import { ActionIcon, Box, Group, Switch, Text } from '@mantine/core';
+import { ActionIcon, Switch, Text } from '@mantine/core';
 import { memo, useContext, useId, type ReactNode } from 'react';
 import type { ItemLocation } from '../live/item-inspection';
 import type { Item } from '../model/dashboard';
 import { withBrush } from '../model/gradient';
 import { settingDefault, settingState, type SettingValue } from '../model/item-settings';
+import type { ButtonAction } from '../model/button-item';
 import { widgetFileNamed } from '../model/widget-files';
 import { ChoiceField } from './ChoiceField';
 import { ColourField } from './ColourField';
+import { ActionField } from './ActionField';
 import { DraftField } from './DraftField';
 import { DragLabel } from './DragLabel';
+import { FieldRow } from './FieldRow';
 import { FontField } from './FontField';
 import { GradientField } from './GradientField';
 import { ImageField } from './ImageField';
@@ -80,6 +83,7 @@ function isValueOf(setting: Setting, value: unknown): value is SettingValue {
     case 'image':
       return typeof value === 'string';
     // Its value is an object, which its own field reads.
+    case 'action':
     case 'gradient':
       return false;
   }
@@ -96,6 +100,8 @@ interface Props {
   onEdit: OnEdit;
   /** Shown before the reset button. */
   extra: ReactNode;
+  /** The action chosen, for the row that chooses a button's. */
+  action?: { readonly choice: ButtonAction; readonly onPick: (choice: ButtonAction) => void };
 }
 
 /**
@@ -112,10 +118,11 @@ export const SettingField = memo(
     a.label === b.label &&
     a.shortLabel === b.shortLabel &&
     a.onEdit === b.onEdit &&
-    a.extra === b.extra,
+    a.extra === b.extra &&
+    a.action?.choice === b.action?.choice,
 );
 
-function Field({ item, location, settings, label, shortLabel, onEdit, extra }: Props) {
+function Field({ item, location, settings, label, shortLabel, onEdit, extra, action }: Props) {
   const id = useId();
   const [setting] = settings;
   const edit = useSettingEdit(
@@ -124,6 +131,11 @@ function Field({ item, location, settings, label, shortLabel, onEdit, extra }: P
     settings.some(({ sizesImage }) => sizesImage === true),
     onEdit,
   );
+  if (setting.control === 'action') {
+    return item.kind === 'ButtonItem' && action !== undefined ? (
+      <ActionField item={item} id={id} edit={edit} {...action} />
+    ) : null;
+  }
   if (setting.control === 'gradient') {
     return (
       <FieldRow
@@ -206,49 +218,6 @@ function Field({ item, location, settings, label, shortLabel, onEdit, extra }: P
   );
 }
 
-/** One line of the panel: name, control, then the two small buttons' places. */
-export function FieldRow({
-  label,
-  control,
-  note,
-  extra,
-  reset,
-  untouched,
-  children,
-}: {
-  label: ReactNode;
-  control: ReactNode;
-  note: string | null;
-  extra: ReactNode;
-  reset: ReactNode;
-  untouched: boolean;
-  /** Under the line, over its whole width. */
-  children?: ReactNode;
-}) {
-  return (
-    <Box data-untouched={untouched || undefined}>
-      <Group gap={4} wrap="nowrap" mih={30}>
-        <Box w={112} style={{ flexShrink: 0 }}>
-          {label}
-        </Box>
-        <Box style={{ flex: 1, minWidth: 0 }}>{control}</Box>
-        <Box w={22} style={{ flexShrink: 0 }}>
-          {extra}
-        </Box>
-        <Box w={22} style={{ flexShrink: 0 }}>
-          {reset}
-        </Box>
-      </Group>
-      {note !== null && (
-        <Text size="xs" c="dimmed" ml={116}>
-          {note}
-        </Text>
-      )}
-      {children}
-    </Box>
-  );
-}
-
 function Control({
   item,
   holder,
@@ -297,15 +266,19 @@ function Control({
           input={{ placeholder: missing, styles: { input: greyed } }}
         />
       );
-    case 'text':
+    case 'text': {
+      // What SimHub writes for none shows as an empty field, and an emptied field writes it.
+      const { blank } = setting;
       return (
         <DraftField
           {...field}
+          text={field.text === blank ? '' : field.text}
           refusal=""
-          parse={(typed) => typed}
+          parse={(typed) => (typed === '' && blank !== undefined ? blank : typed)}
           input={{ placeholder: missing, styles: { input: greyed } }}
         />
       );
+    }
     case 'colour':
       return <ColourField {...field} input={{ placeholder: missing, styles: { input: greyed } }} />;
     case 'switch':
@@ -343,6 +316,7 @@ function Control({
           }}
         />
       );
+    case 'action':
     case 'gradient':
       return null;
     case 'widgetFile':

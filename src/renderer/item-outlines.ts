@@ -1,5 +1,7 @@
+import { isGroup } from '../model/containers';
 import type { Item, Layer, Screen } from '../model/dashboard';
 import { insideRoundedBox, type RoundedBox } from './border-geometry';
+import { buttonEnabled, pressedKey } from './button-item';
 import {
   applyInverse,
   applyMatrix,
@@ -29,10 +31,11 @@ import {
   shownWidget,
   takeCopyVisits,
   widgetBox,
+  widgetContents,
   type CopyBudget,
 } from './item-placement';
 import { itemLabel, sharedProperties } from './item-properties';
-import type { ScreenAssets } from './render-screen';
+import type { LayerScreen, ScreenAssets } from './render-screen';
 
 /** An edge that cuts off what lies outside it, in the coordinates `matrix` takes to the dashboard's. */
 interface Clip {
@@ -55,6 +58,8 @@ export interface ItemOutline {
   readonly hidden: boolean;
   /** The screen's edge, then those of the groups it is in. */
   readonly clips: readonly Clip[];
+  /** Of a button: its `pressedKey`, and whether it reacts to a press. */
+  readonly button?: { readonly key: string; readonly enabled: boolean };
 }
 
 /** The part of `ScreenAssets` that says where items are. */
@@ -64,7 +69,10 @@ export type OutlineAssets = Pick<
 >;
 
 interface Walk {
-  readonly screen: Screen;
+  /** The screens the walk is in, to stop at a widget cycle. */
+  readonly activeScreens: Set<Screen>;
+  /** Whether to go into widgets, whose items have the widget's path and `/` before their own. */
+  readonly intoWidgets: boolean;
   readonly assets: OutlineAssets;
   readonly copyBudget: CopyBudget;
   readonly outlines: ItemOutline[];
@@ -92,7 +100,42 @@ const NOTHING: Extent = { visible: null, all: null };
  * a layer after them. An item without a box and a layer without contents have none.
  */
 export function itemOutlines(base: Size, screen: Screen, assets: OutlineAssets): ItemOutline[] {
-  const walk: Walk = { screen, assets, copyBudget: newCopyBudget(), outlines: [] };
+  return outlinesOf(base, screen, assets, false);
+}
+
+/**
+ * The key of the frontmost button at the dashboard point among `screens`, drawn the first lowest,
+ * widgets' buttons included; null when there is none, or it is disabled.
+ */
+export function buttonAtPoint(
+  base: Size,
+  screens: readonly Pick<LayerScreen, 'screen' | 'widgetScreens' | 'layerCopies'>[],
+  assets: OutlineAssets,
+  point: Point,
+): string | null {
+  for (const { screen, widgetScreens, layerCopies } of screens.toReversed()) {
+    const outlines = outlinesOf(base, screen, { ...assets, widgetScreens, layerCopies }, true);
+    const hit = outlines.findLast(
+      (outline) => outline.button !== undefined && !outline.hidden && holds(outline, point),
+    );
+    if (hit?.button !== undefined) return hit.button.enabled ? hit.button.key : null;
+  }
+  return null;
+}
+
+function outlinesOf(
+  base: Size,
+  screen: Screen,
+  assets: OutlineAssets,
+  intoWidgets: boolean,
+): ItemOutline[] {
+  const walk: Walk = {
+    activeScreens: new Set([screen]),
+    intoWidgets,
+    assets,
+    copyBudget: newCopyBudget(),
+    outlines: [],
+  };
   const edge = { matrix: IDENTITY, content: { left: 0, top: 0, ...base }, outer: null };
   const root = { matrix: IDENTITY, clips: [edge], hidden: false, inLayerCopy: false };
   for (const [index, item] of (screen.Items ?? []).entries()) {
@@ -118,10 +161,11 @@ function addItem(
   const own = itemBox(item, placed, walk.assets.images, []);
   if (!own.ok) return NOTHING;
   let { box } = own;
-  if (item.kind === 'WidgetItem') {
-    const shown = shownWidget(item, path, walk.assets, new Set([walk.screen]));
-    if (shown.ok) box = widgetBox(item, box, shown.base);
-  }
+  const widget =
+    item.kind === 'WidgetItem'
+      ? shownWidget(item, path, walk.assets, walk.activeScreens)
+      : undefined;
+  if (item.kind === 'WidgetItem' && widget?.ok === true) box = widgetBox(item, box, widget.base);
   const rotation = itemRotation(props, box);
   const matrix = multiply(container.matrix, rotation);
   const { clips } = container;
@@ -133,8 +177,32 @@ function addItem(
     matrix,
     hidden,
     clips,
+    ...(item.kind === 'ButtonItem'
+      ? { button: { key: pressedKey(item, path), enabled: buttonEnabled(item.props) } }
+      : {}),
   });
-  if (item.kind === 'GroupItem') {
+  if (walk.intoWidgets && widget?.ok === true && item.kind === 'WidgetItem') {
+    const { content, outer } = itemShape(box, item.props, itemLabel(item), []);
+    const origin = multiply(matrix, widgetContents(box, widget.base));
+    const inside: Container = {
+      matrix: origin,
+      clips: [
+        ...clips,
+        { matrix, content, outer },
+        { matrix: origin, content: { left: 0, top: 0, ...widget.base }, outer: null },
+      ],
+      hidden,
+      inLayerCopy,
+    };
+    walk.activeScreens.add(widget.screen);
+    const own = { ...walk, assets: { ...walk.assets, images: widget.widget.images } };
+    const items = (widget.computed?.screen ?? widget.screen).Items ?? [];
+    for (const [index, child] of items.entries()) {
+      addItem(child, `${path}/${String(index)}`, undefined, inside, own);
+    }
+    walk.activeScreens.delete(widget.screen);
+  }
+  if (isGroup(item)) {
     const children = item.props.Childrens ?? [];
     if (!inLayerCopy || takeCopyVisits(walk.copyBudget, children.length, [])) {
       const { content, outer } = itemShape(box, item.props, itemLabel(item), []);
@@ -225,19 +293,23 @@ export function outlineCorners({ box, matrix }: ItemOutline): Point[] {
  */
 export function itemAtPoint(outlines: readonly ItemOutline[], point: Point): string | null {
   const hit = outlines.findLast(
-    ({ layer, hidden, box, matrix, clips }) =>
-      !layer &&
-      !hidden &&
-      insideBox(box, applyInverse(matrix, point)) &&
-      clips.every((clip) => {
-        const inside = applyInverse(clip.matrix, point);
-        return (
-          insideBox(clip.content, inside) &&
-          (clip.outer === null || insideRoundedBox(clip.outer, inside))
-        );
-      }),
+    (outline) => !outline.layer && !outline.hidden && holds(outline, point),
   );
   return hit?.path ?? null;
+}
+
+/** Whether the item's box holds the point, and no edge cuts it off there. */
+function holds({ box, matrix, clips }: ItemOutline, point: Point): boolean {
+  return (
+    insideBox(box, applyInverse(matrix, point)) &&
+    clips.every((clip) => {
+      const inside = applyInverse(clip.matrix, point);
+      return (
+        insideBox(clip.content, inside) &&
+        (clip.outer === null || insideRoundedBox(clip.outer, inside))
+      );
+    })
+  );
 }
 
 /** The paths of the visible items, never layers, with a part in `area` that no edge cuts off. */

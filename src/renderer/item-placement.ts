@@ -3,12 +3,12 @@
 import {
   INVALID_VALUES,
   type Dashboard,
-  type GroupItem,
   type Item,
   type Layer,
   type Screen,
   type WidgetItem,
 } from '../model/dashboard';
+import type { Group } from '../model/containers';
 import {
   effective,
   GROUP_ITEM_DEFAULTS,
@@ -90,7 +90,7 @@ export function itemBox(
             ? { ...props, Width: props.Width ?? 0, Height: props.Height ?? 0 }
             : props,
         );
-  if (!written.ok || item.kind !== 'ImageItem') return written;
+  if (!written.ok || (item.kind !== 'ImageItem' && item.kind !== 'ButtonItem')) return written;
   const image = shownImage(item.props, images);
   return {
     ok: true,
@@ -162,16 +162,25 @@ export function groupContents(box: Box): Matrix {
   return translation(box.left, box.top);
 }
 
+/** From the coordinates of a widget's screen, of size `base`, to those of the widget's `box`. */
+export function widgetContents(box: Box, base: Size): Matrix {
+  return translation(box.left + (box.width - base.width) / 2, box.top);
+}
+
 /** The box the group's layout gives each child; undefined for one that keeps its own. */
 export function groupChildBoxes(
-  group: GroupItem,
+  group: Group,
   box: Box,
   inLayerCopy: boolean,
   warnings: string[],
 ): (Box | undefined)[] {
   const label = itemLabel(group);
   const children = group.props.Childrens ?? [];
-  const positioning = effective(group.props, GROUP_ITEM_DEFAULTS, 'ChildsPositioning');
+  const positioning = effective<Group['props'], typeof GROUP_ITEM_DEFAULTS, 'ChildsPositioning'>(
+    group.props,
+    GROUP_ITEM_DEFAULTS,
+    'ChildsPositioning',
+  );
   const boxes = children.map((child) => {
     if (skippedByLayout(child, inLayerCopy)) return null;
     const own = ownBox(sharedProperties(child));

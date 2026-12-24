@@ -1,5 +1,6 @@
 import { Group, Image, Select, Text } from '@mantine/core';
 import { useCallback, useContext, useState } from 'react';
+import { isLibraryImage } from '../model/button-item';
 import type { DashboardFile } from '../model/dashboard';
 import { ImagesContext } from './images-context';
 
@@ -32,6 +33,7 @@ export function ImageField({ id, label, fileName, text, onChoose, placeholder }:
   // SimHub writes "None" for no image.
   const chosen = text === '' || (text === 'None' && !names.includes(text)) ? null : text;
   const missing = chosen !== null && !names.includes(chosen);
+  const fromSimHub = missing && isLibraryImage(chosen);
   return (
     <>
       <Select
@@ -81,7 +83,12 @@ export function ImageField({ id, label, fileName, text, onChoose, placeholder }:
           setOpened(false);
         }}
       />
-      {missing && (
+      {fromSimHub && (
+        <Text size="xs" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
+          This image comes with SimHub and is not in the dashboard, so it cannot be shown here.
+        </Text>
+      )}
+      {missing && !fromSimHub && (
         <Text size="xs" c="yellow" style={{ overflowWrap: 'anywhere' }}>
           The dashboard has no image called “{chosen}”.
         </Text>

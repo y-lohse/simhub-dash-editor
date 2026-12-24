@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import type { DashboardVariable } from '../model/dashboard';
+import type { InputUse } from '../model/input-finder';
 import { FormulaEditor } from './FormulaEditor';
 import type { ShownInspection } from './item-inspection';
 import { itemType } from './item-summary';
@@ -20,6 +21,7 @@ interface Props {
   session: FormulaSession;
   /** The variables of the item's file. */
   variables: readonly DashboardVariable[];
+  dashboardInputs: readonly InputUse[];
   /** Why the frame could not compute the formula, one reason per line. */
   problems: string;
   values: SetValues;
@@ -32,6 +34,7 @@ export function SelectedFormula({
   shown,
   session,
   variables,
+  dashboardInputs,
   problems,
   values,
   onTestStateChange,
@@ -66,6 +69,7 @@ export function SelectedFormula({
       // Not a `key` here: the reference's search stays for the next formula.
       formulaKey={`${inspected.key}/${property}`}
       variables={variables}
+      dashboardInputs={dashboardInputs}
       title={`${typeof name === 'string' && name !== '' ? name : itemType(item)} · ${settingName}`}
       mode={mode}
       text={binding?.kind === 'Opaque' ? '' : (binding?.props.Formula?.Expression ?? '')}

@@ -47,6 +47,14 @@ export function ReferenceEntry({ item, values, onInsert, onBack }: Props) {
           ‹ Back
         </Button>
       </Group>
+      <Details item={item} values={values} />
+    </Stack>
+  );
+}
+
+function Details({ item, values }: { item: ReferenceItem; values: SetValues }) {
+  return (
+    <>
       <Title order={3} fz="xs" ff="monospace" style={{ overflowWrap: 'anywhere' }}>
         {heading(item)}
       </Title>
@@ -68,6 +76,15 @@ export function ReferenceEntry({ item, values, onInsert, onBack }: Props) {
           <Code block>{item.expression}</Code>
         </>
       )}
+    </>
+  );
+}
+
+/** The entry without what acts on it, as the tip over a name shows it. */
+export function ReferenceDetails({ item, values }: { item: ReferenceItem; values: SetValues }) {
+  return (
+    <Stack component="article" gap={6} px="sm" pb="sm" aria-label={item.name}>
+      <Details item={item} values={values} />
     </Stack>
   );
 }

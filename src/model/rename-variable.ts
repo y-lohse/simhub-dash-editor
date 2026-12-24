@@ -1,5 +1,5 @@
 // Renaming a dashboard variable in everything that names it:
-// docs/decisions/0016-renaming-variables.md.
+// docs/decisions/0017-renaming-variables.md.
 import { renameVariableReads } from '../formula/variable-reads';
 import {
   RENAMED_FROM,

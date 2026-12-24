@@ -1,3 +1,4 @@
+import { childItems } from '../model/containers';
 import type { DashboardPackage, Item, TextItemProps } from '../model/dashboard';
 import { effective, TEXT_ITEM_DEFAULTS } from '../model/defaults';
 import type { LoadedFonts, WeightRange } from './font-faces';
@@ -132,8 +133,8 @@ export function fontWarnings(dashboardPackage: DashboardPackage, fonts: LoadedFo
           for (const problem of resolveFont(item.props, fonts.families).problems) {
             counts.set(problem, (counts.get(problem) ?? 0) + 1);
           }
-        } else if (item.kind === 'Layer' || item.kind === 'GroupItem') {
-          visit(item.props.Childrens ?? []);
+        } else {
+          visit(childItems(item));
         }
       }
     };

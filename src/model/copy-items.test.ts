@@ -98,7 +98,7 @@ describe('duplicateItems', () => {
         Childrens: [
           widget('w', { WidgetUniqueInstanceId: OLD, Id: OLD, Sid: 4 }),
           {
-            $type: type('ButtonItem'),
+            $type: type('ChartItem'),
             Sid: 7,
             Childrens: [widget('w', { WidgetUniqueInstanceId: OLD, Sid: 0 })],
           },
@@ -157,7 +157,7 @@ describe('splitByLock', () => {
           $type: type('Layer'),
           Childrens: [{ $type: type('Layer'), Childrens: [text('deep', { IsFreezed: true })] }],
         },
-        { $type: type('ButtonItem'), Childrens: [text('raw', { IsFreezed: true })] },
+        { $type: type('ChartItem'), Childrens: [text('raw', { IsFreezed: true })] },
         { $type: type('Layer'), Childrens: [text('free')] },
       ]),
     );

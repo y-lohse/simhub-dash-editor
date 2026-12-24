@@ -4,7 +4,7 @@ import { variableNameProblem, type VariableFlag } from '../model/edit-variables'
 import { DraftField } from './DraftField';
 import { FormulaButton } from './FormulaButton';
 import { FormulaCard } from './FormulaCard';
-import { FieldRow } from './SettingField';
+import { FieldRow } from './FieldRow';
 import type { SelectedVariable, VariableActions } from './use-variables';
 import { variableMode } from './variable-mode';
 

@@ -1,4 +1,4 @@
-# 0016 — Renaming a dashboard variable
+# 0017 — Renaming a dashboard variable
 
 **Context.** Formulas name a variable in their text, so a new name has to be written into them (#198). Decision 0002 says the rest of the file stays as it is.
 

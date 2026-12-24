@@ -1,10 +1,11 @@
 // What resizing items writes, and what keeps it from doing so: docs/decisions/0011-resizing-items.md.
-import { containerOf, itemAtPath, SCREEN } from './containers';
-import type { DashboardPackage, GroupItem, Item } from './dashboard';
+import { containerOf, isGroup, itemAtPath, SCREEN, type Group } from './containers';
+import type { DashboardPackage, Item } from './dashboard';
 import { effective, IMAGE_ITEM_DEFAULTS } from './defaults';
 import { updateItem } from './edit-dashboard';
 import type { Box, Size } from './geometry';
 import { sizesSetByLayout, sizesThatShiftChild } from './group-layout';
+import { isSizedByImage } from './image-size';
 import { isLocked } from './item-lock';
 import { withSetting } from './item-settings';
 import { hasFormula, whyNotMovable, writtenItems } from './move-items';
@@ -38,7 +39,7 @@ export type SizeBlock =
   | {
       readonly cause: 'group';
       readonly keys: readonly SizeKey[];
-      readonly group: GroupItem;
+      readonly group: Group;
       /** The group stretches the item, or places it by its size. */
       readonly how: 'stretches' | 'aligns';
     }
@@ -103,14 +104,14 @@ export function whyNotResizable(items: readonly Item[], path: string, live: bool
   if (item.kind === 'Layer') return [];
   if (item.kind === 'Opaque') return [{ cause: 'unsupported' }];
   if (item.kind === 'WidgetItem' && item.props.AutoSize === true) return [{ cause: 'widget' }];
-  const image = isAutoImage(item);
+  const image = isSizedByImage(item);
   const keys: SizeKey[] = image ? ['AutoSizeScale'] : ['Width', 'Height'];
   const blocks: SizeBlock[] = [];
   const formulas = live ? keys.filter((key) => hasFormula(item, key)) : [];
   if (formulas.length > 0) blocks.push({ cause: 'formula', keys: formulas });
   const container = containerOf(path);
   const holder = container === SCREEN ? undefined : itemAtPath(items, container);
-  if (holder?.kind === 'GroupItem') {
+  if (holder !== undefined && isGroup(holder)) {
     const block = (how: 'stretches' | 'aligns', set: { width: boolean; height: boolean }) => {
       // A scale changes both sizes.
       const found = keys.filter((key) =>
@@ -141,7 +142,7 @@ export function planResize(
     const blocks = whyNotResizable(items, path, live);
     if (item.kind === 'Layer' || isLocked(items, path) || at === undefined) return null;
     if (blocks.some(({ cause }) => cause === 'widget' || cause === 'unsupported')) return null;
-    const image = isAutoImage(item);
+    const image = isSizedByImage(item);
     if (image && !at.imageKnown) return null;
 
     const free = new Set<Key>(['Left', 'Top', 'Width', 'Height', 'AutoSizeScale']);
@@ -152,7 +153,9 @@ export function planResize(
       if ('keys' in block) for (const key of block.keys) free.delete(key);
     }
     const scale =
-      item.kind === 'ImageItem' ? effective(item.props, IMAGE_ITEM_DEFAULTS, 'AutoSizeScale') : 1;
+      item.kind === 'ImageItem' || item.kind === 'ButtonItem'
+        ? effective(item.props, IMAGE_ITEM_DEFAULTS, 'AutoSizeScale')
+        : 1;
     targets.push({ ...at, path, image, scale, free });
   }
   const [first] = targets;
@@ -217,6 +220,30 @@ export function resize(
     applied = { ...applied, keepRatio: false };
   }
   return { ...compute(plan, handle, delta, applied, true), applied };
+}
+
+/**
+ * `resize` before rounding to whole pixels, with the modifiers it applied: where the pointer has
+ * the sides.
+ */
+export function unroundedResize(
+  plan: ResizePlan,
+  handle: Handle,
+  delta: { readonly x: number; readonly y: number },
+  applied: Modifiers,
+): Omit<Resize, 'applied'> {
+  return compute(plan, handle, delta, applied, false);
+}
+
+/** What the handles would be on after the resize, as `ResizePlan.frame`. */
+export function resizedFrame(
+  { frame, single, targets }: ResizePlan,
+  { items }: Pick<Resize, 'items'>,
+): ResizePlan['frame'] {
+  const [first] = items;
+  if (single && first !== undefined) return { box: first.box, rotation: frame.rotation };
+  const turned = items.map(({ box }, i) => ({ box, rotation: targets[i]?.rotation ?? 0 }));
+  return { box: bounds(turned), rotation: 0 };
 }
 
 function compute(
@@ -427,10 +454,6 @@ function changedKeys(target: Target, next: { box: Box; scale: number }): Key[] {
     ['AutoSizeScale', image && Math.abs(next.scale - scale) >= SAME * scale],
   ];
   return changed.filter(([, is]) => is).map(([key]) => key);
-}
-
-function isAutoImage(item: Item): boolean {
-  return item.kind === 'ImageItem' && item.props.AutoSize === true;
 }
 
 function turn(degrees: number): { cos: number; sin: number } {

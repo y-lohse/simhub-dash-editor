@@ -1,6 +1,7 @@
 // Where formulas live and how variables are scoped: docs/format/simhub-item-model.md, "Where
 // formulas live".
 
+import { isContainer, isGroup } from './containers';
 import {
   acceptsArgumentCount,
   describeArgumentCounts,
@@ -283,7 +284,7 @@ function collectFile(file: DashboardFile, sites: FormulaSite[], passes: Variable
               passes.push({ target: target.toLowerCase(), name: variable.name, location });
           }
         }
-        if (item.kind === 'Layer' || item.kind === 'GroupItem') {
+        if (isContainer(item)) {
           walk(item.props.Childrens, itemPath);
         }
       }
@@ -303,9 +304,9 @@ function subObject(
     case 'TextPadding':
       return item.kind === 'TextItem' ? item.props.TextPadding : undefined;
     case 'GroupPadding':
-      return item.kind === 'GroupItem' ? item.props.GroupPadding : undefined;
+      return isGroup(item) ? item.props.GroupPadding : undefined;
     case 'ChildsMargin':
-      return item.kind === 'GroupItem' ? item.props.ChildsMargin : undefined;
+      return isGroup(item) ? item.props.ChildsMargin : undefined;
   }
 }
 

@@ -170,7 +170,8 @@ export interface LayerProps extends ItemBaseProps<'Layer'> {
   Childrens?: Item[];
 }
 
-export interface GroupItemProps extends DrawableItemProps<'GroupItem'> {
+/** An item that holds items and lays them out in its box: a group, and a button. */
+export interface GroupProps<Name extends string> extends DrawableItemProps<Name> {
   ChildsPositioning?: number;
   ChildsPositioningAlignment?: number;
   GroupPadding?: PaddingStyle;
@@ -178,6 +179,37 @@ export interface GroupItemProps extends DrawableItemProps<'GroupItem'> {
   ChildAlignmentHorizontal?: number;
   ChildAlignmentVertical?: number;
   Childrens?: Item[];
+}
+
+export type GroupItemProps = GroupProps<'GroupItem'>;
+
+/** The key a button simulates: a Windows virtual-key code and the modifiers held with it. */
+export interface SimulatedKey extends SimHubObject {
+  KeyCode?: number;
+  Win?: boolean;
+  Ctrl?: boolean;
+  Alt?: boolean;
+  Shift?: boolean;
+}
+
+/** docs/format/simhub-item-model.md, ButtonItem. `Behavior` is undeclared. */
+export interface ButtonItemProps extends GroupProps<'ButtonItem'> {
+  IsEnabled?: boolean;
+  PressedOpacity?: number;
+  DisabledOpacity?: number;
+  /** The `Name` of an `Images` descriptor, `library:…` for one of SimHub's own, or `None`. */
+  Image?: string;
+  PressedImage?: string;
+  AutoSize?: boolean;
+  AutoSizeScale?: number;
+  ButtonStyle?: number;
+  TriggerAction?: string;
+  TriggerSimHubInputName?: string;
+  TriggerControlMapperRoleName?: string;
+  SimulateKey?: boolean;
+  /** Where older files stored the key; current ones write 0. */
+  SimulatedKey?: number;
+  SimulatedKeyV2?: SimulatedKey;
 }
 
 export interface GradientItemProps extends DrawableItemProps<'GradientItem'> {
@@ -253,6 +285,7 @@ export type EllipseItem = ItemNode<'EllipseItem', EllipseItemProps>;
 export type ImageItem = ItemNode<'ImageItem', ImageItemProps>;
 export type Layer = ItemNode<'Layer', LayerProps>;
 export type GroupItem = ItemNode<'GroupItem', GroupItemProps>;
+export type ButtonItem = ItemNode<'ButtonItem', ButtonItemProps>;
 export type GradientItem = ItemNode<'GradientItem', GradientItemProps>;
 export type LinearGaugeItem = ItemNode<'LinearGaugeItem', LinearGaugeItemProps>;
 export type ArcGaugeItem = ItemNode<'ArcGaugeItem', ArcGaugeItemProps>;
@@ -267,6 +300,7 @@ export type Item =
   | ImageItem
   | Layer
   | GroupItem
+  | ButtonItem
   | GradientItem
   | LinearGaugeItem
   | ArcGaugeItem
@@ -293,7 +327,12 @@ export interface DashboardVariables extends SimHubObject {
   DashboardVariables?: DashboardVariable[];
 }
 
+/** Symbol key of a screen's identity. */
+export const SCREEN_IDENTITY = Symbol('screenIdentity');
+
 export interface Screen extends SimHubObject {
+  /** As `ITEM_ID`, for a screen; `ScreenId` may be missing or repeated. */
+  readonly [SCREEN_IDENTITY]?: number;
   Name?: string;
   ScreenId?: string;
   InGameScreen?: boolean;
