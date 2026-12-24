@@ -1,11 +1,12 @@
 import { Button, Group, Menu, Title } from '@mantine/core';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { GameState } from '../live/screen-choice';
 import { GameStateControl } from './GameStateControl';
 import { ModeControl, type CanvasMode } from './ModeControl';
 import type { SaveStatus as Status } from './saver';
 import { SaveStatus } from './SaveStatus';
 import { isTextField } from './text-field';
+import { useKeyDown } from './use-key-down';
 
 interface Props {
   title: string;
@@ -40,20 +41,17 @@ export function TopBar({
 }: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
 
-  useEffect(() => {
-    if (!preview || menuOpen) return;
-    const leave = (event: KeyboardEvent) => {
+  // Capture: an open menu or field is judged before it reacts to the key itself.
+  useKeyDown(
+    (event) => {
+      if (!preview || menuOpen) return;
       if (event.key !== 'Escape' || isTextField(event.target)) return;
       // The editor is back before the key has passed: it must not clear the selection too.
       event.preventDefault();
       onPreviewChange(false);
-    };
-    // Capture: an open menu or field is judged before it reacts to the key itself.
-    window.addEventListener('keydown', leave, true);
-    return () => {
-      window.removeEventListener('keydown', leave, true);
-    };
-  }, [preview, menuOpen, onPreviewChange]);
+    },
+    { capture: true },
+  );
 
   return (
     <Group

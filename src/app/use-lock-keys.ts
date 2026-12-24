@@ -1,8 +1,8 @@
-import { useEffect } from 'react';
 import type { Item } from '../model/dashboard';
 import { hasOwnLock } from '../model/item-lock';
 import { itemAtPath } from './problem-item';
 import { isTextField } from './text-field';
+import { useKeyDown } from './use-key-down';
 
 /**
  * Shift + Cmd/Ctrl + L locks all the selected items if any is unlocked, else unlocks them all.
@@ -14,9 +14,9 @@ export function useLockKeys(
   selected: readonly string[],
   onLock: (paths: readonly string[], locked: boolean) => void,
 ): void {
-  useEffect(() => {
-    if (preview) return;
-    const onKeyDown = (event: KeyboardEvent) => {
+  useKeyDown(
+    (event) => {
+      if (preview) return;
       // With Shift the key arrives as "L".
       if (event.key.toLowerCase() !== 'l' || !event.shiftKey || event.altKey) return;
       if (!(event.ctrlKey || event.metaKey) || event.repeat || isTextField(event.target)) return;
@@ -28,10 +28,7 @@ export function useLockKeys(
         return item !== undefined && !hasOwnLock(item);
       });
       onLock(selected, unlocked);
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown, true);
-    };
-  }, [preview, items, selected, onLock]);
+    },
+    { capture: true },
+  );
 }

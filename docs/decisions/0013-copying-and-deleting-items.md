@@ -1,4 +1,4 @@
-# 0011 — Copying and deleting items
+# 0013 — Copying and deleting items
 
 **Context.** Items are copied, cut, pasted, duplicated and deleted (#192). More actions on the selected items will follow in the same menu (#193, #194, #201).
 

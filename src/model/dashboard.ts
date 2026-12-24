@@ -50,10 +50,17 @@ export interface ColorGradientBindingProps extends SimHubObject {
   EndColorValue?: number;
 }
 
-export type Binding =
+/**
+ * Symbol key of the number a binding added in the editor carries, so that the live state tells it
+ * from one removed earlier from the same property. Never exported.
+ */
+export const ADDED_BINDING = Symbol('addedBinding');
+
+export type Binding = { [ADDED_BINDING]?: number } & (
   | { kind: 'Formula'; props: FormulaBindingProps }
   | { kind: 'ColorGradient'; props: ColorGradientBindingProps }
-  | { kind: 'Opaque'; props: JsonObject };
+  | { kind: 'Opaque'; props: JsonObject }
+);
 
 /** Keyed by the name of the bound property. */
 export interface Bindings extends SimHubObject {

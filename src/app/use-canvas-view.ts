@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import type { Dashboard } from '../model/dashboard';
 import type { Size } from '../renderer/geometry';
 import { baseSize } from '../renderer/render-screen';
 import { panBy, placementOf, zoomAt, zoomedOf, type Zoomed } from './canvas-view';
 import type { Placement, Point } from './dashboard-point';
 import { isTextField } from './text-field';
+import { useKeyDown } from './use-key-down';
 
 /** The canvas area, in CSS pixels, and the device pixels per CSS pixel. */
 export interface Area extends Size {
@@ -107,8 +108,9 @@ export function useCanvasView(
     [move],
   );
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
+  // Capture: a name being edited keeps its keys from the page, and the browser must still not zoom.
+  useKeyDown(
+    (event) => {
       // AltGr arrives as Ctrl+Alt on Windows, and types characters.
       if (event.altKey) return;
       const typing = isTextField(event.target);
@@ -125,13 +127,9 @@ export function useCanvasView(
         event.preventDefault();
         fit();
       }
-    };
-    // Capture: a name being edited keeps its keys from the page, and the browser must still not zoom.
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown, true);
-    };
-  }, [zoomBy, actualSize, fit]);
+    },
+    { capture: true },
+  );
 
   return { placement, area, preview, setArea, zoomBy, actualSize, fit, panBy: pan };
 }

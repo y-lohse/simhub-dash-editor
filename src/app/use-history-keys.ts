@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
 import { redone, undone, type History } from './history';
 import { isTextField } from './text-field';
+import { useKeyDown } from './use-key-down';
 
 export type Platform = 'mac' | 'windows' | 'other';
 
@@ -37,18 +37,15 @@ export function useHistoryKeys(
   preview: boolean,
   onHistory: (change: (history: History) => History) => void,
 ): void {
-  useEffect(() => {
-    const platform = platformOf(navigator.userAgent);
-    const onKeyDown = (event: KeyboardEvent) => {
+  useKeyDown(
+    (event) => {
+      const platform = platformOf(navigator.userAgent);
       const action = historyShortcut(event, platform);
       if (action === null || isTextField(event.target)) return;
       // Also with nothing to do: the browser would undo what was typed in a field left earlier.
       event.preventDefault();
       if (!preview) onHistory(action === 'undo' ? undone : redone);
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown, true);
-    };
-  }, [preview, onHistory]);
+    },
+    { capture: true },
+  );
 }

@@ -88,9 +88,8 @@ test('a static screen is not redrawn while idle, a live one is', async ({ page }
     .getByRole('button', { name: 'Blinking' })
     .click();
   const before = await draws(page);
-  await page.waitForTimeout(1000);
-  // Blinking every 200 ms makes at least five changes a second.
-  expect(await draws(page)).toBeGreaterThanOrEqual(before + 5);
+  // Not counted per second: a busy machine skips blinks.
+  await expect.poll(() => draws(page)).toBeGreaterThanOrEqual(before + 5);
 });
 
 test('a screen bound to constant formulas is not redrawn while idle, a blinking one is', async ({
@@ -115,8 +114,7 @@ test('a screen bound to constant formulas is not redrawn while idle, a blinking 
     .getByRole('button', { name: 'Blinking' })
     .click();
   const before = await draws(page);
-  await page.waitForTimeout(1000);
-  expect(await draws(page)).toBeGreaterThanOrEqual(before + 5);
+  await expect.poll(() => draws(page)).toBeGreaterThanOrEqual(before + 5);
 });
 
 test('the live loop pauses while the page is hidden', async ({ page }) => {

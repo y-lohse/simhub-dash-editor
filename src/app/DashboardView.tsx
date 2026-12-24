@@ -11,6 +11,7 @@ import { itemOutlines } from '../renderer/item-outlines';
 import { baseSize } from '../renderer/render-screen';
 import { FontsContext } from './font-context';
 import { FormulaProblems } from './FormulaProblems';
+import { SelectedFormula } from './SelectedFormula';
 import type { Gesture, History } from './history';
 import { ItemMenu } from './ItemMenu';
 import { ItemNotice } from './ItemNotice';
@@ -18,7 +19,7 @@ import { ItemTree } from './ItemTree';
 import { withLiveFrame } from './live-screen-assets';
 import type { Edit } from './open-document';
 import type { CanvasMode } from './ModeControl';
-import { problemItemPath } from './problem-item';
+import { itemProblems, problemItemPath } from './problem-item';
 import { ScreenCanvas } from './ScreenCanvas';
 import { ScreenList, screenLabel } from './ScreenList';
 import { ScreenProblems } from './ScreenProblems';
@@ -35,10 +36,12 @@ import { testValuesFor } from './test-values';
 import { TestValuesPanel } from './TestValuesPanel';
 import { useCanvasView } from './use-canvas-view';
 import { useDashboardFonts, useDashboardImages } from './use-dashboard-resources';
+import { useFormulaSession } from './use-formula-session';
 import { useHistoryKeys } from './use-history-keys';
 import { useItemActions, type SelectionMemory } from './use-item-actions';
 import { useItemInspection } from './use-item-inspection';
 import { useItemMove } from './use-item-move';
+import { useItemResize } from './use-item-resize';
 import { useItemSelection } from './use-item-selection';
 import { useLockKeys } from './use-lock-keys';
 import { useLiveScreen } from './use-live-screen';
@@ -171,7 +174,8 @@ export function DashboardView({
   const screenItems = selectedScreen?.Items ?? [];
   const [selectionMemory] = useState<SelectionMemory>(() => new WeakMap());
   const itemMove = useItemMove(dashboardPackage, shown, !drawsStatic, onEdit, selectionMemory);
-  // After `useItemMove`, which keeps the keys from these while dragging.
+  const itemResize = useItemResize(dashboardPackage, shown, !drawsStatic, onEdit);
+  // After `useItemMove` and `useItemResize`, which keep the keys from these while dragging.
   useHistoryKeys(preview, onHistory);
   const itemSelection = useItemSelection(dashboardPackage, shown, screenItems, preview);
   const selectedPaths = itemSelection.selection?.paths ?? [];
@@ -189,6 +193,7 @@ export function DashboardView({
   useEffect(() => {
     sampleInspection.current = inspection.sample;
   }, [inspection.sample]);
+  const formula = useFormulaSession(inspection.inspected, onEdit);
   const showScreen = (screen: ScreenRef) => {
     setSelected(screen);
     setAuto(false);
@@ -240,7 +245,7 @@ export function DashboardView({
     },
     selection: itemSelection,
     preview,
-    dragging: itemMove.dragging,
+    dragging: itemMove.dragging || itemResize.dragging,
     onEdit,
     memory: selectionMemory,
   });
@@ -361,7 +366,7 @@ export function DashboardView({
         <Box
           component="main"
           bg="dark.8"
-          style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 320 }}
+          style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 320, minHeight: 0 }}
         >
           <ItemMenu {...menuOf('canvas')}>
             <section
@@ -382,6 +387,7 @@ export function DashboardView({
                     view={canvasView}
                     selection={itemSelection}
                     move={itemMove}
+                    resize={itemResize}
                     live={!drawsStatic}
                     onOpenWidget={(fileName, screenIndex) => {
                       const file = widgets.find(
@@ -397,10 +403,23 @@ export function DashboardView({
             </section>
           </ItemMenu>
           <div style={editing}>
+            {inspection.inspected !== null && (
+              <SelectedFormula
+                inspected={inspection.inspected}
+                shown={inspection.shown}
+                session={formula}
+                problems={itemProblems(formulaProblems, inspection.inspected.item)
+                  .filter((problem) => problem.property === formula.property)
+                  .map((problem) => problem.reason)
+                  .join('\n')}
+                values={setValues}
+                onTestStateChange={onTestStateChange}
+              />
+            )}
             <StatusLine
               baseSize={`${String(BaseWidth ?? '?')} × ${String(BaseHeight ?? '?')}`}
               view={canvasView}
-              position={itemMove.position}
+              position={itemMove.position ?? itemResize.size}
               problemCount={
                 formulaProblems.length +
                 screenProblems.length +
@@ -466,6 +485,8 @@ export function DashboardView({
                     problems={live?.problems ?? []}
                     live={!drawsStatic}
                     onEdit={onEdit}
+                    openFormula={formula.property}
+                    onOpenFormula={formula.open}
                   />
                 </FontsContext>
               </Tabs.Panel>
