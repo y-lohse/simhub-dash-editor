@@ -35,7 +35,7 @@ export const ReferencePanel = memo(function ReferencePanel({
   values,
   onInsert,
 }: Props) {
-  const { query, open, unknown, scroll } = view;
+  const { query, open, unknown, scrollTop, scrolled } = view;
   const item = open === null ? undefined : items.find((one) => one.key === open);
   const inEntry = item !== undefined || unknown !== null;
   const searchField = useRef<HTMLInputElement>(null);
@@ -49,7 +49,7 @@ export const ReferencePanel = memo(function ReferencePanel({
   useLayoutEffect(() => {
     const element = body.current;
     if (element === null) return;
-    element.scrollTop = scroll.current[inEntry ? 'entry' : 'list'];
+    element.scrollTop = scrollTop(inEntry ? 'entry' : 'list');
     const next = focusNext.current;
     focusNext.current = null;
     if (next === 'entry') element.querySelector('button')?.focus({ preventScroll: true });
@@ -58,7 +58,7 @@ export const ReferencePanel = memo(function ReferencePanel({
         .querySelector<HTMLElement>(`[data-row="${CSS.escape(next.row)}"]`)
         ?.focus({ preventScroll: true });
     }
-  }, [open, unknown, inEntry, listed, scroll]);
+  }, [open, unknown, inEntry, listed, scrollTop]);
 
   const back = () => {
     if (open !== null) focusNext.current = { row: open };
@@ -105,7 +105,7 @@ export const ReferencePanel = memo(function ReferencePanel({
         ref={body}
         style={{ flex: 1, minHeight: 0, overflow: 'auto' }}
         onScroll={(event) => {
-          scroll.current[inEntry ? 'entry' : 'list'] = event.currentTarget.scrollTop;
+          scrolled(inEntry ? 'entry' : 'list', event.currentTarget.scrollTop);
         }}
       >
         {item !== undefined ? (

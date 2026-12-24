@@ -12,7 +12,9 @@ interface Shown {
 
 /** Where the reference is, kept while its tab or the list is away. */
 export interface ReferenceView extends Shown {
-  readonly scroll: { current: { list: number; entry: number } };
+  /** Where the list and the open entry were scrolled to. */
+  readonly scrollTop: (of: 'list' | 'entry') => number;
+  readonly scrolled: (of: 'list' | 'entry', top: number) => void;
   readonly search: (query: string) => void;
   /** Opens an entry; with a null key, says that `name` has none. */
   readonly show: (key: string | null, name: string) => void;
@@ -46,8 +48,12 @@ export function useReferenceView(): ReferenceView {
       return { ...previous, expanded };
     });
   }, []);
+  const scrollTop = useCallback((of: 'list' | 'entry') => scroll.current[of], []);
+  const scrolled = useCallback((of: 'list' | 'entry', top: number) => {
+    scroll.current[of] = top;
+  }, []);
   return useMemo(
-    () => ({ ...shown, scroll, search, show, back, toggle }),
-    [shown, search, show, back, toggle],
+    () => ({ ...shown, scrollTop, scrolled, search, show, back, toggle }),
+    [shown, scrollTop, scrolled, search, show, back, toggle],
   );
 }
