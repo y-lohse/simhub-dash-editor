@@ -85,10 +85,13 @@ async function exported(page: Page, file = 'Selection.djson'): Promise<Written[]
   const name = Object.keys(files).find((each) => each.endsWith(file));
   const bytes = name === undefined ? undefined : files[name];
   if (bytes === undefined) throw new Error(`No ${file} in the export`);
-  const { Screens } = JSON.parse(strFromU8(bytes).replace(/^\uFEFF/, '')) as {
-    Screens: { Items: Written[] }[];
-  };
-  return Screens.map(({ Items }) => Items);
+  const parsed: unknown = JSON.parse(strFromU8(bytes).replace(/^\uFEFF/, ''));
+  if (!isWritten(parsed)) throw new Error(`No screens in ${file}`);
+  return parsed.Screens.map(({ Items }) => Items);
+}
+
+function isWritten(value: unknown): value is { Screens: { Items: Written[] }[] } {
+  return typeof value === 'object' && value !== null && 'Screens' in value;
 }
 
 const names = (list: Written[] | undefined) => list?.map(({ Name }) => Name);
@@ -96,13 +99,11 @@ const original = ['panel', 'front', 'cluster', 'rows', 'ghost', 'gauge', 'dial']
 
 async function expectSelected(page: Page, ...paths: string[]) {
   await expect
-    .poll(async () =>
-      (
-        await selected(page).evaluateAll((outlines) =>
-          outlines.map((outline) => outline.getAttribute('data-path')),
-        )
-      ).sort(),
-    )
+    .poll(async () => {
+      const outlines = await selected(page).all();
+      const found = await Promise.all(outlines.map((each) => each.getAttribute('data-path')));
+      return found.sort();
+    })
     .toEqual([...paths].sort());
 }
 
@@ -304,7 +305,7 @@ test('the right-click menu selects, acts and stays inside the window', async ({ 
   await open(page);
   await rightClick(page, 60, 60);
   await expectSelected(page, '0');
-  const platform = (await page.evaluate('navigator.userAgent.includes("Mac")')) as boolean;
+  const platform: boolean = await page.evaluate('navigator.userAgent.includes("Mac")');
   await expect(entry(page, 'Cut')).toContainText(platform ? '⌘X' : 'Ctrl+X');
   await expect(entry(page, 'Delete')).toContainText(platform ? '⌫' : 'Del');
   await expect(entry(page, 'Paste')).toBeDisabled();
