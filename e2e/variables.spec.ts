@@ -149,6 +149,7 @@ test('renames in a widget file and in what is passed to it', async ({ page }) =>
   await tab(page, 'Items');
   await page.getByRole('list', { name: 'Screens of Row.djson' }).getByRole('button').click();
   await tab(page, 'Variables');
+  await expect(value(page, 'Value')).toHaveText('0');
   await row(page, 'Value').click();
   await expect(
     settings(page).getByRole('checkbox', { name: 'Use the value passed by the dashboard' }),
@@ -185,8 +186,13 @@ test('drags a variable to another place, and Esc leaves the selection', async ({
   await undo(page);
   await expect.poll(() => names(page)).toEqual(['Speed', 'Held', 'Script']);
 
+  // Selecting leaves the keys with the row; F2 goes to the name.
   await row(page, 'Held').click();
   await expect(settings(page)).toBeVisible();
+  await expect(formula(page)).toContainText('[variable.Speed] + 1');
+  await expect(row(page, 'Held')).toBeFocused();
+  await row(page, 'Held').press('F2');
+  await expect(nameField(page)).toBeFocused();
   await settings(page).getByRole('checkbox', { name: 'Compute only once' }).check();
   await expect(settings(page).getByRole('checkbox', { name: 'Compute only once' })).toBeChecked();
   await page.evaluate('document.activeElement.blur()');
