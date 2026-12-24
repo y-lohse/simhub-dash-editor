@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { itemAtPath } from '../model/containers';
 import { ITEM_ID, type Item } from '../model/dashboard';
 import { updateItem } from '../model/edit-dashboard';
@@ -107,18 +107,17 @@ export function useTextEdit({
 
   // Also on what takes no focus, which would leave the field focused.
   const typing = item !== null;
-  const latestFinish = useRef(finish);
   useEffect(() => {
     if (!typing) return;
     const onPress = ({ target }: PointerEvent) => {
       if (target instanceof Element && target.hasAttribute(TEXT_EDITOR_ATTRIBUTE)) return;
-      latestFinish.current();
+      finish();
     };
     window.addEventListener('pointerdown', onPress, true);
     return () => {
       window.removeEventListener('pointerdown', onPress, true);
     };
-  }, [typing]);
+  }, [typing, finish]);
 
   useKeyDown((event) => {
     if (event.key !== 'Enter' || event.defaultPrevented || event.repeat || event.isComposing)

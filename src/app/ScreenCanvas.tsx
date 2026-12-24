@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
+import { itemAtPath } from '../model/containers';
 import type { Dashboard, Screen } from '../model/dashboard';
 import { updateScreenItem } from '../model/edit-dashboard';
 import { withSetting } from '../model/item-settings';
@@ -93,7 +94,8 @@ export function ScreenCanvas({
   const editedPath = textEdit.editing?.path;
   const drawn = useMemo(
     () =>
-      editedPath === undefined
+      // A live frame may be of a version that does not have the item yet.
+      editedPath === undefined || itemAtPath(screen.Items ?? [], editedPath)?.kind !== 'TextItem'
         ? screen
         : updateScreenItem(screen, editedPath, (item) => withSetting(item, 'Text', '')),
     [screen, editedPath],
