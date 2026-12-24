@@ -1,6 +1,6 @@
 import type { DashboardPackage, Item, TextItemProps } from '../model/dashboard';
 import { effective, TEXT_ITEM_DEFAULTS } from '../model/defaults';
-import type { LoadedFonts } from './font-faces';
+import type { LoadedFonts, WeightRange } from './font-faces';
 
 /** Draws text whose `Font` is not one of the dashboard's loaded fonts; always a warning. */
 export const FALLBACK_FONT_FAMILY = 'sans-serif';
@@ -55,6 +55,15 @@ export function resolveFont(
   return { font, problems };
 }
 
+/** The CSS font-family list for a TextItem's `Font`, and why it is not one of the loaded fonts. */
+export function fontFamilyOf(
+  name: string | undefined,
+  families: LoadedFonts['families'],
+): { family: string; problems: string[] } {
+  const problems: string[] = [];
+  return { family: resolveFamily(name, families, problems), problems };
+}
+
 function resolveFamily(
   name: string | undefined,
   families: LoadedFonts['families'],
@@ -89,6 +98,13 @@ function resolveStyle(value: string, problems: string[]): ResolvedFont['style'] 
   if (known !== undefined) return known;
   problems.push(`FontStyle "${value}", which is not a WPF font style; drawn as Normal`);
   return 'normal';
+}
+
+/** Whether one of a family's faces has the weight `value`, a `FontWeight`. */
+export function hasWeight(faces: readonly WeightRange[], value: string): boolean {
+  const problems: string[] = [];
+  const weight = resolveWeight(value, problems);
+  return problems.length === 0 && faces.some(([min, max]) => min <= weight && weight <= max);
 }
 
 /** A canvas `font` value; `size` in pixels. */

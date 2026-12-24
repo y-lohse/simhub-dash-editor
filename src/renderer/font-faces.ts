@@ -71,14 +71,23 @@ export function lineMetrics(tables: FontTables): LineMetrics | null {
   };
 }
 
+export type WeightRange = readonly [min: number, max: number];
+
 export interface LoadedFonts {
   /** Families with at least one face loaded: lower-cased name → CSS family name. */
   families: ReadonlyMap<string, string>;
+  /**
+   * The names to choose from, one per family. A font file known by two names is offered by the
+   * derived one, which SimHub writes: docs/format/package.md, "Fonts".
+   */
+  offered: readonly string[];
   /**
    * Lower-cased family name → the line metrics of its face closest to Normal weight and style,
    * which WPF uses for every face of the family; absent when that face's tables cannot be read.
    */
   lineMetrics: ReadonlyMap<string, LineMetrics>;
+  /** Lower-cased family name → the lowest and highest weight of each of its faces. */
+  weights: ReadonlyMap<string, readonly WeightRange[]>;
   /** Added to the font set; `unloadFonts` removes them. */
   faces: FontFace[];
   /** Fonts the browser could not load. */
@@ -93,15 +102,21 @@ export interface LoadedFonts {
 export async function loadFonts(fonts: FontFile[], fontSet: FontFaceSet): Promise<LoadedFonts> {
   const families = new Map<string, string>();
   const regularFaces = new Map<string, LoadedFace>();
+  const weights = new Map<string, WeightRange[]>();
   const faces: FontFace[] = [];
   const warnings: string[] = [];
   const loaded = await Promise.all(fonts.map(loadFace));
+  const offered = new Map<string, string>();
   const names = new Set(
     loaded.flatMap(({ direct }) => (direct?.ok ? [direct.family.toLowerCase()] : [])),
   );
   for (const { direct, derived } of loaded) {
     if (direct !== null) register(direct);
-    if (derived !== null && !names.has(derived.family.toLowerCase())) register(derived.result);
+    const alias =
+      derived !== null && !names.has(derived.family.toLowerCase()) ? derived.result : null;
+    if (alias !== null) register(alias);
+    const offer = alias?.ok ? alias : direct;
+    if (offer?.ok) offered.set(offer.family.toLowerCase(), offer.family);
   }
   function register(result: FaceResult): void {
     if (!result.ok) {
@@ -112,6 +127,7 @@ export async function loadFonts(fonts: FontFile[], fontSet: FontFaceSet): Promis
     faces.push(result.face);
     const key = result.family.toLowerCase();
     families.set(key, result.family);
+    weights.set(key, [...(weights.get(key) ?? []), weightRange(result.descriptors)]);
     const regular = regularFaces.get(key);
     if (regular === undefined || distanceFromRegular(result) < distanceFromRegular(regular)) {
       regularFaces.set(key, result);
@@ -127,14 +143,26 @@ export async function loadFonts(fonts: FontFile[], fontSet: FontFaceSet): Promis
       );
     }
   }
-  return { families, lineMetrics: metrics, faces, warnings };
+  return {
+    families,
+    offered: [...offered.values()],
+    lineMetrics: metrics,
+    weights,
+    faces,
+    warnings,
+  };
 }
 
 // Upright before italic or oblique, then the weight nearest to 400.
 function distanceFromRegular({ descriptors }: LoadedFace): number {
-  const [min = 400, max = min] = descriptors.weight.split(' ').map(Number);
+  const [min, max] = weightRange(descriptors);
   const weightDistance = 400 < min ? min - 400 : 400 > max ? 400 - max : 0;
   return (descriptors.style === 'normal' ? 0 : 1000) + weightDistance;
+}
+
+function weightRange({ weight }: FaceDescriptors): WeightRange {
+  const [min = 400, max = min] = weight.split(' ').map(Number);
+  return [min, max];
 }
 
 /** Removes the faces `loadFonts` added. */

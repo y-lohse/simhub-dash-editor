@@ -310,7 +310,6 @@ test('a setting with a formula is read-only live and edits its written value in 
   await expect(left.getByRole('textbox')).toHaveCount(0);
   await expect(field(page, 'Left')).toHaveCount(0);
   await expect(panel(page).getByLabel('Refresh limit')).toHaveText('No refresh limit.');
-  // Bound properties without a row of their own.
   await expect(card(page, 'Text').getByLabel('Result')).toHaveText('"now 60"');
 
   // A formula on one of a set's keys: the set is edited one by one.

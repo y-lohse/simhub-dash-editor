@@ -186,6 +186,7 @@ describe('loadFonts', () => {
       // @ts-expect-error -- as above
       const mediumOnly = await loadFonts([face('Medium.ttf', medium)], fontSet);
       expect(mediumOnly.lineMetrics.get('turret road')?.baseline).toBeCloseTo(0.95, 10);
+      expect(mediumOnly.weights).toEqual(new Map([['turret road', [[500, 500]]]]));
     } finally {
       vi.unstubAllGlobals();
     }
