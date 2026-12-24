@@ -87,6 +87,7 @@ function frames(file: DashboardFile, entries: FrameOptions[], state = createLive
       testValues(inputs),
       { nowMs, random: () => 0 },
       state,
+      'driving',
     ),
   );
 }
@@ -304,6 +305,7 @@ describe('variables before screen roles', () => {
       testValues({ Speed: int32(4) }),
       time,
       state,
+      'driving',
       before,
     );
     expect(values(result)).toEqual({ Early: int32(4), Late: int32(4) });
@@ -320,7 +322,16 @@ describe('variables before screen roles', () => {
       const before = passBefore
         ? computeVariablesBeforeScreenRoles(file, testValues(), time, state)
         : undefined;
-      return computeScreen(file, screenNamed(file, 'Main'), [], testValues(), time, state, before);
+      return computeScreen(
+        file,
+        screenNamed(file, 'Main'),
+        [],
+        testValues(),
+        time,
+        state,
+        'driving',
+        before,
+      );
     };
     expect(values(run(false))).toEqual({ Count: int32(1) });
     expect(values(run(true))).toEqual({ Count: int32(2) });
@@ -383,6 +394,7 @@ describe('variables before screen roles', () => {
       testValues(),
       time,
       state,
+      'driving',
       before,
     );
     expect(result.variables.problems).toEqual([

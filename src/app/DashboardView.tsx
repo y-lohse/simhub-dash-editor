@@ -27,6 +27,7 @@ import { PropertyPanel } from './PropertyPanel';
 import type { SaveStatus } from './saver';
 import { ProblemSection, StatusLine } from './StatusLine';
 import { TopBar } from './TopBar';
+import { WidgetFilesContext } from './widget-context';
 import type { ScreenRef } from './shown-screen';
 import { hardwareFields, hardwareTestValues } from './hardware-values';
 import { SidePanel } from './SidePanel';
@@ -481,16 +482,18 @@ export function DashboardView({
               </Tabs.List>
               <Tabs.Panel value="properties" p="sm">
                 <FontsContext value={fonts}>
-                  <PropertyPanel
-                    selectedCount={selectedPaths.length}
-                    inspected={inspection.inspected}
-                    shown={inspection.shown}
-                    problems={live?.problems ?? []}
-                    live={!drawsStatic}
-                    onEdit={onEdit}
-                    openFormula={formula.property}
-                    onOpenFormula={formula.open}
-                  />
+                  <WidgetFilesContext value={widgets}>
+                    <PropertyPanel
+                      selectedCount={selectedPaths.length}
+                      inspected={inspection.inspected}
+                      shown={inspection.shown}
+                      problems={live?.problems ?? []}
+                      live={!drawsStatic}
+                      onEdit={onEdit}
+                      openFormula={formula.property}
+                      onOpenFormula={formula.open}
+                    />
+                  </WidgetFilesContext>
                 </FontsContext>
               </Tabs.Panel>
               <Tabs.Panel value="values" p="sm">

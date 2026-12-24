@@ -48,7 +48,7 @@ function play({ main }: DashboardPackage, state: LiveState, nowMs: number): Live
   const screen = main.dashboard.Screens?.[0];
   if (screen === undefined) throw new Error('The test dashboard has no screen');
   const testValues = { inputs: new Map(), field: [], hardware: new Map() };
-  return computeScreen(main, screen, [], testValues, { nowMs, random: () => 0 }, state);
+  return computeScreen(main, screen, [], testValues, { nowMs, random: () => 0 }, state, 'driving');
 }
 
 function inspect(dashboardPackage: DashboardPackage, path: string, state: LiveState) {

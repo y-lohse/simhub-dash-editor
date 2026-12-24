@@ -22,6 +22,8 @@ export interface SettingEdit {
   readonly restore: () => void;
   /** Removes the keys from the file, as a step of its own. */
   readonly reset: () => void;
+  /** A change of more than the field's keys, as a step of its own. */
+  readonly replace: (update: (item: Item) => Item) => void;
 }
 
 export function useSettingEdit(
@@ -54,6 +56,9 @@ export function useSettingEdit(
     },
     reset: () => {
       change((item) => keys.reduce(withoutSetting, item));
+    },
+    replace: (update) => {
+      change(update);
     },
   };
 }
