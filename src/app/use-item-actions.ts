@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
+import type { ItemPlace } from '../model/edit-structure';
 import { deleteItems, duplicateItems, inFileOrder, splitByLock } from '../model/copy-items';
 import type { DashboardPackage, Item } from '../model/dashboard';
-import { pasted, type Clipboard, type DrawnItems } from './clipboard';
+import { canOrder, orderItems, type Order } from '../model/order-items';
+import { pasted, type Clipboard } from './clipboard';
+import type { DrawnItems } from './item-places';
 import type { ItemMenuEntry } from './ItemMenu';
 import { currentContainer } from './item-selection';
 import { itemShortcut, shortcutLabel, type ItemAction } from './item-shortcuts';
-import type { ScreenRef } from './shown-screen';
+import { movedInList } from './list-move';
+import { sameScreen, type ScreenRef } from './shown-screen';
 import { isTextField } from './text-field';
 import { platformOf } from './use-history-keys';
 import type { SelectionControl } from './use-item-selection';
+import { useKeyDown } from './use-key-down';
 import type { OnEdit } from './use-setting-edit';
 
 /**
@@ -46,13 +51,15 @@ export interface ItemActions {
   /** What the last action could not do as asked. */
   readonly notice: string | null;
   readonly dismiss: () => void;
+  /** Puts the shown screen's items at `paths`, in file order, at `place`, as dropped in the list. */
+  readonly move: (paths: readonly string[], place: ItemPlace) => void;
 }
 
 const LOCKED = 'Locked items, and containers holding one, cannot be cut or deleted.';
 
 /**
- * Cut, copy, paste, duplicate and delete of the selected items, by the menu's entries and by
- * keyboard. The clipboard is the open dashboard's own.
+ * Cut, copy, paste, duplicate, delete and reordering of the selected items, by the menu's entries
+ * and by keyboard, and moving items in the list. The clipboard is the open dashboard's own.
  */
 export function useItemActions({
   dashboardPackage,
@@ -115,7 +122,11 @@ export function useItemActions({
       return;
     }
     if (paths.length === 0) return;
-    if (action === 'copy') {
+    if (isOrder(action)) {
+      const after = orderItems(dashboardPackage, screen.screen, paths, action);
+      // The selection follows its items by itself.
+      if (after !== dashboardPackage) change(screen.screen, after);
+    } else if (action === 'copy') {
       copy(screen, paths);
     } else if (action === 'duplicate') {
       const result = duplicateItems(dashboardPackage, screen.screen, paths);
@@ -130,51 +141,70 @@ export function useItemActions({
     }
   };
 
-  const latestRun = useRef(run);
-  const idle = useRef({ paths, clipboard, dragging, preview });
-  useEffect(() => {
-    latestRun.current = run;
-    idle.current = { paths, clipboard, dragging, preview };
-  });
+  const move = (moved: readonly string[], place: ItemPlace) => {
+    const source = drawn();
+    const to = { fileName: place.fileName, screenIndex: place.screenIndex };
+    const { main, widgets } = dashboardPackage;
+    const file = [main, ...widgets].find(({ fileName }) => fileName === to.fileName);
+    // Another screen is not drawn, and needs no outlines: the items land on the screen itself.
+    const destination = sameScreen(to, source.screen)
+      ? source
+      : { screen: to, items: file?.dashboard.Screens?.[to.screenIndex]?.Items ?? [], outlines: [] };
+    tell(null);
+    const result = movedInList(dashboardPackage, source, moved, destination, place);
+    if ('refusal' in result) {
+      tell(result.refusal);
+      return;
+    }
+    if (result.dashboardPackage !== dashboardPackage) {
+      change(source.screen, result.dashboardPackage);
+      select(result.paths, to);
+    }
+    tell(result.notice, result.dashboardPackage);
+  };
 
+  // Also a box being drawn or the canvas panned: no key may change what is under the pointer.
+  const pressed = useRef(false);
   useEffect(() => {
-    // Also a box being drawn or the canvas panned: no key may change what is under the pointer.
-    let pressed = false;
     const press = (event: PointerEvent) => {
-      if (event.button === 0) pressed = true;
+      if (event.button === 0) pressed.current = true;
     };
     const release = () => {
-      pressed = false;
+      pressed.current = false;
     };
-    const onKeyDown = (event: KeyboardEvent) => {
-      const action = itemShortcut(event, platformOf(navigator.userAgent));
-      if (action === null || isTextField(event.target)) return;
-      // Also when nothing is done with it: the browser would offer to bookmark the page.
-      if (action === 'duplicate') event.preventDefault();
-      const now = idle.current;
-      if (now.preview || now.dragging || pressed) return;
-      if (document.querySelector('[role="menu"], [role="dialog"]') !== null) return;
-      if (action === 'paste' ? now.clipboard === null : now.paths.length === 0) return;
-      // Selected page text is what the user means to copy.
-      if ((action === 'copy' || action === 'cut') && window.getSelection()?.isCollapsed === false) {
-        return;
-      }
-      event.preventDefault();
-      if (!event.repeat) latestRun.current(action);
-    };
-    window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('pointerdown', press, true);
     for (const type of ['pointerup', 'pointercancel', 'contextmenu', 'blur']) {
       window.addEventListener(type, release, true);
     }
     return () => {
-      window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('pointerdown', press, true);
       for (const type of ['pointerup', 'pointercancel', 'contextmenu', 'blur']) {
         window.removeEventListener(type, release, true);
       }
     };
   }, []);
+
+  useKeyDown(
+    (event) => {
+      const action = itemShortcut(event, platformOf(navigator.userAgent));
+      if (action === null || isTextField(event.target)) return;
+      // Also when nothing is done with it: the browser would offer to bookmark the page, or go
+      // back.
+      if (action === 'duplicate' || (isOrder(action) && (event.ctrlKey || event.metaKey))) {
+        event.preventDefault();
+      }
+      if (preview || dragging || pressed.current) return;
+      if (document.querySelector('[role="menu"], [role="dialog"]') !== null) return;
+      if (action === 'paste' ? clipboard === null : paths.length === 0) return;
+      // Selected page text is what the user means to copy.
+      if ((action === 'copy' || action === 'cut') && window.getSelection()?.isCollapsed === false) {
+        return;
+      }
+      event.preventDefault();
+      if (!event.repeat) run(action);
+    },
+    { capture: true },
+  );
 
   const locked = paths.length > 0 && splitByLock(items, paths).free.length === 0;
   const entry = (action: ItemAction, label: string, disabled: boolean): ItemMenuEntry => ({
@@ -186,13 +216,20 @@ export function useItemActions({
     },
   });
   const none = paths.length === 0;
+  const order = (action: Order, label: string) =>
+    entry(action, label, !canOrder(items, paths, action));
   return {
+    move,
     entries: [
       entry('cut', 'Cut', none || locked),
       entry('copy', 'Copy', none),
       entry('paste', 'Paste', clipboard === null),
       entry('duplicate', 'Duplicate', none),
       entry('delete', 'Delete', none || locked),
+      order('front', 'Bring to front'),
+      order('forward', 'Bring forward'),
+      order('backward', 'Send backward'),
+      order('back', 'Send to back'),
     ],
     hint: locked ? LOCKED : null,
     notice:
@@ -203,4 +240,8 @@ export function useItemActions({
       setNotice(null);
     },
   };
+}
+
+function isOrder(action: ItemAction): action is Order {
+  return ['front', 'forward', 'backward', 'back'].includes(action);
 }

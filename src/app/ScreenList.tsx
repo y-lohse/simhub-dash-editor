@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { DashboardFile } from '../model/dashboard';
 import { RenameField } from './RenameField';
 import type { ScreenRef } from './shown-screen';
+import { ITEM_DRAG } from './use-tree-drag';
 
 interface Props {
   file: DashboardFile;
@@ -13,10 +14,20 @@ interface Props {
   autoScreenIndex: number | null;
   onSelect: (screen: ScreenRef) => void;
   onRename: (screenIndex: number, name: string) => void;
+  /** What takes the items being dragged for a screen; null when it takes none. */
+  itemDrop: (screen: ScreenRef) => (() => void) | null;
 }
 
 /** A file's screens, each a button that shows it; a double-click or F2 renames it. */
-export function ScreenList({ file, isMain, shown, autoScreenIndex, onSelect, onRename }: Props) {
+export function ScreenList({
+  file,
+  isMain,
+  shown,
+  autoScreenIndex,
+  onSelect,
+  onRename,
+  itemDrop,
+}: Props) {
   const screens = file.dashboard.Screens ?? [];
   return (
     <>
@@ -40,6 +51,7 @@ export function ScreenList({ file, isMain, shown, autoScreenIndex, onSelect, onR
               onRename={(name) => {
                 onRename(screenIndex, name);
               }}
+              onItemDrop={itemDrop({ fileName: file.fileName, screenIndex })}
             />
           ))}
         </Box>
@@ -55,9 +67,11 @@ interface RowProps {
   isAuto: boolean;
   onSelect: () => void;
   onRename: (name: string) => void;
+  onItemDrop: (() => void) | null;
 }
 
-function ScreenRow({ name, label, isShown, isAuto, onSelect, onRename }: RowProps) {
+function ScreenRow({ name, label, isShown, isAuto, onSelect, onRename, onItemDrop }: RowProps) {
+  const [over, setOver] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const focusButton = useRef(false);
@@ -75,7 +89,29 @@ function ScreenRow({ name, label, isShown, isAuto, onSelect, onRename }: RowProp
       gap="xs"
       px={6}
       bg={isShown ? 'var(--mantine-primary-color-light)' : undefined}
-      style={{ listStyle: 'none', borderRadius: 4 }}
+      style={{
+        listStyle: 'none',
+        borderRadius: 4,
+        ...(over &&
+          onItemDrop !== null && {
+            boxShadow: 'inset 0 0 0 1px var(--mantine-primary-color-filled)',
+          }),
+      }}
+      onDragOver={(event) => {
+        if (onItemDrop === null || !event.dataTransfer.types.includes(ITEM_DRAG)) return;
+        event.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={(event) => {
+        const to = event.relatedTarget;
+        if (!(to instanceof Node && event.currentTarget.contains(to))) setOver(false);
+      }}
+      onDrop={(event) => {
+        setOver(false);
+        if (onItemDrop === null || !event.dataTransfer.types.includes(ITEM_DRAG)) return;
+        event.preventDefault();
+        onItemDrop();
+      }}
     >
       {renaming ? (
         <RenameField
