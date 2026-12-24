@@ -594,6 +594,7 @@ const WIDGET_ITEM_SHAPE: Shape<WidgetItemProps> = {
   InitialScreenIndex: 'number',
   AutoSize: 'boolean',
   FreezePageChanges: 'boolean',
+  EnableScreenRolesAndActivation: 'boolean',
   Variables: 'variables',
 };
 

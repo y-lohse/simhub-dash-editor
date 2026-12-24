@@ -107,6 +107,7 @@ function frame(
     },
     { nowMs, random: () => 0 },
     state,
+    'driving',
   );
 }
 

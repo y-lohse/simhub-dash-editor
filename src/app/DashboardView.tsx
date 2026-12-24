@@ -7,11 +7,15 @@ import { findDashboardInputs } from '../model/input-finder';
 import { setItemLocks } from '../model/item-lock';
 import { fontWarnings } from '../renderer/font-resolution';
 import { browserScreenAssets } from '../renderer/browser-screen-assets';
+import { itemOutlines } from '../renderer/item-outlines';
+import { baseSize } from '../renderer/render-screen';
 import { FontsContext } from './font-context';
 import { ImagesContext } from './images-context';
 import { FormulaProblems } from './FormulaProblems';
 import { SelectedFormula } from './SelectedFormula';
 import type { Gesture, History } from './history';
+import { ItemMenu } from './ItemMenu';
+import { ItemNotice } from './ItemNotice';
 import { ItemTree } from './ItemTree';
 import { withLiveFrame } from './live-screen-assets';
 import type { Edit } from './open-document';
@@ -24,6 +28,7 @@ import { PropertyPanel } from './PropertyPanel';
 import type { SaveStatus } from './saver';
 import { ProblemSection, StatusLine } from './StatusLine';
 import { TopBar } from './TopBar';
+import { WidgetFilesContext } from './widget-context';
 import type { ScreenRef } from './shown-screen';
 import { hardwareFields, hardwareTestValues } from './hardware-values';
 import { SidePanel } from './SidePanel';
@@ -35,6 +40,7 @@ import { useCanvasView } from './use-canvas-view';
 import { useDashboardFonts, useDashboardImages, useImagesSource } from './use-dashboard-resources';
 import { useFormulaSession } from './use-formula-session';
 import { useHistoryKeys } from './use-history-keys';
+import { useItemActions, type SelectionMemory } from './use-item-actions';
 import { useItemInspection } from './use-item-inspection';
 import { useItemMove } from './use-item-move';
 import { useItemResize } from './use-item-resize';
@@ -169,9 +175,10 @@ export function DashboardView({
     [source, drawnFile, fonts, images],
   );
   const screenItems = selectedScreen?.Items ?? [];
-  const itemMove = useItemMove(dashboardPackage, shown, !drawsStatic, onEdit);
+  const [selectionMemory] = useState<SelectionMemory>(() => new WeakMap());
+  const itemMove = useItemMove(dashboardPackage, shown, !drawsStatic, onEdit, selectionMemory);
   const itemResize = useItemResize(dashboardPackage, shown, !drawsStatic, onEdit);
-  // After `useItemMove` and `useItemResize`, which keeps the keys from these while dragging.
+  // After `useItemMove` and `useItemResize`, which keep the keys from these while dragging.
   useHistoryKeys(preview, onHistory);
   const itemSelection = useItemSelection(dashboardPackage, shown, screenItems, preview);
   const selectedPaths = itemSelection.selection?.paths ?? [];
@@ -225,6 +232,36 @@ export function DashboardView({
   const { BaseWidth, BaseHeight } = main.dashboard;
   const formulaProblems = [...(live?.problems ?? []), ...layerProblems];
   const screenProblems = choice?.problems ?? [];
+  const itemActions = useItemActions({
+    dashboardPackage,
+    items: screenItems,
+    drawn: () => {
+      const base = drawnFile === undefined ? null : baseSize(drawnFile.dashboard);
+      return {
+        screen: { fileName: shown.fileName, screenIndex: shown.screenIndex },
+        items: screenItems,
+        outlines:
+          base === null || drawing === null
+            ? []
+            : itemOutlines(base, drawing.screen, drawing.assets),
+      };
+    },
+    selection: itemSelection,
+    preview,
+    dragging: itemMove.dragging || itemResize.dragging,
+    onEdit,
+    memory: selectionMemory,
+  });
+  const [openMenu, setOpenMenu] = useState<'list' | 'canvas' | null>(null);
+  const menuOf = (where: 'list' | 'canvas') => ({
+    entries: itemActions.entries,
+    hint: itemActions.hint,
+    opened: openMenu === where,
+    onOpenChange: (opened: boolean) => {
+      setOpenMenu((previous) => (opened ? where : previous === where ? null : previous));
+    },
+    disabled: preview,
+  });
   // Hidden rather than unmounted, so that leaving Preview finds everything as it was.
   const editing = { display: preview ? 'none' : 'contents' };
 
@@ -308,21 +345,23 @@ export function DashboardView({
               >
                 Items on {screenLabel(selectedScreen?.Name, shown.screenIndex)}
               </Title>
-              <Box px="xs" pb="xs" style={{ minHeight: 0, overflow: 'auto' }}>
-                <ItemTree
-                  key={`${shown.fileName}/${String(shown.screenIndex)}`}
-                  items={screenItems}
-                  label="Items"
-                  selection={itemSelection.selection}
-                  onSelect={itemSelection.select}
-                  onLock={lockItems}
-                  onRename={(path, name) => {
-                    onEdit((current) =>
-                      renameItem(current, shown.fileName, shown.screenIndex, path, name),
-                    );
-                  }}
-                />
-              </Box>
+              <ItemMenu {...menuOf('list')}>
+                <Box px="xs" pb="xs" style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
+                  <ItemTree
+                    key={`${shown.fileName}/${String(shown.screenIndex)}`}
+                    items={screenItems}
+                    label="Items"
+                    selection={itemSelection.selection}
+                    onSelect={itemSelection.select}
+                    onLock={lockItems}
+                    onRename={(path, name) => {
+                      onEdit((current) =>
+                        renameItem(current, shown.fileName, shown.screenIndex, path, name),
+                      );
+                    }}
+                  />
+                </Box>
+              </ItemMenu>
             </Box>
           </SidePanel>
         </div>
@@ -332,37 +371,40 @@ export function DashboardView({
           bg="dark.8"
           style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 320, minHeight: 0 }}
         >
-          <section
-            aria-label="Canvas"
-            style={{ position: 'relative', flex: 1, minHeight: 0, overflow: 'hidden' }}
-          >
-            {fonts === null ? (
-              <Text p="md">Loading fonts…</Text>
-            ) : images === null ? (
-              <Text p="md">Loading images…</Text>
-            ) : (
-              drawnFile !== undefined &&
-              drawing !== null && (
-                <ScreenCanvas
-                  dashboard={drawnFile.dashboard}
-                  screen={drawing.screen}
-                  assets={drawing.assets}
-                  view={canvasView}
-                  selection={itemSelection}
-                  move={itemMove}
-                  resize={itemResize}
-                  live={!drawsStatic}
-                  onOpenWidget={(fileName, screenIndex) => {
-                    const file = widgets.find(
-                      (widget) => widget.fileName.toLowerCase() === fileName.toLowerCase(),
-                    );
-                    if (file !== undefined) showScreen({ fileName: file.fileName, screenIndex });
-                  }}
-                  onWarnings={onDrawWarnings}
-                />
-              )
-            )}
-          </section>
+          <ItemMenu {...menuOf('canvas')}>
+            <section
+              aria-label="Canvas"
+              style={{ position: 'relative', flex: 1, minHeight: 0, overflow: 'hidden' }}
+            >
+              {fonts === null ? (
+                <Text p="md">Loading fonts…</Text>
+              ) : images === null ? (
+                <Text p="md">Loading images…</Text>
+              ) : (
+                drawnFile !== undefined &&
+                drawing !== null && (
+                  <ScreenCanvas
+                    dashboard={drawnFile.dashboard}
+                    screen={drawing.screen}
+                    assets={drawing.assets}
+                    view={canvasView}
+                    selection={itemSelection}
+                    move={itemMove}
+                    resize={itemResize}
+                    live={!drawsStatic}
+                    onOpenWidget={(fileName, screenIndex) => {
+                      const file = widgets.find(
+                        (widget) => widget.fileName.toLowerCase() === fileName.toLowerCase(),
+                      );
+                      if (file !== undefined) showScreen({ fileName: file.fileName, screenIndex });
+                    }}
+                    onWarnings={onDrawWarnings}
+                  />
+                )
+              )}
+              <ItemNotice text={itemActions.notice} onClose={itemActions.dismiss} />
+            </section>
+          </ItemMenu>
           <div style={editing}>
             {inspection.inspected !== null && (
               <SelectedFormula
@@ -440,16 +482,18 @@ export function DashboardView({
               <Tabs.Panel value="properties" p="sm">
                 <ImagesContext value={imagesSource}>
                   <FontsContext value={fonts}>
-                    <PropertyPanel
-                      selectedCount={selectedPaths.length}
-                      inspected={inspection.inspected}
-                      shown={inspection.shown}
-                      problems={live?.problems ?? []}
-                      live={!drawsStatic}
-                      onEdit={onEdit}
-                      openFormula={formula.property}
-                      onOpenFormula={formula.open}
-                    />
+                    <WidgetFilesContext value={widgets}>
+                      <PropertyPanel
+                        selectedCount={selectedPaths.length}
+                        inspected={inspection.inspected}
+                        shown={inspection.shown}
+                        problems={live?.problems ?? []}
+                        live={!drawsStatic}
+                        onEdit={onEdit}
+                        openFormula={formula.property}
+                        onOpenFormula={formula.open}
+                      />
+                    </WidgetFilesContext>
                   </FontsContext>
                 </ImagesContext>
               </Tabs.Panel>

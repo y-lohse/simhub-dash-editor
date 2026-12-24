@@ -145,6 +145,7 @@ const WIDGET_ITEM: Targets<WidgetItemProps> = {
   InitialScreenIndex: 'int',
   AutoSize: 'bool',
   FreezePageChanges: 'bool',
+  EnableScreenRolesAndActivation: 'bool',
   Variables: 'unbindable',
 };
 

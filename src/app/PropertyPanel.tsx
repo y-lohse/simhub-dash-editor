@@ -3,12 +3,13 @@ import { memo, useMemo, useState, type ReactNode } from 'react';
 import type { BindingProblem } from '../live/compute-screen';
 import { sameComputed } from '../live/reuse-computed';
 import type { Item } from '../model/dashboard';
-import { settingDefault, settingState, type SettingKey } from '../model/item-settings';
+import { settingDefault, settingState } from '../model/item-settings';
 import { FormulaButton } from './FormulaButton';
 import { FormulaCard } from './FormulaCard';
 import { isBindable } from './formula-target';
 import type { ShownInspection } from './item-inspection';
 import { itemType } from './item-summary';
+import { PassedValues } from './PassedValues';
 import { itemProblems } from './problem-item';
 import { SettingField } from './SettingField';
 import { SECTIONS, SETTINGS, type Setting } from './setting-table';
@@ -102,18 +103,19 @@ function Panel({
     );
   }
   const { item, bindings, location } = inspected;
-  // As drawn: what a formula gives in live mode, else what the file has.
-  const isOn = (key: SettingKey) => {
+  // As drawn: what a formula gives a switch in live mode, else what the file has.
+  const shows = ({ shownWith }: Setting) => {
+    if (shownWith === undefined) return true;
+    const { key, values } = shownWith;
     const index = bindings.findIndex((binding) => binding.property === key);
     const computed = live && index >= 0 ? (shown?.results[index]?.on ?? null) : null;
-    if (computed !== null) return computed;
     const written = settingState(item, key);
-    return (written.state === 'set' ? written.value : settingDefault(item.kind, key)) === true;
+    const value: unknown =
+      computed ?? (written.state === 'set' ? written.value : settingDefault(item.kind, key));
+    return values.some((candidate) => candidate === value);
   };
   const settings = SETTINGS.filter(
-    (setting) =>
-      setting.kinds.includes(item.kind) &&
-      (setting.shownWith === undefined || isOn(setting.shownWith)),
+    (setting) => setting.kinds.includes(item.kind) && shows(setting),
   );
   const ownProblems = itemProblems(problems, item);
   const offered = new Set<string>(settings.map((setting) => setting.key));
@@ -240,6 +242,9 @@ function Panel({
             </Title>
           )}
           {fields(section)}
+          {id === 'own' && item.kind === 'WidgetItem' && (
+            <PassedValues variables={item.props.Variables} />
+          )}
         </Stack>,
       );
     }

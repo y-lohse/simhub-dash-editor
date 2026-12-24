@@ -12,13 +12,20 @@ export function platformOf(userAgent: string): Platform {
 
 type Keys = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>;
 
+/** Cmd on a Mac, Ctrl elsewhere. */
+export function commandHeld(
+  { ctrlKey, metaKey }: Pick<KeyboardEvent, 'ctrlKey' | 'metaKey'>,
+  platform: Platform,
+): boolean {
+  return platform === 'mac' ? metaKey && !ctrlKey : ctrlKey && !metaKey;
+}
+
 export function historyShortcut(
   { key, ctrlKey, metaKey, shiftKey, altKey }: Keys,
   platform: Platform,
 ): 'undo' | 'redo' | null {
   // AltGr arrives as Ctrl+Alt on Windows, and types characters.
-  const command = platform === 'mac' ? metaKey && !ctrlKey : ctrlKey && !metaKey;
-  if (!command || altKey) return null;
+  if (!commandHeld({ ctrlKey, metaKey }, platform) || altKey) return null;
   // The letter typed, not the physical key: Z is elsewhere on an AZERTY keyboard.
   const letter = key.toLowerCase();
   if (letter === 'z') return shiftKey ? 'redo' : 'undo';

@@ -126,6 +126,7 @@ function frame(
     },
     { nowMs, random: () => 0 },
     state,
+    'driving',
   );
   return { ...result, items: result.screen.Items ?? [] };
 }

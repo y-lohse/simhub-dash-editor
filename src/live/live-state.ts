@@ -6,7 +6,7 @@ import type { LiveValue } from './convert-result';
 import type { VariableProblem } from './dashboard-variables';
 import type { OverlayState } from './layer-screens';
 import type { RefreshState } from './refresh-limits';
-import type { ScreenMode } from './screen-choice';
+import type { ScreenMode, ScreenProblem } from './screen-choice';
 
 export interface BindingState {
   /** The binding's time-based functions' memory. */
@@ -43,6 +43,10 @@ export interface VariableState {
 export interface WidgetState {
   readonly state: LiveState;
   frozen?: FrozenScreen;
+  /** The screen its `InitialScreenIndex` last picked, with screen roles and activation. */
+  selected?: number;
+  /** What its screens' formulas last reported, listed again while it is not recomputed. */
+  screenProblems: readonly ScreenProblem[];
   /** What its variables' last computation reported, listed again while it is not recomputed. */
   variableProblems: readonly VariableProblem[];
 }
@@ -118,7 +122,11 @@ export function createLiveState(): LiveState {
 export function widgetState(state: LiveState, key: string): WidgetState {
   let widget = state.widgets.get(key);
   if (widget === undefined) {
-    widget = { state: { ...createLiveState(), formulas: state.formulas }, variableProblems: [] };
+    widget = {
+      state: { ...createLiveState(), formulas: state.formulas },
+      variableProblems: [],
+      screenProblems: [],
+    };
     state.widgets.set(key, widget);
   }
   return widget;

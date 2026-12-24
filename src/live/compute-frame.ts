@@ -79,10 +79,10 @@ export function computeDashboardFrame(
   }
   const live =
     shown.file === main
-      ? computeScreen(main, screen, widgetFiles, testValues, time, state, before)
-      : computeScreen(shown.file, screen, widgetFiles, testValues, time, state);
+      ? computeScreen(main, screen, widgetFiles, testValues, time, state, gameState, before)
+      : computeScreen(shown.file, screen, widgetFiles, testValues, time, state, gameState);
   const layer = (index: number) =>
-    computeLayerScreen(main, index, widgetFiles, testValues, time, state);
+    computeLayerScreen(main, index, widgetFiles, testValues, time, state, gameState);
   const below = layerChoice.background.map(layer);
   const above = [...layerChoice.foreground, ...layerChoice.overlays].map(layer);
   return { choice, shown, live, layers: { below, above } };

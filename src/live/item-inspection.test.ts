@@ -67,6 +67,7 @@ function frame(dashboard: DashboardFile, state: LiveState, nowMs: number): void 
     },
     { nowMs, random: () => 0 },
     state,
+    'driving',
   );
 }
 
