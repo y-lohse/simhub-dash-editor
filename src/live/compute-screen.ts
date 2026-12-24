@@ -1,6 +1,7 @@
 // How SimHub applies bindings in one frame: docs/format/simhub-item-model.md, "Bindings".
 import type { FormulaValue } from '../formula/values';
 import {
+  ADDED_BINDING,
   ITEM_ID,
   type Binding,
   type Bindings,
@@ -791,7 +792,7 @@ function applyBinding(
     return;
   }
   const key = bindingKey(site.key, `${site.prefix}${property}`);
-  const state = bindingState(site.frame.formulas.state, key);
+  const state = bindingState(site.frame.formulas.state, key, binding[ADDED_BINDING]);
   if (!site.frame.frozen) {
     const problems: string[] = [];
     const result =

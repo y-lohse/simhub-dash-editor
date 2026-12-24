@@ -1,3 +1,4 @@
+import type { FormulaValue } from '../formula/values';
 import {
   bindingResult,
   refreshStatus,
@@ -13,6 +14,8 @@ import { formatVariableValue } from './variable-display';
 export interface ShownResult {
   /** The formula's result, formatted; null when it failed. */
   readonly result: string | null;
+  /** The result's kind in plain words; null when the formula failed. */
+  readonly type: string | null;
   /**
    * The property's value when it says more than the result (formatted, converted, or kept from an
    * earlier frame after a failure); null otherwise.
@@ -46,7 +49,16 @@ export function shownResult({ result, value, problems }: BindingResult): ShownRe
   const resultText = result === undefined ? null : formatVariableValue(result);
   const valueText = value === undefined ? null : formatLiveValue(value);
   const same = valueText === resultText || (typeof value === 'string' && value === resultText);
-  return { result: resultText, value: same ? null : valueText, problems };
+  const type = result === undefined ? null : typeName(result);
+  return { result: resultText, type, value: same ? null : valueText, problems };
+}
+
+function typeName(value: FormulaValue): string {
+  if (value === null) return 'nothing';
+  if (typeof value === 'string') return 'text';
+  if (typeof value === 'boolean') return 'true/false';
+  if (value.kind === 'date') return 'date';
+  return value.kind === 'timespan' ? 'duration' : 'number';
 }
 
 /** A property value as text, a brush as its colour. */

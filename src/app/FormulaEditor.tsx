@@ -1,0 +1,199 @@
+import { Badge, Box, Button, Group, Stack, Text, Title } from '@mantine/core';
+import { lazy, memo, Suspense, useMemo, useRef, useState } from 'react';
+import type { InputUse } from '../model/input-finder';
+import { formulaInputs } from './formula-inputs';
+import { FormulaResult } from './FormulaResult';
+import { InputRow } from './InputRow';
+import type { ShownResult } from './item-inspection';
+import { currentValue, resetTestValue, setTestValue, type SetValues } from './test-values';
+
+// Loaded when a formula is first opened: it is a large piece of code.
+const CodeEditor = lazy(async () => ({ default: (await import('./CodeEditor')).CodeEditor }));
+
+const MIN_HEIGHT = 160;
+const MAX_HEIGHT = 600;
+const KEY_STEP = 20;
+
+interface Props {
+  /** What the formula belongs to, e.g. `speed · Text`. */
+  title: string;
+  /** The kind of formula, e.g. `formula`. */
+  mode: string;
+  text: string;
+  /** Why the formula cannot be changed; null when it can. */
+  locked: string | null;
+  onChange: (text: string) => void;
+  /** Null when there is no formula to remove. */
+  onRemove: (() => void) | null;
+  onClose: () => void;
+  /** Null when it never computed. */
+  result: ShownResult | null;
+  /** What to say in place of a result. */
+  notComputed: string;
+  /** The test values, the same as in the Test values tab. */
+  values: SetValues;
+  onValuesChange: (values: SetValues) => void;
+}
+
+/** One formula, with its result and the test values of the inputs it reads. */
+export const FormulaEditor = memo(function FormulaEditor({
+  title,
+  mode,
+  text,
+  locked,
+  onChange,
+  onRemove,
+  onClose,
+  result,
+  notComputed,
+  values,
+  onValuesChange,
+}: Props) {
+  const [height, setHeight] = useState(240);
+  const drag = useRef<{ startY: number; startHeight: number } | null>(null);
+  const clamp = (next: number) => Math.min(Math.max(next, MIN_HEIGHT), MAX_HEIGHT);
+  const inputs = useMemo(() => formulaInputs(text), [text]);
+  const border = '1px solid var(--mantine-color-default-border)';
+
+  return (
+    <Box
+      component="section"
+      aria-label="Formula editor"
+      bg="var(--mantine-color-body)"
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        height,
+        maxHeight: '60%',
+        flexShrink: 0,
+        borderTop: '2px solid var(--mantine-primary-color-filled)',
+      }}
+    >
+      <div
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label="Resize formula editor"
+        aria-valuemin={MIN_HEIGHT}
+        aria-valuemax={MAX_HEIGHT}
+        aria-valuenow={height}
+        tabIndex={0}
+        style={{ height: 5, flexShrink: 0, cursor: 'row-resize', touchAction: 'none' }}
+        onPointerDown={(event) => {
+          event.currentTarget.setPointerCapture(event.pointerId);
+          drag.current = { startY: event.clientY, startHeight: height };
+        }}
+        onPointerMove={(event) => {
+          if (drag.current === null) return;
+          const { startY, startHeight } = drag.current;
+          setHeight(clamp(startHeight + startY - event.clientY));
+        }}
+        onPointerUp={() => {
+          drag.current = null;
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowUp') setHeight(clamp(height + KEY_STEP));
+          else if (event.key === 'ArrowDown') setHeight(clamp(height - KEY_STEP));
+        }}
+      />
+      <Group wrap="nowrap" gap="xs" px="sm" pb={4} style={{ borderBottom: border }}>
+        <Title order={2} fz="sm" lineClamp={1} title={title}>
+          {title}
+        </Title>
+        <Badge size="sm" variant="light" color="gray" style={{ flexShrink: 0 }}>
+          {mode}
+        </Badge>
+        <Group wrap="nowrap" gap="xs" ml="auto" style={{ flexShrink: 0 }}>
+          {onRemove !== null && (
+            <Button size="compact-xs" variant="subtle" color="gray" onClick={onRemove}>
+              Remove formula
+            </Button>
+          )}
+          <Button size="compact-xs" variant="default" onClick={onClose}>
+            Close
+          </Button>
+        </Group>
+      </Group>
+      <Box style={{ display: 'flex', flex: 1, minHeight: 0 }}>
+        <Box style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
+          {locked !== null && (
+            <Text size="xs" px="sm" py={4} c="yellow">
+              {locked}
+            </Text>
+          )}
+          <Box style={{ flex: 1, minHeight: 0 }}>
+            <Suspense
+              fallback={
+                <Text size="xs" p="sm">
+                  Loading the editor…
+                </Text>
+              }
+            >
+              <CodeEditor
+                value={text}
+                readOnly={locked !== null}
+                label="Formula text"
+                onChange={onChange}
+              />
+            </Suspense>
+          </Box>
+        </Box>
+        <Stack
+          gap="xs"
+          p="sm"
+          w="40%"
+          miw={220}
+          maw={320}
+          style={{ flexShrink: 0, overflow: 'auto', borderLeft: border }}
+        >
+          <Stack component="section" gap={4} aria-label="Result now">
+            <Title order={3} fz="xs" c="dimmed">
+              Result now
+            </Title>
+            {result === null ? (
+              <Text size="xs" style={{ whiteSpace: 'pre-line' }}>
+                {notComputed}
+              </Text>
+            ) : (
+              <FormulaResult result={result} />
+            )}
+          </Stack>
+          {inputs.length > 0 && (
+            <InputValues inputs={inputs} values={values} onChange={onValuesChange} />
+          )}
+        </Stack>
+      </Box>
+    </Box>
+  );
+});
+
+function InputValues({
+  inputs,
+  values,
+  onChange,
+}: {
+  inputs: readonly InputUse[];
+  values: SetValues;
+  onChange: (values: SetValues) => void;
+}) {
+  return (
+    <Stack component="section" gap="xs" aria-label="Test values of this formula">
+      <Title order={3} fz="xs" c="dimmed">
+        Try it: inputs in this formula
+      </Title>
+      {inputs.map((input) => (
+        <InputRow
+          key={input.name}
+          input={input}
+          value={currentValue(input, values)}
+          isSet={values.has(input.name)}
+          onChange={(value) => {
+            onChange(setTestValue(values, input.name, value));
+          }}
+          onReset={() => {
+            onChange(resetTestValue(values, input.name));
+          }}
+        />
+      ))}
+    </Stack>
+  );
+}

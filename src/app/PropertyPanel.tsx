@@ -4,7 +4,9 @@ import type { BindingProblem } from '../live/compute-screen';
 import { sameComputed } from '../live/reuse-computed';
 import type { Item } from '../model/dashboard';
 import { settingState } from '../model/item-settings';
+import { FormulaButton } from './FormulaButton';
 import { FormulaCard } from './FormulaCard';
+import { isBindable } from './formula-target';
 import type { ShownInspection } from './item-inspection';
 import { itemType } from './item-summary';
 import { itemProblems } from './problem-item';
@@ -35,6 +37,9 @@ interface Props {
   /** In live mode a setting with a formula shows the formula; in static mode it can be edited. */
   live: boolean;
   onEdit: OnEdit;
+  /** The property whose formula the editor has open. */
+  openFormula: string | null;
+  onOpenFormula: (property: string) => void;
 }
 
 /**
@@ -49,10 +54,21 @@ export const PropertyPanel = memo(
     a.shown === b.shown &&
     a.live === b.live &&
     a.onEdit === b.onEdit &&
+    a.openFormula === b.openFormula &&
+    a.onOpenFormula === b.onOpenFormula &&
     sameComputed(a.problems, b.problems),
 );
 
-function Panel({ selectedCount, inspected, shown, problems, live, onEdit }: Props) {
+function Panel({
+  selectedCount,
+  inspected,
+  shown,
+  problems,
+  live,
+  onEdit,
+  openFormula,
+  onOpenFormula,
+}: Props) {
   // Held here, so that the sections stay as they are when the selection changes.
   const [open, setOpen] = useState<string[]>([]);
   if (inspected === null) {
@@ -74,6 +90,17 @@ function Panel({ selectedCount, inspected, shown, problems, live, onEdit }: Prop
   const hasFormula = (setting: Setting) =>
     bindings.some((binding) => binding.property === setting.key);
 
+  const formulaButton = (name: string, property: string) => (
+    <FormulaButton
+      name={name}
+      has={bindings.some((binding) => binding.property === property)}
+      open={openFormula === property}
+      onClick={() => {
+        onOpenFormula(property);
+      }}
+    />
+  );
+
   const card = (name: string, property: string) => {
     const index = bindings.findIndex((binding) => binding.property === property);
     const binding = bindings[index];
@@ -82,6 +109,7 @@ function Panel({ selectedCount, inspected, shown, problems, live, onEdit }: Prop
         key={property}
         name={name}
         binding={binding}
+        action={formulaButton(name, property)}
         result={shown?.results[index] ?? null}
         problems={ownProblems
           .filter((problem) => problem.property === property)
@@ -104,7 +132,7 @@ function Panel({ selectedCount, inspected, shown, problems, live, onEdit }: Prop
           label={name}
           shortLabel={setting.label}
           onEdit={onEdit}
-          extra={null}
+          extra={isBindable(item.kind, setting.key) ? formulaButton(name, setting.key) : null}
         />
         {formula && (
           <Text size="xs" c="dimmed" ml={116}>

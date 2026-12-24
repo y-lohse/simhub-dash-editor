@@ -10,6 +10,8 @@ import {
 import { DashboardView } from './DashboardView';
 import { downloadSimhubdash } from './download-simhubdash';
 import { droppedFiles, type PickedFile } from './dropped-files';
+import { countFormulaErrors } from '../model/formula-errors';
+import { ExportWarning } from './ExportWarning';
 import type { History } from './history';
 import { loadPickedFiles, type LoadResult } from './load-dashboard';
 import {
@@ -38,6 +40,8 @@ export function App() {
   const [restoring, setRestoring] = useState(true);
   // A loaded dashboard waiting for the user's answer before it replaces the open one.
   const [next, setNext] = useState<OpenDocument | null>(null);
+  // An export held back by formulas with errors, and whether it was to open another dashboard.
+  const [warned, setWarned] = useState<{ errors: number; thenReplace: boolean } | null>(null);
   const latest = useRef(opened);
   useLayoutEffect(() => {
     latest.current = opened;
@@ -60,6 +64,7 @@ export function App() {
     setLoading(true);
     setError(null);
     setNext(null);
+    setWarned(null);
     void files
       .then(loadPickedFiles)
       .catch((reason: unknown): LoadResult => ({
@@ -85,21 +90,28 @@ export function App() {
   const changeHistory = useCallback(
     (change: (history: History) => History) => {
       // Undo keys still arrive while the question is open.
-      if (openedId === undefined || next !== null) return;
+      if (openedId === undefined || next !== null || warned !== null) return;
       setOpened((document) => changeDocument(document, openedId, change));
     },
-    [openedId, next],
+    [openedId, next, warned],
   );
 
-  const exportOpened = () => {
+  const replace = () => {
+    setOpened(next);
+    setNext(null);
+  };
+  const exportOpened = (thenReplace: boolean) => {
     if (opened === null) return;
     const { present } = opened.history;
     downloadSimhubdash(present);
     setOpened((document) => markExported(document, opened.id, present));
+    if (thenReplace) replace();
   };
-  const replace = () => {
-    setOpened(next);
-    setNext(null);
+  const requestExport = (thenReplace: boolean) => {
+    if (opened === null) return;
+    const errors = countFormulaErrors(opened.history.present);
+    if (errors > 0) setWarned({ errors, thenReplace });
+    else exportOpened(thenReplace);
   };
 
   const openInput = (event: ChangeEvent<HTMLInputElement>) => {
@@ -201,7 +213,9 @@ export function App() {
               setOpened((document) => changeTestState(document, opened.id, change));
             }}
             saveStatus={saveStatus}
-            onExport={exportOpened}
+            onExport={() => {
+              requestExport(false);
+            }}
             onEdit={(edit, gesture) => {
               setOpened((document) => editDocument(document, opened.id, edit, gesture));
             }}
@@ -210,14 +224,23 @@ export function App() {
             onOpenFolder={openFolder}
           />
           <ReplaceDialog
-            asking={next !== null}
+            asking={next !== null && warned === null}
             onCancel={() => {
               setNext(null);
             }}
             onDiscard={replace}
             onExport={() => {
-              exportOpened();
-              replace();
+              requestExport(true);
+            }}
+          />
+          <ExportWarning
+            errors={warned?.errors ?? 0}
+            onCancel={() => {
+              setWarned(null);
+            }}
+            onExport={() => {
+              setWarned(null);
+              if (warned !== null) exportOpened(warned.thenReplace);
             }}
           />
           <Stack
