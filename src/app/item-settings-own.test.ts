@@ -72,6 +72,30 @@ describe('the settings of a type', () => {
       GaugeImage: 'image',
       BackgroundImage: 'image',
     });
+    // The arcs SimHub saves (ValueSweep and the like) are not offered.
+    expect(own('ArcGaugeItem')).toEqual({
+      Value: any,
+      SweepMinValue: any,
+      SweepMaxValue: any,
+      SweepColor: 'colour',
+      SweepBackgroundColor: 'colour',
+      ArcThickness: positive,
+      SweepStartAngle: any,
+      SweepAngle: { min: -360, integer: false },
+      SweepAngleCounterClockWise: [false, true],
+      SweepRangeSteps: positive,
+      UseEllipse: 'switch',
+      CompleteCircleEnabled: 'switch',
+      CompleteCircleColor: 'colour',
+    });
+  });
+
+  it('leaves the saved arcs and the other keys of an arc gauge alone', () => {
+    const rest = { Value: 1, ValueSweep: 3.6, BackgroundStartAngle: 3.6, Odd: true };
+    const gauge = read('ArcGaugeItem', rest);
+    expect(written(withSetting(gauge, 'Value', 50))).toBe(
+      written(read('ArcGaugeItem', { ...rest, Value: 50 })),
+    );
   });
 
   it('leaves PAW and the other keys of a gauge alone', () => {
