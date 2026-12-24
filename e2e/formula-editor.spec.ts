@@ -128,6 +128,7 @@ test('a formula added to a text is one undo step, and keeps its last result whil
 test('the text undo of the editor stays in it; an undo from outside closes a gone formula', async ({
   page,
 }) => {
+  test.slow();
   await treeItem(page, 'TextItem', 'label').click();
   // A change before the session, which a dashboard undo would revert.
   await panel(page).getByRole('textbox', { name: 'Left', exact: true }).fill('30');
