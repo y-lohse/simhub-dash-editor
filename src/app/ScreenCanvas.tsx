@@ -6,6 +6,7 @@ import { visiblePart } from './canvas-view';
 import { SelectionLayer } from './SelectionLayer';
 import { useCanvasGestures } from './use-canvas-gestures';
 import type { CanvasView } from './use-canvas-view';
+import type { ItemMove } from './use-item-move';
 import type { SelectionControl } from './use-item-selection';
 
 interface Props {
@@ -14,6 +15,9 @@ interface Props {
   assets: ScreenAssets<ImageBitmap | HTMLCanvasElement>;
   view: CanvasView;
   selection: SelectionControl;
+  move: ItemMove;
+  /** Whether `screen` is computed, not as the file writes it. */
+  live: boolean;
   /** Shows a screen of the widget file of that name, in any case. */
   onOpenWidget: (fileName: string, screenIndex: number) => void;
   /** What the renderer could not draw, after each draw; empty once unmounted. Must be stable. */
@@ -30,6 +34,8 @@ export function ScreenCanvas({
   assets,
   view,
   selection,
+  move,
+  live,
   onOpenWidget,
   onWarnings,
 }: Props) {
@@ -116,6 +122,8 @@ export function ScreenCanvas({
           placement={placement}
           panning={cursor !== undefined}
           control={selection}
+          move={move}
+          live={live}
           onOpenWidget={onOpenWidget}
         />
       )}
