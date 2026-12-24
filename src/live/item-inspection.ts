@@ -8,14 +8,17 @@ export interface ItemLocation {
   readonly fileName: string;
   /** The screen's index in the file's `Screens`. */
   readonly screenIndex: number;
+  /** As `screenIdentity` names it. */
+  readonly screen: string;
   /** The item's path, as in `LiveScreen.widgets` (`4.2`). */
   readonly path: string;
   /** The ids of the item's containers, the outermost first, then its own. */
   readonly ids: readonly (ItemId | undefined)[];
 }
 
-export function screenKey(fileName: string, screenIndex: number): string {
-  return `${fileName}/${String(screenIndex)}`;
+/** `identity` as `screenIdentity` names the screen, so that its state goes where it goes. */
+export function screenKey(fileName: string, identity: string): string {
+  return `${fileName}/${identity}`;
 }
 
 /**
@@ -59,8 +62,8 @@ export function bindingResult(
   location: ItemLocation,
   property: string,
 ): BindingResult | null {
-  const { fileName, screenIndex, path, ids } = location;
-  const item = itemKey(ids.at(-1), screenKey(fileName, screenIndex), path, '');
+  const { fileName, screen, path, ids } = location;
+  const item = itemKey(ids.at(-1), screenKey(fileName, screen), path, '');
   const binding = state.bindings.get(bindingKey(item, property));
   if (binding === undefined) return null;
   return { result: binding.result, value: binding.last, problems: binding.problems };
@@ -77,7 +80,7 @@ export interface RefreshStatus {
 
 /** Whether a refresh limit applies to the item, and which one kept it on the last frame. */
 export function refreshStatus(state: LiveState, location: ItemLocation): RefreshStatus {
-  const screen = screenKey(location.fileName, location.screenIndex);
+  const screen = screenKey(location.fileName, location.screen);
   const segments = location.path.split('.');
   const keys: [RefreshHold, string][] = [
     ['screen', screen],

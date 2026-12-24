@@ -29,12 +29,13 @@ export interface ItemInspection {
 export function useItemInspection(
   fileName: string,
   screenIndex: number,
+  screen: string,
   path: string | null,
   items: readonly Item[],
 ): ItemInspection {
   const inspected = useMemo(
-    () => (path === null ? null : inspectedItem(fileName, screenIndex, path, items)),
-    [fileName, screenIndex, path, items],
+    () => (path === null ? null : inspectedItem(fileName, screenIndex, screen, path, items)),
+    [fileName, screenIndex, screen, path, items],
   );
   const [shown, setShown] = useState<{
     key: string;
@@ -74,6 +75,7 @@ export function useItemInspection(
 export function inspectedItem(
   fileName: string,
   screenIndex: number,
+  screen: string,
   path: string,
   items: readonly Item[],
 ): InspectedItem | null {
@@ -83,9 +85,9 @@ export function inspectedItem(
   const ids = segments.map(
     (_, i) => itemAtPath(items, segments.slice(0, i + 1).join('.'))?.[ITEM_ID],
   );
-  const location = { fileName, screenIndex, path, ids };
+  const location = { fileName, screenIndex, screen, path, ids };
   return {
-    key: itemKey(item[ITEM_ID], screenKey(fileName, screenIndex), path, ''),
+    key: itemKey(item[ITEM_ID], screenKey(fileName, screen), path, ''),
     location,
     item,
     bindings: itemBindings(item),

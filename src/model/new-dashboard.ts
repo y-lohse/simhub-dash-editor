@@ -1,6 +1,6 @@
 // What a new dashboard holds, key by key: docs/format/package.md, "A new dashboard".
 import { strToU8 } from 'fflate';
-import type { DashboardPackage, JsonObject, JsonValue } from './dashboard';
+import type { DashboardPackage, JsonObject, JsonValue, Screen } from './dashboard';
 import { readDashboardFolder } from './dashboard-files';
 import { serializeMetadata } from './export-djson';
 import { parseDashboardFiles } from './parse-package';
@@ -103,7 +103,7 @@ function newDjson(options: NewDashboard, metadata: JsonObject): JsonObject {
     BaseHeight: height,
     BaseWidth: width,
     BackgroundColor: '#FF000000',
-    Screens: [newScreen(screenId)],
+    Screens: [newScreen('Main', screenId)],
     SnapToGrid: false,
     HideLabels: false,
     ShowForeground: true,
@@ -123,10 +123,11 @@ function newDjson(options: NewDashboard, metadata: JsonObject): JsonObject {
   };
 }
 
-function newScreen(screenId: string): JsonObject {
+/** The screen Dash Studio writes for a new one, shown in every game state. */
+export function newScreen(name: string, screenId: string) {
   return {
     RenderingSkip: 0,
-    Name: 'Main',
+    Name: name,
     InGameScreen: true,
     IdleScreen: true,
     PitScreen: true,
@@ -143,7 +144,7 @@ function newScreen(screenId: string): JsonObject {
     BackgroundColor: '#00FFFFFF',
     Items: [],
     MinimumRefreshIntervalMS: 0,
-  };
+  } satisfies Screen;
 }
 
 function withoutNulls(value: JsonValue): JsonValue {
