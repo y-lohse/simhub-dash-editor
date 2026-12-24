@@ -1,14 +1,7 @@
 // Edits return a new package that shares every object they did not change:
 // docs/decisions/0007-editing-the-open-dashboard.md.
-import type {
-  Dashboard,
-  DashboardFile,
-  DashboardPackage,
-  GroupItem,
-  Item,
-  Layer,
-  Screen,
-} from './dashboard';
+import { childItems, isContainer, withChildItems } from './containers';
+import type { Dashboard, DashboardFile, DashboardPackage, Item, Screen } from './dashboard';
 
 /**
  * The package with the screen `screenIndex` of the file `fileName` replaced by what `update` makes
@@ -95,17 +88,13 @@ function updateItems(
 ): Item[] {
   return updateAt(items, index, (item) => {
     if (rest.length === 0) return update(item);
-    if (item.kind !== 'Layer' && item.kind !== 'GroupItem') {
+    if (!isContainer(item)) {
       throw new Error(`A ${item.kind} holds no items to edit`);
     }
-    const children = item.props.Childrens ?? [];
+    const children = childItems(item);
     const updated = updateItems(children, rest, update);
-    return updated === children ? item : withChildrens(item, updated);
+    return updated === children ? item : withChildItems(item, updated);
   });
-}
-
-function withChildrens<I extends Layer | GroupItem>(item: I, Childrens: Item[]): I {
-  return { ...item, props: { ...item.props, Childrens } };
 }
 
 function withName<I extends Item>(item: I, Name: string): I {

@@ -116,7 +116,8 @@ function sameProblems(a: readonly BindingProblem[], b: readonly BindingProblem[]
         problem.property === other.property &&
         problem.reason === other.reason &&
         problem.widget === other.widget &&
-        problem.copy === other.copy
+        problem.copy === other.copy &&
+        problem.itemId === other.itemId
       );
     })
   );

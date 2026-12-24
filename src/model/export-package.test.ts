@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { readSimhubdash } from './dashboard-files';
 import { writeDashboardFolder, writeSimhubdash } from './export-package';
 import { parseDashboardFiles } from './parse-package';
+import { withoutIds } from './test-fixtures/without-ids';
 
 const T = (name: string) =>
   `SimHub.Plugins.OutputPlugins.GraphicalDash.Models.${name}, SimHub.Plugins`;
@@ -106,6 +107,6 @@ describe('writeSimhubdash', () => {
     const read = readSimhubdash(bytes);
     if (!read.ok) throw new Error(read.error.message);
     const parsed = parseDashboardFiles(read.files);
-    expect(parsed.ok && parsed.dashboardPackage).toEqual(dashboardPackage);
+    expect(parsed.ok && withoutIds(parsed.dashboardPackage)).toEqual(withoutIds(dashboardPackage));
   });
 });

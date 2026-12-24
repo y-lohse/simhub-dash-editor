@@ -11,7 +11,10 @@ export interface SelectionControl {
   readonly screenKey: string;
   /** What is selected on the shown screen, null for nothing. */
   readonly selection: ItemSelection | null;
-  /** Selects the items at `paths`, all in the same container; none clears the selection. */
+  /**
+   * Selects the items at `paths`, all in the same container; none clears the selection. Called with
+   * an edit, the paths are those after it.
+   */
   readonly select: (paths: readonly string[]) => void;
 }
 
@@ -19,7 +22,8 @@ export interface SelectionControl {
  * The selected items of the shown screen, whose items are `items`, and the selection's keyboard
  * shortcuts: Cmd/Ctrl + A selects everything unlocked in the current container, Esc goes up to the container,
  * then clears. In Preview they do nothing. The selection of a screen comes back when it is shown
- * again before another one was made; items an edit or undo removed are dropped from it.
+ * again before another one was made. It follows its items through every edit, undo and redo; those
+ * that were removed are dropped from it.
  */
 export function useItemSelection(
   dashboardPackage: DashboardPackage,
@@ -36,7 +40,9 @@ export function useItemSelection(
   const select = useCallback(
     (paths: readonly string[]) => {
       setStored(
-        paths.length === 0 ? null : { screen: { fileName, screenIndex }, selection: { paths } },
+        paths.length === 0
+          ? null
+          : { screen: { fileName, screenIndex }, selection: { paths }, ids: null },
       );
     },
     [fileName, screenIndex],

@@ -1,6 +1,7 @@
+import { childItems, childPath, containerOf, itemAtPath, SCREEN } from '../model/containers';
 import type { Item } from '../model/dashboard';
-import { childItems } from './item-summary';
-import { itemAtPath } from './problem-item';
+
+export { containerOf, SCREEN };
 
 /** A selection; a new object asks for its items to be revealed again. */
 export interface ItemSelection {
@@ -9,14 +10,6 @@ export interface ItemSelection {
    * the item chosen last, from which a range in the list starts.
    */
   readonly paths: readonly string[];
-}
-
-/** The path of the screen, as a container. */
-export const SCREEN = '';
-
-/** The path of what the item is in: a layer, a group or the screen. */
-export function containerOf(path: string): string {
-  return path.slice(0, Math.max(0, path.lastIndexOf('.')));
 }
 
 /** The container the selected items are in, the screen when there are none. */
@@ -66,7 +59,7 @@ export function itemsIn(items: readonly Item[], container: string): string[] {
   const holder = itemAtPath(items, container);
   return holder === undefined
     ? []
-    : childItems(holder).map((_, index) => `${container}.${String(index)}`);
+    : childItems(holder).map((_, index) => childPath(container, index));
 }
 
 export function samePaths(a: readonly string[], b: readonly string[]): boolean {
