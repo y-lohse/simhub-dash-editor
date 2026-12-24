@@ -148,13 +148,16 @@ test('the distance is the same number of screen pixels at every zoom', async ({ 
     await expect(level).toHaveText(fitted ?? '');
     await page.mouse.move(...(await at(page, 160, 80)));
     await page.keyboard.down('Control');
-    for (let i = 0; i < 6; i++) await page.mouse.wheel(0, wheel);
+    for (let i = 0; i < 6; i++) {
+      // Each step shows before the next: the scale read below must be the last one's.
+      const before = await level.textContent();
+      await page.mouse.wheel(0, wheel);
+      await expect(level).not.toHaveText(before ?? '');
+    }
     await page.keyboard.up('Control');
-    const zoom = async () => Number((await level.textContent())?.replace('%', ''));
-    if (wheel > 0) await expect.poll(zoom).toBeLessThan(30);
-    else await expect.poll(zoom).toBeGreaterThan(250);
-
     const scale = Number((await level.textContent())?.replace('%', '')) / 100;
+    if (wheel > 0) expect(scale).toBeLessThan(0.3);
+    else expect(scale).toBeGreaterThan(2.5);
     const area = await page.getByTestId('selection-layer').boundingBox();
     const [[left, top] = [NaN, NaN], , [right, bottom] = [NaN, NaN]] = await corners(page);
     if (area === null) throw new Error('Not laid out');
