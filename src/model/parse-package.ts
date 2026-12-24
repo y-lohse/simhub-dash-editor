@@ -1,3 +1,5 @@
+import { isLibraryImage, namedImage } from './button-item';
+import { childItems } from './containers';
 import { unzipSync } from 'fflate';
 import type {
   Dashboard,
@@ -180,12 +182,21 @@ function imageWarnings(
     }
   }
   forEachItem(dashboard, (item) => {
-    if (item.kind !== 'ImageItem') return;
-    const image = item.props.Image;
-    if (image !== undefined && image !== '' && !imageNames.has(image)) {
-      warnings.push(
-        `${fileName}: image item ${itemName(item)} shows "${image}", which is not in Images.`,
-      );
+    if (item.kind === 'ImageItem') {
+      const image = item.props.Image;
+      if (image !== undefined && image !== '' && !imageNames.has(image)) {
+        warnings.push(
+          `${fileName}: image item ${itemName(item)} shows "${image}", which is not in Images.`,
+        );
+      }
+    }
+    if (item.kind !== 'ButtonItem') return;
+    for (const image of [item.props.Image, item.props.PressedImage].map(namedImage)) {
+      if (image !== undefined && !isLibraryImage(image) && !imageNames.has(image)) {
+        warnings.push(
+          `${fileName}: button ${itemName(item)} shows "${image}", which is not in Images.`,
+        );
+      }
     }
   });
   return warnings;
@@ -216,7 +227,7 @@ function forEachItem(dashboard: Dashboard, visit: (item: Item) => void): void {
   const walk = (items: Item[] | undefined): void => {
     for (const item of items ?? []) {
       visit(item);
-      if (item.kind === 'Layer' || item.kind === 'GroupItem') walk(item.props.Childrens);
+      walk(childItems(item));
     }
   };
   for (const screen of dashboard.Screens ?? []) walk(screen.Items);

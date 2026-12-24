@@ -40,6 +40,7 @@ const ICONS: Record<Item['kind'], string> = {
   ImageItem: '▧',
   Layer: '❏',
   GroupItem: '▣',
+  ButtonItem: '◉',
   GradientItem: '◧',
   LinearGaugeItem: '▰',
   ArcGaugeItem: '◔',

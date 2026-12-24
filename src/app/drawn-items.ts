@@ -30,7 +30,9 @@ export function drawnItem(
   return {
     box: outline.box,
     rotation: degrees(outline.matrix) - degrees(containerMatrix(outlines, items, path)),
-    imageKnown: item.kind !== 'ImageItem' || shownImage(item.props, images) !== undefined,
+    imageKnown:
+      (item.kind !== 'ImageItem' && item.kind !== 'ButtonItem') ||
+      shownImage(item.props, images) !== undefined,
   };
 }
 

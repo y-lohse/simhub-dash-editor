@@ -1,6 +1,6 @@
 // Items written into another container so that they stay where they are on screen, and what to say
 // when they cannot.
-import { containerOf, itemAtPath, SCREEN } from '../model/containers';
+import { containerOf, isGroup, itemAtPath, SCREEN } from '../model/containers';
 import { ITEM_ID, type Item } from '../model/dashboard';
 import { positionsSetByLayout } from '../model/group-layout';
 import type { Matrix } from '../renderer/geometry';
@@ -68,10 +68,11 @@ function layoutNotice(
   done: 'pasted' | 'moved',
 ): string | null {
   const holder = container === SCREEN ? undefined : itemAtPath(items, container);
-  if (holder?.kind !== 'GroupItem') return null;
+  if (holder === undefined || !isGroup(holder)) return null;
   const { left, top } = positionsSetByLayout(holder.props);
   if (!left && !top) return null;
-  return `The group “${label(holder)}” lines up its items, so it places what was ${done}.`;
+  const kind = holder.kind === 'ButtonItem' ? 'button' : 'group';
+  return `The ${kind} “${label(holder)}” lines up its items, so it places what was ${done}.`;
 }
 
 function formulaNotices(items: readonly Item[], formulas: readonly PlaceFormula[]): string[] {

@@ -1,0 +1,72 @@
+// A ButtonItem's looks and image: docs/format/simhub-item-model.md, ButtonItem.
+import { isLibraryImage, namedImage } from '../model/button-item';
+import { ITEM_ID, type ButtonItem, type ButtonItemProps } from '../model/dashboard';
+import { BUTTON_ITEM_DEFAULTS, effective } from '../model/defaults';
+import type { Box, Size } from './geometry';
+import type { LoadedImage } from './images';
+import { drawPlaceholder } from './placeholder';
+import type { ImageDrawing, RenderContext } from './render-context';
+
+export type ButtonLook = 'normal' | 'pressed' | 'disabled';
+
+/**
+ * What names a button to `ScreenAssets.pressed`: its path as drawn, and its identity, as the layer
+ * screens drawn together number their items alike.
+ */
+export function pressedKey(button: ButtonItem, path: string): string {
+  return `${path}#${String(button[ITEM_ID])}`;
+}
+
+export function buttonEnabled(props: ButtonItemProps): boolean {
+  return effective(props, BUTTON_ITEM_DEFAULTS, 'IsEnabled');
+}
+
+export function buttonLook(
+  button: ButtonItem,
+  path: string,
+  pressed: string | undefined,
+): ButtonLook {
+  if (!buttonEnabled(button.props)) return 'disabled';
+  return pressed === pressedKey(button, path) ? 'pressed' : 'normal';
+}
+
+/** Draws the image of the look stretched to `box`, faded by the look's opacity. */
+export function drawButtonImage<Bitmap>(
+  ctx: RenderContext & ImageDrawing<Bitmap>,
+  base: Size,
+  box: Box,
+  props: ButtonItemProps,
+  look: ButtonLook,
+  images: ReadonlyMap<string, LoadedImage<Bitmap>>,
+  label: string,
+  warnings: string[],
+): void {
+  const name =
+    (look === 'pressed' ? namedImage(props.PressedImage) : undefined) ?? namedImage(props.Image);
+  if (name === undefined) return;
+  const percent =
+    look === 'normal'
+      ? 100
+      : effective(
+          props,
+          BUTTON_ITEM_DEFAULTS,
+          look === 'pressed' ? 'PressedOpacity' : 'DisabledOpacity',
+        );
+  ctx.save();
+  ctx.globalAlpha *= Math.min(1, Math.max(0, percent / 100));
+  const image = images.get(name);
+  if (isLibraryImage(name)) {
+    warnings.push(
+      `${label} shows "${name}", an image that comes with SimHub and is not in the dashboard, so only its box is marked.`,
+    );
+    drawPlaceholder(ctx, base, box, 'SimHub image');
+  } else if (image === undefined) {
+    warnings.push(
+      `${label} shows image "${name}", which is not loaded (see the dashboard's warnings); a placeholder is drawn.`,
+    );
+    drawPlaceholder(ctx, base, box, 'ButtonItem');
+  } else {
+    ctx.drawImage(image.bitmap, box.left, box.top, box.width, box.height);
+  }
+  ctx.restore();
+}
