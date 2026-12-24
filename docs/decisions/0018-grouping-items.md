@@ -1,4 +1,4 @@
-# 0017 — Grouping items
+# 0018 — Grouping items
 
 **Context.** Items are wrapped in a group or a layer, and containers dissolved (#194). Nothing is to move on screen.
 
