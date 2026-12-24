@@ -197,6 +197,8 @@ test('cut and paste on another screen keeps the place and the snapshot', async (
   await expect(selected(page)).toHaveCount(0);
 
   await screenButton(page, 'Moving').click();
+  // The live loop changes the shown screen a frame later.
+  await expect(topLevelItems(page)).toHaveCount(2);
   await command(page, 'v');
   await expectSelected(page, '2');
   const pasted = (await exported(page))[1]?.[2];

@@ -20,6 +20,8 @@ const index = searchIndex(
     entry('round', 'Rounds a number.'),
     entry('abs', 'Returns a number without its sign.'),
     entry('température', 'Température.'),
+    // More accents than the one typing mistake that is forgiven.
+    entry('accéléré', 'Accéléré.'),
   ],
   (value) => value,
 );
@@ -52,6 +54,7 @@ describe('search', () => {
     ['speedkmh', 'SpeedKmh'],
     ['flag yellow', 'Flag_Yellow'],
     ['temperature', 'température'],
+    ['accelere', 'accéléré'],
     ['dríver best lap', 'driverbestlap'],
     ['DataCorePlugin.GameData.SpeedKmh', 'SpeedKmh'],
   ])('ignores case, accents and spaces: %s', (query, name) => {

@@ -137,6 +137,12 @@ test('an insertion keeps the line breaks and is one step of the text undo', asyn
   await insert(page).click();
   await expect(formula(page)).toContainText('[SpeedKmh]');
   await expect(formula(page)).not.toContainText("'yellow'");
+  // What is typed right after it is a step of its own.
+  await page.keyboard.type('7');
+  await expect(formula(page)).toContainText('[SpeedKmh]7');
+  await formula(page).press('Control+z');
+  await expect(formula(page)).not.toContainText('7');
+  await expect(formula(page)).toContainText('[SpeedKmh]');
   await formula(page).press('Control+z');
   await expect.poll(() => formula(page).innerText()).toBe(before);
 });
@@ -182,6 +188,11 @@ test('F1 and Ctrl + click open the entry of a name, and only of a name', async (
   await cursorAt(page, 2);
   await formula(page).press('F1');
   await expect(editor(page)).toContainText('The reference has no entry for “nope”.');
+
+  // Outside the formula's text it opens nothing, the browser's help included.
+  await page.evaluate(`document.title = ''`);
+  await searchField(page).press('F1');
+  await expect(page).toHaveTitle('true');
 });
 
 test('search, scroll and tab stay while the formula editor stays open', async ({ page }) => {
