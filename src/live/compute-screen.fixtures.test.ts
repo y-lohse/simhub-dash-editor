@@ -58,13 +58,14 @@ it('computes Revision Endurance with a few inputs, reporting what the missing on
       collectTexts(result.screen.Items ?? [], texts);
     }
   }
-  const main0 = (item: string, property: string, reason: string): BindingProblem => ({
-    file: 'Revision Endurance.djson',
-    screen: 'Main',
-    item,
-    property,
-    reason,
-  });
+  const main0 = (item: string, property: string, reason: string): unknown =>
+    expect.objectContaining({
+      file: 'Revision Endurance.djson',
+      screen: 'Main',
+      item,
+      property,
+      reason,
+    } satisfies BindingProblem);
   expect(texts.get('speed')).toBe('188');
   expect(texts.get('fuel remaining')).toBe('42');
   expect(problems).toContainEqual(

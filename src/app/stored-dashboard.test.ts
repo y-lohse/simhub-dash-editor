@@ -6,6 +6,7 @@ import { INVALID_VALUES } from '../model/dashboard';
 import { readSimhubdash } from '../model/dashboard-files';
 import { writeDashboardFolder } from '../model/export-package';
 import { parseDashboardFiles } from '../model/parse-package';
+import { withoutIds } from '../model/test-fixtures/without-ids';
 import { fromStored, toStored } from './stored-dashboard';
 import { newTestState, type TestState } from './test-state';
 
@@ -56,7 +57,7 @@ describe('a saved dashboard', () => {
 
     const restored = saveAndLoad(dashboardPackage, true, newTestState());
 
-    expect(restored.dashboardPackage).toEqual(dashboardPackage);
+    expect(withoutIds(restored.dashboardPackage)).toEqual(withoutIds(dashboardPackage));
     expect(writeDashboardFolder(restored.dashboardPackage)).toEqual(
       writeDashboardFolder(dashboardPackage),
     );

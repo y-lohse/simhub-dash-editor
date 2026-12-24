@@ -12,7 +12,7 @@ import { ItemTree } from './ItemTree';
 import { withLiveFrame } from './live-screen-assets';
 import type { Edit } from './open-document';
 import type { CanvasMode } from './ModeControl';
-import { itemAtPath, problemItemPath } from './problem-item';
+import { problemItemPath } from './problem-item';
 import { ScreenCanvas } from './ScreenCanvas';
 import { ScreenList, screenLabel } from './ScreenList';
 import { ScreenProblems } from './ScreenProblems';
@@ -168,7 +168,7 @@ export function DashboardView({
     shown.fileName,
     shown.screenIndex,
     selectedPath,
-    selectedPath === null ? undefined : itemAtPath(screenItems, selectedPath),
+    screenItems,
   );
   useEffect(() => {
     sampleInspection.current = inspection.sample;

@@ -60,18 +60,18 @@ export interface Reused<T> {
 
 /** What the live computation keeps from one frame to the next. Mutated by `computeScreen`. */
 export interface LiveState {
-  /** Keyed by binding location: file, screen, item path (with its layer copies), property. */
+  /** Keyed by item (`itemKey`) and property, or by file, screen and screen formula. */
   readonly bindings: Map<string, BindingState>;
-  /** Last computed items, keyed by file, screen and item path (then ` placed` after a group layout). */
+  /** Last computed items, keyed by item (then ` placed` after a group layout). */
   readonly items: Map<string, Reused<Item>>;
   /** Last computed screens, keyed by file and screen. */
   readonly screens: Map<string, Reused<Screen>>;
   /**
    * Keyed by file and index in the file's variable list; the variables a `WidgetItem` passes by
-   * the item's location and the index in its list.
+   * the item and the index in its list.
    */
   readonly variables: Map<string, VariableState>;
-  /** The widget instances shown by this file, keyed by the WidgetItem's location and widget file. */
+  /** The widget instances shown by this file, keyed by the WidgetItem and widget file. */
   readonly widgets: Map<string, WidgetState>;
   /**
    * The items and screens with refresh limits, keyed like `items` and `screens`, as of their last

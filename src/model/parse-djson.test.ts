@@ -239,7 +239,7 @@ describe('parseDjson', () => {
       ]),
     );
     const [opaque, text] = dashboard.Screens?.[0]?.Items ?? [];
-    expect(opaque).toEqual({ kind: 'Opaque', props: { $type: 5 } });
+    expect(opaque).toMatchObject({ kind: 'Opaque', props: { $type: 5 } });
     expect(textItem(text).Bindings?.['Text']?.kind).toBe('Opaque');
   });
 

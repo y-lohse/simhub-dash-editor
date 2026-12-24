@@ -1,17 +1,19 @@
 // How SimHub applies bindings in one frame: docs/format/simhub-item-model.md, "Bindings".
 import type { FormulaValue } from '../formula/values';
-import type {
-  Binding,
-  Bindings,
-  DashboardFile,
-  DashboardVariables,
-  DrawableItemProps,
-  GroupItem,
-  Item,
-  JsonValue,
-  Layer,
-  Screen,
-  WidgetItem,
+import {
+  ITEM_ID,
+  type Binding,
+  type Bindings,
+  type DashboardFile,
+  type DashboardVariables,
+  type DrawableItemProps,
+  type GroupItem,
+  type Item,
+  type ItemId,
+  type JsonValue,
+  type Layer,
+  type Screen,
+  type WidgetItem,
 } from '../model/dashboard';
 import {
   effective,
@@ -46,7 +48,7 @@ import {
   type ScreenNames,
   type TestValues,
 } from './live-formula';
-import { bindingKey, itemKey, screenKey } from './item-inspection';
+import { bindingKey, copyKey, itemKey, screenKey } from './item-inspection';
 import {
   bindingState,
   variableState,
@@ -77,6 +79,8 @@ export interface BindingProblem {
    * (`Layer "Rows" copy 2 › Layer "Cells" copy 1`).
    */
   readonly copy?: string;
+  /** The item; the first one when several with the same name have the same problem. */
+  readonly itemId?: ItemId;
 }
 
 /** The screen a widget instance shows this frame, computed. */
@@ -149,6 +153,8 @@ interface Frame {
   readonly shown: ReadonlySet<Screen>;
   /** The repeated layers' copies the items sit in, outermost first, as problems name them. */
   readonly copies: readonly string[];
+  /** The extra copies of layers the items sit in, as in their state keys. */
+  readonly copyKey: string;
   /** Whether the items sit in an extra copy of a layer, which shows no widget. */
   readonly extraCopy: boolean;
   /**
@@ -162,6 +168,9 @@ interface Frame {
 interface Site {
   readonly frame: Frame;
   readonly path: string;
+  /** The item's state key. */
+  readonly key: string;
+  readonly itemId: ItemId | undefined;
   readonly item: string;
   /** `BorderStyle.` etc. for a sub-object, empty for the item itself. */
   readonly prefix: string;
@@ -312,6 +321,7 @@ function computeRootScreen(
     instance: null,
     shown: new Set([screen]),
     copies: [],
+    copyKey: '',
     extraCopy: false,
     frozen: false,
   });
@@ -359,10 +369,7 @@ function computeWidget(props: WidgetItem['props'], written: WidgetItem['props'],
   const screens = file?.dashboard.Screens ?? [];
   // The renderer reports a missing widget file or screen.
   if (file === undefined || screens.length === 0) return;
-  const widget = widgetState(
-    frame.formulas.state,
-    `${frame.keyPrefix}/${site.path}/${file.fileName.toLowerCase()}`,
-  );
+  const widget = widgetState(frame.formulas.state, `${site.key}/${file.fileName.toLowerCase()}`);
   const wanted = props.InitialScreenIndex ?? 0;
   const selected = Number.isFinite(wanted)
     ? Math.min(Math.max(Math.trunc(wanted), 0), screens.length - 1)
@@ -414,6 +421,7 @@ function computeWidget(props: WidgetItem['props'], written: WidgetItem['props'],
     instance,
     shown: new Set([...frame.shown, screen]),
     copies: [],
+    copyKey: '',
     extraCopy: false,
     frozen: frame.frozen,
   });
@@ -437,7 +445,7 @@ function frozenScreen(
 }
 
 function computeItem(item: Item, path: string, frame: Frame): Item {
-  const key = itemKey(frame.keyPrefix, path);
+  const key = itemKey(item[ITEM_ID], frame.keyPrefix, path, frame.copyKey);
   const { state, time } = frame.formulas;
   const holdsItems =
     item.kind === 'WidgetItem' || item.kind === 'Layer' || item.kind === 'GroupItem';
@@ -447,42 +455,45 @@ function computeItem(item: Item, path: string, frame: Frame): Item {
   };
   const frozen = frame.frozen || !refreshDue(state.refreshes, key, source, time.nowMs);
   const itemFrame = frozen === frame.frozen ? frame : { ...frame, frozen };
-  const computed = computeNewItem(item, path, itemFrame);
+  const site: Site = {
+    frame: itemFrame,
+    path,
+    key,
+    itemId: item[ITEM_ID],
+    item: problemItemLabel(item),
+    prefix: '',
+  };
+  const computed = computeNewItem(item, site);
   if (!frozen) {
     const limits = computed.kind === 'Opaque' ? {} : computed.props;
     refreshed(state.refreshes, key, source, limits, time.nowMs);
   }
-  return reuse(state.items, key, item, withBlink(computed, path, frame));
+  return reuse(state.items, key, item, withBlink(computed, site));
 }
 
 /** The computed item as drawn in its blink phase. */
-function withBlink(item: Item, path: string, frame: Frame): Item {
+function withBlink(item: Item, site: Site): Item {
   if (item.kind === 'Opaque' || item.props.Visible === false) return item;
-  const phase = blinkPhase(item.props, frame.formulas.time.nowMs);
+  const phase = blinkPhase(item.props, site.frame.formulas.time.nowMs);
   if (phase === 'on') return item;
   // Opacity rather than Visible keeps it in its group's layout: docs/format/simhub-item-model.md.
   if (phase === 'off') return withProps(item, { ...item.props, Opacity: 0 });
-  report(
-    { frame, path, item: itemLabel(item.kind, item.props.Name), prefix: '' },
-    'BlinkDelay',
-    phase.reason,
-  );
+  report(site, 'BlinkDelay', phase.reason);
   return item;
 }
 
-function computeNewItem(item: Item, path: string, frame: Frame): Item {
+function computeNewItem(item: Item, site: Site): Item {
   if (item.kind === 'Opaque') {
     const bindings = item.props['Bindings'];
     if (isObject(bindings) && Object.keys(bindings).length > 0) {
       report(
-        { frame, path, item: opaqueLabel(item.props), prefix: '' },
+        site,
         'Bindings',
         'the editor does not know this item type, so its bindings are not computed',
       );
     }
     return item;
   }
-  const site: Site = { frame, path, item: itemLabel(item.kind, item.props.Name), prefix: '' };
   const targets = ITEM_TARGETS[item.kind];
   const bindings = item.props.Bindings ?? {};
   const first = item.kind === 'Layer' ? ['Visible', 'Repetitions'] : ['Visible'];
@@ -526,7 +537,7 @@ function computeNewItem(item: Item, path: string, frame: Frame): Item {
       return withProps(item, withBorderStyle(withValues(item.props, values), site));
     case 'WidgetItem': {
       const props = withBorderStyle(withValues(item.props, values), site);
-      if (!frame.extraCopy) computeWidget(props, item.props, site);
+      if (!site.frame.extraCopy) computeWidget(props, item.props, site);
       return withProps(item, props);
     }
     default:
@@ -566,6 +577,7 @@ function computeLayer(props: Layer['props'], site: Site): Layer['props'] {
         : {
             formulas: { ...frame.formulas, repeatIndices: [...frame.formulas.repeatIndices, copy] },
             copies: [...frame.copies, `${site.item} copy ${String(copy)}`],
+            copyKey: copy === 1 ? frame.copyKey : copyKey(site.key, copy),
           }),
       extraCopy: frame.extraCopy || copy > 1,
     };
@@ -587,7 +599,7 @@ function computePassedVariables(
   (variables?.DashboardVariables ?? []).forEach((variable, index) => {
     const name = variable.VariableName ?? '';
     const property = `Variables.${name}`;
-    const key = `${site.frame.keyPrefix}/${site.path}/Variables/${String(index)}`;
+    const key = `${site.key}/Variables/${String(index)}`;
     const current = variableState(site.frame.formulas.state, key);
     if (!site.frame.frozen) {
       const problems: string[] = [];
@@ -652,8 +664,9 @@ function layOut(group: GroupItem['props'], children: Item[], site: Site): Item[]
     const own = boxes[i];
     if (box == null || own == null || sameBox(box, own)) return child;
     const position = { Left: box.left, Top: box.top, Width: box.width, Height: box.height };
-    const key = `${site.frame.keyPrefix}/${site.path}.${String(i)} placed`;
-    return reuse(site.frame.formulas.state.items, key, child, moved(child, position));
+    const { keyPrefix, copyKey: copies } = site.frame;
+    const key = itemKey(child[ITEM_ID], keyPrefix, `${site.path}.${String(i)}`, copies);
+    return reuse(site.frame.formulas.state.items, `${key} placed`, child, moved(child, position));
   });
 }
 
@@ -777,7 +790,7 @@ function applyBinding(
     );
     return;
   }
-  const key = bindingKey(itemKey(site.frame.keyPrefix, site.path), `${site.prefix}${property}`);
+  const key = bindingKey(site.key, `${site.prefix}${property}`);
   const state = bindingState(site.frame.formulas.state, key);
   if (!site.frame.frozen) {
     const problems: string[] = [];
@@ -816,7 +829,9 @@ function report(site: Site, property: string, reason: string): void {
     ...(instance === null ? {} : { widget: instance.label }),
     ...(site.frame.copies.length === 0 ? {} : { copy: site.frame.copies.join(' › ') }),
   };
-  site.frame.shared.problems.set(JSON.stringify(Object.values(problem)), problem);
+  const { problems } = site.frame.shared;
+  const text = JSON.stringify(Object.values(problem));
+  if (!problems.has(text)) problems.set(text, { ...problem, itemId: site.itemId });
 }
 
 /** The item as problems name it (`BindingProblem.item`). */
