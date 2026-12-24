@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { treeItem } from './editor';
 
 // The fixture of formula-editor.spec.ts.
@@ -55,6 +55,10 @@ async function openResult(page: Page, name: string) {
   await found(page).getByText(name, { exact: true }).click();
   await expect(entry(page, name)).toBeVisible();
 }
+
+// As a string: the tests are typed without the DOM.
+const scrollTop = async (list: Locator) =>
+  Number(await list.evaluate('(element) => element.scrollTop'));
 
 /** Puts the cursor `offset` characters into the formula's first line. */
 async function cursorAt(page: Page, offset: number) {
@@ -182,19 +186,19 @@ test('search, scroll and tab stay while the formula editor stays open', async ({
   await find(page, 'e');
   const list = found(page).locator('..');
   await found(page).getByRole('button').nth(30).scrollIntoViewIfNeeded();
-  const scrolled = await list.evaluate((element) => element.scrollTop);
+  const scrolled = await scrollTop(list);
   expect(scrolled).toBeGreaterThan(100);
 
   await tab(page, 'Result now').click();
   await expect(result(page)).toHaveText('"hello"');
   await tab(page, 'Reference').click();
-  await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBe(scrolled);
+  await expect.poll(() => scrollTop(list)).toBe(scrolled);
 
   // Another setting's formula, in the same editor.
   await button(page, 'Add formula to background').click();
   await expect(tab(page, 'Reference')).toHaveAttribute('aria-selected', 'true');
   await expect(searchField(page)).toHaveValue('e');
-  await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBe(scrolled);
+  await expect.poll(() => scrollTop(list)).toBe(scrolled);
 
   await editor(page).getByRole('button', { name: 'Close' }).click();
   await button(page, 'Edit formula of background').click();

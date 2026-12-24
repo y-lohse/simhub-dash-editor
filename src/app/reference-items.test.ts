@@ -28,10 +28,10 @@ describe('insertionOf', () => {
     ['entry:round', 'snippet', 'round(${1:value}, ${2:decimals})${0}'],
     // The optional third argument is left out.
     ['entry:format', 'snippet', 'format(${1:value}, ${2:pattern})${0}'],
-    ['entry:a + b', 'snippet', '${1:a} + ${2:b}'],
+    ['entry:a + b', 'snippet', '${1:a} + ${2:b}${0}'],
     ['entry:not a', 'snippet', 'not ${1:a}'],
     ['entry:-a', 'snippet', '-${1:a}'],
-    ['entry:condition ? a : b', 'snippet', '${1:condition} ? ${2:a} : ${3:b}'],
+    ['entry:condition ? a : b', 'snippet', '${1:condition} ? ${2:a} : ${3:b}${0}'],
     ['entry:Text', 'snippet', "'${1:text}'"],
     ['input:DataCorePlugin.GameData.SpeedKmh', 'text', '[SpeedKmh]'],
     ['input:DataCorePlugin.GameRunning', 'text', '[DataCorePlugin.GameRunning]'],

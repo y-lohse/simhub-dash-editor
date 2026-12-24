@@ -126,10 +126,11 @@ const VALUE_SNIPPETS: ReadonlyMap<string, string> = new Map([
   ['Parentheses', '(${1:a})${0}'],
 ]);
 
+// A stop after the last of several fields lets Shift+Tab lead back from it.
 const OPERATOR_SNIPPETS = {
   1: (written: string) => written.replace(/a$/, '${1:a}'),
-  2: (written: string) => written.replace(/^a(.*)b$/, '${1:a}$1${2:b}'),
-  3: () => '${1:condition} ? ${2:a} : ${3:b}',
+  2: (written: string) => written.replace(/^a(.*)b$/, '${1:a}$1${2:b}${0}'),
+  3: () => '${1:condition} ? ${2:a} : ${3:b}${0}',
 };
 
 /**
