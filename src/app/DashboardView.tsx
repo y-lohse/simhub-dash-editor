@@ -33,6 +33,7 @@ import { useCanvasView } from './use-canvas-view';
 import { useDashboardFonts, useDashboardImages } from './use-dashboard-resources';
 import { useHistoryKeys } from './use-history-keys';
 import { useItemInspection } from './use-item-inspection';
+import { useItemMove } from './use-item-move';
 import { useItemSelection } from './use-item-selection';
 import { useLockKeys } from './use-lock-keys';
 import { useLiveScreen } from './use-live-screen';
@@ -99,7 +100,6 @@ export function DashboardView({
   );
   const [tab, setTab] = useState<string | null>('properties');
   const [preview, setPreview] = useState(false);
-  useHistoryKeys(preview, onHistory);
   const [mode, setMode] = useState<CanvasMode>('live');
   // Preview is always live.
   const drawsStatic = mode === 'static' && !preview;
@@ -164,6 +164,9 @@ export function DashboardView({
     [source, drawnFile, fonts, images],
   );
   const screenItems = selectedScreen?.Items ?? [];
+  const itemMove = useItemMove(dashboardPackage, shown, !drawsStatic, onEdit);
+  // After `useItemMove`, which keeps the keys from these while dragging.
+  useHistoryKeys(preview, onHistory);
   const itemSelection = useItemSelection(dashboardPackage, shown, screenItems, preview);
   const selectedPaths = itemSelection.selection?.paths ?? [];
   const lockItems = (paths: readonly string[], locked: boolean) => {
@@ -339,6 +342,8 @@ export function DashboardView({
                   assets={drawing.assets}
                   view={canvasView}
                   selection={itemSelection}
+                  move={itemMove}
+                  live={!drawsStatic}
                   onOpenWidget={(fileName, screenIndex) => {
                     const file = widgets.find(
                       (widget) => widget.fileName.toLowerCase() === fileName.toLowerCase(),
@@ -354,6 +359,7 @@ export function DashboardView({
             <StatusLine
               baseSize={`${String(BaseWidth ?? '?')} × ${String(BaseHeight ?? '?')}`}
               view={canvasView}
+              position={itemMove.position}
               problemCount={
                 formulaProblems.length +
                 screenProblems.length +

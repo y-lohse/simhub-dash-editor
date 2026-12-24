@@ -5,6 +5,8 @@ import { ZOOM_STEP, type CanvasView } from './use-canvas-view';
 interface Props {
   baseSize: string;
   view: CanvasView;
+  /** Where the dragged items are; null without a drag. */
+  position: string | null;
   problemCount: number;
   /** The problem lists the count opens. */
   children: ReactNode;
@@ -14,7 +16,7 @@ interface Props {
  * The line under the canvas: the base size, the zoom and its buttons, and the problem count that
  * opens the problem lists.
  */
-export function StatusLine({ baseSize, view, problemCount, children }: Props) {
+export function StatusLine({ baseSize, view, position, problemCount, children }: Props) {
   const [open, setOpen] = useState(false);
   const border = '1px solid var(--mantine-color-default-border)';
   return (
@@ -41,9 +43,16 @@ export function StatusLine({ baseSize, view, problemCount, children }: Props) {
         h={28}
         style={{ flexShrink: 0, borderTop: border }}
       >
-        <Text size="xs" c="dimmed">
-          {baseSize}
-        </Text>
+        <Group wrap="nowrap" gap="sm">
+          <Text size="xs" c="dimmed">
+            {baseSize}
+          </Text>
+          {position !== null && (
+            <Text size="xs" data-testid="move-position">
+              {position}
+            </Text>
+          )}
+        </Group>
         <ZoomControls view={view} />
         <UnstyledButton
           fz="xs"

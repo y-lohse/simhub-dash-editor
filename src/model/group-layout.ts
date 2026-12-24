@@ -41,6 +41,24 @@ export function layoutGroupChildren(
   }
 }
 
+/** Which of a child's positions the group's layout sets. A `Layer` child is never placed. */
+export function positionsSetByLayout(group: GroupItemProps): { left: boolean; top: boolean } {
+  const positioning = effective(group, GROUP_ITEM_DEFAULTS, 'ChildsPositioning');
+  // Across the stack, only the alignments SimHub knows other than 0 replace the child's own.
+  const aligned = (key: 'ChildAlignmentHorizontal' | 'ChildAlignmentVertical') =>
+    [1, 2, 3, 4].includes(effective(group, GROUP_ITEM_DEFAULTS, key));
+  switch (positioning) {
+    case 1:
+      return { left: aligned('ChildAlignmentHorizontal'), top: true };
+    case 2:
+      return { left: true, top: aligned('ChildAlignmentVertical') };
+    case 3:
+      return { left: true, top: true };
+    default:
+      return { left: false, top: false };
+  }
+}
+
 function stackVertically(
   group: GroupItemProps,
   size: Size,
