@@ -33,6 +33,8 @@ export function ItemMenu({ entries, hint, opened, onOpenChange, disabled, childr
       offset={2}
       width={220}
       shadow="md"
+      // Long enough to reach past a small window's edge: kept in it, over the pointer if need be.
+      middlewares={{ flip: true, shift: { crossAxis: true, padding: 4 } }}
       transitionProps={{ duration: 0 }}
     >
       <Menu.ContextMenu disabled={disabled}>{children}</Menu.ContextMenu>
@@ -47,6 +49,7 @@ export function ItemMenu({ entries, hint, opened, onOpenChange, disabled, childr
           <Menu.Item
             key={label}
             title={description}
+            py={4}
             disabled={unavailable}
             rightSection={
               <Text span size="xs" c="dimmed">

@@ -212,6 +212,14 @@ test('the menu groups and ungroups, and says why a button cannot be ungrouped', 
   await expect(group(page, 'Group')).toHaveAttribute('aria-selected', 'true');
 });
 
+test('all of the menu is in a small window', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openFolder(page, fixture);
+  await row(page, 'back').click({ button: 'right' });
+  await expect(entry(page, 'Cut')).toBeInViewport({ ratio: 1 });
+  await expect(entry(page, 'Ungroup')).toBeInViewport({ ratio: 1 });
+});
+
 test('the browser does not look for the next match', async ({ page }) => {
   await open(page);
   await page.evaluate(
