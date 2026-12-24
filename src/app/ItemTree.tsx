@@ -1,9 +1,11 @@
 import { Box, Group, Text, Tree, useTree, type TreeNodeData } from '@mantine/core';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Item } from '../model/dashboard';
+import { hasOwnLock } from '../model/item-lock';
 import { itemBindings } from './item-bindings';
 import { childItems, itemName, itemType } from './item-summary';
 import { rangeTo, toggled, type ItemSelection } from './item-selection';
+import { LockButton } from './LockButton';
 import { itemAtPath } from './problem-item';
 import { RenameField } from './RenameField';
 
@@ -13,6 +15,7 @@ interface Props {
   selection: ItemSelection | null;
   onSelect: (paths: readonly string[]) => void;
   onRename: (path: string, name: string) => void;
+  onLock: (paths: readonly string[], locked: boolean) => void;
 }
 
 const ICONS: Record<Item['kind'], string> = {
@@ -31,9 +34,9 @@ const ICONS: Record<Item['kind'], string> = {
 /**
  * The items front to back, the reverse of file order, with containers collapsed until opened.
  * Paths stay file-order indices. Shift + click selects a range, Cmd/Ctrl + click adds or removes an
- * item. A double-click or F2 renames one.
+ * item. A double-click or F2 renames one, the padlock locks it.
  */
-export function ItemTree({ items, label, selection, onSelect, onRename }: Props) {
+export function ItemTree({ items, label, selection, onSelect, onRename, onLock }: Props) {
   const data = useMemo(() => treeNodes(items, ''), [items]);
   const paths = selection?.paths ?? [];
   const [expandedState, setExpandedState] = useState<Record<string, boolean>>({});
@@ -91,9 +94,13 @@ export function ItemTree({ items, label, selection, onSelect, onRename }: Props)
       renderNode={({ node, expanded, hasChildren, selected, elementProps }) => {
         const item = itemAtPath(items, node.value);
         if (item === undefined) return null;
+        const container = ancestorPaths(node.value)
+          .map((path) => itemAtPath(items, path))
+          .find((ancestor) => ancestor !== undefined && hasOwnLock(ancestor));
         return (
           <Group
             {...elementProps}
+            data-item-row
             gap={6}
             wrap="nowrap"
             py={2}
@@ -150,6 +157,16 @@ export function ItemTree({ items, label, selection, onSelect, onRename }: Props)
                 />
               )}
             </ItemRow>
+            <LockButton
+              item={itemName(item) || itemType(item)}
+              locked={hasOwnLock(item)}
+              container={
+                container === undefined ? null : itemName(container) || itemType(container)
+              }
+              onChange={(locked) => {
+                onLock([node.value], locked);
+              }}
+            />
           </Group>
         );
       }}

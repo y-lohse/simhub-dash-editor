@@ -480,6 +480,7 @@ const MARGIN_STYLE_SHAPE: Shape<MarginStyle> = {
 
 const ITEM_BASE_SHAPE = {
   Name: 'string',
+  IsFreezed: 'boolean',
   Visible: 'boolean',
   Opacity: 'number',
   Rotation: 'number',

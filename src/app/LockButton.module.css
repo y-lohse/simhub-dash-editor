@@ -1,0 +1,10 @@
+/* Transparent rather than hidden, to stay in the tab order. */
+.open {
+  opacity: 0;
+}
+
+[data-item-row]:hover .open,
+[role='treeitem']:focus-visible > [data-item-row] .open,
+.open:focus-visible {
+  opacity: 1;
+}

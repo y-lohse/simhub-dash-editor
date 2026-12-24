@@ -4,6 +4,7 @@ import type { LiveState } from '../live/live-state';
 import type { DashboardPackage } from '../model/dashboard';
 import { renameItem, renameScreen } from '../model/edit-dashboard';
 import { findDashboardInputs } from '../model/input-finder';
+import { setItemLocks } from '../model/item-lock';
 import { fontWarnings } from '../renderer/font-resolution';
 import { browserScreenAssets } from '../renderer/browser-screen-assets';
 import { FormulaProblems } from './FormulaProblems';
@@ -32,6 +33,7 @@ import { useDashboardFonts, useDashboardImages } from './use-dashboard-resources
 import { useHistoryKeys } from './use-history-keys';
 import { useItemInspection } from './use-item-inspection';
 import { useItemSelection } from './use-item-selection';
+import { useLockKeys } from './use-lock-keys';
 import { useLiveScreen } from './use-live-screen';
 import { writtenScreen } from './written-screen';
 
@@ -163,6 +165,10 @@ export function DashboardView({
   const screenItems = selectedScreen?.Items ?? [];
   const itemSelection = useItemSelection(dashboardPackage, shown, screenItems, preview);
   const selectedPaths = itemSelection.selection?.paths ?? [];
+  const lockItems = (paths: readonly string[], locked: boolean) => {
+    onEdit((current) => setItemLocks(current, shown.fileName, shown.screenIndex, paths, locked));
+  };
+  useLockKeys(preview, screenItems, selectedPaths, lockItems);
   const selectedPath = selectedPaths.length === 1 ? (selectedPaths[0] ?? null) : null;
   const inspection = useItemInspection(
     shown.fileName,
@@ -298,6 +304,7 @@ export function DashboardView({
                   label="Items"
                   selection={itemSelection.selection}
                   onSelect={itemSelection.select}
+                  onLock={lockItems}
                   onRename={(path, name) => {
                     onEdit((current) =>
                       renameItem(current, shown.fileName, shown.screenIndex, path, name),
