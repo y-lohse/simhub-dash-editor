@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { duplicateItems } from '../model/copy-items';
 import type { DashboardPackage } from '../model/dashboard';
 import {
   allowed,
@@ -14,6 +15,7 @@ import { samePaths } from './item-selection';
 import { arrowDistance, containerDistance } from './move-direction';
 import { itemAtPath } from './problem-item';
 import type { ScreenRef } from './shown-screen';
+import type { SelectionMemory } from './use-item-actions';
 import type { OnEdit } from './use-setting-edit';
 
 /** Arrow presses closer together than this are one undo step (docs/decisions/0010). */
@@ -25,8 +27,11 @@ export interface ItemMove {
   readonly position: string | null;
   /** Starts dragging the items at `paths`, whose container `matrix` places. */
   readonly start: (paths: readonly string[], matrix: Matrix) => void;
-  /** Puts the dragged items `delta` dashboard pixels from where the drag started. */
-  readonly to: (delta: Point) => void;
+  /**
+   * Puts the dragged items `delta` dashboard pixels from where the drag started; with `copying`,
+   * copies of them, leaving the originals there. Returns what is dragged now, null without a drag.
+   */
+  readonly to: (delta: Point, copying: boolean) => Dragged | null;
   /** Ends the drag, keeping the items where they are. */
   readonly finish: () => void;
   /**
@@ -41,6 +46,12 @@ export interface ItemMove {
   ) => boolean;
 }
 
+export interface Dragged {
+  readonly paths: readonly string[];
+  /** Whether they are copies; there are none while a copy would lie on its original. */
+  readonly copies: boolean;
+}
+
 /** One drag, or one run of arrow presses. */
 interface Session {
   readonly plan: MovePlan;
@@ -49,7 +60,14 @@ interface Session {
   readonly matrix: Matrix;
   /** The version it started from and those it made: any other is an edit from elsewhere. */
   readonly versions: WeakSet<DashboardPackage>;
+  readonly start: DashboardPackage;
   latest: DashboardPackage;
+  /** Made when a copy is first asked for, so that it stays the same item through the drag. */
+  copy: {
+    readonly dashboardPackage: DashboardPackage;
+    readonly paths: readonly string[];
+    readonly plan: MovePlan;
+  } | null;
 }
 
 /** Moving items of the shown screen; `live` says whether formulas hold their items in place. */
@@ -58,6 +76,7 @@ export function useItemMove(
   { fileName, screenIndex }: ScreenRef,
   live: boolean,
   onEdit: OnEdit,
+  memory: SelectionMemory,
 ): ItemMove {
   const drag = useRef<Session | null>(null);
   const run = useRef<{ session: Session; total: Distance; at: number } | null>(null);
@@ -80,26 +99,46 @@ export function useItemMove(
         paths,
         matrix,
         versions: new WeakSet([source]),
+        start: source,
         latest: source,
+        copy: null,
       };
     },
     [fileName, screenIndex, live],
   );
   const write = useCallback(
-    (session: Session, distance: Distance) => {
-      // React may apply an edit twice and keep either result, so both calls must give the same one.
-      const results = new WeakMap<DashboardPackage, DashboardPackage>();
-      current.current.onEdit((source) => {
-        if (!session.versions.has(source)) return source;
-        const moved =
-          results.get(source) ?? moveItems(source, fileName, screenIndex, session.plan, distance);
-        results.set(source, moved);
-        session.versions.add(moved);
-        session.latest = moved;
-        return moved;
-      }, session.gesture);
+    (session: Session, distance: Distance, copy: Session['copy'] = null) => {
+      // Both values are absolute, so the start version with them is the whole drag.
+      const base = copy?.dashboardPackage ?? session.start;
+      const moved =
+        distance.left === 0 && distance.top === 0
+          ? session.start
+          : moveItems(base, fileName, screenIndex, copy?.plan ?? session.plan, distance);
+      session.versions.add(moved);
+      session.latest = moved;
+      current.current.onEdit(
+        (source) => (session.versions.has(source) ? moved : source),
+        session.gesture,
+      );
     },
     [fileName, screenIndex],
+  );
+  const copyFor = useCallback(
+    (session: Session): NonNullable<Session['copy']> => {
+      if (session.copy !== null) return session.copy;
+      const screen = { fileName, screenIndex };
+      const { dashboardPackage: copied, paths } = duplicateItems(
+        session.start,
+        screen,
+        session.paths,
+      );
+      const file = [copied.main, ...copied.widgets].find((found) => found.fileName === fileName);
+      const items = file?.dashboard.Screens?.[screenIndex]?.Items ?? [];
+      memory.set(session.start, { screen, paths: session.paths, made: session.versions });
+      session.copy = { dashboardPackage: copied, paths, plan: planMove(items, paths, live) };
+      return session.copy;
+    },
+    [fileName, screenIndex, live, memory],
   );
 
   const finish = useCallback(() => {
@@ -119,7 +158,9 @@ export function useItemMove(
     const onKeyDown = (event: KeyboardEvent) => {
       // Shift keeps the drag to one axis.
       if (drag.current === null || event.key === 'Shift') return;
+      // Alt drags a copy; alone it would also open the browser's menu.
       event.preventDefault();
+      if (event.key === 'Alt') return;
       event.stopImmediatePropagation();
       if (event.key !== 'Escape') return;
       write(drag.current, { left: 0, top: 0 });
@@ -141,14 +182,18 @@ export function useItemMove(
     [begin],
   );
   const to = useCallback(
-    (delta: Point) => {
+    (delta: Point, copying: boolean): Dragged | null => {
       const session = drag.current;
-      if (session === null) return;
-      const by = allowed(session.plan, containerDistance(session.matrix, delta));
-      write(session, by);
-      setShown({ plan: session.plan, by });
+      if (session === null) return null;
+      const copy = copying ? copyFor(session) : null;
+      const plan = copy?.plan ?? session.plan;
+      const by = allowed(plan, containerDistance(session.matrix, delta));
+      const copies = copy !== null && (by.left !== 0 || by.top !== 0);
+      write(session, by, copies ? copy : null);
+      setShown({ plan, by });
+      return { paths: copies ? copy.paths : session.paths, copies };
     },
-    [write],
+    [write, copyFor],
   );
   const nudge = useCallback(
     (paths: readonly string[], matrix: Matrix, key: string, length: number, at: number) => {

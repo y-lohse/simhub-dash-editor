@@ -13,9 +13,9 @@ export interface SelectionControl {
   readonly selection: ItemSelection | null;
   /**
    * Selects the items at `paths`, all in the same container; none clears the selection. Called with
-   * an edit, the paths are those after it.
+   * an edit, the paths are those after it. `screen` is the shown one unless given.
    */
-  readonly select: (paths: readonly string[]) => void;
+  readonly select: (paths: readonly string[], screen?: ScreenRef) => void;
 }
 
 /**
@@ -38,12 +38,8 @@ export function useItemSelection(
   const selection =
     kept !== null && sameScreen(kept.screen, { fileName, screenIndex }) ? kept.selection : null;
   const select = useCallback(
-    (paths: readonly string[]) => {
-      setStored(
-        paths.length === 0
-          ? null
-          : { screen: { fileName, screenIndex }, selection: { paths }, ids: null },
-      );
+    (paths: readonly string[], screen: ScreenRef = { fileName, screenIndex }) => {
+      setStored(paths.length === 0 ? null : { screen, selection: { paths }, ids: null });
     },
     [fileName, screenIndex],
   );
