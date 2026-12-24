@@ -3,20 +3,15 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Item } from '../model/dashboard';
 import { itemBindings } from './item-bindings';
 import { childItems, itemName, itemType } from './item-summary';
+import { rangeTo, toggled, type ItemSelection } from './item-selection';
 import { itemAtPath } from './problem-item';
 import { RenameField } from './RenameField';
-
-/** A selection; a new object asks for the item to be revealed again. */
-export interface ItemSelection {
-  /** The item's path: its file-order indices joined by `.`. */
-  readonly path: string;
-}
 
 interface Props {
   items: Item[];
   label: string;
   selection: ItemSelection | null;
-  onSelect: (path: string) => void;
+  onSelect: (paths: readonly string[]) => void;
   onRename: (path: string, name: string) => void;
 }
 
@@ -35,14 +30,16 @@ const ICONS: Record<Item['kind'], string> = {
 
 /**
  * The items front to back, the reverse of file order, with containers collapsed until opened.
- * Paths stay file-order indices. A double-click or F2 renames an item.
+ * Paths stay file-order indices. Shift + click selects a range, Cmd/Ctrl + click adds or removes an
+ * item. A double-click or F2 renames one.
  */
 export function ItemTree({ items, label, selection, onSelect, onRename }: Props) {
   const data = useMemo(() => treeNodes(items, ''), [items]);
-  const path = selection?.path ?? null;
+  const paths = selection?.paths ?? [];
   const [expandedState, setExpandedState] = useState<Record<string, boolean>>({});
   const tree = useTree({
-    selectedState: path === null ? [] : [path],
+    multiple: true,
+    selectedState: [...paths],
     expandedState,
     onExpandedStateChange: setExpandedState,
   });
@@ -54,7 +51,7 @@ export function ItemTree({ items, label, selection, onSelect, onRename }: Props)
   if (selection !== revealed) {
     setRevealed(selection);
     if (selection !== null) {
-      const ancestors = ancestorPaths(selection.path);
+      const ancestors = selection.paths.flatMap(ancestorPaths);
       setExpandedState((previous) => ({
         ...previous,
         ...Object.fromEntries(ancestors.map((ancestor) => [ancestor, true])),
@@ -63,9 +60,10 @@ export function ItemTree({ items, label, selection, onSelect, onRename }: Props)
   }
 
   useEffect(() => {
-    if (selection === null) return;
+    const chosen = selection?.paths.at(-1);
+    if (chosen === undefined) return;
     const frame = requestAnimationFrame(() => {
-      treeItem(root.current, selection.path)
+      treeItem(root.current, chosen)
         ?.querySelector(':scope > div')
         ?.scrollIntoView({ block: 'nearest' });
     });
@@ -87,7 +85,7 @@ export function ItemTree({ items, label, selection, onSelect, onRename }: Props)
         if (!(event.target instanceof HTMLElement)) return;
         const value = event.target.dataset['value'];
         if (value === undefined) return;
-        if (event.key === 'Enter') onSelect(value);
+        if (event.key === 'Enter') onSelect([value]);
         else if (event.key === 'F2') setRenaming(value);
       }}
       renderNode={({ node, expanded, hasChildren, selected, elementProps }) => {
@@ -102,11 +100,18 @@ export function ItemTree({ items, label, selection, onSelect, onRename }: Props)
             pr={6}
             bg={selected ? 'var(--mantine-primary-color-light)' : undefined}
             style={{ ...elementProps.style, cursor: 'pointer', borderRadius: 4 }}
+            onMouseDown={(event) => {
+              // The browser would select the text in between.
+              if (event.shiftKey) event.preventDefault();
+            }}
             onClick={(event) => {
               elementProps.onClick(event);
-              onSelect(node.value);
+              if (event.shiftKey) onSelect(rangeTo(paths, node.value));
+              else if (event.metaKey || event.ctrlKey) onSelect(toggled(paths, node.value));
+              else onSelect([node.value]);
             }}
-            onDoubleClick={() => {
+            onDoubleClick={(event) => {
+              if (event.shiftKey || event.metaKey || event.ctrlKey) return;
               setRenaming(node.value);
             }}
           >

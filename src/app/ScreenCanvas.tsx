@@ -3,14 +3,19 @@ import type { Dashboard, Screen } from '../model/dashboard';
 import { drawScreen } from '../renderer/draw-screen';
 import { baseSize, type ScreenAssets } from '../renderer/render-screen';
 import { visiblePart } from './canvas-view';
+import { SelectionLayer } from './SelectionLayer';
 import { useCanvasGestures } from './use-canvas-gestures';
 import type { CanvasView } from './use-canvas-view';
+import type { SelectionControl } from './use-item-selection';
 
 interface Props {
   dashboard: Dashboard;
   screen: Screen;
   assets: ScreenAssets<ImageBitmap | HTMLCanvasElement>;
   view: CanvasView;
+  selection: SelectionControl;
+  /** Shows a screen of the widget file of that name, in any case. */
+  onOpenWidget: (fileName: string, screenIndex: number) => void;
   /** What the renderer could not draw, after each draw; empty once unmounted. Must be stable. */
   onWarnings: (warnings: readonly string[]) => void;
 }
@@ -19,7 +24,15 @@ interface Props {
  * The screen as `view` places it in its container, clipped at the screen's edges. The canvas
  * covers only the part in view. Draws only when a prop or the placement changes.
  */
-export function ScreenCanvas({ dashboard, screen, assets, view, onWarnings }: Props) {
+export function ScreenCanvas({
+  dashboard,
+  screen,
+  assets,
+  view,
+  selection,
+  onOpenWidget,
+  onWarnings,
+}: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { placement, area, setArea } = view;
@@ -94,6 +107,18 @@ export function ScreenCanvas({ dashboard, screen, assets, view, onWarnings }: Pr
         aria-label="Screen preview"
         style={{ position: 'absolute' }}
       />
+      {!view.preview && placement !== null && placement.scale > 0 && (
+        <SelectionLayer
+          key={selection.screenKey}
+          dashboard={dashboard}
+          screen={screen}
+          assets={assets}
+          placement={placement}
+          panning={cursor !== undefined}
+          control={selection}
+          onOpenWidget={onOpenWidget}
+        />
+      )}
     </div>
   );
 }

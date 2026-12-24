@@ -1,5 +1,4 @@
 import {
-  INVALID_VALUES,
   type Dashboard,
   type GroupItem,
   type Item,
@@ -7,51 +6,43 @@ import {
   type Screen,
   type WidgetItem,
 } from '../model/dashboard';
-import {
-  effective,
-  GROUP_ITEM_DEFAULTS,
-  ITEM_DEFAULTS,
-  LAYER_DEFAULTS,
-  MAX_LAYER_REPETITIONS,
-} from '../model/defaults';
-import { layoutGroupChildren } from '../model/group-layout';
+import { effective, LAYER_DEFAULTS } from '../model/defaults';
 import { compositeOpacity } from './composite-opacity';
 import { cssColor } from './css-color';
 import { drawEllipseContent } from './ellipse-item';
-import { rotationAboutCentre, transformedBounds, type Box, type Size } from './geometry';
+import { transformedBounds, unionBox, type Box, type Matrix, type Size } from './geometry';
 import { drawGradientContent } from './gradient-item';
-import { drawImageContent, imageItemBox, shownImage } from './image-item';
+import { drawImageContent, shownImage } from './image-item';
 import type { LoadedImage } from './images';
 import { drawItemBox } from './item-box';
-import { drawGaugeContent } from './linear-gauge-item';
 import {
-  itemLabel,
-  ownBox,
-  sharedProperties,
-  typeName,
-  type SharedProperties,
-} from './item-properties';
+  baseSize,
+  copyOffset,
+  groupChildBoxes,
+  groupContents,
+  itemBox,
+  itemRotation,
+  layerCopy,
+  layerRepetitions,
+  newCopyBudget,
+  opacityFraction,
+  shownWidget,
+  takeCopyVisits,
+  widgetBox,
+  widgetFile,
+  type CopyBudget,
+} from './item-placement';
+import { itemLabel, sharedProperties, typeName, type SharedProperties } from './item-properties';
+import { drawGaugeContent } from './linear-gauge-item';
 import { drawPlaceholder, placeholderBounds } from './placeholder';
 import type { ImageDrawing, RenderContext } from './render-context';
 import { drawText, type TextFonts } from './text-item';
 
+export { baseSize, shownWidget } from './item-placement';
+
 export interface RenderResult {
   /** Problems in the file that change what is drawn, for the user. */
   warnings: string[];
-}
-
-/** The dashboard's `BaseWidth` × `BaseHeight`; null when either is missing or not positive. */
-export function baseSize(dashboard: Dashboard): Size | null {
-  const { BaseWidth, BaseHeight } = dashboard;
-  if (BaseWidth === undefined || BaseHeight === undefined) return null;
-  if (
-    !Number.isFinite(BaseWidth) ||
-    !Number.isFinite(BaseHeight) ||
-    BaseWidth <= 0 ||
-    BaseHeight <= 0
-  )
-    return null;
-  return { width: BaseWidth, height: BaseHeight };
 }
 
 /** The context `renderScreen` draws on, with `Bitmap` the type of the decoded images. */
@@ -103,12 +94,6 @@ export interface WidgetAssets<Bitmap> {
   images: ScreenAssets<Bitmap>['images'];
 }
 
-const MAX_COPY_VISITS = 10_000;
-
-interface CopyBudget {
-  remaining: number;
-}
-
 interface ActiveAssets<Bitmap> extends ScreenAssets<Bitmap> {
   activeScreens: Set<Screen>;
   inLayerCopy: boolean;
@@ -149,7 +134,7 @@ export function renderScreen<Bitmap extends Size>(
         layerCopies: layer.layerCopies,
         activeScreens: new Set([layer.screen]),
         inLayerCopy: false,
-        copyBudget: { remaining: MAX_COPY_VISITS },
+        copyBudget: newCopyBudget(),
         copyWarnings,
       },
       warnings,
@@ -247,20 +232,12 @@ function renderItem<Bitmap extends Size>(
     return;
   }
 
-  let written = placed;
-  if (written === undefined) {
-    const own = writtenBox(item, props);
-    if (!own.ok) {
-      warnings.push(`${itemLabel(item)} is not drawn: it has no ${own.missing.join(', ')}.`);
-      return;
-    }
-    written = own.box;
+  const own = itemBox(item, placed, assets.images, warnings);
+  if (!own.ok) {
+    warnings.push(`${itemLabel(item)} is not drawn: it has no ${own.missing.join(', ')}.`);
+    return;
   }
-  const image = item.kind === 'ImageItem' ? shownImage(item.props, assets.images) : undefined;
-  const box =
-    item.kind === 'ImageItem'
-      ? imageItemBox(item.props, written, image, itemLabel(item), warnings)
-      : written;
+  const { box } = own;
 
   if (item.kind === 'WidgetItem') {
     drawWidget(ctx, base, item, path, box, opacity, assets, warnings);
@@ -273,7 +250,7 @@ function renderItem<Bitmap extends Size>(
     opacity,
     assets,
     (target) => {
-      drawItem(target, base, item, path, box, image, assets, warnings);
+      drawItem(target, base, item, path, box, assets, warnings);
     },
     item.kind === 'Opaque' ? placeholderBounds(box) : box,
   );
@@ -289,8 +266,8 @@ function renderLayer<Bitmap extends Size>(
   warnings: string[],
 ): void {
   const label = itemLabel(layer);
-  const { repetitions, left, top } = layerRepetitions(layer, label, warnings);
-  if (repetitions < 0) return;
+  const repeated = layerRepetitions(layer, label, warnings);
+  if (repeated.repetitions < 0) return;
   const rotation = effective(layer.props, LAYER_DEFAULTS, 'Rotation');
   if (rotation !== 0) {
     warnings.push(`${label} has Rotation ${String(rotation)}, which SimHub ignores on layers.`);
@@ -299,14 +276,14 @@ function renderLayer<Bitmap extends Size>(
   const own = layer.props.Childrens ?? [];
   if (own.length === 0) return;
   const copyAssets = { ...assets, inLayerCopy: true };
-  for (let i = 0; i <= repetitions; i++) {
+  for (let i = 0; i <= repeated.repetitions; i++) {
     const active = i === 0 ? assets : copyAssets;
     const visitWarnings = i === 0 ? warnings : assets.copyWarnings;
     if (i > 0 && !takeCopyVisits(active.copyBudget, 1, visitWarnings)) break;
-    const { children, copyPath } = layerCopy(layer, path, i, assets);
+    const { children, copyPath } = layerCopy(layer, path, i, assets.layerCopies);
     const bounds = opacity === 1 ? null : layerChildrenBounds(children, copyPath, assets);
     ctx.save();
-    if (i > 0) ctx.transform(1, 0, 0, 1, i * left, i * top);
+    if (i > 0) transform(ctx, copyOffset(repeated, i));
     compositeOpacity(ctx, opacity, assets.createSurface, bounds, (target) => {
       for (const [index, child] of children.entries()) {
         renderItem(target, base, child, `${copyPath}.${String(index)}`, active, visitWarnings);
@@ -317,27 +294,6 @@ function renderLayer<Bitmap extends Size>(
   }
 }
 
-/** The children and path of the layer's copy `index` (0 for the original). */
-function layerCopy<Bitmap>(
-  layer: Layer,
-  path: string,
-  index: number,
-  assets: ScreenAssets<Bitmap>,
-) {
-  const own = layer.props.Childrens ?? [];
-  if (index === 0) return { children: own, copyPath: path };
-  const copyPath = `${path}@${String(index + 1)}`;
-  return { children: assets.layerCopies.get(copyPath) ?? own, copyPath };
-}
-
-function writtenBox(item: Item, props: SharedProperties) {
-  return ownBox(
-    item.kind === 'WidgetItem' && item.props.AutoSize === true
-      ? { ...props, Width: props.Width ?? 0, Height: props.Height ?? 0 }
-      : props,
-  );
-}
-
 function layerChildrenBounds<Bitmap extends Size>(
   children: readonly Item[],
   path: string,
@@ -346,63 +302,46 @@ function layerChildrenBounds<Bitmap extends Size>(
   let bounds: Box | null = null;
   const include = (box: Box) => {
     if (!Object.values(box).every(Number.isFinite)) return;
-    if (bounds === null) {
-      bounds = box;
-      return;
-    }
-    const left = Math.min(bounds.left, box.left);
-    const top = Math.min(bounds.top, box.top);
-    bounds = {
-      left,
-      top,
-      width: Math.max(bounds.left + bounds.width, box.left + box.width) - left,
-      height: Math.max(bounds.top + bounds.height, box.top + box.height) - top,
-    };
+    bounds = unionBox(bounds, box);
   };
   for (const [index, child] of children.entries()) {
     const props = sharedProperties(child);
     if (props.Visible === false || opacityFraction(props) === 0) continue;
     if (child.kind === 'Layer') {
       const childPath = `${path}.${String(index)}`;
-      const { repetitions, left, top } = layerRepetitions(child, itemLabel(child), []);
+      const repeated = layerRepetitions(child, itemLabel(child), []);
+      const { repetitions } = repeated;
       if (repetitions < 0) continue;
       const box = layerChildrenBounds(child.props.Childrens ?? [], childPath, assets);
       if (box !== null) {
         // Copies drawing the layer's own children are translations along the same vector; the
         // endpoints bound them.
         include(box);
-        include({ ...box, left: box.left + repetitions * left, top: box.top + repetitions * top });
+        include(transformedBounds(box, copyOffset(repeated, repetitions)));
       }
       for (let copy = 1; copy <= repetitions; copy++) {
-        const { children: copied, copyPath } = layerCopy(child, childPath, copy, assets);
+        const { children: copied, copyPath } = layerCopy(
+          child,
+          childPath,
+          copy,
+          assets.layerCopies,
+        );
         if (copied === child.props.Childrens) continue;
         const copyBox = layerChildrenBounds(copied, copyPath, assets);
-        if (copyBox !== null) {
-          include({ ...copyBox, left: copyBox.left + copy * left, top: copyBox.top + copy * top });
-        }
+        if (copyBox !== null) include(transformedBounds(copyBox, copyOffset(repeated, copy)));
       }
       continue;
     }
-    const own = writtenBox(child, props);
+    const own = itemBox(child, undefined, assets.images, []);
     if (!own.ok) continue;
-    const box =
-      child.kind === 'ImageItem'
-        ? imageItemBox(
-            child.props,
-            own.box,
-            shownImage(child.props, assets.images),
-            itemLabel(child),
-            [],
-          )
-        : own.box;
-    const rotation = effective(props, ITEM_DEFAULTS, 'Rotation');
+    const { box } = own;
     const includeItem = (box: Box) => {
       const painted = child.kind === 'Opaque' ? placeholderBounds(box) : box;
-      include(transformedBounds(painted, rotationAboutCentre(box, rotation)));
+      include(transformedBounds(painted, itemRotation(props, box)));
     };
     includeItem(box);
     if (child.kind === 'WidgetItem' && child.props.AutoSize === true) {
-      const widget = widgetFile(child, assets);
+      const widget = widgetFile(child, assets.widgets);
       const size = widget === undefined ? null : baseSize(widget.dashboard);
       if (size !== null) includeItem({ ...box, ...size });
     }
@@ -410,55 +349,8 @@ function layerChildrenBounds<Bitmap extends Size>(
   return bounds;
 }
 
-function takeCopyVisits(budget: CopyBudget, visits: number, warnings: string[]): boolean {
-  if (budget.remaining >= visits) {
-    budget.remaining -= visits;
-    return true;
-  }
-  if (budget.remaining >= 0) {
-    warnings.push(
-      `Layer copies exceed the editor's ${String(MAX_COPY_VISITS)} draw-visit limit; remaining copies are skipped.`,
-    );
-    budget.remaining = -1;
-  }
-  return false;
-}
-
-function layerRepetitions(layer: Layer, label: string, warnings: string[]) {
-  const { props } = layer;
-  const repetitions = effective(props, LAYER_DEFAULTS, 'Repetitions');
-  const left = effective(props, LAYER_DEFAULTS, 'RepeatLeftOffset');
-  const top = effective(props, LAYER_DEFAULTS, 'RepeatTopOffset');
-  const capped = Math.min(repetitions, MAX_LAYER_REPETITIONS);
-  const invalid = ['Repetitions', 'RepeatLeftOffset', 'RepeatTopOffset'].filter((key) => {
-    if (props[INVALID_VALUES]?.some((entry) => entry.key === key) && !(key in props)) return true;
-    if (key === 'Repetitions') {
-      return !Number.isFinite(repetitions) || (repetitions > -1 && !Number.isInteger(repetitions));
-    }
-    const offset = key === 'RepeatLeftOffset' ? left : top;
-    return !Number.isFinite(offset) || (capped > 0 && !Number.isFinite(capped * offset));
-  });
-  if (invalid.length > 0) {
-    const hidden = Number.isFinite(repetitions) && repetitions <= -1;
-    warnings.push(
-      `${label} has invalid ${invalid.join(', ')}; ${hidden ? 'the layer stays hidden' : 'only the original is drawn'}.`,
-    );
-    return { repetitions: hidden ? repetitions : 0, left: 0, top: 0 };
-  }
-  if (repetitions > capped) {
-    warnings.push(
-      `${label} has Repetitions ${String(repetitions)}; only ${String(capped)} extra copies are drawn (editor limit).`,
-    );
-  }
-  return { repetitions: capped, left, top };
-}
-
-function rotateItem(ctx: RenderContext, box: Box, props: SharedProperties): void {
-  const rotation = effective(props, ITEM_DEFAULTS, 'Rotation');
-  if (rotation !== 0) {
-    const m = rotationAboutCentre(box, rotation);
-    ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f);
-  }
+function transform(ctx: RenderContext, { a, b, c, d, e, f }: Matrix): void {
+  ctx.transform(a, b, c, d, e, f);
 }
 
 function drawItemWithOpacity<Bitmap extends Size>(
@@ -471,14 +363,9 @@ function drawItemWithOpacity<Bitmap extends Size>(
   bounds = box,
 ): void {
   ctx.save();
-  rotateItem(ctx, box, props);
+  transform(ctx, itemRotation(props, box));
   compositeOpacity(ctx, opacity, assets.createSurface, bounds, paint);
   ctx.restore();
-}
-
-function opacityFraction(props: SharedProperties): number {
-  const opacity = effective(props, ITEM_DEFAULTS, 'Opacity');
-  return Math.min(1, Math.max(0, opacity / 100));
 }
 
 function drawItem<Bitmap extends Size>(
@@ -487,7 +374,6 @@ function drawItem<Bitmap extends Size>(
   item: Exclude<Item, Layer | WidgetItem>,
   path: string,
   box: Box,
-  image: LoadedImage<Bitmap> | undefined,
   assets: ActiveAssets<Bitmap>,
   warnings: string[],
 ): void {
@@ -495,6 +381,7 @@ function drawItem<Bitmap extends Size>(
   switch (item.kind) {
     case 'ImageItem':
       drawItemBox(ctx, box, item.props, label, warnings, () => {
+        const image = shownImage(item.props, assets.images);
         drawImageContent(ctx, base, box, item.props, image, label, warnings);
       });
       return;
@@ -538,11 +425,6 @@ function drawItem<Bitmap extends Size>(
   }
 }
 
-function widgetFile<Bitmap>(item: WidgetItem, assets: ScreenAssets<Bitmap>) {
-  const name = item.props.FileName;
-  return name === undefined ? undefined : assets.widgets.get(name.toLowerCase());
-}
-
 function drawWidget<Bitmap extends Size>(
   ctx: ScreenContext<Bitmap>,
   parentBase: Size,
@@ -553,41 +435,22 @@ function drawWidget<Bitmap extends Size>(
   assets: ActiveAssets<Bitmap>,
   warnings: string[],
 ): void {
-  const { FileName, InitialScreenIndex, AutoSize } = item.props;
   const label = itemLabel(item);
-  const widget = widgetFile(item, assets);
-  const missing = (reason: string) => {
-    warnings.push(`${label}: ${reason}; a placeholder is drawn.`);
+  const shown = shownWidget(item, path, assets, assets.activeScreens);
+  if (!shown.ok) {
+    warnings.push(`${label}: ${shown.reason}; a placeholder is drawn.`);
     drawItemWithOpacity(ctx, written, item.props, opacity, assets, (target) => {
       drawItemBox(target, written, item.props, label, warnings, () => {
         drawPlaceholder(target, parentBase, written, item.kind);
       });
     });
-  };
-  if (!FileName || widget === undefined) {
-    missing(FileName ? `widget file "${FileName}" is missing` : 'no widget FileName');
     return;
   }
-  const base = baseSize(widget.dashboard);
-  if (base === null) {
-    missing(`"${FileName}" has no valid BaseWidth and BaseHeight`);
-    return;
+  const { widget, base, screen, computed } = shown;
+  if (item.props.AutoSize === undefined) {
+    warnings.push(`${label} has no AutoSize; its written box is used.`);
   }
-  const computed = assets.widgetScreens.get(path);
-  const screenIndex = computed?.screenIndex ?? InitialScreenIndex;
-  const screen = screenIndex === undefined ? undefined : widget.dashboard.Screens?.[screenIndex];
-  if (screen === undefined) {
-    missing(
-      `InitialScreenIndex ${String(InitialScreenIndex ?? '(missing)')} does not select a screen in "${FileName}"`,
-    );
-    return;
-  }
-  if (assets.activeScreens.has(screen)) {
-    missing(`widget cycle at "${FileName}" screen ${String(InitialScreenIndex)}`);
-    return;
-  }
-  if (AutoSize === undefined) warnings.push(`${label} has no AutoSize; its written box is used.`);
-  const box = AutoSize === true ? { ...written, ...base } : written;
+  const box = widgetBox(item, written, base);
   drawItemWithOpacity(ctx, box, item.props, opacity, assets, (target) => {
     drawItemBox(target, box, item.props, label, warnings, () => {
       const x = box.left + (box.width - base.width) / 2;
@@ -619,47 +482,14 @@ function drawGroup<Bitmap extends Size>(
   assets: ActiveAssets<Bitmap>,
   warnings: string[],
 ): void {
-  const label = itemLabel(group);
   const children = group.props.Childrens ?? [];
   if (assets.inLayerCopy && !takeCopyVisits(assets.copyBudget, children.length, warnings)) return;
-  const positioning = effective(group.props, GROUP_ITEM_DEFAULTS, 'ChildsPositioning');
-  const boxes = children.map((child) => {
-    if (skippedByLayout(child, assets.inLayerCopy)) return null;
-    const own = ownBox(sharedProperties(child));
-    return own.ok ? own.box : null;
-  });
-  const placed = layoutGroupChildren(group.props, box, boxes, label, warnings);
-  if (positioning === 1 || positioning === 2) {
+  const placed = groupChildBoxes(group, box, assets.inLayerCopy, warnings);
+  drawItemBox(ctx, box, group.props, itemLabel(group), warnings, () => {
+    transform(ctx, groupContents(box));
     for (const [index, child] of children.entries()) {
-      if (boxes[index] === null && !skippedByLayout(child, assets.inLayerCopy)) {
-        warnings.push(
-          `${label} stacks its items, but ${itemLabel(child)} has no box and is left out, so its other items may be placed differently from SimHub.`,
-        );
-      }
-    }
-  }
-  drawItemBox(ctx, box, group.props, label, warnings, () => {
-    // Children's Left/Top are relative to the group.
-    ctx.transform(1, 0, 0, 1, box.left, box.top);
-    for (const [index, child] of children.entries()) {
-      renderItem(
-        ctx,
-        base,
-        child,
-        `${path}.${String(index)}`,
-        assets,
-        warnings,
-        placed[index] ?? undefined,
-      );
+      renderItem(ctx, base, child, `${path}.${String(index)}`, assets, warnings, placed[index]);
       if (assets.inLayerCopy && assets.copyBudget.remaining < 0) break;
     }
   });
-}
-
-function skippedByLayout(child: Item, inLayerCopy: boolean): boolean {
-  return (
-    child.kind === 'Layer' ||
-    (inLayerCopy && child.kind === 'WidgetItem') ||
-    sharedProperties(child).Visible === false
-  );
 }

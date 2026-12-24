@@ -18,6 +18,33 @@ import type { RenderContext } from './render-context';
 
 export type BoxProperties = Pick<DrawableItemProps<string>, 'BackgroundColor' | 'BorderStyle'>;
 
+/** The shapes of an item's box, as its border makes them. */
+export interface ItemShape {
+  widths: Sides;
+  radii: Corners;
+  /** What the content is clipped to: the box inside the border widths. */
+  content: Box;
+  /** The border's outer shape, to which everything is clipped; null without a corner radius. */
+  outer: RoundedBox | null;
+}
+
+export function itemShape(
+  box: Box,
+  { BorderStyle: style = {} }: BoxProperties,
+  label: string,
+  warnings: string[],
+): ItemShape {
+  const widths = borderWidths(style, label, warnings);
+  const radii = cornerRadii(style, label, warnings);
+  const hasRadius = Object.values(radii).some((radius) => radius > 0);
+  return {
+    widths,
+    radii,
+    content: deflate(box, widths),
+    outer: hasRadius ? outerShape(box, widths, radii) : null,
+  };
+}
+
 /**
  * Draws an item's `BackgroundColor` and `BorderStyle` around its content: background, then
  * `drawContent` clipped to the box inside the border widths, then the border band over it. With
@@ -32,14 +59,12 @@ export function drawItemBox(
   drawContent: () => void,
 ): void {
   const style = props.BorderStyle ?? {};
-  const widths = borderWidths(style, label, warnings);
-  const radii = cornerRadii(style, label, warnings);
-  const hasRadius = Object.values(radii).some((radius) => radius > 0);
+  const { widths, radii, content, outer } = itemShape(box, props, label, warnings);
 
   ctx.save();
-  if (hasRadius) {
+  if (outer !== null) {
     ctx.beginPath();
-    traceRoundedBox(ctx, outerShape(box, widths, radii));
+    traceRoundedBox(ctx, outer);
     ctx.clip();
   }
 
@@ -57,7 +82,6 @@ export function drawItemBox(
   }
 
   ctx.save();
-  const content = deflate(box, widths);
   ctx.beginPath();
   ctx.rect(content.left, content.top, content.width, content.height);
   ctx.clip();

@@ -26,6 +26,8 @@ const TYPE_NAMES: Record<Exclude<Item['kind'], 'Opaque'>, string> = {
 };
 
 interface Props {
+  selectedCount: number;
+  /** The selected item when there is only one. */
   inspected: InspectedItem | null;
   shown: ShownInspection | null;
   /** The shown frame's problems. */
@@ -42,6 +44,7 @@ interface Props {
 export const PropertyPanel = memo(
   Panel,
   (a, b) =>
+    a.selectedCount === b.selectedCount &&
     a.inspected === b.inspected &&
     a.shown === b.shown &&
     a.live === b.live &&
@@ -49,11 +52,17 @@ export const PropertyPanel = memo(
     sameComputed(a.problems, b.problems),
 );
 
-function Panel({ inspected, shown, problems, live, onEdit }: Props) {
+function Panel({ selectedCount, inspected, shown, problems, live, onEdit }: Props) {
   // Held here, so that the sections stay as they are when the selection changes.
   const [open, setOpen] = useState<string[]>([]);
   if (inspected === null) {
-    return <Text size="sm">Select an item in the item tree to see its settings.</Text>;
+    return (
+      <Text size="sm">
+        {selectedCount > 1
+          ? `${String(selectedCount)} items selected.`
+          : 'Select an item on the canvas or in the item tree to see its settings.'}
+      </Text>
+    );
   }
   const { item, bindings, location } = inspected;
   const settings = SETTINGS.filter((setting) => setting.kinds.includes(item.kind));

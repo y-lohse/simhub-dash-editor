@@ -23,12 +23,14 @@ const section = (page: Page, title: string) =>
 const reset = (page: Page, name: string) =>
   panel(page).getByRole('button', { name: `Reset ${name}`, exact: true });
 const select = (page: Page, type: string, name: string) => treeItem(page, type, name).click();
+/** Leaves the field, which keeps the undo keys to itself. */
+const blur = (page: Page) => page.evaluate('document.activeElement.blur()');
 const undo = async (page: Page) => {
-  await page.getByRole('img', { name: 'Screen preview' }).click({ force: true });
+  await blur(page);
   await page.keyboard.press('Control+z');
 };
 const redo = async (page: Page) => {
-  await page.getByRole('img', { name: 'Screen preview' }).click({ force: true });
+  await blur(page);
   await page.keyboard.press('Control+Shift+Z');
 };
 const canvasMode = (page: Page) => page.getByRole('radiogroup', { name: 'Canvas mode' });
@@ -213,6 +215,10 @@ test('typing in the panel leaves the canvas shortcuts alone', async ({ page }) =
   await expect(canvasMode(page).getByRole('radio', { name: 'Live' })).toBeChecked();
   await field(page, 'Name').press('Enter');
   await expect(treeItem(page, 'RectangleItem', 'sS!')).toBeVisible();
+  // Sizes are not negative.
+  await field(page, 'Width').fill('-5');
+  await field(page, 'Width').press('Enter');
+  await expect(field(page, 'Width')).toHaveValue('0');
 });
 
 test('nothing typed for one item is written to another', async ({ page }) => {
@@ -222,8 +228,26 @@ test('nothing typed for one item is written to another', async ({ page }) => {
   await expect(field(page, 'Width')).toHaveValue('300');
   await select(page, 'RectangleItem', 'box');
   await expect(field(page, 'Width')).toHaveValue('111');
+
+  // A click on the canvas leaves the field first, so the value goes to the item it was typed for.
+  await field(page, 'Width').fill('122');
+  const canvas = await page.getByRole('img', { name: 'Screen preview' }).boundingBox();
+  if (canvas === null) throw new Error('No canvas');
+  const scale = canvas.width / 800;
+  await page.mouse.click(canvas.x + 250 * scale, canvas.y + 80 * scale);
+  await expect(field(page, 'Name')).toHaveValue('title');
+  await expect(field(page, 'Width')).toHaveValue('300');
+
   const dashboard = await exported(page);
   expect(item(dashboard, 'title')).toBe(before('title'));
+  expect(item(dashboard, 'box')).toBe(
+    changed('box', (props) => {
+      props['Width'] = 122;
+    }),
+  );
+
+  await treeItem(page, 'RectangleItem', 'box').click({ modifiers: ['ControlOrMeta'] });
+  await expect(page.getByText('2 items selected.')).toBeVisible();
 });
 
 test('defaults are greyed, can be reset, and an unreadable value is replaced', async ({ page }) => {

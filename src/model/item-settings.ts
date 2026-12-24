@@ -97,7 +97,7 @@ export function withoutSetting<I extends Item>(item: I, key: SettingKey): I {
   const { parent, name } = splitKey(key);
   if (parent === null) return { ...item, props: withoutKey(item.props, name) };
   const sub = withoutKey(subObject(item, parent), name);
-  // SimHub writes no empty `BorderStyle`, so one emptied here goes too.
+  // Writing a border setting can add `BorderStyle`, so removing its last key takes it away again.
   const emptied =
     parent === 'BorderStyle' &&
     Object.keys(sub).length === 0 &&

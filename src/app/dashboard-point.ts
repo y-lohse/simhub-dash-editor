@@ -1,8 +1,7 @@
-/** A point in CSS pixels of the canvas area, or in dashboard pixels. */
-export interface Point {
-  x: number;
-  y: number;
-}
+import type { Point } from '../renderer/geometry';
+
+/** Here in CSS pixels of the canvas area, or in dashboard pixels. */
+export type { Point } from '../renderer/geometry';
 
 /** Where the dashboard is shown in the canvas area. */
 export interface Placement {
