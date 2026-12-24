@@ -10,7 +10,7 @@ const ctx = {
     fontBoundingBoxAscent: 8,
     fontBoundingBoxDescent: 2,
   }),
-} as unknown as CanvasRenderingContext2D; // Safe: only what is defined above is read.
+};
 
 // Lines 12 high with the baseline 9 down, which is where CSS puts it too: (12 - 10) / 2 + 8.
 const fonts = {

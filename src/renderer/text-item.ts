@@ -85,9 +85,17 @@ export function drawText(
   ctx.restore();
 }
 
+/** What measuring text needs of a canvas context. */
+export interface TextMeasure {
+  font: string;
+  measureText: (
+    text: string,
+  ) => Pick<TextMetrics, 'width' | 'fontBoundingBoxAscent' | 'fontBoundingBoxDescent'>;
+}
+
 /** Sets the context's font to the item's, and says how high its lines are. */
 export function setFont(
-  ctx: Pick<RenderContext, 'font' | 'measureText'>,
+  ctx: TextMeasure,
   props: TextItemProps,
   fonts: TextFonts,
   size: number,

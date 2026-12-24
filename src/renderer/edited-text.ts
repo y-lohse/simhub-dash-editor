@@ -3,8 +3,15 @@ import type { TextItemProps } from '../model/dashboard';
 import { effective, TEXT_ITEM_DEFAULTS } from '../model/defaults';
 import { cssColor } from './css-color';
 import type { Box } from './geometry';
-import type { RenderContext } from './render-context';
-import { alignment, cellWidth, paddedArea, setFont, wrapping, type TextFonts } from './text-item';
+import {
+  alignment,
+  cellWidth,
+  paddedArea,
+  setFont,
+  wrapping,
+  type TextFonts,
+  type TextMeasure,
+} from './text-item';
 import { layoutMonospacedText, layoutText } from './text-layout';
 
 /** Room for the caret after the longest line. */
@@ -25,7 +32,7 @@ export interface EditedText {
 
 /** The field for `text`, as typed, of a TextItem drawn inside `box`. */
 export function editedText(
-  ctx: Pick<RenderContext, 'font' | 'measureText'>,
+  ctx: TextMeasure,
   box: Box,
   props: TextItemProps,
   fonts: TextFonts,
