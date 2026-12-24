@@ -382,7 +382,10 @@ function computeWidget(props: WidgetItem['props'], written: WidgetItem['props'],
       `${String(wanted)} selects no screen of ${file.fileName}, so its screen ${String(selected + 1)} is shown`,
     );
   }
-  const activated = props.EnableScreenRolesAndActivation === true;
+  // A fixed page wins over roles and activation: SimHub deletes the other screens.
+  const fixed =
+    props.FreezePageChanges === true ? frozenScreen(widget, written, selected) : undefined;
+  const activated = fixed === undefined && props.EnableScreenRolesAndActivation === true;
   const path = `${frame.instance?.pathPrefix ?? ''}${site.path}`;
   const label = [
     ...(frame.instance === null ? [] : [frame.instance.label]),
@@ -396,7 +399,8 @@ function computeWidget(props: WidgetItem['props'], written: WidgetItem['props'],
   const { root } = frame.formulas.screenNames;
   // With roles and activation the screen is chosen after the first variable step, which then
   // reads the screen shown last (docs/format/simhub-item-model.md, "Widgets in a frame").
-  const last = activated ? widget.state.rootScreenName : (screens[selected]?.Name ?? null);
+  let index = fixed ?? selected;
+  const last = activated ? widget.state.rootScreenName : (screens[index]?.Name ?? null);
   const formulas: FormulaFrame = {
     file,
     testValues,
@@ -407,15 +411,13 @@ function computeWidget(props: WidgetItem['props'], written: WidgetItem['props'],
     repeatIndices: [],
   };
   const before = frame.frozen ? null : computeVariables(formulas, true);
-  let index = selected;
-  if (props.FreezePageChanges === true) index = frozenScreen(widget, written, selected);
-  else if (activated && frame.frozen) index = widget.state.screenChoice.current ?? selected;
-  else if (activated) {
-    const chosen = chooseWidgetScreen(formulas, frame.shared.gameState, widget, selected);
-    index = chosen.screenIndex;
-    widget.screenProblems = chosen.problems;
-  }
   if (activated) {
+    if (frame.frozen) index = widget.state.screenChoice.current ?? selected;
+    else {
+      const chosen = chooseWidgetScreen(formulas, frame.shared.gameState, widget, selected);
+      index = chosen.screenIndex;
+      widget.screenProblems = chosen.problems;
+    }
     for (const problem of widget.screenProblems) {
       report(
         site,
