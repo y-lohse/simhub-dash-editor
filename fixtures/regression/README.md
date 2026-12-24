@@ -39,6 +39,7 @@ The JSON is indented for diffs; SimHub reads it like its own compact files. Edit
 | Widget | `InitialScreenIndex` 1, a box larger than the widget, `AutoSize` false with a box of another aspect, `Opacity` 50. `AutoSize` false with a 160 × 200 box (grey outline; narrower and taller than the widget); `AutoSize` true with a written 360 × 180 box and `Rotation` 90 (grey outline); a widget with distinct dashboard and screen background colours |
 | Monospaced text | `CharWidth` 30 with `SpecialCharsWidth` 12, the same with `SpecialChars` `"."`, `HorizontalAlignment` 2, and `CharWidth` 16 (cells narrower than the glyphs) |
 | Arc gauge | Clockwise and counter-clockwise, `SweepStartAngle`, a negative `SweepAngle`, `ArcThickness` thin, thick and over the radius, a box that is not square with and without `UseEllipse`, `SweepRangeSteps`, values below, at and above the range, a zero range, a minimum above the maximum, a range around 0, `CompleteCircleEnabled`, see-through colours, background and border, `Rotation` |
+| Button | Image over the background; `IsEnabled` false at two `DisabledOpacity`; `PressedOpacity` and `PressedImage` at rest; `Opacity` 50; `AutoSize`; a `library:` image; border with radius and a child past the box; items in a row and a column; a button in a button; each kind of action and `ButtonStyle` 1 |
 
 On the GroupItem layout screen, the labels shorten the keys:
 

@@ -1,6 +1,6 @@
 // SimHub's GroupItem layout, quirks included; see docs/format/simhub-item-model.md (GroupItem enums
 // and layout maths).
-import type { GroupItemProps } from './dashboard';
+import type { GroupProps } from './dashboard';
 import {
   effective,
   GROUP_ITEM_DEFAULTS,
@@ -15,7 +15,7 @@ import type { Box, Sides, Size } from './geometry';
  * has the same order and length, with null where the input was null.
  */
 export function layoutGroupChildren(
-  group: GroupItemProps,
+  group: GroupProps<string>,
   size: Size,
   children: readonly (Box | null)[],
   label: string,
@@ -42,7 +42,7 @@ export function layoutGroupChildren(
 }
 
 /** Which of a child's positions the group's layout sets. A `Layer` child is never placed. */
-export function positionsSetByLayout(group: GroupItemProps): { left: boolean; top: boolean } {
+export function positionsSetByLayout(group: GroupProps<string>): { left: boolean; top: boolean } {
   const positioning = effective(group, GROUP_ITEM_DEFAULTS, 'ChildsPositioning');
   // Across the stack, only the alignments SimHub knows other than 0 replace the child's own.
   const aligned = (key: 'ChildAlignmentHorizontal' | 'ChildAlignmentVertical') =>
@@ -60,7 +60,7 @@ export function positionsSetByLayout(group: GroupItemProps): { left: boolean; to
 }
 
 /** Which of a child's sizes the group's layout sets. */
-export function sizesSetByLayout(group: GroupItemProps): { width: boolean; height: boolean } {
+export function sizesSetByLayout(group: GroupProps<string>): { width: boolean; height: boolean } {
   const positioning = effective(group, GROUP_ITEM_DEFAULTS, 'ChildsPositioning');
   const stretches = (key: 'ChildAlignmentHorizontal' | 'ChildAlignmentVertical') =>
     effective(group, GROUP_ITEM_DEFAULTS, key) === 4;
@@ -80,7 +80,10 @@ export function sizesSetByLayout(group: GroupItemProps): { width: boolean; heigh
  * Along which of a child's sizes the group places it by that size, centred or against the far side:
  * changing it moves both of its sides.
  */
-export function sizesThatShiftChild(group: GroupItemProps): { width: boolean; height: boolean } {
+export function sizesThatShiftChild(group: GroupProps<string>): {
+  width: boolean;
+  height: boolean;
+} {
   const value = (
     key: 'ChildsPositioningAlignment' | 'ChildAlignmentHorizontal' | 'ChildAlignmentVertical',
   ) => effective(group, GROUP_ITEM_DEFAULTS, key);
@@ -99,7 +102,7 @@ export function sizesThatShiftChild(group: GroupItemProps): { width: boolean; he
 }
 
 function stackVertically(
-  group: GroupItemProps,
+  group: GroupProps<string>,
   size: Size,
   padding: Sides,
   margin: Sides,
@@ -134,7 +137,7 @@ function stackVertically(
 }
 
 function stackHorizontally(
-  group: GroupItemProps,
+  group: GroupProps<string>,
   size: Size,
   padding: Sides,
   margin: Sides,
@@ -172,7 +175,7 @@ function stretched(size: Size, padding: Sides, margin: Sides): Box {
 
 /** Where the stack starts along its axis; `end` is what alignment 2 keeps free at the far side. */
 function stackStart(
-  group: GroupItemProps,
+  group: GroupProps<string>,
   groupLength: number,
   stack: number,
   paddingStart: number,
@@ -197,7 +200,7 @@ function stackStart(
 }
 
 function childAlignment(
-  group: GroupItemProps,
+  group: GroupProps<string>,
   key: 'ChildAlignmentHorizontal' | 'ChildAlignmentVertical',
   label: string,
   warnings: string[],
@@ -242,7 +245,7 @@ function sum(children: readonly (Box | null)[], size: (box: Box) => number): num
   return children.reduce((total, box) => (box === null ? total : total + size(box)), 0);
 }
 
-function groupPadding(group: GroupItemProps): Sides {
+function groupPadding(group: GroupProps<string>): Sides {
   const padding = group.GroupPadding ?? {};
   return {
     left: effective(padding, PADDING_STYLE_DEFAULTS, 'PaddingLeft'),
@@ -252,7 +255,7 @@ function groupPadding(group: GroupItemProps): Sides {
   };
 }
 
-function childsMargin(group: GroupItemProps): Sides {
+function childsMargin(group: GroupProps<string>): Sides {
   const margin = group.ChildsMargin ?? {};
   return {
     left: effective(margin, MARGIN_STYLE_DEFAULTS, 'MarginLeft'),

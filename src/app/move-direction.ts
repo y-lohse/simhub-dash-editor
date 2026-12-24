@@ -1,4 +1,5 @@
 // From directions on the screen to the coordinates of the moved items' container.
+import { isGroup } from '../model/containers';
 import type { Item } from '../model/dashboard';
 import type { Distance } from '../model/move-items';
 import { applyInverse, IDENTITY, type Matrix, type Point } from '../renderer/geometry';
@@ -17,7 +18,8 @@ export function containerMatrix(
 ): Matrix {
   const container = containerOf(path);
   if (container === SCREEN) return IDENTITY;
-  if (itemAtPath(items, container)?.kind !== 'GroupItem') {
+  const holder = itemAtPath(items, container);
+  if (holder === undefined || !isGroup(holder)) {
     return containerMatrix(outlines, items, container);
   }
   const outline = outlines.find((candidate) => !candidate.copy && candidate.path === container);

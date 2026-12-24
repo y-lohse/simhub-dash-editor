@@ -40,7 +40,7 @@ const group = (Name: string, ...Childrens: JsonObject[]): JsonObject => ({
   Childrens,
   Name,
 });
-const button: JsonObject = { $type: T('ButtonItem'), Name: 'button', Childrens: [{ Name: 'raw' }] };
+const button: JsonObject = { $type: T('ChartItem'), Name: 'button', Childrens: [{ Name: 'raw' }] };
 
 const race = [
   text('a'),

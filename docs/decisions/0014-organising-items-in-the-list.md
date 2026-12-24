@@ -8,6 +8,7 @@
 - **Where containers end on one line, the pointer chooses the level** by how far to the right it is.
 - **A lock holds what a move would write, not the order.** A locked item can be reordered in its container. It is not taken into another container or onto another screen, by the rule that stops moving it on the canvas (0010); other items moved with it go.
 - **The shown screen does not follow** items dropped on another one. The user goes on organising the screen they are on; the items stay selected where they went (0007).
+- **A button takes items like a group,** as it holds them like one.
 - **A screen takes items at its front.** Dropping on their own screen brings items out of their containers, and does nothing for those directly on it.
 - **Brackets are read as the character typed,** with whatever Alt or Shift the keyboard needs for it. Ctrl + Alt counts as AltGr outside a Mac, so a Windows keyboard that needs AltGr for brackets has no key for one step: the menu has it.
 

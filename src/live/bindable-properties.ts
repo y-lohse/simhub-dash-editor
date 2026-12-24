@@ -3,6 +3,7 @@
 import type {
   ArcGaugeItemProps,
   BorderStyle,
+  ButtonItemProps,
   EllipseItemProps,
   GradientItemProps,
   GroupItemProps,
@@ -121,6 +122,24 @@ const GROUP_ITEM: Targets<GroupItemProps> = {
   Childrens: 'unbindable',
 };
 
+const BUTTON_ITEM: Targets<ButtonItemProps> = {
+  ...GROUP_ITEM,
+  IsEnabled: 'bool',
+  PressedOpacity: 'int',
+  DisabledOpacity: 'int',
+  Image: 'string',
+  PressedImage: 'string',
+  AutoSize: 'bool',
+  AutoSizeScale: 'double',
+  ButtonStyle: 'unbindable',
+  TriggerAction: 'string',
+  TriggerSimHubInputName: 'string',
+  TriggerControlMapperRoleName: 'string',
+  SimulateKey: 'bool',
+  SimulatedKey: 'unbindable',
+  SimulatedKeyV2: 'unbindable',
+};
+
 const GRADIENT_ITEM: Targets<GradientItemProps> = { ...DRAWABLE, Color: 'Brush' };
 
 const LINEAR_GAUGE_ITEM: Targets<LinearGaugeItemProps> = {
@@ -206,6 +225,7 @@ export const ITEM_TARGETS: Readonly<Record<Exclude<Item['kind'], 'Opaque'>, Targ
   ImageItem: table(IMAGE_ITEM),
   Layer: table(LAYER),
   GroupItem: table(GROUP_ITEM),
+  ButtonItem: table(BUTTON_ITEM),
   GradientItem: table(GRADIENT_ITEM),
   LinearGaugeItem: table(LINEAR_GAUGE_ITEM),
   ArcGaugeItem: table(ARC_GAUGE_ITEM),

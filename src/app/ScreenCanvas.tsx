@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { itemAtPath } from '../model/containers';
 import type { Dashboard, Screen } from '../model/dashboard';
 import { updateScreenItem } from '../model/edit-dashboard';
@@ -6,6 +6,7 @@ import { withSetting } from '../model/item-settings';
 import { drawScreen } from '../renderer/draw-screen';
 import { baseSize, type ScreenAssets } from '../renderer/render-screen';
 import { visiblePart } from './canvas-view';
+import { PreviewPressLayer } from './PreviewPressLayer';
 import { SelectionLayer } from './SelectionLayer';
 import { TextEditor } from './TextEditor';
 import { useCanvasGestures } from './use-canvas-gestures';
@@ -53,6 +54,8 @@ export function ScreenCanvas({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { placement, area, setArea } = view;
   const cursor = useCanvasGestures(containerRef, view);
+  // Only ever in what is drawn: nothing of it reaches the dashboard.
+  const [pressed, setPressed] = useState<string | null>(null);
 
   useEffect(
     () => () => {
@@ -101,12 +104,17 @@ export function ScreenCanvas({
     [screen, editedPath],
   );
 
+  const held = useMemo(
+    () => (pressed === null ? assets : { ...assets, pressed }),
+    [assets, pressed],
+  );
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (canvas === null || area === null) return;
     const base = baseSize(dashboard);
     if (base === null || placement === null) {
-      onWarnings(drawScreen(canvas, dashboard, drawn, assets, 0).warnings);
+      onWarnings(drawScreen(canvas, dashboard, drawn, held, 0).warnings);
       return;
     }
     const { pixelRatio, drawing, css } = visiblePart(placement, base, area, area.devicePixelRatio);
@@ -114,8 +122,8 @@ export function ScreenCanvas({
     canvas.style.top = `${String(css.top)}px`;
     canvas.style.width = `${String(css.width)}px`;
     canvas.style.height = `${String(css.height)}px`;
-    onWarnings(drawScreen(canvas, dashboard, drawn, assets, pixelRatio, drawing).warnings);
-  }, [dashboard, drawn, assets, placement, area, onWarnings]);
+    onWarnings(drawScreen(canvas, dashboard, drawn, held, pixelRatio, drawing).warnings);
+  }, [dashboard, drawn, held, placement, area, onWarnings]);
 
   return (
     <div
@@ -135,6 +143,15 @@ export function ScreenCanvas({
         aria-label="Screen preview"
         style={{ position: 'absolute' }}
       />
+      {view.preview && placement !== null && placement.scale > 0 && (
+        <PreviewPressLayer
+          dashboard={dashboard}
+          screen={screen}
+          assets={assets}
+          placement={placement}
+          onPress={setPressed}
+        />
+      )}
       {!view.preview && placement !== null && placement.scale > 0 && (
         <SelectionLayer
           key={selection.screenKey}

@@ -10,7 +10,7 @@ import {
 import { ColourField } from './ColourField';
 import { DraftField } from './DraftField';
 import { MultilineField } from './MultilineField';
-import { FieldRow } from './SettingField';
+import { FieldRow } from './FieldRow';
 import { useDashboardEdit } from './use-dashboard-edit';
 import type { OnEdit } from './use-setting-edit';
 

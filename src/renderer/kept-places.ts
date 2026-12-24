@@ -1,8 +1,16 @@
 // Moving items to another container without moving them on screen:
 // docs/decisions/0007-editing-the-open-dashboard.md.
-import { childItems, childPath, containerOf, itemAtPath, SCREEN } from '../model/containers';
+import {
+  childItems,
+  childPath,
+  containerOf,
+  isGroup,
+  itemAtPath,
+  SCREEN,
+} from '../model/containers';
 import type { Item, Layer } from '../model/dashboard';
 import { effective, GROUP_ITEM_DEFAULTS, ITEM_DEFAULTS, LAYER_DEFAULTS } from '../model/defaults';
+import { isSizedByImage } from '../model/image-size';
 import { withSetting } from '../model/item-settings';
 import { applyInverse, applyMatrix, IDENTITY, multiply, type Matrix, type Point } from './geometry';
 import type { ItemOutline } from './item-outlines';
@@ -178,7 +186,7 @@ function outlineAt(outlines: readonly ItemOutline[], path: string): ItemOutline 
 function setByGroup(items: readonly Item[], path: string): ReadonlySet<PlaceKey> {
   const container = containerOf(path);
   const group = container === SCREEN ? undefined : itemAtPath(items, container);
-  if (group?.kind !== 'GroupItem') return new Set();
+  if (group === undefined || !isGroup(group)) return new Set();
   const { props } = group;
   switch (effective(props, GROUP_ITEM_DEFAULTS, 'ChildsPositioning')) {
     case 1:
@@ -214,7 +222,7 @@ function setAcross(alignment: number, position: PlaceKey, size: PlaceKey): Place
 
 /** Whether the item is drawn in a size other than the one it is given. */
 function sizesItself(item: Item): boolean {
-  return (item.kind === 'ImageItem' || item.kind === 'WidgetItem') && item.props.AutoSize === true;
+  return isSizedByImage(item) || (item.kind === 'WidgetItem' && item.props.AutoSize === true);
 }
 
 function isBound(item: Item, key: string): boolean {

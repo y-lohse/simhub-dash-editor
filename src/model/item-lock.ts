@@ -1,4 +1,5 @@
 // SimHub's padlock, `IsFreezed`: docs/format/simhub-item-model.md, "Locking".
+import { childItems } from './containers';
 import type { DashboardPackage, Item } from './dashboard';
 import { updateItem } from './edit-dashboard';
 import { withoutSetting, withSetting } from './item-settings';
@@ -18,7 +19,7 @@ export function isLocked(items: readonly Item[], path: string): boolean {
     const item = level[Number(segment)];
     if (item === undefined) return false;
     if (hasOwnLock(item)) return true;
-    level = item.kind === 'Layer' || item.kind === 'GroupItem' ? (item.props.Childrens ?? []) : [];
+    level = childItems(item);
   }
   return false;
 }
