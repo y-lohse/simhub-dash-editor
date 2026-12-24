@@ -1,0 +1,81 @@
+import { TextInput, type TextInputProps } from '@mantine/core';
+import { useState } from 'react';
+import type { SettingValue } from '../model/item-settings';
+
+interface Props {
+  id: string;
+  label: string;
+  /** The value the field shows while nothing is being typed. */
+  text: string;
+  /** The value typed text stands for; undefined when it is not one. */
+  parse: (typed: string) => SettingValue | undefined;
+  refusal: string;
+  onStart: () => void;
+  onAccept: (value: SettingValue) => void;
+  onCancel: () => void;
+  input: Pick<
+    TextInputProps,
+    'placeholder' | 'styles' | 'leftSection' | 'leftSectionPointerEvents'
+  >;
+}
+
+/**
+ * A text field that writes on Enter and on leaving it, and only what `parse` accepts. Esc brings
+ * back the value from before the field was entered. A value changed from elsewhere replaces what
+ * was typed.
+ */
+export function DraftField({
+  id,
+  label,
+  text,
+  parse,
+  refusal,
+  onStart,
+  onAccept,
+  onCancel,
+  input,
+}: Props) {
+  const [draft, setDraft] = useState<{ typed: string; over: string } | null>(null);
+  if (draft !== null && draft.over !== text) setDraft(null);
+  const typed = draft?.over === text ? draft.typed : null;
+  const accept = () => {
+    if (typed === null || typed === text) return;
+    const value = parse(typed);
+    if (value === undefined) return;
+    setDraft(null);
+    onAccept(value);
+  };
+
+  return (
+    <TextInput
+      {...input}
+      id={id}
+      size="xs"
+      aria-label={label}
+      autoComplete="off"
+      spellCheck={false}
+      value={typed ?? text}
+      error={typed !== null && typed !== text && parse(typed) === undefined ? refusal : null}
+      onChange={(event) => {
+        setDraft({ typed: event.currentTarget.value, over: text });
+      }}
+      onFocus={onStart}
+      onBlur={() => {
+        accept();
+        setDraft(null);
+      }}
+      onKeyDown={(event) => {
+        // Enter and Esc also end the composition of a character.
+        if (event.nativeEvent.isComposing) return;
+        if (event.key === 'Enter') accept();
+        else if (event.key === 'Escape') {
+          // The canvas has its own use for Esc.
+          event.preventDefault();
+          event.stopPropagation();
+          setDraft(null);
+          onCancel();
+        }
+      }}
+    />
+  );
+}

@@ -1,0 +1,289 @@
+import { Accordion, ActionIcon, Stack, Text, Title } from '@mantine/core';
+import { memo, useState, type ReactNode } from 'react';
+import type { BindingProblem } from '../live/compute-screen';
+import { sameComputed } from '../live/reuse-computed';
+import type { Item } from '../model/dashboard';
+import { settingState } from '../model/item-settings';
+import { FormulaCard } from './FormulaCard';
+import type { ShownInspection } from './item-inspection';
+import { itemType } from './item-summary';
+import { itemProblems } from './problem-item';
+import { SettingField } from './SettingField';
+import { SECTIONS, SETTINGS, type Setting } from './setting-table';
+import type { InspectedItem } from './use-item-inspection';
+import type { OnEdit } from './use-setting-edit';
+
+const TYPE_NAMES: Record<Exclude<Item['kind'], 'Opaque'>, string> = {
+  TextItem: 'Text',
+  RectangleItem: 'Rectangle',
+  EllipseItem: 'Ellipse',
+  ImageItem: 'Image',
+  Layer: 'Layer',
+  GroupItem: 'Group',
+  GradientItem: 'Gradient',
+  LinearGaugeItem: 'Linear gauge',
+  WidgetItem: 'Widget',
+};
+
+interface Props {
+  inspected: InspectedItem | null;
+  shown: ShownInspection | null;
+  /** The shown frame's problems. */
+  problems: readonly BindingProblem[];
+  /** In live mode a setting with a formula shows the formula; in static mode it can be edited. */
+  live: boolean;
+  onEdit: OnEdit;
+}
+
+/**
+ * The selected item's settings. The live loop renders the app at 60 Hz with a new list of problems
+ * each time, so the panel renders again only when what it shows changes.
+ */
+export const PropertyPanel = memo(
+  Panel,
+  (a, b) =>
+    a.inspected === b.inspected &&
+    a.shown === b.shown &&
+    a.live === b.live &&
+    a.onEdit === b.onEdit &&
+    sameComputed(a.problems, b.problems),
+);
+
+function Panel({ inspected, shown, problems, live, onEdit }: Props) {
+  // Held here, so that the sections stay as they are when the selection changes.
+  const [open, setOpen] = useState<string[]>([]);
+  if (inspected === null) {
+    return <Text size="sm">Select an item in the item tree to see its settings.</Text>;
+  }
+  const { item, bindings, location } = inspected;
+  const settings = SETTINGS.filter((setting) => setting.kinds.includes(item.kind));
+  const ownProblems = itemProblems(problems, item);
+  const offered = new Set<string>(settings.map((setting) => setting.key));
+  const unlisted = ownProblems.filter(
+    (problem) => !bindings.some((binding) => binding.property === problem.property),
+  );
+  const hasFormula = (setting: Setting) =>
+    bindings.some((binding) => binding.property === setting.key);
+
+  const card = (name: string, property: string) => {
+    const index = bindings.findIndex((binding) => binding.property === property);
+    const binding = bindings[index];
+    return binding === undefined ? null : (
+      <FormulaCard
+        key={property}
+        name={name}
+        binding={binding}
+        result={shown?.results[index] ?? null}
+        problems={ownProblems
+          .filter((problem) => problem.property === property)
+          .map((problem) => problem.reason)}
+      />
+    );
+  };
+
+  const field = (setting: Setting) => {
+    const name =
+      setting.set === null ? setting.label : `${setting.set} ${setting.label.toLowerCase()}`;
+    const formula = hasFormula(setting);
+    if (formula && live) return card(name, setting.key);
+    return (
+      <Stack key={setting.key} gap={0}>
+        <SettingField
+          item={item}
+          location={location}
+          settings={[setting]}
+          label={name}
+          shortLabel={setting.label}
+          onEdit={onEdit}
+          extra={null}
+        />
+        {formula && (
+          <Text size="xs" c="dimmed" ml={116}>
+            Has a formula, shown in live mode.
+          </Text>
+        )}
+      </Stack>
+    );
+  };
+
+  const fields = (section: readonly Setting[]) =>
+    grouped(section).map((group) => {
+      const [first] = group;
+      if (first.set === null) return field(first);
+      return (
+        <SetFields
+          key={first.set}
+          name={first.set}
+          // A part with a formula is read-only, so the parts cannot be changed together.
+          together={!(live && group.some(hasFormula))}
+          combined={(extra) => (
+            <SettingField
+              item={item}
+              location={location}
+              settings={group}
+              label={first.set ?? ''}
+              shortLabel={first.set ?? ''}
+              onEdit={onEdit}
+              extra={extra}
+            />
+          )}
+        >
+          {group.map(field)}
+        </SetFields>
+      );
+    });
+
+  const folded: ReactNode[] = [];
+  const unfolded: ReactNode[] = [];
+  const own: ReactNode[] = [];
+  for (const { id, title, folded: foldable } of SECTIONS) {
+    const section = settings.filter((setting) => setting.section === id);
+    if (section.length === 0) continue;
+    if (foldable) {
+      const marked = section.some(
+        (setting) => hasFormula(setting) || settingState(item, setting.key).state !== 'absent',
+      );
+      folded.push(
+        <Accordion.Item key={id} value={id}>
+          <Accordion.Control>
+            <Text size="sm" fw={600} component="span">
+              {title}
+            </Text>
+            {marked && (
+              <Text component="span" size="xs" c="blue" ml={6} title="Changed or has a formula">
+                <span role="img" aria-label="changed">
+                  ●
+                </span>
+              </Text>
+            )}
+          </Accordion.Control>
+          <Accordion.Panel>
+            <Stack gap={6}>{fields(section)}</Stack>
+          </Accordion.Panel>
+        </Accordion.Item>,
+      );
+    } else {
+      (id === 'own' ? own : unfolded).push(
+        <Stack key={id} component="section" gap={6} aria-label={title ?? undefined}>
+          {title !== null && (
+            <Title order={3} fz="sm">
+              {title}
+            </Title>
+          )}
+          {fields(section)}
+        </Stack>,
+      );
+    }
+  }
+
+  const others = bindings.filter((binding) => !offered.has(binding.property));
+  return (
+    // Keyed by the item, so that nothing typed for one is kept for another.
+    <Stack
+      key={`${location.fileName}/${String(location.screenIndex)}/${location.path}`}
+      gap="md"
+      aria-label="Inspected item"
+    >
+      <div>
+        <Title order={2} fz="md" style={{ overflowWrap: 'anywhere' }}>
+          {item.kind === 'Opaque' ? itemType(item) : TYPE_NAMES[item.kind]}
+        </Title>
+        <Text size="xs" c="dimmed" aria-label="Refresh limit">
+          {shown === null ? 'Not computed yet.' : shown.refresh}
+        </Text>
+      </div>
+      {unfolded}
+      {folded.length > 0 && (
+        <Accordion
+          multiple
+          value={open}
+          onChange={setOpen}
+          mx="calc(var(--mantine-spacing-sm) * -1)"
+          styles={{
+            control: { paddingInline: 'var(--mantine-spacing-sm)' },
+            label: { paddingBlock: 8 },
+            content: { paddingInline: 'var(--mantine-spacing-sm)' },
+          }}
+        >
+          {folded}
+        </Accordion>
+      )}
+      {own}
+      {others.length > 0 && (
+        <Stack component="section" gap="sm" aria-label="Other formulas">
+          <Title order={3} fz="sm">
+            Other formulas
+          </Title>
+          {others.map((binding) => card(binding.property, binding.property))}
+        </Stack>
+      )}
+      {unlisted.length > 0 && (
+        <section aria-label="Other problems">
+          <Text size="sm" fw={600}>
+            Other problems
+          </Text>
+          {unlisted.map((problem) => (
+            <Text key={`${problem.property}\n${problem.reason}`} size="xs" c="red">
+              {problem.property}: {problem.reason}
+            </Text>
+          ))}
+        </section>
+      )}
+    </Stack>
+  );
+}
+
+/** The settings, those of one set together. */
+function grouped(settings: readonly Setting[]): [Setting, ...Setting[]][] {
+  const groups: [Setting, ...Setting[]][] = [];
+  for (const setting of settings) {
+    const last = groups.at(-1);
+    if (setting.set !== null && last?.[0].set === setting.set) last.push(setting);
+    else groups.push([setting]);
+  }
+  return groups;
+}
+
+/** A set's field for all its parts at once, above the parts that unfold on demand. */
+function SetFields({
+  name,
+  together,
+  combined,
+  children,
+}: {
+  name: string;
+  together: boolean;
+  combined: (toggle: ReactNode) => ReactNode;
+  children: ReactNode;
+}) {
+  const [apart, setApart] = useState(false);
+  const label = `Edit ${name.toLowerCase()} one by one`;
+  return (
+    <Stack gap={6} role="group" aria-label={`${name}, each`}>
+      {together ? (
+        combined(
+          <ActionIcon
+            variant={apart ? 'light' : 'subtle'}
+            color="gray"
+            size="sm"
+            aria-label={label}
+            aria-pressed={apart}
+            title={label}
+            onClick={() => {
+              setApart(!apart);
+            }}
+          >
+            ⊞
+          </ActionIcon>,
+        )
+      ) : (
+        <Text size="xs">{name}</Text>
+      )}
+      {(apart || !together) && (
+        <Stack gap={6} pl="sm">
+          {children}
+        </Stack>
+      )}
+    </Stack>
+  );
+}

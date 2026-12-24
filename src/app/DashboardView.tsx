@@ -11,7 +11,6 @@ import { fontWarnings } from '../renderer/font-resolution';
 import { browserScreenAssets } from '../renderer/browser-screen-assets';
 import { FormulaProblems } from './FormulaProblems';
 import type { Gesture, History } from './history';
-import { InspectorTab } from './InspectorTab';
 import { ItemTree } from './ItemTree';
 import { keptSelection } from './kept-selection';
 import { withLiveFrame } from './live-screen-assets';
@@ -21,6 +20,7 @@ import { itemAtPath, problemItemPath } from './problem-item';
 import { ScreenCanvas } from './ScreenCanvas';
 import { ScreenList, screenLabel } from './ScreenList';
 import { ScreenProblems } from './ScreenProblems';
+import { PropertyPanel } from './PropertyPanel';
 import { ProblemSection, StatusLine } from './StatusLine';
 import { TopBar } from './TopBar';
 import { sameScreen, type ScreenRef } from './shown-screen';
@@ -401,10 +401,12 @@ export function DashboardView({
                 <Tabs.Tab value="values">Test values</Tabs.Tab>
               </Tabs.List>
               <Tabs.Panel value="properties" p="sm">
-                <InspectorTab
+                <PropertyPanel
                   inspected={inspection.inspected}
                   shown={inspection.shown}
                   problems={live?.problems ?? []}
+                  live={!drawsStatic}
+                  onEdit={onEdit}
                 />
               </Tabs.Panel>
               <Tabs.Panel value="values" p="sm">
