@@ -39,6 +39,8 @@ interface Props {
   /** Whether formulas hold their items in place. */
   live: boolean;
   onOpenWidget: (fileName: string, screenIndex: number) => void;
+  /** A double-click on the selected item, which may be a text. */
+  onEditText: (path: string) => void;
 }
 
 interface Press {
@@ -71,6 +73,7 @@ export function SelectionLayer({
   resize,
   live,
   onOpenWidget,
+  onEditText,
 }: Props) {
   const outlines = useMemo(() => {
     const base = baseSize(dashboard);
@@ -271,6 +274,7 @@ export function SelectionLayer({
       return;
     }
     const item = itemAtPath(screen.Items ?? [], hit);
+    if (item?.kind === 'TextItem') onEditText(hit);
     if (item?.kind !== 'WidgetItem' || item.props.FileName === undefined) return;
     const shown = shownWidget(item, hit, assets, new Set([screen]));
     if (shown.ok) onOpenWidget(item.props.FileName, shown.screenIndex);

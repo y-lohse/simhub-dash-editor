@@ -46,11 +46,20 @@ export function updateItem(
   path: string,
   update: (item: Item) => Item,
 ): DashboardPackage {
-  return updateScreen(dashboardPackage, fileName, screenIndex, (screen) => {
-    const items = screen.Items ?? [];
-    const updated = updateItems(items, path.split('.').map(Number), update);
-    return updated === items ? screen : { ...screen, Items: updated };
-  });
+  return updateScreen(dashboardPackage, fileName, screenIndex, (screen) =>
+    updateScreenItem(screen, path, update),
+  );
+}
+
+/** As `updateItem`, for one screen. */
+export function updateScreenItem(
+  screen: Screen,
+  path: string,
+  update: (item: Item) => Item,
+): Screen {
+  const items = screen.Items ?? [];
+  const updated = updateItems(items, path.split('.').map(Number), update);
+  return updated === items ? screen : { ...screen, Items: updated };
 }
 
 /** Changes nothing when the screen already shows that name; a missing name counts as empty. */
