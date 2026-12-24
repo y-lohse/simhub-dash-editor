@@ -10,6 +10,7 @@ import { useKeyDown } from './use-key-down';
 
 interface Props {
   title: string;
+  onNew: () => void;
   onOpenFile: () => void;
   onOpenFolder: () => void;
   mode: CanvasMode;
@@ -26,6 +27,7 @@ interface Props {
 
 export function TopBar({
   title,
+  onNew,
   onOpenFile,
   onOpenFolder,
   mode,
@@ -74,6 +76,7 @@ export function TopBar({
             </Button>
           </Menu.Target>
           <Menu.Dropdown>
+            <Menu.Item onClick={onNew}>New dashboard…</Menu.Item>
             <Menu.Item onClick={onOpenFile}>Open .simhubdash…</Menu.Item>
             <Menu.Item onClick={onOpenFolder}>Open folder…</Menu.Item>
           </Menu.Dropdown>

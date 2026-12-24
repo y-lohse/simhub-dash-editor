@@ -1,4 +1,5 @@
 import { SegmentedControl, Tooltip } from '@mantine/core';
+import { modalOpen } from './modal-open';
 import { isTextField } from './text-field';
 import { useKeyDown } from './use-key-down';
 
@@ -20,7 +21,7 @@ const MODES: { value: CanvasMode; label: string }[] = [
 /** The canvas mode, also switched by the S key. */
 export function ModeControl({ mode, onModeChange, preview }: Props) {
   useKeyDown((event) => {
-    if (preview) return;
+    if (preview || modalOpen()) return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
     if (!isModeKey(event) || isTextField(event.target)) return;
     // Firefox can be set to search the page as soon as a letter is typed.

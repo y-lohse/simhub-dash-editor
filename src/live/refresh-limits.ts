@@ -13,6 +13,8 @@ export interface RefreshSource {
   readonly node: Item | Screen;
   /** The files whose content it can show through a widget; none for an item without content. */
   readonly widgetFiles: readonly DashboardFile[];
+  /** The dashboard's size, which formulas read: a change is computed at once. */
+  readonly size: string;
 }
 
 /** When an item or a screen with limits was last computed, and the limits it had then. */
@@ -60,6 +62,7 @@ export function refreshed(
 function sameSource(a: RefreshSource, b: RefreshSource): boolean {
   return (
     a.node === b.node &&
+    a.size === b.size &&
     a.widgetFiles.length === b.widgetFiles.length &&
     a.widgetFiles.every((file, i) => file === b.widgetFiles[i])
   );

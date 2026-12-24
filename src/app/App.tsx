@@ -11,18 +11,21 @@ import { DashboardView } from './DashboardView';
 import { downloadSimhubdash } from './download-simhubdash';
 import { droppedFiles, type PickedFile } from './dropped-files';
 import { countFormulaErrors } from '../model/formula-errors';
+import { newDashboard } from '../model/new-dashboard';
 import { ExportWarning } from './ExportWarning';
 import type { History } from './history';
 import { loadPickedFiles, type LoadResult } from './load-dashboard';
 import {
   changeDocument,
   changeTestState,
+  createdDocument,
   editDocument,
   hasUnexportedChanges,
   markExported,
   newDocument,
   type OpenDocument,
 } from './open-document';
+import { NewDashboardDialog, type NewDashboardValues } from './NewDashboardDialog';
 import { OpenDashboard } from './OpenDashboard';
 import { ReplaceDialog } from './ReplaceDialog';
 import { useSaving } from './use-saving';
@@ -40,6 +43,9 @@ export function App() {
   const [restoring, setRestoring] = useState(true);
   // A loaded dashboard waiting for the user's answer before it replaces the open one.
   const [next, setNext] = useState<OpenDocument | null>(null);
+  // Kept while the question closes, so that its words stay.
+  const [replacing, setReplacing] = useState<'open' | 'create'>('open');
+  const [creating, setCreating] = useState(false);
   // An export held back by formulas with errors, and whether it was to open another dashboard.
   const [warned, setWarned] = useState<{ errors: number; thenReplace: boolean } | null>(null);
   const latest = useRef(opened);
@@ -65,6 +71,7 @@ export function App() {
     setError(null);
     setNext(null);
     setWarned(null);
+    setCreating(false);
     void files
       .then(loadPickedFiles)
       .catch((reason: unknown): LoadResult => ({
@@ -79,10 +86,33 @@ export function App() {
           setError(`Cannot open this dashboard: ${result.error}`);
           return;
         }
-        const loaded = newDocument(id, result.dashboardPackage, result.warnings);
-        if (latest.current !== null && hasUnexportedChanges(latest.current)) setNext(loaded);
-        else setOpened(loaded);
+        replaceWith(newDocument(id, result.dashboardPackage, result.warnings), 'open');
       });
+  };
+
+  // Asks first when the open dashboard has changes that were not exported.
+  const replaceWith = (document: OpenDocument, action: 'open' | 'create') => {
+    if (latest.current !== null && hasUnexportedChanges(latest.current)) {
+      setReplacing(action);
+      setNext(document);
+    } else setOpened(document);
+  };
+
+  const create = (values: NewDashboardValues) => {
+    // Also supersedes a dashboard that is still loading.
+    const id = ++lastOpen.current;
+    setLoading(false);
+    setError(null);
+    setCreating(false);
+    const dashboardPackage = newDashboard({
+      ...values,
+      dashboardId: crypto.randomUUID(),
+      screenId: crypto.randomUUID(),
+    });
+    replaceWith(createdDocument(id, dashboardPackage), 'create');
+  };
+  const askNew = () => {
+    setCreating(true);
   };
 
   const openedId = opened?.id;
@@ -90,10 +120,10 @@ export function App() {
   const changeHistory = useCallback(
     (change: (history: History) => History) => {
       // Undo keys still arrive while the question is open.
-      if (openedId === undefined || next !== null || warned !== null) return;
+      if (openedId === undefined || creating || next !== null || warned !== null) return;
       setOpened((document) => changeDocument(document, openedId, change));
     },
-    [openedId, next, warned],
+    [openedId, creating, next, warned],
   );
 
   const replace = () => {
@@ -186,6 +216,13 @@ export function App() {
         hidden
         onChange={openInput}
       />
+      <NewDashboardDialog
+        opened={creating}
+        onCancel={() => {
+          setCreating(false);
+        }}
+        onCreate={create}
+      />
       {restoring ? (
         <Text m="auto">Loading…</Text>
       ) : opened === null ? (
@@ -193,6 +230,7 @@ export function App() {
           <Title order={1}>SimHub Dash Editor</Title>
           <OpenDashboard dragging={dragging}>
             <Group justify="center">
+              <Button onClick={askNew}>New dashboard…</Button>
               <Button onClick={openFile}>Open .simhubdash…</Button>
               <Button variant="default" onClick={openFolder}>
                 Open folder…
@@ -220,10 +258,12 @@ export function App() {
               setOpened((document) => editDocument(document, opened.id, edit, gesture));
             }}
             onHistory={changeHistory}
+            onNew={askNew}
             onOpenFile={openFile}
             onOpenFolder={openFolder}
           />
           <ReplaceDialog
+            action={replacing}
             asking={next !== null && warned === null}
             onCancel={() => {
               setNext(null);

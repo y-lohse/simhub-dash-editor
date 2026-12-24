@@ -43,3 +43,31 @@ Corpus evidence below refers to these repositories at the pinned commits, where 
 - `TextItem.FontWeight` holds a WPF `FontWeights` name, compared without regard to case, or a whole number 1–999 (an OpenType weight). The names map to weights: `Thin` 100, `ExtraLight`/`UltraLight` 200, `Light` 300, `Normal`/`Regular` 400, `Medium` 500, `DemiBold`/`SemiBold` 600, `Bold` 700, `ExtraBold`/`UltraBold` 800, `Black`/`Heavy` 900, `ExtraBlack`/`UltraBlack` 950. **Verified** that the corpus values are such names: `Thin`, `Medium` (`UC-10`, `IC-7`), `Bold` (`Revision Endurance`, `Porsche 992 GT3 Cup`). **Assumed** that SimHub reads them with WPF's `FontWeightConverter`; the names, numbers and parsing are in WPF's source (`FontWeights.cs`, `FontWeightStringToKnownWeight`, github.com/dotnet/wpf).
 - `TextItem.FontStyle` holds `Normal`, `Italic` or `Oblique`, compared without regard to case. **Assumed** from WPF's `FontStyles.cs` (`FontStyleStringToKnownStyle`); no corpus item sets it.
 - `FontWeight` and `FontStyle` select a face of the family by its weight (OS/2 `usWeightClass`, or the range of a variable font's `wght` axis) and its italic/oblique flag (OS/2 `fsSelection`). **Assumed**: the editor leaves this to the browser's CSS font matching, which may differ from WPF's for a weight between two faces. `Revision Endurance` bundles `JetBrains Mono` as two variable fonts (`wght` 100–800), upright and italic, and its items use `Normal` and `Bold`.
+
+## A new dashboard
+
+What the editor writes for a dashboard made from nothing (`src/model/new-dashboard.ts`): `<name>/<name>.djson` and `<name>/<name>.djson.metadata`, nothing else. Sources are dashboards saved by SimHub 9.13.3, the newest found in public repositories with the files SimHub itself wrote:
+
+- **A**: https://github.com/DevilDogTG/SimHub.Dashboard.SystemMonitor at `1238150adefc`, `src/System Monitor/`.
+- **B**: https://github.com/DevilDogTG/SimHub.Dashboards.TruckerInfomation at `b13dfbb403ae`, `src/Trucker Information/`.
+
+- **Root keys**, in this order: `DashboardDebugManager`, `Version` (2), `Id` (a new GUID), `BaseHeight`, `BaseWidth`, `BackgroundColor` (`#FF000000`), `Screens`, `SnapToGrid`, `HideLabels`, `ShowForeground`, `ForegroundOpacity`, `ShowBackground`, `BackgroundOpacity`, `ShowBoundingRectangles`, `GridSize`, `Images` (empty), `Metadata`, `ShowOnScreenControls`, `IsOverlay`, `EnableClickThroughOverlay`, `EnableOnDashboardMessaging`, `UseStrictJSIsolation`, `UseStrictJSIsolationWarning`. **Verified** that SimHub writes these, in this order, with these types (A; B has `Variables` before them, which A leaves out, having no variables).
+- **Root values** are the editor's choice where they only set up Dash Studio's own view (A and B differ there). `DashboardDebugManager` is `{}` (**assumed**: `Revision Endurance`'s widgets write that). `UseStrictJSIsolation` is true and its warning false (**assumed**, [OpenDash's notes](https://github.com/xorob0/OpenDash/blob/94993d4aaf27704280799ded08a4bff6039b30cc/docs/research/simhub-dash-format.md): otherwise Dash Studio shows a "legacy Javascript isolation" banner; A and B, older dashboards saved again, have them the other way round).
+- **Metadata** keys, in this order: `SettingsBuilder`, `ScreenCount`, `InGameScreensIndexs`, `IdleScreensIndexs`, `MainPreviewIndex`, `IsOverlay`, `OverlaySizeWarning`, `MetadataVersion` (2), `EnableOnDashboardMessaging`, `PitScreensIndexs`, `PreferredTouchMode`, `SimHubVersion`, `Category`, `Title`, `Description`, `Author`, `Width`, `Height`, `DashboardVersion`. **Verified** (A, B). The sidecar writes `Category`, `Description`, `Author` and `SettingsBuilder.Prefix` as `null` when unset; the copy inside the `.djson` leaves them out (**verified**, A). `SimHubVersion` is `9.13.3`, the version whose layout this is; `OverlaySizeWarning` is false (**assumed**: SimHub works it out when it saves).
+- **The screen**: `RenderingSkip`, `Name` (`Main`), `InGameScreen`, `IdleScreen`, `PitScreen` (all three true), `ScreenId` (a new GUID), `AllowOverlays`, `IsForegroundLayer`, `IsOverlayLayer`, `OverlayTriggerExpression`, `ScreenEnabledExpression`, `OverlayMaxDuration`, `OverlayMinDuration`, `IsBackgroundLayer`, `BackgroundColor`, `Items`, `MinimumRefreshIntervalMS`. **Verified** order and types (A, B). `BackgroundColor` is `#00FFFFFF`, so that the dashboard's background is seen: **assumed** that SimHub draws the dashboard's colour under a transparent screen ("Drawing" in `simhub-item-model.md`).
+- **No pictures.** Without `<name>.djson.png` SimHub lists the dashboard with an empty box (**assumed**, OpenDash's notes, "The gallery thumbnail": `LoadPreview` returns nothing; seen there on SimHub 9.12.6). Dash Studio writes the pictures when it saves.
+- **The name** names the folder and the file, so the editor refuses what Windows cannot take ([Naming files](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file)): `< > : " / \ | ? *`, control characters, a trailing dot or space, and the device names (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`, also with an extension). It also refuses a leading `._` (import leaves such files out) and more than 80 characters, to stay within Windows' path length.
+
+## Dashboard settings
+
+| Setting | `.djson` | `.djson.metadata` |
+|---|---|---|
+| Name | `Metadata.Title` | `Title` |
+| Author | `Metadata.Author` | `Author` |
+| Description | `Metadata.Description` | `Description` |
+| Width, height | `BaseWidth`, `BaseHeight` and `Metadata.Width`, `Metadata.Height` | `Width`, `Height` |
+| Background colour | `BackgroundColor` | none |
+
+A widget `.djson` has no sidecar, so only its own keys change.
+
+**Renaming changes the title only.** The folder, the file names and so the sidecars, pictures and `WidgetItem.FileName` stay. SimHub's list shows the title from the `.metadata`, and it remembers the dashboard a display shows by its path, spelling included (**assumed**, OpenDash's notes, "A folder written into a running SimHub is listed two seconds later" and "A dashboard is reopened by the spelling of its folder"), so a renamed folder would lose that and import as a second dashboard.

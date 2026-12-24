@@ -9,7 +9,7 @@ export interface OpenDocument {
   readonly history: History;
   /** What import reported. */
   readonly warnings: readonly string[];
-  /** The version last exported or opened; null when a restored one has unexported changes. */
+  /** The version last exported or opened; null for a new or restored one that is not exported. */
   readonly exported: DashboardPackage | null;
   readonly testState: TestState;
 }
@@ -27,6 +27,11 @@ export function newDocument(
     exported: dashboardPackage,
     testState: newTestState(),
   };
+}
+
+/** A dashboard made here, which no file of the user holds yet. */
+export function createdDocument(id: number, dashboardPackage: DashboardPackage): OpenDocument {
+  return { ...newDocument(id, dashboardPackage, []), exported: null };
 }
 
 /** The dashboard saved in the browser, as the first one of the page: `id` 0. */
