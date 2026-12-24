@@ -6,7 +6,7 @@
 
 - **CodeMirror 6**, only its `state`, `view`, `commands` and `language` packages, loaded when a formula is first opened.
 - **The project's lexer colours the text** (`src/app/formula-tokens.ts`), parenthesis matching included, so the editor and the evaluator cannot read a formula differently. There is no CodeMirror grammar.
-- **The text keeps the file's line breaks.** CodeMirror counts every break as `\n`, so each change is applied to the formula as written (`src/app/line-breaks.ts`) instead of reading the whole text back.
+- **The text keeps the file's line breaks.** CodeMirror counts every break as `\n`, so each change is applied to the formula as written (`src/app/line-endings.ts`) instead of reading the whole text back.
 
 **Rejected.**
 

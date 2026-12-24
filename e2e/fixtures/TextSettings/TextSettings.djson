@@ -1,0 +1,67 @@
+{
+  "BaseHeight": 480,
+  "BaseWidth": 800,
+  "BackgroundColor": "#FF000000",
+  "Screens": [
+    {
+      "Name": "Main",
+      "InGameScreen": true,
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "Name": "title",
+          "Mystery": {
+            "b": 1,
+            "a": 2
+          },
+          "Text": "Hello\r\nthere",
+          "Font": "Turret Road",
+          "FontSize": 40,
+          "TextPadding": {
+            "Odd": 1
+          },
+          "Left": 100,
+          "Top": 40,
+          "Width": 400,
+          "Height": 120,
+          "Visible": true,
+          "BackgroundColor": "#FF202060"
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "Name": "gauge",
+          "Text": "12:34",
+          "Font": "Turret Road",
+          "FontSize": 40,
+          "CharWidth": 30,
+          "Left": 100,
+          "Top": 200,
+          "Width": 400,
+          "Height": 60,
+          "Visible": true,
+          "Bindings": {
+            "UseMonospacedText": {
+              "Formula": {
+                "Expression": "[SpeedKmh] > 50"
+              },
+              "Mode": 2
+            }
+          }
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "Name": "odd",
+          "Text": "odd",
+          "Font": "Arial",
+          "FontWeight": "DemiBold",
+          "HorizontalAlignment": 3,
+          "Left": 100,
+          "Top": 300,
+          "Width": 400,
+          "Height": 60,
+          "Visible": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,9 +1,9 @@
 import { Accordion, ActionIcon, Stack, Text, Title } from '@mantine/core';
-import { memo, useState, type ReactNode } from 'react';
+import { memo, useMemo, useState, type ReactNode } from 'react';
 import type { BindingProblem } from '../live/compute-screen';
 import { sameComputed } from '../live/reuse-computed';
 import type { Item } from '../model/dashboard';
-import { settingState } from '../model/item-settings';
+import { settingDefault, settingState, type SettingKey } from '../model/item-settings';
 import { FormulaButton } from './FormulaButton';
 import { FormulaCard } from './FormulaCard';
 import { isBindable } from './formula-target';
@@ -71,6 +71,27 @@ function Panel({
 }: Props) {
   // Held here, so that the sections stay as they are when the selection changes.
   const [open, setOpen] = useState<string[]>([]);
+  // Kept from one result to the next: a row renders again when its button is another element.
+  const rowButtons = useMemo(
+    () =>
+      new Map(
+        inspected === null
+          ? []
+          : SETTINGS.filter(({ key }) => isBindable(inspected.item.kind, key)).map((setting) => [
+              setting.key,
+              <FormulaButton
+                key={setting.key}
+                name={settingName(setting)}
+                has={inspected.bindings.some(({ property }) => property === setting.key)}
+                open={openFormula === setting.key}
+                onClick={() => {
+                  onOpenFormula(setting.key);
+                }}
+              />,
+            ]),
+      ),
+    [inspected, openFormula, onOpenFormula],
+  );
   if (inspected === null) {
     return (
       <Text size="sm">
@@ -81,7 +102,19 @@ function Panel({
     );
   }
   const { item, bindings, location } = inspected;
-  const settings = SETTINGS.filter((setting) => setting.kinds.includes(item.kind));
+  // As drawn: what a formula gives in live mode, else what the file has.
+  const isOn = (key: SettingKey) => {
+    const index = bindings.findIndex((binding) => binding.property === key);
+    const computed = live && index >= 0 ? (shown?.results[index]?.on ?? null) : null;
+    if (computed !== null) return computed;
+    const written = settingState(item, key);
+    return (written.state === 'set' ? written.value : settingDefault(item.kind, key)) === true;
+  };
+  const settings = SETTINGS.filter(
+    (setting) =>
+      setting.kinds.includes(item.kind) &&
+      (setting.shownWith === undefined || isOn(setting.shownWith)),
+  );
   const ownProblems = itemProblems(problems, item);
   const offered = new Set<string>(settings.map((setting) => setting.key));
   const unlisted = ownProblems.filter(
@@ -89,17 +122,6 @@ function Panel({
   );
   const hasFormula = (setting: Setting) =>
     bindings.some((binding) => binding.property === setting.key);
-
-  const formulaButton = (name: string, property: string) => (
-    <FormulaButton
-      name={name}
-      has={bindings.some((binding) => binding.property === property)}
-      open={openFormula === property}
-      onClick={() => {
-        onOpenFormula(property);
-      }}
-    />
-  );
 
   const card = (name: string, property: string) => {
     const index = bindings.findIndex((binding) => binding.property === property);
@@ -109,7 +131,16 @@ function Panel({
         key={property}
         name={name}
         binding={binding}
-        action={formulaButton(name, property)}
+        action={
+          <FormulaButton
+            name={name}
+            has
+            open={openFormula === property}
+            onClick={() => {
+              onOpenFormula(property);
+            }}
+          />
+        }
         result={shown?.results[index] ?? null}
         problems={ownProblems
           .filter((problem) => problem.property === property)
@@ -119,8 +150,7 @@ function Panel({
   };
 
   const field = (setting: Setting) => {
-    const name =
-      setting.set === null ? setting.label : `${setting.set} ${setting.label.toLowerCase()}`;
+    const name = settingName(setting);
     const formula = hasFormula(setting);
     if (formula && live) return card(name, setting.key);
     return (
@@ -132,7 +162,7 @@ function Panel({
           label={name}
           shortLabel={setting.label}
           onEdit={onEdit}
-          extra={isBindable(item.kind, setting.key) ? formulaButton(name, setting.key) : null}
+          extra={rowButtons.get(setting.key) ?? null}
         />
         {formula && (
           <Text size="xs" c="dimmed" ml={116}>
@@ -200,11 +230,13 @@ function Panel({
         </Accordion.Item>,
       );
     } else {
+      // The type's own section goes by the type's name.
+      const heading = id === 'own' && item.kind !== 'Opaque' ? TYPE_NAMES[item.kind] : title;
       (id === 'own' ? own : unfolded).push(
-        <Stack key={id} component="section" gap={6} aria-label={title ?? undefined}>
-          {title !== null && (
+        <Stack key={id} component="section" gap={6} aria-label={heading ?? undefined}>
+          {heading !== null && (
             <Title order={3} fz="sm">
-              {title}
+              {heading}
             </Title>
           )}
           {fields(section)}
@@ -264,6 +296,11 @@ function Panel({
       )}
     </Stack>
   );
+}
+
+/** The setting's name on its own, with its set's. */
+function settingName({ set, label }: Setting): string {
+  return set === null ? label : `${set} ${label.toLowerCase()}`;
 }
 
 /** The settings, those of one set together. */

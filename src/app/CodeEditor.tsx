@@ -14,7 +14,7 @@ import {
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { formulaTokens, matchingParentheses } from './formula-tokens';
-import { applyChanges, normaliseLineBreaks, type TextChange } from './line-breaks';
+import { applyChanges, textareaText, type TextChange } from './line-endings';
 
 interface Props {
   /** The formula as the file holds it, with its own line breaks. */
@@ -97,16 +97,14 @@ export function CodeEditor({ value, readOnly, label, onChange }: Props) {
       });
       const { text, start } = held.current;
       const next =
-        update.state.doc.toString() === normaliseLineBreaks(start)
-          ? start
-          : applyChanges(text, changes);
+        update.state.doc.toString() === textareaText(start) ? start : applyChanges(text, changes);
       held.current.text = next;
       // At once: a `value` behind the next key press would replace what was typed.
       flushSync(() => {
         changed.current(next);
       });
     });
-    const doc = normaliseLineBreaks(held.current.text);
+    const doc = textareaText(held.current.text);
     const created = new EditorView({
       parent: parent.current,
       state: EditorState.create({
@@ -149,7 +147,7 @@ export function CodeEditor({ value, readOnly, label, onChange }: Props) {
     if (editor === null || value === held.current.text) return;
     held.current = { text: value, start: value };
     editor.dispatch({
-      changes: { from: 0, to: editor.state.doc.length, insert: normaliseLineBreaks(value) },
+      changes: { from: 0, to: editor.state.doc.length, insert: textareaText(value) },
       annotations: fromOutside.of(true),
     });
   }, [value]);

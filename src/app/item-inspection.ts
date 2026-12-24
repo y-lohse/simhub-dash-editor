@@ -21,6 +21,8 @@ export interface ShownResult {
    * earlier frame after a failure); null otherwise.
    */
   readonly value: string | null;
+  /** The property's value when it is a boolean; null otherwise. */
+  readonly on: boolean | null;
   readonly problems: readonly string[];
 }
 
@@ -50,7 +52,8 @@ export function shownResult({ result, value, problems }: BindingResult): ShownRe
   const valueText = value === undefined ? null : formatLiveValue(value);
   const same = valueText === resultText || (typeof value === 'string' && value === resultText);
   const type = result === undefined ? null : typeName(result);
-  return { result: resultText, type, value: same ? null : valueText, problems };
+  const on = typeof value === 'boolean' ? value : null;
+  return { result: resultText, type, value: same ? null : valueText, on, problems };
 }
 
 function typeName(value: FormulaValue): string {

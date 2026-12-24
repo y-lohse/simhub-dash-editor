@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { strFromU8, unzipSync } from 'fflate';
-import { openProblems, openTestValues, treeItem } from './editor';
+import { openProblems, openTestValues, status, treeItem } from './editor';
 
 // An 800 × 480 screen: the texts "label" (no formula) and "flags" (a formula with Windows line
 // breaks and tabs), the rectangles "box" (500,300) and "script" (a JavaScript formula on Left), and
@@ -69,6 +69,34 @@ const labelColour = (page: Page) =>
     return data.slice(0, 3).join(',');
   })()`);
 
+/** The pixels of the box of "label", to compare two pictures of the same size. */
+const labelPixels = (page: Page) =>
+  page.evaluate<string>(`(() => {
+    const canvas = document.querySelector('[aria-label="Screen preview"]');
+    if (canvas === null || canvas.width <= 300) return 'none';
+    const ratio = canvas.width / 800;
+    const box = document.createElement('canvas');
+    box.width = 300;
+    box.height = 80;
+    box.getContext('2d').drawImage(
+      canvas, 20 * ratio, 40 * ratio, 300 * ratio, 80 * ratio, 0, 0, 300, 80);
+    return box.toDataURL();
+  })()`);
+
+/** What is drawn once it has stopped changing: the editor resizes the canvas. */
+async function settledPixels(page: Page): Promise<string> {
+  let last = '';
+  await expect
+    .poll(async () => {
+      const now = await labelPixels(page);
+      const same = now !== 'none' && now === last;
+      last = now;
+      return same;
+    })
+    .toBe(true);
+  return last;
+}
+
 let errors: string[];
 
 test.beforeEach(async ({ page }) => {
@@ -92,36 +120,43 @@ test('a formula added to a text is one undo step, and keeps its last result whil
 }) => {
   test.slow();
   await treeItem(page, 'TextItem', 'label').click();
-  await button(page, 'Add formula to background').click();
-  await expect(formula(page)).toHaveText("'#FF202060'");
+  const written = await settledPixels(page);
+  await button(page, 'Add formula to text').click();
+  await expect(formula(page)).toHaveText("'hello'");
   await expect(formula(page)).toBeFocused();
-  await expect(result(page)).toHaveText('"#FF202060"');
+  await expect(result(page)).toHaveText('"hello"');
   await expect(editor(page).getByText('text', { exact: true })).toBeVisible();
-  await expect(button(page, 'Edit formula of background')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button(page, 'Edit formula of text')).toHaveAttribute('aria-pressed', 'true');
+  const hello = await settledPixels(page);
 
-  await write(page, "'Dark' + 'Red'");
-  await expect(result(page)).toHaveText('"DarkRed"');
-  await expect.poll(() => labelColour(page)).toBe('139,0,0');
+  await write(page, "'bye ' + 'now'");
+  await expect(result(page)).toHaveText('"bye now"');
+  await expect.poll(() => labelPixels(page)).not.toBe(hello);
+  const bye = await settledPixels(page);
 
   await formula(page).pressSequentially(' +');
   await expect(editor(page).getByText(/syntax error at/)).toBeVisible();
-  await expect(editor(page).getByLabel('Value', { exact: true })).toHaveText('"#FF8B0000"');
-  expect(await labelColour(page)).toBe('139,0,0');
-  const listed = page.getByText(/TextItem "label" › BackgroundColor: syntax error/);
+  await expect(editor(page).getByLabel('Value', { exact: true })).toHaveText('"bye now"');
+  expect(await settledPixels(page)).toBe(bye);
+  const listed = page.getByText(/TextItem "label" › Text: syntax error/);
   await openProblems(page);
   await expect(listed).toBeVisible();
 
   await formula(page).click();
   await formula(page).press('Control+End');
-  await formula(page).pressSequentially(" ''");
-  await expect(result(page)).toHaveText('"DarkRed"');
+  await formula(page).pressSequentially(" '!'");
+  await expect(result(page)).toHaveText('"bye now!"');
   await expect(listed).toHaveCount(0);
 
+  // The list takes height from the canvas, and the pictures compared must have the same size.
+  await status(page)
+    .getByRole('button', { name: /problem/ })
+    .click();
   await close(page);
   await expect(editor(page)).toHaveCount(0);
   await undo(page);
-  await expect(button(page, 'Add formula to background')).toBeVisible();
-  await expect.poll(() => labelColour(page)).toBe('32,32,96');
+  await expect(button(page, 'Add formula to text')).toBeVisible();
+  await expect.poll(() => labelPixels(page)).toBe(written);
   expect(items(await exported(page)).get('label')).toBe(before('label'));
 });
 

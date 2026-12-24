@@ -97,9 +97,9 @@ export function withoutSetting<I extends Item>(item: I, key: SettingKey): I {
   const { parent, name } = splitKey(key);
   if (parent === null) return { ...item, props: withoutKey(item.props, name) };
   const sub = withoutKey(subObject(item, parent), name);
-  // Writing a border setting can add `BorderStyle`, so removing its last key takes it away again.
+  // Writing a setting can add these objects, so removing their last key takes them away again.
   const emptied =
-    parent === 'BorderStyle' &&
+    (parent === 'BorderStyle' || parent === 'TextPadding') &&
     Object.keys(sub).length === 0 &&
     (invalidValues(sub)?.length ?? 0) === 0;
   return {

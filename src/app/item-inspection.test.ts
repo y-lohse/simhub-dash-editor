@@ -8,6 +8,7 @@ describe('shownResult', () => {
       result: '84',
       type: 'number',
       value: null,
+      on: null,
       problems: [],
     });
     expect(shownResult({ result: '#FFFF0000', value: '#FFFF0000', problems: [] }).value).toBeNull();
@@ -24,8 +25,15 @@ describe('shownResult', () => {
       result: '3000',
       type: 'number',
       value: '"#FF00FF00"',
+      on: null,
       problems: [],
     });
+  });
+
+  it('says whether a boolean property is on, also one the result does not equal', () => {
+    expect(shownResult({ result: double(1), value: true, problems: [] }).on).toBe(true);
+    expect(shownResult({ value: false, problems: ['formula error'] }).on).toBe(false);
+    expect(shownResult({ result: 'x', problems: [] }).on).toBeNull();
   });
 
   it('shows a failed formula as its problems and the value kept', () => {
@@ -33,6 +41,7 @@ describe('shownResult', () => {
       result: null,
       type: null,
       value: '"84"',
+      on: null,
       problems: ['formula error at 0: Null operand'],
     });
     expect(
@@ -41,6 +50,7 @@ describe('shownResult', () => {
       result: 'null',
       type: 'nothing',
       value: null,
+      on: null,
       problems: ['the result is null, which is not a number'],
     });
   });
