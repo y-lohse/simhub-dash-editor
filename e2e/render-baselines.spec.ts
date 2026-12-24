@@ -53,3 +53,28 @@ for (const { folder, includeWidgets } of fixtures) {
     }
   }
 }
+
+test("Revision Endurance's Main in static mode matches its render baseline", async ({ page }) => {
+  // Room for the whole screen at 100 %.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  await page
+    .getByLabel('Open a .simhubdash file')
+    .setInputFiles(
+      fileURLToPath(
+        new URL('../fixtures/revision-endurance/Revision Endurance.simhubdash', import.meta.url),
+      ),
+    );
+  await page.getByRole('radiogroup', { name: 'Canvas mode' }).getByText('Static').click();
+  await page.getByRole('button', { name: 'Collapse screens and items' }).click();
+  await page.getByRole('button', { name: 'Collapse properties and test values' }).click();
+  await page.getByRole('button', { name: 'Zoom to 100%' }).click();
+  const canvas = page.getByRole('img', { name: 'Screen preview' });
+  await expect(canvas).toHaveAttribute('width', '1024');
+  await expect(canvas).toHaveAttribute('height', '768');
+  await expect(canvas).toHaveScreenshot('Revision Endurance - 00 Main.png', {
+    scale: 'css',
+    threshold: 0.01,
+    maxDiffPixels: 0,
+  });
+});

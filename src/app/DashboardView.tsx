@@ -16,6 +16,7 @@ import { ItemTree } from './ItemTree';
 import { keptSelection } from './kept-selection';
 import { withLiveFrame } from './live-screen-assets';
 import type { Edit } from './open-document';
+import type { CanvasMode } from './ModeControl';
 import { itemAtPath, problemItemPath } from './problem-item';
 import { ScreenCanvas } from './ScreenCanvas';
 import { ScreenList, screenLabel } from './ScreenList';
@@ -33,6 +34,7 @@ import { useDashboardFonts, useDashboardImages } from './use-dashboard-resources
 import { useHistoryKeys } from './use-history-keys';
 import { useItemInspection } from './use-item-inspection';
 import { useLiveScreen } from './use-live-screen';
+import { writtenScreen } from './written-screen';
 
 interface Props {
   dashboardPackage: DashboardPackage;
@@ -95,6 +97,9 @@ export function DashboardView({
   const [tab, setTab] = useState<string | null>('properties');
   const [preview, setPreview] = useState(false);
   useHistoryKeys(preview, onHistory);
+  const [mode, setMode] = useState<CanvasMode>('live');
+  // Preview is always live.
+  const drawsStatic = mode === 'static' && !preview;
   const [leftCollapsed, setLeftCollapsed] = useState(false);
   const [rightCollapsed, setRightCollapsed] = useState(false);
   const [drawWarnings, setDrawWarnings] = useState<readonly string[]>([]);
@@ -126,9 +131,16 @@ export function DashboardView({
     layers,
     variables,
     choice,
-  } = useLiveScreen(dashboardPackage, auto ? null : selected, gameState, testValuesAt, onSample);
+  } = useLiveScreen(
+    dashboardPackage,
+    // Static mode holds the screen that was shown when it was entered.
+    auto && !drawsStatic ? null : selected,
+    gameState,
+    testValuesAt,
+    onSample,
+  );
   const autoShown = { fileName: main.fileName, screenIndex: choice?.screenIndex ?? 0 };
-  const shown = liveShown ?? (auto ? autoShown : selected);
+  const shown = drawsStatic ? selected : (liveShown ?? (auto ? autoShown : selected));
   const selectedFile = files.find((file) => file.fileName === shown.fileName);
   const selectedScreen = selectedFile?.dashboard.Screens?.[shown.screenIndex];
   const shownFileName = shown.fileName;
@@ -180,6 +192,15 @@ export function DashboardView({
         : withLiveFrame(loadedAssets, { widgets: widgetScreens, layerCopies }, layers),
     [loadedAssets, widgetScreens, layerCopies, layers],
   );
+  const written = useMemo(
+    () =>
+      !drawsStatic || source === null || drawnFile === undefined || loadedAssets === null
+        ? null
+        : writtenScreen(source.main, drawnFile, shown.screenIndex, loadedAssets),
+    [drawsStatic, source, drawnFile, shown.screenIndex, loadedAssets],
+  );
+  const liveDrawing = live === null || assets === null ? null : { screen: live.screen, assets };
+  const drawing = drawsStatic ? written : liveDrawing;
   const layerProblems = useMemo(
     () => (layers === null ? [] : [...layers.below, ...layers.above].flatMap((l) => l.problems)),
     [layers],
@@ -199,6 +220,11 @@ export function DashboardView({
         title={title ?? dashboardPackage.folderName}
         onOpenFile={onOpenFile}
         onOpenFolder={onOpenFolder}
+        mode={mode}
+        onModeChange={(next) => {
+          if (next === 'static') setSelected(shown);
+          setMode(next);
+        }}
         gameState={gameState}
         onGameStateChange={setGameState}
         auto={auto}
@@ -303,12 +329,11 @@ export function DashboardView({
               <Text p="md">Loading images…</Text>
             ) : (
               drawnFile !== undefined &&
-              live !== null &&
-              assets !== null && (
+              drawing !== null && (
                 <ScreenCanvas
                   dashboard={drawnFile.dashboard}
-                  screen={live.screen}
-                  assets={assets}
+                  screen={drawing.screen}
+                  assets={drawing.assets}
                   view={canvasView}
                   onWarnings={onDrawWarnings}
                 />
