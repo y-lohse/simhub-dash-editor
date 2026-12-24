@@ -1,0 +1,49 @@
+import type { TextInputProps } from '@mantine/core';
+import { formatColor, parseColor } from '../model/color';
+import { ColourPickerButton } from './ColourPickerButton';
+import { DraftField } from './DraftField';
+
+interface Props {
+  id: string;
+  label: string;
+  /** The `#AARRGGBB` colour; empty when there is none. */
+  text: string;
+  onStart: () => void;
+  onAccept: (color: string) => void;
+  onCancel: () => void;
+  input: Pick<TextInputProps, 'placeholder' | 'styles'>;
+}
+
+/** A colour typed as `#AARRGGBB` or picked. */
+export function ColourField({ id, label, text, onStart, onAccept, onCancel, input }: Props) {
+  return (
+    <DraftField
+      id={id}
+      label={label}
+      text={text}
+      onStart={onStart}
+      onAccept={(value) => {
+        onAccept(String(value));
+      }}
+      onCancel={onCancel}
+      refusal="Use #AARRGGBB, transparency first"
+      parse={(typed) => {
+        const color = parseColor(typed.trim());
+        return color === null ? undefined : formatColor(color);
+      }}
+      input={{
+        ...input,
+        leftSectionPointerEvents: 'all',
+        leftSection: (
+          <ColourPickerButton
+            label={label}
+            color={text}
+            onStart={onStart}
+            onPick={onAccept}
+            onCancel={onCancel}
+          />
+        ),
+      }}
+    />
+  );
+}

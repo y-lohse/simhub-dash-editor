@@ -17,7 +17,7 @@ interface Props {
   onReturn: () => void;
 }
 
-/** A number field's label: dragging it sideways changes the value, one unit per pixel. */
+/** A number field's label: dragging it sideways changes the value, one step per pixel. */
 export function DragLabel({ htmlFor, children, value, limits, onStart, onDrag, onReturn }: Props) {
   const drag = useRef<{ pointerId: number; x: number; from: number | null } | null>(null);
   const dragged = useRef(false);
@@ -53,7 +53,10 @@ export function DragLabel({ htmlFor, children, value, limits, onStart, onDrag, o
           dragged.current = true;
           onStart();
         }
-        const next = Math.min(limits.max, Math.max(limits.min, current.from + moved));
+        const next = Math.min(
+          limits.max,
+          Math.max(limits.min, current.from + moved * (limits.step ?? 1)),
+        );
         if (next === current.from) onReturn();
         else onDrag(Number(next.toPrecision(15)));
       }}

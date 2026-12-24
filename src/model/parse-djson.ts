@@ -584,6 +584,7 @@ const LINEAR_GAUGE_ITEM_SHAPE: Shape<LinearGaugeItemProps> = {
   GaugeOrientation: 'number',
   GaugeAlignment: 'number',
   GaugeImage: 'string',
+  BackgroundImage: 'string',
   Steps: 'number',
 };
 

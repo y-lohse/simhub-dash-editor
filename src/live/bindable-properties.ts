@@ -135,6 +135,7 @@ const LINEAR_GAUGE_ITEM: Targets<LinearGaugeItemProps> = {
   GaugeOrientation: 'unbindable',
   GaugeAlignment: 'unbindable',
   GaugeImage: 'string',
+  BackgroundImage: 'string',
   Steps: 'int',
 };
 

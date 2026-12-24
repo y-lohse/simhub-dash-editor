@@ -21,6 +21,8 @@ export type NumberControl = {
   readonly min: number;
   readonly max: number;
   readonly integer: boolean;
+  /** How much one pixel of dragging the label changes the value; 1 without. */
+  readonly step?: number;
 };
 
 export interface Option {
@@ -39,7 +41,11 @@ export type Control =
   | { readonly control: 'text' }
   /** Text of several lines. */
   | { readonly control: 'lines' }
-  | { readonly control: 'colour' };
+  | { readonly control: 'colour' }
+  /** One of the dashboard's images. */
+  | { readonly control: 'image' }
+  /** A gradient brush: its direction and colour stops. */
+  | { readonly control: 'gradient' };
 
 export type Setting = Control & {
   readonly key: SettingKey;
@@ -52,6 +58,8 @@ export type Setting = Control & {
   readonly kinds: readonly Item['kind'][];
   /** The switch that must be on for the setting to be shown. */
   readonly shownWith?: SettingKey;
+  /** A change also writes the box of an automatically sized image. */
+  readonly sizesImage?: true;
 };
 
 const DRAWABLE = [
@@ -79,6 +87,11 @@ const refresh = { set: null, section: 'refresh', kinds: MODELLED } as const;
 const text = { set: null, section: 'own', kinds: ['TextItem'] } as const;
 const padding = { set: 'Padding', section: 'own', kinds: ['TextItem'] } as const;
 const monospaced = { ...text, shownWith: 'UseMonospacedText' } as const;
+const ellipse = { set: null, section: 'own', kinds: ['EllipseItem'] } as const;
+const image = { set: null, section: 'own', kinds: ['ImageItem'] } as const;
+const sizing = { ...image, sizesImage: true } as const;
+const gradient = { set: null, section: 'own', kinds: ['GradientItem'] } as const;
+const gauge = { set: null, section: 'own', kinds: ['LinearGaugeItem'] } as const;
 
 /** The names `FontWeight` takes (docs/format/package.md, "Fonts"), without their synonyms. */
 const WEIGHTS = [
@@ -205,4 +218,41 @@ export const SETTINGS: readonly Setting[] = [
   { key: 'CharWidth', label: 'Character width', ...monospaced, ...number(0) },
   { key: 'SpecialCharsWidth', label: 'Special width', ...monospaced, ...number(0) },
   { key: 'SpecialChars', label: 'Special characters', ...monospaced, control: 'text' },
+  { key: 'FillColor', label: 'Fill', ...ellipse, control: 'colour' },
+  { key: 'EllipseColor', label: 'Outline', ...ellipse, control: 'colour' },
+  { key: 'EllipseThickness', label: 'Outline thickness', ...ellipse, ...number(0) },
+  { key: 'Image', label: 'Image', ...sizing, control: 'image' },
+  { key: 'AutoSize', label: 'Automatic size', ...sizing, control: 'switch' },
+  {
+    key: 'AutoSizeScale',
+    label: 'Scale',
+    ...sizing,
+    shownWith: 'AutoSize',
+    ...number(0),
+    step: 0.01,
+  },
+  { key: 'Color', label: 'Gradient', ...gradient, control: 'gradient' },
+  { key: 'Value', label: 'Value', ...gauge, ...number() },
+  { key: 'Minimum', label: 'Minimum', ...gauge, ...number() },
+  { key: 'Maximum', label: 'Maximum', ...gauge, ...number() },
+  { key: 'GaugeColor', label: 'Fill colour', ...gauge, control: 'colour' },
+  { key: 'AlternateGaugeColor', label: 'Alternate colour', ...gauge, control: 'colour' },
+  { key: 'UseAlternateStyle', label: 'Alternate style', ...gauge, control: 'switch' },
+  {
+    key: 'GaugeOrientation',
+    label: 'Orientation',
+    ...gauge,
+    control: 'choice',
+    options: numbered('Horizontal', 'Vertical'),
+  },
+  {
+    key: 'GaugeAlignment',
+    label: 'Fills from',
+    ...gauge,
+    control: 'choice',
+    options: numbered('Left or bottom', 'Centre', 'Right or top'),
+  },
+  { key: 'Steps', label: 'Steps', ...gauge, ...whole(0) },
+  { key: 'GaugeImage', label: 'Fill image', ...gauge, control: 'image' },
+  { key: 'BackgroundImage', label: 'Background image', ...gauge, control: 'image' },
 ];
