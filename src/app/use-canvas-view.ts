@@ -42,7 +42,8 @@ export function useCanvasView(
     key: screenKey,
     zoomed: null,
   });
-  if (stored.key !== screenKey) setStored({ key: screenKey, zoomed: null });
+  // Not in Preview, which may show another screen for a while.
+  if (!preview && stored.key !== screenKey) setStored({ key: screenKey, zoomed: null });
   const zoomed = stored.key === screenKey ? stored.zoomed : null;
   const base = useMemo(() => (dashboard === undefined ? null : baseSize(dashboard)), [dashboard]);
   const placement = useMemo(
