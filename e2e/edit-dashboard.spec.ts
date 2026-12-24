@@ -70,6 +70,10 @@ async function openFolder(page: Page, path = editing) {
   await page.getByLabel('Open a dashboard folder').setInputFiles(path);
 }
 
+/** Answers the question asked before another dashboard replaces an edited one. */
+const discardChanges = (page: Page) =>
+  page.getByRole('button', { name: 'Open without exporting' }).click();
+
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(instrument);
   await page.goto('/');
@@ -294,6 +298,7 @@ test('opening a dashboard starts everything over, also the same one again', asyn
   await screen(page, 'Race').click();
 
   await openFolder(page);
+  await discardChanges(page);
   await expect.poll(() => frames(page)).toBeLessThan(counted);
   await expect(speedItem(page)).toBeVisible();
   await expect(items(page).getByRole('treeitem', { selected: true })).toHaveCount(0);
@@ -406,6 +411,7 @@ test('an edit keeps the decoded images and the fonts; another dashboard releases
   expect(await page.evaluate('window.sawLoading')).toBe(false);
 
   await openFolder(page);
+  await discardChanges(page);
   await expect.poll(() => drawnText(page)).toContain('on Race');
   // Every bitmap ever decoded is closed, and only the new dashboard's font is left.
   await expect.poll(async () => (await resources(page)).closes).toBe(loaded.decodes);

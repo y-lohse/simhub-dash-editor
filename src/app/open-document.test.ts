@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { DashboardPackage } from '../model/dashboard';
 import { startHistory, undone } from './history';
-import { changeDocument, editDocument, type OpenDocument } from './open-document';
+import {
+  changeDocument,
+  changeTestState,
+  editDocument,
+  hasUnexportedChanges,
+  markExported,
+  newDocument,
+  type OpenDocument,
+} from './open-document';
 
 const dashboardPackage: DashboardPackage = {
   folderName: 'Test',
@@ -11,11 +19,37 @@ const dashboardPackage: DashboardPackage = {
   otherFiles: [],
 };
 const document: OpenDocument = {
-  id: 3,
+  ...newDocument(3, dashboardPackage, ['imported']),
   history: startHistory(dashboardPackage),
-  warnings: ['imported'],
 };
 const change = () => ({ ...dashboardPackage, folderName: 'Changed' });
+
+describe('hasUnexportedChanges', () => {
+  const edited = editDocument(document, 3, change) ?? document;
+
+  it('is false for a dashboard just opened and true after an edit', () => {
+    expect(hasUnexportedChanges(document)).toBe(false);
+    expect(hasUnexportedChanges(edited)).toBe(true);
+  });
+
+  it('is false again after exporting, and after undoing back to the exported version', () => {
+    const exported = markExported(edited, 3, edited.history.present) ?? edited;
+    expect(hasUnexportedChanges(exported)).toBe(false);
+    expect(hasUnexportedChanges(changeDocument(exported, 3, undone) ?? exported)).toBe(true);
+    expect(hasUnexportedChanges(changeDocument(edited, 3, undone) ?? edited)).toBe(false);
+  });
+
+  it('is not changed by test values', () => {
+    const tested = changeTestState(document, 3, { gameState: 'idle' }) ?? document;
+    expect(tested.testState.gameState).toBe('idle');
+    expect(hasUnexportedChanges(tested)).toBe(false);
+  });
+
+  it('ignores the export and test values of a dashboard that is no longer open', () => {
+    expect(markExported(edited, 2, edited.history.present)).toBe(edited);
+    expect(changeTestState(edited, 2, { gameState: 'idle' })).toBe(edited);
+  });
+});
 
 describe('editDocument', () => {
   it('replaces the package and stays the same document', () => {

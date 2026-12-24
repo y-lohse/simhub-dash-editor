@@ -1,5 +1,7 @@
 import type { DashboardPackage } from '../model/dashboard';
-import { changedTo, type Gesture, type History } from './history';
+import { changedTo, startHistory, type Gesture, type History } from './history';
+import type { RestoreResult } from './stored-dashboard';
+import { newTestState, type TestState } from './test-state';
 
 /** The open dashboard: `history` changes with every edit, `id` only when one is opened. */
 export interface OpenDocument {
@@ -7,6 +9,58 @@ export interface OpenDocument {
   readonly history: History;
   /** What import reported. */
   readonly warnings: readonly string[];
+  /** The version last exported or opened; null when a restored one has unexported changes. */
+  readonly exported: DashboardPackage | null;
+  readonly testState: TestState;
+}
+
+/** A dashboard just opened from the user's files. */
+export function newDocument(
+  id: number,
+  dashboardPackage: DashboardPackage,
+  warnings: readonly string[],
+): OpenDocument {
+  return {
+    id,
+    history: startHistory(dashboardPackage),
+    warnings,
+    exported: dashboardPackage,
+    testState: newTestState(),
+  };
+}
+
+/** The dashboard saved in the browser, as the first one of the page: `id` 0. */
+export function restoredDocument(restored: RestoreResult & { ok: true }): OpenDocument {
+  const { dashboardPackage, warnings, unexported, testState } = restored;
+  return {
+    ...newDocument(0, dashboardPackage, warnings),
+    exported: unexported ? null : dashboardPackage,
+    testState,
+  };
+}
+
+// Undo returns the earlier package itself, so comparing objects is enough.
+export function hasUnexportedChanges(document: OpenDocument): boolean {
+  return document.history.present !== document.exported;
+}
+
+/** The document after `exported` was downloaded. */
+export function markExported(
+  document: OpenDocument | null,
+  id: number,
+  exported: DashboardPackage,
+): OpenDocument | null {
+  if (document?.id !== id || document.exported === exported) return document;
+  return { ...document, exported };
+}
+
+export function changeTestState(
+  document: OpenDocument | null,
+  id: number,
+  change: Partial<TestState>,
+): OpenDocument | null {
+  if (document?.id !== id) return document;
+  return { ...document, testState: { ...document.testState, ...change } };
 }
 
 /** One change of the open dashboard: the edited copy, or the same package for no change. */
