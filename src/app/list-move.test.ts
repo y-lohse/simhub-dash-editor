@@ -68,13 +68,7 @@ function move(
   screenIndex = 0,
 ) {
   const place: ItemPlace = { fileName: 'T.djson', screenIndex, container, index };
-  const result = movedInList(
-    source,
-    drawn(source, 0),
-    paths,
-    drawn(source, screenIndex),
-    place,
-  );
+  const result = movedInList(source, drawn(source, 0), paths, drawn(source, screenIndex), place);
   if ('refusal' in result) throw new Error(result.refusal);
   return result;
 }

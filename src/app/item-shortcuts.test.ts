@@ -30,10 +30,29 @@ describe('itemShortcut', () => {
     expect(itemShortcut(keys('v', { ctrlKey: true, altKey: true }), 'windows')).toBeNull();
   });
 
+  it('takes the bracket typed, with whatever the keyboard needs to type it', () => {
+    expect(itemShortcut(keys(']'), 'other')).toBe('front');
+    expect(itemShortcut(keys('['), 'mac')).toBe('back');
+    expect(itemShortcut(keys(']', { metaKey: true }), 'mac')).toBe('forward');
+    expect(itemShortcut(keys('[', { ctrlKey: true }), 'windows')).toBe('backward');
+    // French AZERTY on a Mac: Alt + Shift.
+    expect(itemShortcut(keys(']', { altKey: true, shiftKey: true }), 'mac')).toBe('front');
+    expect(itemShortcut(keys(']', { altKey: true, metaKey: true }), 'mac')).toBe('forward');
+    // AltGr, which Windows reports as Ctrl + Alt.
+    expect(itemShortcut(keys(']', { ctrlKey: true, altKey: true }), 'windows')).toBe('front');
+    expect(itemShortcut(keys('[', { ctrlKey: true }), 'mac')).toBeNull();
+    expect(itemShortcut(keys('[', { metaKey: true }), 'windows')).toBeNull();
+    // What Shift makes of the bracket on a US keyboard.
+    expect(itemShortcut(keys('}', { ctrlKey: true, shiftKey: true }), 'other')).toBeNull();
+  });
+
   it('is written as the platform writes it', () => {
     expect(shortcutLabel('duplicate', 'mac')).toBe('⌘D');
     expect(shortcutLabel('paste', 'windows')).toBe('Ctrl+V');
     expect(shortcutLabel('delete', 'mac')).toBe('⌫');
     expect(shortcutLabel('delete', 'other')).toBe('Del');
+    expect(shortcutLabel('front', 'mac')).toBe(']');
+    expect(shortcutLabel('backward', 'mac')).toBe('⌘[');
+    expect(shortcutLabel('forward', 'windows')).toBe('Ctrl+]');
   });
 });
