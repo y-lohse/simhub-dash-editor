@@ -33,7 +33,8 @@ export function WidgetFileField({
           disabled: cycle !== null,
         }))}
         onChoose={(chosen) => {
-          edit.replace((item) =>
+          edit.start();
+          edit.change((item) =>
             item.kind === 'WidgetItem'
               ? withWidgetFile(item, holder, String(chosen), widgets)
               : item,

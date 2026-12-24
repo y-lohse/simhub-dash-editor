@@ -1,15 +1,17 @@
 import { ActionIcon, Box, Group, Switch, Text } from '@mantine/core';
 import { memo, useContext, useId, type ReactNode } from 'react';
 import type { ItemLocation } from '../live/item-inspection';
-import { formatColor, parseColor } from '../model/color';
 import type { Item } from '../model/dashboard';
+import { withBrush } from '../model/gradient';
 import { settingDefault, settingState, type SettingValue } from '../model/item-settings';
 import { widgetFileNamed } from '../model/widget-files';
 import { ChoiceField } from './ChoiceField';
-import { ColourPickerButton } from './ColourPickerButton';
+import { ColourField } from './ColourField';
 import { DraftField } from './DraftField';
 import { DragLabel } from './DragLabel';
 import { FontField } from './FontField';
+import { GradientField } from './GradientField';
+import { ImageField } from './ImageField';
 import { MultilineField } from './MultilineField';
 import { ScreenField } from './ScreenField';
 import { WidgetFileField } from './WidgetFileField';
@@ -75,7 +77,11 @@ function isValueOf(setting: Setting, value: unknown): value is SettingValue {
     case 'font':
     case 'widgetFile':
     case 'colour':
+    case 'image':
       return typeof value === 'string';
+    // Its value is an object, which its own field reads.
+    case 'gradient':
+      return false;
   }
 }
 
@@ -115,8 +121,30 @@ function Field({ item, location, settings, label, shortLabel, onEdit, extra }: P
   const edit = useSettingEdit(
     location,
     settings.map(({ key }) => key),
+    settings.some(({ sizesImage }) => sizesImage === true),
     onEdit,
   );
+  if (setting.control === 'gradient') {
+    return (
+      <FieldRow
+        untouched={item.kind !== 'GradientItem' || item.props.Color === undefined}
+        label={<Text size="xs">{shortLabel}</Text>}
+        note={null}
+        control={null}
+        extra={extra}
+        reset={null}
+      >
+        <GradientField
+          brush={item.kind === 'GradientItem' ? item.props.Color : undefined}
+          onStart={edit.start}
+          onChange={(update) => {
+            edit.change((current) => withBrush(current, update));
+          }}
+          onCancel={edit.restore}
+        />
+      </FieldRow>
+    );
+  }
   const shown = fieldValue(item, settings);
   const once = (value: SettingValue) => {
     edit.start();
@@ -161,7 +189,7 @@ function Field({ item, location, settings, label, shortLabel, onEdit, extra }: P
       }
       extra={extra}
       reset={
-        shown.resettable ? (
+        shown.resettable && setting.control !== 'image' ? (
           <ActionIcon
             variant="subtle"
             color="gray"
@@ -186,6 +214,7 @@ export function FieldRow({
   extra,
   reset,
   untouched,
+  children,
 }: {
   label: ReactNode;
   control: ReactNode;
@@ -193,6 +222,8 @@ export function FieldRow({
   extra: ReactNode;
   reset: ReactNode;
   untouched: boolean;
+  /** Under the line, over its whole width. */
+  children?: ReactNode;
 }) {
   return (
     <Box data-untouched={untouched || undefined}>
@@ -213,6 +244,7 @@ export function FieldRow({
           {note}
         </Text>
       )}
+      {children}
     </Box>
   );
 }
@@ -275,30 +307,7 @@ function Control({
         />
       );
     case 'colour':
-      return (
-        <DraftField
-          {...field}
-          refusal="Use #AARRGGBB, transparency first"
-          parse={(typed) => {
-            const color = parseColor(typed.trim());
-            return color === null ? undefined : formatColor(color);
-          }}
-          input={{
-            placeholder: missing,
-            styles: { input: greyed },
-            leftSectionPointerEvents: 'all',
-            leftSection: (
-              <ColourPickerButton
-                label={label}
-                color={field.text}
-                onStart={edit.start}
-                onPick={edit.write}
-                onCancel={edit.restore}
-              />
-            ),
-          }}
-        />
-      );
+      return <ColourField {...field} input={{ placeholder: missing, styles: { input: greyed } }} />;
     case 'switch':
       return (
         <Switch
@@ -320,6 +329,22 @@ function Control({
       );
     case 'font':
       return <FontField {...field} input={{ placeholder: missing, styles: { input: greyed } }} />;
+    case 'image':
+      return (
+        <ImageField
+          id={id}
+          label={label}
+          fileName={holder}
+          text={field.text}
+          placeholder={missing}
+          onChoose={(name) => {
+            if (name === null) edit.reset();
+            else onChoose(name);
+          }}
+        />
+      );
+    case 'gradient':
+      return null;
     case 'widgetFile':
       return (
         <WidgetFileField

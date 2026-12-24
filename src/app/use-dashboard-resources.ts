@@ -49,6 +49,13 @@ export function useDashboardFonts(fonts: FontFile[]): LoadedFonts | null {
   return shown?.loaded ?? null;
 }
 
+/** The latest package whose images differ from those of the one before. */
+export function useImagesSource(dashboardPackage: DashboardPackage): DashboardPackage {
+  const [source, setSource] = useState(dashboardPackage);
+  if (!sameImages(source, dashboardPackage)) setSource(dashboardPackage);
+  return source;
+}
+
 /**
  * Each dashboard file's decoded images, by file name; null only until the first ones are decoded.
  * An edit decodes the image files it added, and the previous images stay until those are ready.
@@ -59,9 +66,7 @@ export function useDashboardImages(dashboardPackage: DashboardPackage): Dashboar
       bitmap.close();
     }),
   );
-  // The latest package whose images differ from those of the one before.
-  const [source, setSource] = useState(dashboardPackage);
-  if (!sameImages(source, dashboardPackage)) setSource(dashboardPackage);
+  const source = useImagesSource(dashboardPackage);
   const [shown, setShown] = useState<Shown<DashboardPackage, DashboardImages> | null>(null);
   useEffect(() => {
     let superseded = false;

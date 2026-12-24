@@ -61,10 +61,10 @@ export function fillBox(
 }
 
 /**
- * Draws a LinearGaugeItem's fill in `box`: the gauge colour over the filled part, then the
- * `GaugeImage`, stretched over the whole box and clipped to that part. `drawItemBox` draws the
- * background and border around it. A gauge missing a key, or with a value outside the enums, has
- * no fill and a warning.
+ * Draws a LinearGaugeItem's content in `box`: the `BackgroundImage` stretched over it, the gauge
+ * colour over the filled part, then the `GaugeImage`, stretched over the whole box and clipped to
+ * that part. `drawItemBox` draws the background and border around it. A gauge missing a key, or
+ * with a value outside the enums, has no fill and a warning.
  */
 export function drawGaugeContent<Bitmap>(
   ctx: RenderContext & ImageDrawing<Bitmap>,
@@ -79,12 +79,10 @@ export function drawGaugeContent<Bitmap>(
       `${label} has AutoSize, which is not supported yet; it is drawn in its written box.`,
     );
   }
-  const name = props.GaugeImage;
-  const image = name === undefined ? undefined : images.get(name);
-  if (name !== undefined && name !== '' && image === undefined) {
-    warnings.push(
-      `${label} shows image "${name}", which is not loaded (see the dashboard's warnings); its fill is drawn without it.`,
-    );
+  const background = namedImage(props.BackgroundImage, images, 'it', label, warnings);
+  const image = namedImage(props.GaugeImage, images, 'its fill', label, warnings);
+  if (background !== undefined) {
+    ctx.drawImage(background.bitmap, box.left, box.top, box.width, box.height);
   }
 
   const settings = readSettings(props, label, warnings);
@@ -103,6 +101,24 @@ export function drawGaugeContent<Bitmap>(
     ctx.drawImage(image.bitmap, box.left, box.top, box.width, box.height);
     ctx.restore();
   }
+}
+
+/** The loaded image called `name`; SimHub writes "None" for no image. */
+function namedImage<Bitmap>(
+  name: string | undefined,
+  images: ReadonlyMap<string, LoadedImage<Bitmap>>,
+  drawnWithout: string,
+  label: string,
+  warnings: string[],
+): LoadedImage<Bitmap> | undefined {
+  if (name === undefined || name === '') return undefined;
+  const image = images.get(name);
+  if (image === undefined && name !== 'None') {
+    warnings.push(
+      `${label} shows image "${name}", which is not loaded (see the dashboard's warnings); ${drawnWithout} is drawn without it.`,
+    );
+  }
+  return image;
 }
 
 interface GaugeSettings {
