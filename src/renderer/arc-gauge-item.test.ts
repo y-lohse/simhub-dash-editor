@@ -108,7 +108,7 @@ function render(items: Item[]) {
 }
 
 /** A gauge with `props` over the ones above, `undefined` removing a key. */
-function draw(props: Partial<Record<keyof ArcGaugeItemProps, unknown>> = {}) {
+function draw(props: Partial<Record<keyof ArcGaugeItemProps | 'SweepImage', unknown>> = {}) {
   const merged = Object.fromEntries(
     Object.entries({ ...PROPS, ...props }).filter(([, value]) => value !== undefined),
   );
@@ -293,9 +293,9 @@ describe('ArcGaugeItem', () => {
     expect(draw({ ArcThickness: -5 }).warnings).toEqual([
       'ArcGaugeItem "arc" has a negative ArcThickness -5; no arc is drawn.',
     ]);
-    expect(draw({ SweepImage: 'dial' } as object).warnings).toEqual([
+    expect(draw({ SweepImage: 'dial' }).warnings).toEqual([
       'ArcGaugeItem "arc" has SweepImage "dial", an image which is not drawn yet.',
     ]);
-    expect(draw({ SweepImage: 'None' } as object).warnings).toEqual([]);
+    expect(draw({ SweepImage: 'None' }).warnings).toEqual([]);
   });
 });
