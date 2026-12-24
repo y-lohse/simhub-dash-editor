@@ -197,6 +197,24 @@ export interface LinearGaugeItemProps extends DrawableItemProps<'LinearGaugeItem
   Steps?: number;
 }
 
+/** docs/format/simhub-item-model.md, ArcGaugeItem. The arcs SimHub saves next to these are undeclared. */
+export interface ArcGaugeItemProps extends DrawableItemProps<'ArcGaugeItem'> {
+  Value?: number;
+  SweepMinValue?: number;
+  SweepMaxValue?: number;
+  /** Degrees. */
+  SweepStartAngle?: number;
+  SweepAngle?: number;
+  SweepAngleCounterClockWise?: boolean;
+  ArcThickness?: number;
+  SweepColor?: string;
+  SweepBackgroundColor?: string;
+  UseEllipse?: boolean;
+  SweepRangeSteps?: number;
+  CompleteCircleEnabled?: boolean;
+  CompleteCircleColor?: string;
+}
+
 export interface WidgetItemProps extends DrawableItemProps<'WidgetItem'> {
   FileName?: string;
   InitialScreenIndex?: number;
@@ -230,6 +248,7 @@ export type Layer = ItemNode<'Layer', LayerProps>;
 export type GroupItem = ItemNode<'GroupItem', GroupItemProps>;
 export type GradientItem = ItemNode<'GradientItem', GradientItemProps>;
 export type LinearGaugeItem = ItemNode<'LinearGaugeItem', LinearGaugeItemProps>;
+export type ArcGaugeItem = ItemNode<'ArcGaugeItem', ArcGaugeItemProps>;
 export type WidgetItem = ItemNode<'WidgetItem', WidgetItemProps>;
 /** An item whose `$type` is missing or not one we model. */
 export type OpaqueItem = ItemNode<'Opaque', JsonObject>;
@@ -243,6 +262,7 @@ export type Item =
   | GroupItem
   | GradientItem
   | LinearGaugeItem
+  | ArcGaugeItem
   | WidgetItem
   | OpaqueItem;
 

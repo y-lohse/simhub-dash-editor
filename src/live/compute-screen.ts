@@ -567,6 +567,7 @@ function computeNewItem(item: Item, site: Site): Item {
     case 'ImageItem':
     case 'GradientItem':
     case 'LinearGaugeItem':
+    case 'ArcGaugeItem':
       return withProps(item, withBorderStyle(withValues(item.props, values), site));
     case 'WidgetItem': {
       const props = withBorderStyle(withValues(item.props, values), site);

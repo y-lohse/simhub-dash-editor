@@ -62,6 +62,7 @@ function itemJson(item: Item): JsonObject {
     case 'ImageItem':
     case 'GradientItem':
     case 'LinearGaugeItem':
+    case 'ArcGaugeItem':
     case 'WidgetItem':
       return objectJson(item.props, drawableJson(item.props));
   }

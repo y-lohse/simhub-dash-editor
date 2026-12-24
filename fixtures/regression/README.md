@@ -38,6 +38,7 @@ The JSON is indented for diffs; SimHub reads it like its own compact files. Edit
 | Linear gauge 2 | `Maximum` equal to `Minimum` (another value), `Steps` with `GaugeAlignment` 1 and 2, `GaugeImage` (`arrow` from the right end, vertical, with `Steps`), `Opacity` 50, `BorderStyle` with radii, a one-sided border of 40, an inverted range with `Steps`, `GaugeImage` `arrow` at 50 %, `GaugeImage` `ring` (transparent) at 70 % over the gauge colour |
 | Widget | `InitialScreenIndex` 1, a box larger than the widget, `AutoSize` false with a box of another aspect, `Opacity` 50. `AutoSize` false with a 160 × 200 box (grey outline; narrower and taller than the widget); `AutoSize` true with a written 360 × 180 box and `Rotation` 90 (grey outline); a widget with distinct dashboard and screen background colours |
 | Monospaced text | `CharWidth` 30 with `SpecialCharsWidth` 12, the same with `SpecialChars` `"."`, `HorizontalAlignment` 2, and `CharWidth` 16 (cells narrower than the glyphs) |
+| Arc gauge | Clockwise and counter-clockwise, `SweepStartAngle`, a negative `SweepAngle`, `ArcThickness` thin, thick and over the radius, a box that is not square with and without `UseEllipse`, `SweepRangeSteps`, values below, at and above the range, a zero range, a minimum above the maximum, a range around 0, `CompleteCircleEnabled`, see-through colours, background and border, `Rotation` |
 
 On the GroupItem layout screen, the labels shorten the keys:
 

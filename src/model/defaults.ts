@@ -1,6 +1,7 @@
 // Every value here has a source in docs/format/simhub-item-model.md ("Defaults of omitted keys").
 // Keys whose default is unknown are deliberately absent.
 import type {
+  ArcGaugeItemProps,
   BorderStyle,
   DrawableItemProps,
   GroupItemProps,
@@ -48,6 +49,11 @@ export const IMAGE_ITEM_DEFAULTS = {
   ...ITEM_DEFAULTS,
   AutoSizeScale: 1,
 } as const satisfies Defaults<ImageItemProps>;
+
+export const ARC_GAUGE_ITEM_DEFAULTS = {
+  ...DRAWABLE_ITEM_DEFAULTS,
+  SweepRangeSteps: 0,
+} as const satisfies Defaults<ArcGaugeItemProps>;
 
 export const LAYER_DEFAULTS = {
   ...ITEM_DEFAULTS,

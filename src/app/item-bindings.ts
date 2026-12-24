@@ -40,6 +40,7 @@ export function itemBindings(item: Item): ItemBinding[] {
     case 'ImageItem':
     case 'GradientItem':
     case 'LinearGaugeItem':
+    case 'ArcGaugeItem':
     case 'WidgetItem':
       return [
         ...listed('', item.props.Bindings),

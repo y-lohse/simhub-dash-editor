@@ -7,6 +7,7 @@ import {
   type WidgetItem,
 } from '../model/dashboard';
 import { effective, LAYER_DEFAULTS } from '../model/defaults';
+import { drawArcGaugeContent } from './arc-gauge-item';
 import { compositeOpacity } from './composite-opacity';
 import { cssColor } from './css-color';
 import { drawEllipseContent } from './ellipse-item';
@@ -399,6 +400,11 @@ function drawItem<Bitmap extends Size>(
     case 'EllipseItem':
       drawItemBox(ctx, box, item.props, label, warnings, () => {
         drawEllipseContent(ctx, box, item.props, label, warnings);
+      });
+      return;
+    case 'ArcGaugeItem':
+      drawItemBox(ctx, box, item.props, label, warnings, () => {
+        drawArcGaugeContent(ctx, box, item.props, label, warnings);
       });
       return;
     case 'LinearGaugeItem':

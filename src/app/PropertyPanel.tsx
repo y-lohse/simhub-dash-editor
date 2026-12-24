@@ -25,6 +25,7 @@ const TYPE_NAMES: Record<Exclude<Item['kind'], 'Opaque'>, string> = {
   GroupItem: 'Group',
   GradientItem: 'Gradient',
   LinearGaugeItem: 'Linear gauge',
+  ArcGaugeItem: 'Arc gauge',
   WidgetItem: 'Widget',
 };
 

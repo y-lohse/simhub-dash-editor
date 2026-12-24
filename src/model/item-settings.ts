@@ -12,6 +12,7 @@ import {
   type SimHubObject,
 } from './dashboard';
 import {
+  ARC_GAUGE_ITEM_DEFAULTS,
   BORDER_STYLE_DEFAULTS,
   DRAWABLE_ITEM_DEFAULTS,
   GROUP_ITEM_DEFAULTS,
@@ -51,6 +52,7 @@ const ITEM_DEFAULTS_BY_KIND: Readonly<Record<Exclude<Item['kind'], 'Opaque'>, ob
   GroupItem: GROUP_ITEM_DEFAULTS,
   GradientItem: DRAWABLE_ITEM_DEFAULTS,
   LinearGaugeItem: DRAWABLE_ITEM_DEFAULTS,
+  ArcGaugeItem: ARC_GAUGE_ITEM_DEFAULTS,
   WidgetItem: DRAWABLE_ITEM_DEFAULTS,
 };
 

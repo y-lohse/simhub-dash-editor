@@ -3,6 +3,7 @@
 import { strFromU8 } from 'fflate';
 import {
   INVALID_VALUES,
+  type ArcGaugeItemProps,
   type Binding,
   type Bindings,
   type BorderStyle,
@@ -378,6 +379,7 @@ const ITEM_KINDS = [
   'GroupItem',
   'GradientItem',
   'LinearGaugeItem',
+  'ArcGaugeItem',
   'WidgetItem',
 ] as const;
 
@@ -418,6 +420,9 @@ function parseItem(raw: JsonObject, ctx: Context): Item {
       return { kind, props: raw };
     case 'LinearGaugeItem':
       conform<LinearGaugeItemProps>(raw, LINEAR_GAUGE_ITEM_SHAPE, ctx);
+      return { kind, props: raw };
+    case 'ArcGaugeItem':
+      conform<ArcGaugeItemProps>(raw, ARC_GAUGE_ITEM_SHAPE, ctx);
       return { kind, props: raw };
     case 'WidgetItem':
       conform<WidgetItemProps>(raw, WIDGET_ITEM_SHAPE, ctx);
@@ -586,6 +591,23 @@ const LINEAR_GAUGE_ITEM_SHAPE: Shape<LinearGaugeItemProps> = {
   GaugeImage: 'string',
   BackgroundImage: 'string',
   Steps: 'number',
+};
+
+const ARC_GAUGE_ITEM_SHAPE: Shape<ArcGaugeItemProps> = {
+  ...DRAWABLE_SHAPE,
+  Value: 'number',
+  SweepMinValue: 'number',
+  SweepMaxValue: 'number',
+  SweepStartAngle: 'number',
+  SweepAngle: 'number',
+  SweepAngleCounterClockWise: 'boolean',
+  ArcThickness: 'number',
+  SweepColor: 'string',
+  SweepBackgroundColor: 'string',
+  UseEllipse: 'boolean',
+  SweepRangeSteps: 'number',
+  CompleteCircleEnabled: 'boolean',
+  CompleteCircleColor: 'string',
 };
 
 const WIDGET_ITEM_SHAPE: Shape<WidgetItemProps> = {
