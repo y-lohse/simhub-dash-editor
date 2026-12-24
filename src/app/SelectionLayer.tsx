@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import type { Dashboard, Screen } from '../model/dashboard';
 import { isLocked } from '../model/item-lock';
 import type { Box, Point } from '../renderer/geometry';
@@ -17,6 +17,7 @@ import { positionMarker } from './position-hint';
 import { ResizeHandles } from './ResizeHandles';
 import { PositionMarkers } from './PositionMarkers';
 import { itemAtPath } from './problem-item';
+import { platformOf } from './use-history-keys';
 import type { ItemMove } from './use-item-move';
 import type { ItemResize } from './use-item-resize';
 import type { SelectionControl } from './use-item-selection';
@@ -91,6 +92,8 @@ export function SelectionLayer({
   const inside = pointer !== null;
   /** The drag's movement in dashboard pixels, before Shift. */
   const moved = useRef<Point>({ x: 0, y: 0 });
+  /** Whether what is selected is the copy being dragged. */
+  const copying = useRef(false);
   /** A drag is no click, so it starts no double-click either. */
   const lastDragged = useRef(false);
   useMoveKeys(move, paths, outlines, items);
@@ -100,12 +103,23 @@ export function SelectionLayer({
   );
   const { dragging, finish, to: moveTo } = move;
   useEffect(() => finish, [finish]);
-  // Shift pressed or released during a drag acts without a movement of the pointer.
+  const dragTo = useCallback(
+    (shift: boolean, alt: boolean) => {
+      const now = moveTo(axisLocked(moved.current, shift), alt);
+      if (now === null || now.copies === copying.current) return;
+      copying.current = now.copies;
+      select(now.paths);
+    },
+    [moveTo, select],
+  );
+  // Shift or Alt pressed or released during a drag acts without a movement of the pointer.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const pressed = press.current;
-      if (event.key !== 'Shift' || pressed?.dragged !== true || pressed.hit === null) return;
-      moveTo(axisLocked(moved.current, event.type === 'keydown'));
+      if (event.key !== 'Shift' && event.key !== 'Alt') return;
+      if (pressed?.dragged !== true || pressed.hit === null) return;
+      event.preventDefault();
+      dragTo(event.shiftKey, event.altKey);
     };
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKey);
@@ -113,7 +127,7 @@ export function SelectionLayer({
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKey);
     };
-  }, [moveTo]);
+  }, [dragTo]);
 
   // Pressing or releasing the key changes what a click would select, without moving the pointer.
   useEffect(() => {
@@ -156,7 +170,10 @@ export function SelectionLayer({
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
     // A second finger does not take over a drag.
     if (event.button !== 0 || panning || dragging || resize.dragging) return;
+    // On a Mac, Ctrl + click is a right-click.
+    if (event.ctrlKey && platformOf(navigator.userAgent) === 'mac') return;
     lastDragged.current = false;
+    copying.current = false;
     const at = pointIn(event);
     event.currentTarget.setPointerCapture(event.pointerId);
     press.current = {
@@ -190,7 +207,7 @@ export function SelectionLayer({
     if (hit !== null) {
       if (!pressed.dragged) startMove({ ...pressed, hit });
       moved.current = { x: to.x - from.x, y: to.y - from.y };
-      move.to(axisLocked(moved.current, event.shiftKey));
+      dragTo(event.shiftKey, event.altKey);
       return;
     }
     setDrawnBox({ from, to });
@@ -217,6 +234,29 @@ export function SelectionLayer({
     press.current = null;
     setDrawnBox(null);
     finish();
+  };
+  // Before the menu opens: it acts on the selection.
+  const onContextMenu = (event: React.MouseEvent<HTMLElement>) => {
+    if (press.current !== null || resize.dragging) {
+      event.preventDefault();
+      return;
+    }
+    const at = pointIn(event);
+    const point = pointerToDashboard(at, placement);
+    // A locked item that is selected keeps the menu to itself, though a click goes through it.
+    const onSelected = itemAtPoint(
+      outlines.filter(({ path }) => paths.includes(path)),
+      point,
+    );
+    const hit = itemUnder(at);
+    if (hit === null) {
+      if (onSelected === null) select([]);
+      return;
+    }
+    const held = childHolding(container, hit);
+    if (held !== null && paths.includes(held)) return;
+    if (onSelected !== null && isLocked(items, onSelected)) return;
+    select([targetOf(hit, false)]);
   };
   // Follows the two clicks, which leave one item selected.
   const onDoubleClick = (event: React.MouseEvent<HTMLElement>) => {
@@ -259,6 +299,7 @@ export function SelectionLayer({
         setPointer(null);
       }}
       onDoubleClick={onDoubleClick}
+      onContextMenu={onContextMenu}
     >
       <svg
         aria-hidden

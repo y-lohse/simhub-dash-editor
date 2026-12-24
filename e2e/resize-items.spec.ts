@@ -270,6 +270,22 @@ test('a press on a handle first writes what was typed in a field', async ({ page
   expect(await boxOf(page, 'box')).toEqual([40, 40, 100, 100]);
 });
 
+test('Alt on a handle resizes from the centre and copies nothing', async ({ page }) => {
+  await open(page, moving);
+  await click(page, 100, 80);
+  const count = await page.getByRole('treeitem').count();
+  const scale = await zoomOf(page);
+  await page.keyboard.down('Alt');
+  await pull(page, 'e', 30 * scale, 0);
+  await expect(size(page)).toHaveText('Width 180, Height 80');
+  // Keys wait for the drag to end.
+  await keys(page, 'Delete');
+  await page.mouse.up();
+  await page.keyboard.up('Alt');
+  expect(await boxOf(page, 'box')).toEqual([10, 40, 180, 80]);
+  await expect(page.getByRole('treeitem')).toHaveCount(count);
+});
+
 test('the handles hide while the item is moved', async ({ page }) => {
   await open(page, moving);
   await click(page, 100, 80);

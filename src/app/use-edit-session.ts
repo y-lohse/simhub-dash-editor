@@ -26,7 +26,8 @@ export interface EditSession<Data, Input> {
   /** The dashboard now, and the items of its shown screen: what a new session starts from. */
   readonly current: () => { source: DashboardPackage; items: readonly Item[] };
   readonly start: (paths: readonly string[], data: Data) => void;
-  readonly to: (input: (data: Data) => Input) => void;
+  /** Returns what the drag was given; null without a drag. */
+  readonly to: (input: (data: Data) => Input) => Input | null;
   /** Ends the drag, keeping what it did. */
   readonly finish: () => void;
   /** One key press `at` this time: `step` adds it to what the run it goes on has so far. */
@@ -137,12 +138,13 @@ export function useEditSession<Data, Input>(
     [begin, rest],
   );
   const to = useCallback(
-    (input: (data: Data) => Input) => {
+    (input: (data: Data) => Input): Input | null => {
       const session = drag.current;
-      if (session === null) return;
+      if (session === null) return null;
       const next = input(session.data);
       write(session, next);
       setShown({ data: session.data, input: next });
+      return next;
     },
     [write],
   );
