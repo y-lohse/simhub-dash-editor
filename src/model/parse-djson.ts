@@ -37,6 +37,7 @@ import {
   type WidgetItemProps,
 } from './dashboard';
 import { withNewId } from './item-identity';
+import { asNewScreen } from './screen-identity';
 
 export type JsonFileErrorKind = 'not-json' | 'legacy-format';
 
@@ -278,7 +279,7 @@ const CONVERTERS: {
   screens: (value, ctx) =>
     listOf(value, (raw, index) => {
       conform<Screen>(raw, SCREEN_SHAPE, inside(ctx, label('screen', raw, index)));
-      return raw;
+      return asNewScreen(raw);
     }),
   images: (value, ctx) =>
     listOf(value, (raw, index) => {

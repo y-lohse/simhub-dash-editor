@@ -1,8 +1,11 @@
-import { Badge, Box, Group, Text, UnstyledButton } from '@mantine/core';
+import { ActionIcon, Badge, Box, Group, Text, UnstyledButton } from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
 import type { DashboardFile } from '../model/dashboard';
+import { screenIdentity } from '../model/screen-identity';
+import { ItemMenu, type ItemMenuEntry } from './ItemMenu';
 import { RenameField } from './RenameField';
 import type { ScreenRef } from './shown-screen';
+import { useScreenDrag, type DropLine } from './use-screen-drag';
 import { ITEM_DRAG } from './use-tree-drag';
 
 interface Props {
@@ -16,9 +19,18 @@ interface Props {
   onRename: (screenIndex: number, name: string) => void;
   /** What takes the items being dragged for a screen; null when it takes none. */
   itemDrop: (screen: ScreenRef) => (() => void) | null;
+  onAdd: () => void;
+  onDuplicate: (screenIndex: number) => void;
+  onDelete: (screenIndex: number) => void;
+  onMove: (screenIndex: number, to: number) => void;
 }
 
-/** A file's screens, each a button that shows it; a double-click or F2 renames it. */
+const LAST_SCREEN = 'The last screen of a file cannot be deleted.';
+
+/**
+ * A file's screens, each a button that shows it; a double-click or F2 renames it, dragging
+ * reorders them and a right-click has the other actions.
+ */
 export function ScreenList({
   file,
   isMain,
@@ -27,20 +39,44 @@ export function ScreenList({
   onSelect,
   onRename,
   itemDrop,
+  onAdd,
+  onDuplicate,
+  onDelete,
+  onMove,
 }: Props) {
   const screens = file.dashboard.Screens ?? [];
+  const drag = useScreenDrag(screens.length, onMove);
+  const entry = (label: string, disabled: boolean, run: () => void): ItemMenuEntry => ({
+    label,
+    shortcut: '',
+    disabled,
+    run,
+  });
   return (
     <>
-      <Text component="h3" size="xs" c="dimmed" mt={6} mb={0} truncate>
-        {file.fileName} {isMain ? '(main)' : '(widget)'}
-      </Text>
+      <Group wrap="nowrap" gap={4} mt={6}>
+        <Text component="h3" size="xs" c="dimmed" my={0} truncate style={{ flex: 1 }}>
+          {file.fileName} {isMain ? '(main)' : '(widget)'}
+        </Text>
+        <ActionIcon
+          size="sm"
+          variant="subtle"
+          color="gray"
+          aria-label="Add screen"
+          aria-description={file.fileName}
+          title={`Add a screen to ${file.fileName}`}
+          onClick={onAdd}
+        >
+          +
+        </ActionIcon>
+      </Group>
       {screens.length === 0 ? (
         <Text size="sm">No screens.</Text>
       ) : (
-        <Box component="ul" m={0} p={0} aria-label={`Screens of ${file.fileName}`}>
+        <Box component="ul" m={0} p={0} aria-label={`Screens of ${file.fileName}`} {...drag.list}>
           {screens.map((screen, screenIndex) => (
             <ScreenRow
-              key={screenIndex}
+              key={screenIdentity(screen, screenIndex)}
               name={screen.Name ?? ''}
               label={screenLabel(screen.Name, screenIndex)}
               isShown={shown.fileName === file.fileName && shown.screenIndex === screenIndex}
@@ -52,6 +88,23 @@ export function ScreenList({
                 onRename(screenIndex, name);
               }}
               onItemDrop={itemDrop({ fileName: file.fileName, screenIndex })}
+              drag={drag.row(screenIndex)}
+              dropLine={drag.lineOf(screenIndex)}
+              entries={[
+                entry('Duplicate', false, () => {
+                  onDuplicate(screenIndex);
+                }),
+                entry('Delete', screens.length === 1, () => {
+                  onDelete(screenIndex);
+                }),
+                entry('Move up', screenIndex === 0, () => {
+                  onMove(screenIndex, screenIndex - 1);
+                }),
+                entry('Move down', screenIndex === screens.length - 1, () => {
+                  onMove(screenIndex, screenIndex + 1);
+                }),
+              ]}
+              hint={screens.length === 1 ? LAST_SCREEN : null}
             />
           ))}
         </Box>
@@ -68,10 +121,33 @@ interface RowProps {
   onSelect: () => void;
   onRename: (name: string) => void;
   onItemDrop: (() => void) | null;
+  drag: ReturnType<ReturnType<typeof useScreenDrag>['row']>;
+  dropLine: DropLine;
+  entries: readonly ItemMenuEntry[];
+  hint: string | null;
 }
 
-function ScreenRow({ name, label, isShown, isAuto, onSelect, onRename, onItemDrop }: RowProps) {
+function ScreenRow({
+  name,
+  label,
+  isShown,
+  isAuto,
+  onSelect,
+  onRename,
+  onItemDrop,
+  drag,
+  dropLine,
+  entries,
+  hint,
+}: RowProps) {
   const [over, setOver] = useState(false);
+  const [menu, setMenu] = useState(false);
+  // Typed as `Group` types its ref; the element is the `li`.
+  const row = useRef<HTMLDivElement>(null);
+  // A screen just added or moved to may be out of view in a long list.
+  useEffect(() => {
+    if (isShown) row.current?.scrollIntoView({ block: 'nearest' });
+  }, [isShown]);
   const [renaming, setRenaming] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const focusButton = useRef(false);
@@ -83,71 +159,92 @@ function ScreenRow({ name, label, isShown, isAuto, onSelect, onRename, onItemDro
   }, [renaming]);
 
   return (
-    <Group
-      component="li"
-      wrap="nowrap"
-      gap="xs"
-      px={6}
-      bg={isShown ? 'var(--mantine-primary-color-light)' : undefined}
-      style={{
-        listStyle: 'none',
-        borderRadius: 4,
-        ...(over &&
-          onItemDrop !== null && {
-            boxShadow: 'inset 0 0 0 1px var(--mantine-primary-color-filled)',
-          }),
-      }}
-      onDragOver={(event) => {
-        if (onItemDrop === null || !event.dataTransfer.types.includes(ITEM_DRAG)) return;
-        event.preventDefault();
-        setOver(true);
-      }}
-      onDragLeave={(event) => {
-        const to = event.relatedTarget;
-        if (!(to instanceof Node && event.currentTarget.contains(to))) setOver(false);
-      }}
-      onDrop={(event) => {
-        setOver(false);
-        if (onItemDrop === null || !event.dataTransfer.types.includes(ITEM_DRAG)) return;
-        event.preventDefault();
-        onItemDrop();
-      }}
-    >
-      {renaming ? (
-        <RenameField
-          name={name}
-          label={`Name of ${label}`}
-          emptyRefusal="A screen needs a name."
-          onAccept={onRename}
-          onClose={(byKey) => {
-            focusButton.current = byKey;
-            setRenaming(false);
-          }}
-        />
-      ) : (
-        <UnstyledButton
-          ref={button}
-          fz="sm"
-          py={2}
-          aria-pressed={isShown}
-          style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}
-          onClick={onSelect}
-          onDoubleClick={() => {
-            setRenaming(true);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'F2') setRenaming(true);
-          }}
-        >
-          {label}
-        </UnstyledButton>
-      )}
-      {isAuto && (
-        <Badge size="xs" variant="light" title="The screen Auto screen choice shows">
-          Auto
-        </Badge>
-      )}
-    </Group>
+    <ItemMenu entries={entries} hint={hint} opened={menu} onOpenChange={setMenu} disabled={false}>
+      <Group
+        ref={row}
+        component="li"
+        pos="relative"
+        draggable={!renaming}
+        wrap="nowrap"
+        gap="xs"
+        px={6}
+        bg={isShown ? 'var(--mantine-primary-color-light)' : undefined}
+        style={{
+          listStyle: 'none',
+          borderRadius: 4,
+          ...(over &&
+            onItemDrop !== null && {
+              boxShadow: 'inset 0 0 0 1px var(--mantine-primary-color-filled)',
+            }),
+        }}
+        onDragStart={drag.onDragStart}
+        onDragEnd={drag.onDragEnd}
+        onDragOver={(event) => {
+          drag.onDragOver(event);
+          if (onItemDrop === null || !event.dataTransfer.types.includes(ITEM_DRAG)) return;
+          event.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={(event) => {
+          const to = event.relatedTarget;
+          if (!(to instanceof Node && event.currentTarget.contains(to))) setOver(false);
+        }}
+        onDrop={(event) => {
+          drag.onDrop(event);
+          setOver(false);
+          if (onItemDrop === null || !event.dataTransfer.types.includes(ITEM_DRAG)) return;
+          event.preventDefault();
+          onItemDrop();
+        }}
+      >
+        {renaming ? (
+          <RenameField
+            name={name}
+            label={`Name of ${label}`}
+            emptyRefusal="A screen needs a name."
+            onAccept={onRename}
+            onClose={(byKey) => {
+              focusButton.current = byKey;
+              setRenaming(false);
+            }}
+          />
+        ) : (
+          <UnstyledButton
+            ref={button}
+            fz="sm"
+            py={2}
+            aria-pressed={isShown}
+            style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}
+            onClick={onSelect}
+            onDoubleClick={() => {
+              setRenaming(true);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'F2') setRenaming(true);
+            }}
+          >
+            {label}
+          </UnstyledButton>
+        )}
+        {isAuto && (
+          <Badge size="xs" variant="light" title="The screen Auto screen choice shows">
+            Auto
+          </Badge>
+        )}
+        {dropLine !== null && (
+          <Box
+            data-testid="screen-drop-line"
+            data-edge={dropLine}
+            pos="absolute"
+            left={0}
+            right={0}
+            h={2}
+            bg="var(--mantine-primary-color-filled)"
+            style={{ [dropLine]: -1, pointerEvents: 'none' }}
+          />
+        )}
+      </Group>
+    </ItemMenu>
   );
 }
 

@@ -1,6 +1,8 @@
 // How SimHub picks the screen to show: docs/format/simhub-item-model.md, "Screen choice".
 import { conversionText, toDouble } from '../formula/conversions';
 import type { DashboardFile, Screen } from '../model/dashboard';
+import { indexOfScreen, screenIdentity } from '../model/screen-identity';
+import { screenKey } from './item-inspection';
 import { computeFormula, type FormulaFrame, type FrameTime, type TestValues } from './live-formula';
 import {
   bindingState,
@@ -93,10 +95,12 @@ export function chooseWidgetScreen(
     screenFormulaOn(formulas, index, 'ScreenEnabledExpression', problems),
   );
   const choice = widget.state.screenChoice;
-  if (widget.selected !== selected) {
-    widget.selected = selected;
-    choice.current = selected;
-    for (const mode of MODES) choice.lastByMode.set(mode, selected);
+  const identity = screenIdentity(screens[selected], selected);
+  if (widget.selected !== identity) {
+    widget.selected = identity;
+    choice.current = identity;
+    for (const mode of MODES) choice.lastByMode.set(mode, identity);
+    choice.displaced.clear();
   }
   const { screenIndex } = pickScreen(screens, enabled, gameState, choice);
   return { screenIndex: screenIndex ?? selected, problems: [...problems.values()] };
@@ -120,15 +124,40 @@ function pickScreen(
   const fitting = carrying(mode);
   // SimHub first keeps the current screen while the mode stays; without hand navigation feeding
   // the choice, that screen is always the one the mode remembers.
-  const remembered = choice.lastByMode.get(mode);
-  const screenIndex =
-    remembered !== undefined && fitting.includes(remembered)
-      ? remembered
-      : (fitting[0] ?? choice.current ?? firstScreen(screens));
-  choice.current = screenIndex;
-  if (screenIndex !== null && fitting.includes(screenIndex))
-    choice.lastByMode.set(mode, screenIndex);
+  const remembered = rememberedScreen(screens, fitting, mode, choice);
+  const current = choice.current === null ? -1 : indexOfScreen(screens, choice.current);
+  const screenIndex = remembered ?? fitting[0] ?? (current < 0 ? firstScreen(screens) : current);
+  choice.current = screenIndex === null ? null : screenIdentity(screens[screenIndex], screenIndex);
+  if (choice.current !== null && screenIndex !== null && fitting.includes(screenIndex))
+    choice.lastByMode.set(mode, choice.current);
   return { screenIndex, mode };
+}
+
+/**
+ * The fitting screen the mode remembers, if any. A deleted one is set aside and remembered again
+ * once undo brings it back.
+ */
+function rememberedScreen(
+  screens: readonly Screen[],
+  fitting: readonly number[],
+  mode: ScreenMode,
+  { lastByMode, displaced }: ScreenChoiceState,
+): number | undefined {
+  const aside = displaced.get(mode) ?? [];
+  const back = aside.findLastIndex((identity) => indexOfScreen(screens, identity) >= 0);
+  const restored = aside[back];
+  if (restored !== undefined) {
+    displaced.set(mode, aside.slice(0, back));
+    lastByMode.set(mode, restored);
+  }
+  const last = lastByMode.get(mode);
+  if (last === undefined) return undefined;
+  const index = indexOfScreen(screens, last);
+  if (index < 0) {
+    displaced.set(mode, [...(displaced.get(mode) ?? []), last]);
+    lastByMode.delete(mode);
+  }
+  return fitting.includes(index) ? index : undefined;
 }
 
 function screenMode(gameState: GameState, anyCarries: (mode: ScreenMode) => boolean): ScreenMode {
@@ -193,7 +222,8 @@ export function screenFormulaOn(
     );
     return false;
   }
-  const { memory } = bindingState(state, `${file.fileName}/screen ${String(index)}/${property}`);
+  const key = screenKey(file.fileName, screenIdentity(screen, index));
+  const { memory } = bindingState(state, `${key}/${property}`);
   const result = computeFormula(expression, formulas, memory, report);
   if ('reason' in result) {
     report(`${result.reason}; ${off}`);

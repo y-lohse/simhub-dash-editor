@@ -1,0 +1,75 @@
+{
+  "Version": 2,
+  "Id": "6f0c1a52-6c33-4d5e-9b1a-1d3b9f0e0a96",
+  "BaseHeight": 480,
+  "BaseWidth": 800,
+  "BackgroundColor": "#FF000000",
+  "Screens": [
+    {
+      "Name": "Race",
+      "ScreenId": "00000000-0000-4000-8000-000000000961",
+      "InGameScreen": true,
+      "IdleScreen": true,
+      "PitScreen": true,
+      "BackgroundLayerScreenId": "00000000-0000-4000-8000-000000000963",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "Name": "clock",
+          "Left": 40,
+          "Top": 40,
+          "Width": 400,
+          "Height": 80,
+          "FontSize": 48,
+          "Text": "0",
+          "Bindings": {
+            "Text": { "Formula": { "Expression": "loopingtimer(1000000)" }, "Mode": 2 }
+          }
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.WidgetItem, SimHub.Plugins",
+          "Name": "page",
+          "Left": 40,
+          "Top": 160,
+          "Width": 200,
+          "Height": 100,
+          "FileName": "Inner.djson",
+          "InitialScreenIndex": 1
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.WidgetItem, SimHub.Plugins",
+          "Name": "bound",
+          "Left": 280,
+          "Top": 160,
+          "Width": 200,
+          "Height": 100,
+          "FileName": "Inner.djson",
+          "InitialScreenIndex": 0,
+          "Bindings": {
+            "InitialScreenIndex": { "Formula": { "Expression": "1" }, "Mode": 2 }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Pits",
+      "ScreenId": "00000000-0000-4000-8000-000000000962",
+      "PitScreen": true,
+      "Items": []
+    },
+    {
+      "Name": "Back",
+      "ScreenId": "00000000-0000-4000-8000-000000000963",
+      "IsBackgroundLayer": true,
+      "Items": []
+    }
+  ],
+  "Images": [],
+  "Metadata": {
+    "ScreenCount": 3,
+    "InGameScreensIndexs": [0],
+    "IdleScreensIndexs": [0],
+    "MainPreviewIndex": 0,
+    "PitScreensIndexs": [0, 1]
+  }
+}

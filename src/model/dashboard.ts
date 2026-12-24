@@ -312,7 +312,12 @@ export interface DashboardVariables extends SimHubObject {
   DashboardVariables?: DashboardVariable[];
 }
 
+/** Symbol key of a screen's identity. */
+export const SCREEN_IDENTITY = Symbol('screenIdentity');
+
 export interface Screen extends SimHubObject {
+  /** As `ITEM_ID`, for a screen; `ScreenId` may be missing or repeated. */
+  readonly [SCREEN_IDENTITY]?: number;
   Name?: string;
   ScreenId?: string;
   InGameScreen?: boolean;
