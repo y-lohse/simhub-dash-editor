@@ -1,4 +1,5 @@
 import { Button, Group, Tooltip } from '@mantine/core';
+import { CONTAINER_DESCRIPTIONS } from './grouping';
 import { shortcutLabel } from './item-shortcuts';
 import { platformOf } from './use-history-keys';
 
@@ -7,14 +8,11 @@ const BUTTONS = [
     action: 'group',
     label: 'Group',
     icon: '▣',
-    description:
-      'A group is a box that can line up its items; unlike a layer, it cannot repeat them.',
   },
   {
     action: 'layer',
     label: 'Layer',
     icon: '❏',
-    description: 'A layer is a folder that can repeat its items; unlike a group, it has no box.',
   },
 ] as const;
 
@@ -23,10 +21,10 @@ export function ContainerButtons({ onWrap }: { onWrap: (action: 'group' | 'layer
   const platform = platformOf(navigator.userAgent);
   return (
     <Group gap="xs" mx="xs" mb="xs" style={{ flexShrink: 0 }}>
-      {BUTTONS.map(({ action, label, icon, description }) => (
+      {BUTTONS.map(({ action, label, icon }) => (
         <Tooltip
           key={action}
-          label={`${description} (${shortcutLabel(action, platform)})`}
+          label={`${CONTAINER_DESCRIPTIONS[action]} (${shortcutLabel(action, platform)})`}
           multiline
           w={230}
           events={{ hover: true, focus: true, touch: false }}

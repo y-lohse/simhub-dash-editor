@@ -1,0 +1,152 @@
+{
+  "BaseWidth": 800,
+  "BaseHeight": 480,
+  "BackgroundColor": "#FF000000",
+  "Screens": [
+    {
+      "Name": "Grouping",
+      "InGameScreen": true,
+      "IdleScreen": true,
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "BackgroundColor": "#FF1F4E79",
+          "Left": 20.0,
+          "Top": 20.0,
+          "Width": 160.0,
+          "Height": 90.0,
+          "Visible": true,
+          "Name": "back"
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GroupItem, SimHub.Plugins",
+          "BackgroundColor": "#00FFFFFF",
+          "Left": 90.0,
+          "Top": 90.0,
+          "Width": 320.0,
+          "Height": 240.0,
+          "Visible": true,
+          "Name": "turned",
+          "Rotation": 30.0,
+          "GroupPadding": {
+            "PaddingLeft": 20,
+            "PaddingTop": 10
+          },
+          "Childrens": [
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+              "BackgroundColor": "#FF2E7D32",
+              "Left": 30.0,
+              "Top": 30.0,
+              "Width": 110.0,
+              "Height": 40.0,
+              "Visible": true,
+              "Name": "a",
+              "Rotation": 20.0
+            },
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.Layer, SimHub.Plugins",
+              "Childrens": [
+                {
+                  "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+                  "BackgroundColor": "#FFEF6C00",
+                  "Left": 170.0,
+                  "Top": 40.0,
+                  "Width": 70.0,
+                  "Height": 30.0,
+                  "Visible": true,
+                  "Name": "b",
+                  "Rotation": -15.0
+                }
+              ],
+              "Visible": true,
+              "Name": "copies",
+              "Repetitions": 2,
+              "RepeatLeftOffset": 15.0,
+              "RepeatTopOffset": 50.0
+            },
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GroupItem, SimHub.Plugins",
+              "BackgroundColor": "#00FFFFFF",
+              "Left": 40.0,
+              "Top": 120.0,
+              "Width": 110.0,
+              "Height": 80.0,
+              "Visible": true,
+              "Name": "inner",
+              "Rotation": 45.0,
+              "Childrens": [
+                {
+                  "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+                  "BackgroundColor": "#FFFFD54F",
+                  "Left": 20.0,
+                  "Top": 20.0,
+                  "Width": 50.0,
+                  "Height": 30.0,
+                  "Visible": true,
+                  "Name": "c"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "BackgroundColor": "#FF6A1B9A",
+          "Left": 470.0,
+          "Top": 70.0,
+          "Width": 190.0,
+          "Height": 50.0,
+          "Visible": true,
+          "Name": "tilted",
+          "Rotation": 33.0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "BackgroundColor": "#FF00838F",
+          "Left": 520.0,
+          "Top": 90.0,
+          "Width": 90.0,
+          "Height": 110.0,
+          "Visible": true,
+          "Name": "front"
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GroupItem, SimHub.Plugins",
+          "BackgroundColor": "#00FFFFFF",
+          "Left": 600.0,
+          "Top": 300.0,
+          "Width": 140.0,
+          "Height": 100.0,
+          "Visible": true,
+          "Name": "faded",
+          "Opacity": 50.0,
+          "Childrens": [
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+              "BackgroundColor": "#FFC62828",
+              "Left": 20.0,
+              "Top": 20.0,
+              "Width": 80.0,
+              "Height": 50.0,
+              "Visible": true,
+              "Name": "d"
+            }
+          ]
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.ButtonItem, SimHub.Plugins",
+          "BackgroundColor": "#00FFFFFF",
+          "Left": 40.0,
+          "Top": 380.0,
+          "Width": 120.0,
+          "Height": 60.0,
+          "Visible": true,
+          "Name": "press",
+          "Childrens": []
+        }
+      ],
+      "BackgroundColor": "#FF000000"
+    }
+  ]
+}

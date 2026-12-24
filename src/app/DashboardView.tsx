@@ -273,6 +273,7 @@ export function DashboardView({
         screen: { fileName: shown.fileName, screenIndex: shown.screenIndex },
         items: screenItems,
         base: base ?? { width: 0, height: 0 },
+        current: source === dashboardPackage && drawing !== null,
         ...(base === null || drawing === null
           ? { outlines: [], extents: new Map() }
           : outlinesAndExtents(base, drawing.screen, drawing.assets)),

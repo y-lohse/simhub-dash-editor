@@ -53,6 +53,7 @@ function shown(dashboardPackage: DashboardPackage): ShownItems {
   return {
     screen,
     base,
+    current: true,
     items: itemsOf(dashboardPackage),
     ...outlinesAndExtents(base, written, {
       images: new Map(),
@@ -139,6 +140,18 @@ describe('wrapping and ungrouping', () => {
       expect(ids(itemsOf(freed.after)).sort()).toEqual(ids(itemsOf(before)).sort());
     });
   }
+
+  it.each([['1'], ['1.1'], ['1.2']])(
+    'ungroups the container at %s of the nested items without moving them',
+    (path) => {
+      const before = open(nested);
+      const { after } = unwrap(before, path);
+      // The copies of a layer are drawn by it alone, so only the originals stay.
+      const originals = places(before).filter((place) => places(after).includes(place));
+      expect(places(after)).toEqual(originals);
+      expect(places(after).length).toBe(places(before).length - (path === '1.1' ? 2 : 0));
+    },
+  );
 
   it('puts the container where the frontmost item was, the items in their order', () => {
     const before = open(nested);

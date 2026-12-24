@@ -6,6 +6,8 @@ export interface ItemMenuEntry {
   /** As the user's platform writes it. */
   readonly shortcut: string;
   readonly disabled: boolean;
+  /** Shown on hover; only where the label does not say it all. */
+  readonly description?: string;
   readonly run: () => void;
 }
 
@@ -41,9 +43,10 @@ export function ItemMenu({ entries, hint, opened, onOpenChange, disabled, childr
           event.stopPropagation();
         }}
       >
-        {entries.map(({ label, shortcut, disabled: unavailable, run }) => (
+        {entries.map(({ label, shortcut, disabled: unavailable, description, run }) => (
           <Menu.Item
             key={label}
+            title={description}
             disabled={unavailable}
             rightSection={
               <Text span size="xs" c="dimmed">

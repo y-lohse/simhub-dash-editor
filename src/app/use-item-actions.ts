@@ -4,7 +4,14 @@ import { deleteItems, duplicateItems, inFileOrder, splitByLock } from '../model/
 import type { DashboardPackage, Item } from '../model/dashboard';
 import { canOrder, orderItems, type Order } from '../model/order-items';
 import { pasted, type Clipboard } from './clipboard';
-import { grouped, ungrouped, ungroupRefusal, whyNotUngroupable, type ShownItems } from './grouping';
+import {
+  CONTAINER_DESCRIPTIONS,
+  grouped,
+  ungrouped,
+  ungroupRefusal,
+  whyNotUngroupable,
+  type ShownItems,
+} from './grouping';
 import { joined, type DrawnItems } from './item-places';
 import type { ItemMenuEntry } from './ItemMenu';
 import { currentContainer } from './item-selection';
@@ -125,6 +132,8 @@ export function useItemActions({
       return;
     }
     if (isGrouping(action)) {
+      // Places taken from another version of the items would move them.
+      if (paths.length > 0 && !screen.current) return;
       const { added, notice: said } =
         action === 'ungroup'
           ? ungrouped(dashboardPackage, screen, paths)
@@ -254,8 +263,8 @@ export function useItemActions({
       order('forward', 'Bring forward'),
       order('backward', 'Send backward'),
       order('back', 'Send to back'),
-      entry('group', 'Group', held),
-      entry('layer', 'Layer', held),
+      { ...entry('group', 'Group', held), description: CONTAINER_DESCRIPTIONS.group },
+      { ...entry('layer', 'Layer', held), description: CONTAINER_DESCRIPTIONS.layer },
       entry('ungroup', 'Ungroup', stuck),
     ],
     wrap: run,

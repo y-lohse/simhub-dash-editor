@@ -29,9 +29,17 @@ export interface ShownItems extends DrawnItems {
   readonly extents: ReadonlyMap<string, Extent>;
   /** The size of the screen. */
   readonly base: Size;
+  /** Whether the outlines are of these items: a frame follows an edit, and fonts load first. */
+  readonly current: boolean;
 }
 
 export type ContainerKind = 'GroupItem' | 'Layer';
+
+/** What tells the two apart, shown on hover. */
+export const CONTAINER_DESCRIPTIONS = {
+  group: 'A group is a box that can line up its items; unlike a layer, it cannot repeat them.',
+  layer: 'A layer is a folder that can repeat its items; unlike a group, it has no box.',
+} as const;
 
 /** The size of a group made with nothing in it. */
 const EMPTY_GROUP: Size = { width: 200, height: 100 };
