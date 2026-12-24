@@ -12,9 +12,11 @@ import {
 import { baseSize, shownWidget, type ScreenAssets } from '../renderer/render-screen';
 import { dashboardToPointer, pointerToDashboard, type Placement } from './dashboard-point';
 import { childHolding, clickTarget, currentContainer, samePaths, toggled } from './item-selection';
-import { axisLocked, containerMatrix } from './move-direction';
+import { containerMatrix } from './move-direction';
 import { positionMarker } from './position-hint';
 import { ResizeHandles } from './ResizeHandles';
+import { snapReach } from './snap';
+import { SnapLines } from './SnapLines';
 import { PositionMarkers } from './PositionMarkers';
 import { itemAtPath } from './problem-item';
 import { platformOf } from './use-history-keys';
@@ -38,6 +40,8 @@ interface Props {
   resize: ItemResize;
   /** Whether formulas hold their items in place. */
   live: boolean;
+  /** Whether drags snap, unless Cmd/Ctrl is held. */
+  snapping: boolean;
   onOpenWidget: (fileName: string, screenIndex: number) => void;
   /** A double-click on the selected item, which may be a text. */
   onEditText: (path: string) => void;
@@ -72,13 +76,15 @@ export function SelectionLayer({
   move,
   resize,
   live,
+  snapping,
   onOpenWidget,
   onEditText,
 }: Props) {
-  const outlines = useMemo(() => {
-    const base = baseSize(dashboard);
-    return base === null ? [] : itemOutlines(base, screen, assets);
-  }, [dashboard, screen, assets]);
+  const base = useMemo(() => baseSize(dashboard), [dashboard]);
+  const outlines = useMemo(
+    () => (base === null ? [] : itemOutlines(base, screen, assets)),
+    [base, screen, assets],
+  );
   // What the pointer can reach: it goes through locked items.
   const pickable = useMemo(
     () => outlines.filter(({ path }) => !isLocked(screen.Items ?? [], path)),
@@ -101,28 +107,33 @@ export function SelectionLayer({
   const lastDragged = useRef(false);
   useMoveKeys(move, paths, outlines, items);
   const drawing = useMemo(
-    () => ({ items: screen.Items ?? [], outlines, images: assets.images }),
-    [screen, outlines, assets],
+    () => ({ items: screen.Items ?? [], outlines, images: assets.images, base }),
+    [screen, outlines, assets, base],
   );
   const { dragging, finish, to: moveTo } = move;
   useEffect(() => finish, [finish]);
+  const { scale } = placement;
   const dragTo = useCallback(
-    (shift: boolean, alt: boolean) => {
-      const now = moveTo(axisLocked(moved.current, shift), alt);
+    (held: { shiftKey: boolean; altKey: boolean; metaKey: boolean; ctrlKey: boolean }) => {
+      const now = moveTo(moved.current, {
+        copying: held.altKey,
+        oneAxis: held.shiftKey,
+        reach: snapReach(snapping, held, scale),
+      });
       if (now === null || now.copies === copying.current) return;
       copying.current = now.copies;
       select(now.paths);
     },
-    [moveTo, select],
+    [moveTo, select, snapping, scale],
   );
-  // Shift or Alt pressed or released during a drag acts without a movement of the pointer.
+  // Shift, Alt or Cmd/Ctrl pressed or released during a drag acts without a movement of the pointer.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const pressed = press.current;
-      if (event.key !== 'Shift' && event.key !== 'Alt') return;
+      if (!['Shift', 'Alt', 'Control', 'Meta'].includes(event.key)) return;
       if (pressed?.dragged !== true || pressed.hit === null) return;
       event.preventDefault();
-      dragTo(event.shiftKey, event.altKey);
+      dragTo(event);
     };
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKey);
@@ -168,7 +179,7 @@ export function SelectionLayer({
       select(dragged);
     }
     const [first] = dragged;
-    if (first !== undefined) move.start(dragged, containerMatrix(outlines, items, first));
+    if (first !== undefined) move.start(dragged, containerMatrix(outlines, items, first), drawing);
   };
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
     // A second finger does not take over a drag.
@@ -210,7 +221,7 @@ export function SelectionLayer({
     if (hit !== null) {
       if (!pressed.dragged) startMove({ ...pressed, hit });
       moved.current = { x: to.x - from.x, y: to.y - from.y };
-      dragTo(event.shiftKey, event.altKey);
+      dragTo(event);
       return;
     }
     setDrawnBox({ from, to });
@@ -334,6 +345,7 @@ export function SelectionLayer({
             fillOpacity={0.15}
           />
         )}
+        <SnapLines lines={[...move.lines, ...resize.lines]} placement={placement} />
       </svg>
       <PositionMarkers
         marked={marked}
@@ -346,6 +358,7 @@ export function SelectionLayer({
         resize={resize}
         hidden={dragging || drawnBox !== null}
         panning={panning}
+        snapping={snapping}
       />
     </div>
   );

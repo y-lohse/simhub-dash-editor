@@ -219,6 +219,30 @@ export function resize(
   return { ...compute(plan, handle, delta, applied, true), applied };
 }
 
+/**
+ * `resize` before rounding to whole pixels, with the modifiers it applied: where the pointer has
+ * the sides.
+ */
+export function unroundedResize(
+  plan: ResizePlan,
+  handle: Handle,
+  delta: { readonly x: number; readonly y: number },
+  applied: Modifiers,
+): Omit<Resize, 'applied'> {
+  return compute(plan, handle, delta, applied, false);
+}
+
+/** What the handles would be on after the resize, as `ResizePlan.frame`. */
+export function resizedFrame(
+  { frame, single, targets }: ResizePlan,
+  { items }: Pick<Resize, 'items'>,
+): ResizePlan['frame'] {
+  const [first] = items;
+  if (single && first !== undefined) return { box: first.box, rotation: frame.rotation };
+  const turned = items.map(({ box }, i) => ({ box, rotation: targets[i]?.rotation ?? 0 }));
+  return { box: bounds(turned), rotation: 0 };
+}
+
 function compute(
   plan: ResizePlan,
   handle: Handle,

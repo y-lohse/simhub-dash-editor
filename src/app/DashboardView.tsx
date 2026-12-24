@@ -50,6 +50,7 @@ import { useItemResize } from './use-item-resize';
 import { useItemSelection } from './use-item-selection';
 import { useLockKeys } from './use-lock-keys';
 import { useLiveScreen } from './use-live-screen';
+import { useSnapSetting } from './use-snap-setting';
 import { useTextEdit } from './use-text-edit';
 import { writtenScreen } from './written-screen';
 
@@ -186,6 +187,7 @@ export function DashboardView({
   const [selectionMemory] = useState<SelectionMemory>(() => new WeakMap());
   const itemMove = useItemMove(dashboardPackage, shown, !drawsStatic, onEdit, selectionMemory);
   const itemResize = useItemResize(dashboardPackage, shown, !drawsStatic, onEdit);
+  const [snapping, setSnapping] = useSnapSetting();
   // After `useItemMove` and `useItemResize`, which keep the keys from these while dragging.
   useHistoryKeys(preview, onHistory);
   const itemSelection = useItemSelection(dashboardPackage, shown, screenItems, preview);
@@ -446,6 +448,7 @@ export function DashboardView({
                     resize={itemResize}
                     textEdit={textEdit}
                     live={!drawsStatic}
+                    snapping={snapping}
                     onOpenWidget={(fileName, screenIndex) => {
                       const file = widgets.find(
                         (widget) => widget.fileName.toLowerCase() === fileName.toLowerCase(),
@@ -478,6 +481,8 @@ export function DashboardView({
               baseSize={`${String(BaseWidth ?? '?')} × ${String(BaseHeight ?? '?')}`}
               view={canvasView}
               position={itemMove.position ?? itemResize.size}
+              snapping={snapping}
+              onSnappingChange={setSnapping}
               problemCount={
                 formulaProblems.length +
                 screenProblems.length +
