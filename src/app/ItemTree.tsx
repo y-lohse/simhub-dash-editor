@@ -1,5 +1,13 @@
 import { Box, Group, Text, Tree, useTree, type TreeNodeData } from '@mantine/core';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { itemsWithPaths, SCREEN } from '../model/containers';
 import { ITEM_ID, type Item, type ItemId } from '../model/dashboard';
 import { hasOwnLock } from '../model/item-lock';
@@ -9,6 +17,7 @@ import { rangeTo, toggled, type ItemSelection } from './item-selection';
 import { LockButton } from './LockButton';
 import { itemAtPath } from './problem-item';
 import { RenameField } from './RenameField';
+import { INDENT, useTreeDrag } from './use-tree-drag';
 
 interface Props {
   items: Item[];
@@ -17,6 +26,11 @@ interface Props {
   onSelect: (paths: readonly string[]) => void;
   onRename: (path: string, name: string) => void;
   onLock: (paths: readonly string[], locked: boolean) => void;
+  /** The paths of the items being dragged, null without a drag. */
+  dragged: readonly string[] | null;
+  onDrag: (paths: readonly string[] | null) => void;
+  /** Items dropped at a place of this screen, `index` as `ItemPlace` counts it. */
+  onMove: (paths: readonly string[], container: string, index: number) => void;
 }
 
 const ICONS: Record<Item['kind'], string> = {
@@ -35,9 +49,20 @@ const ICONS: Record<Item['kind'], string> = {
 /**
  * The items front to back, the reverse of file order, with containers collapsed until opened.
  * Paths stay file-order indices. Shift + click selects a range, Cmd/Ctrl + click adds or removes an
- * item. A double-click or F2 renames one, the padlock locks it.
+ * item. A double-click or F2 renames one, the padlock locks it, and dragging moves the selected
+ * items.
  */
-export function ItemTree({ items, label, selection, onSelect, onRename, onLock }: Props) {
+export function ItemTree({
+  items,
+  label,
+  selection,
+  onSelect,
+  onRename,
+  onLock,
+  dragged,
+  onDrag,
+  onMove,
+}: Props) {
   const data = useMemo(() => treeNodes(items, ''), [items]);
   const paths = selection?.paths ?? [];
   // By item, not by place: adding and removing items moves the others' paths.
@@ -87,15 +112,55 @@ export function ItemTree({ items, label, selection, onSelect, onRename, onLock }
     };
   }, [selection]);
 
+  // Rows are keyed by place: focus goes along with a focused item that changes place.
+  const focused = useRef<ItemId | string | null>(null);
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    if (focused.current === null) return;
+    if (active !== document.body && root.current?.contains(active) !== true) return;
+    const path = [...keys].find(([, key]) => key === focused.current)?.[0];
+    if (
+      path === undefined ||
+      active?.closest('[role="treeitem"]') === treeItem(root.current, path)
+    ) {
+      return;
+    }
+    treeItem(root.current, path)?.focus();
+    // Only when items change place, not when the focus does.
+  }, [keys]);
+
+  const open = useCallback(
+    (path: string) => {
+      const key = keys.get(path);
+      if (key !== undefined) setExpanded((previous) => new Set([...previous, key]));
+    },
+    [keys],
+  );
+  const drag = useTreeDrag({
+    items,
+    selected: paths,
+    dragged,
+    onDrag,
+    onMove,
+    onOpen: open,
+  });
+
   if (items.length === 0) return <Text size="sm">This screen has no items.</Text>;
-  return (
+  const list = (
     <Tree
       ref={root}
       aria-label={label}
       data={data}
       tree={tree}
       expandOnClick={false}
-      levelOffset="md"
+      levelOffset={INDENT}
+      onFocus={(event) => {
+        const path = event.target.closest<HTMLElement>('[role="treeitem"]')?.dataset['value'];
+        focused.current = path === undefined ? null : (keys.get(path) ?? null);
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) focused.current = null;
+      }}
       onKeyDown={(event) => {
         if (!(event.target instanceof HTMLElement)) return;
         const value = event.target.dataset['value'];
@@ -113,12 +178,25 @@ export function ItemTree({ items, label, selection, onSelect, onRename, onLock }
           <Group
             {...elementProps}
             data-item-row
+            draggable={renaming !== node.value}
+            onDragStart={(event) => {
+              drag.row.onDragStart(node.value, event);
+            }}
+            onDragEnd={drag.row.onDragEnd}
+            data-drop-into={drag.mark?.target.container === node.value || undefined}
             gap={6}
             wrap="nowrap"
             py={2}
             pr={6}
             bg={selected ? 'var(--mantine-primary-color-light)' : undefined}
-            style={{ ...elementProps.style, cursor: 'pointer', borderRadius: 4 }}
+            style={{
+              ...elementProps.style,
+              cursor: 'pointer',
+              borderRadius: 4,
+              ...(drag.mark?.target.container === node.value && {
+                boxShadow: 'inset 0 0 0 1px var(--mantine-primary-color-filled)',
+              }),
+            }}
             onMouseDown={(event) => {
               // The browser would select the text in between.
               if (event.shiftKey) event.preventDefault();
@@ -187,6 +265,25 @@ export function ItemTree({ items, label, selection, onSelect, onRename, onLock }
         );
       }}
     />
+  );
+  return (
+    <Box pos="relative" mih="100%" {...drag.list}>
+      {list}
+      {drag.mark !== null && (
+        <Box
+          data-testid="drop-line"
+          data-container={drag.mark.target.container}
+          data-index={drag.mark.target.index}
+          pos="absolute"
+          top={drag.mark.top - 1}
+          left={drag.mark.left}
+          right={0}
+          h={2}
+          bg="var(--mantine-primary-color-filled)"
+          style={{ pointerEvents: 'none' }}
+        />
+      )}
+    </Box>
   );
 }
 

@@ -3,7 +3,8 @@ import { itemAtPath } from '../model/containers';
 import type { DashboardPackage } from '../model/dashboard';
 import { parseDjson } from '../model/parse-djson';
 import { itemOutlines, outlineCorners, type OutlineAssets } from '../renderer/item-outlines';
-import { pasted, type Clipboard, type DrawnItems } from './clipboard';
+import { pasted, type Clipboard } from './clipboard';
+import type { DrawnItems } from './item-places';
 
 const type = (name: string) =>
   `SimHub.Plugins.OutputPlugins.GraphicalDash.Models.${name}, SimHub.Plugins`;

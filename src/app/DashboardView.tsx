@@ -1,6 +1,7 @@
 import { Box, Tabs, Text, Title } from '@mantine/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LiveState } from '../live/live-state';
+import { containerOf, SCREEN } from '../model/containers';
 import type { DashboardPackage } from '../model/dashboard';
 import { renameItem, renameScreen } from '../model/edit-dashboard';
 import { findDashboardInputs } from '../model/input-finder';
@@ -27,7 +28,7 @@ import { PropertyPanel } from './PropertyPanel';
 import type { SaveStatus } from './saver';
 import { ProblemSection, StatusLine } from './StatusLine';
 import { TopBar } from './TopBar';
-import type { ScreenRef } from './shown-screen';
+import { sameScreen, type ScreenRef } from './shown-screen';
 import { hardwareFields, hardwareTestValues } from './hardware-values';
 import { SidePanel } from './SidePanel';
 import { localDateTicks } from './temporal-text';
@@ -229,6 +230,14 @@ export function DashboardView({
   const { BaseWidth, BaseHeight } = main.dashboard;
   const formulaProblems = [...(live?.problems ?? []), ...layerProblems];
   const screenProblems = choice?.problems ?? [];
+  // The items dragged in the list, on the screen they were dragged from.
+  const [listDrag, setListDrag] = useState<{
+    screenKey: string;
+    paths: readonly string[];
+  } | null>(null);
+  // Its row is gone with its screen, and would not say that the drag ended.
+  if (listDrag !== null && listDrag.screenKey !== itemSelection.screenKey) setListDrag(null);
+  const dragged = listDrag?.paths ?? null;
   const itemActions = useItemActions({
     dashboardPackage,
     items: screenItems,
@@ -245,7 +254,7 @@ export function DashboardView({
     },
     selection: itemSelection,
     preview,
-    dragging: itemMove.dragging || itemResize.dragging,
+    dragging: itemMove.dragging || itemResize.dragging || dragged !== null,
     onEdit,
     memory: selectionMemory,
   });
@@ -259,6 +268,18 @@ export function DashboardView({
     },
     disabled: preview,
   });
+  const itemDrop = (screen: ScreenRef) => {
+    if (dragged === null) return null;
+    // Items already directly on their screen are where dropping on it would put them.
+    const own = sameScreen(screen, shown);
+    if (own && dragged.every((path) => containerOf(path) === SCREEN)) return null;
+    const file = files.find((candidate) => candidate.fileName === screen.fileName);
+    const index = file?.dashboard.Screens?.[screen.screenIndex]?.Items?.length ?? 0;
+    return () => {
+      setListDrag(null);
+      itemActions.move(dragged, { ...screen, container: SCREEN, index });
+    };
+  };
   // Hidden rather than unmounted, so that leaving Preview finds everything as it was.
   const editing = { display: preview ? 'none' : 'contents' };
 
@@ -321,6 +342,7 @@ export function DashboardView({
                   shown={shown}
                   autoScreenIndex={file === main ? (choice?.screenIndex ?? null) : null}
                   onSelect={showScreen}
+                  itemDrop={itemDrop}
                   onRename={(screenIndex, name) => {
                     onEdit((current) => renameScreen(current, file.fileName, screenIndex, name));
                   }}
@@ -351,6 +373,16 @@ export function DashboardView({
                     selection={itemSelection.selection}
                     onSelect={itemSelection.select}
                     onLock={lockItems}
+                    dragged={dragged}
+                    onDrag={(paths) => {
+                      setListDrag(
+                        paths === null ? null : { screenKey: itemSelection.screenKey, paths },
+                      );
+                    }}
+                    onMove={(paths, container, index) => {
+                      const { fileName, screenIndex } = shown;
+                      itemActions.move(paths, { fileName, screenIndex, container, index });
+                    }}
                     onRename={(path, name) => {
                       onEdit((current) =>
                         renameItem(current, shown.fileName, shown.screenIndex, path, name),
