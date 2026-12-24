@@ -1,11 +1,29 @@
 import { Alert, Box, Button, Group, Stack, Text, Title } from '@mantine/core';
-import { useCallback, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+} from 'react';
 import { DashboardView } from './DashboardView';
+import { downloadSimhubdash } from './download-simhubdash';
 import { droppedFiles, type PickedFile } from './dropped-files';
-import { startHistory, type History } from './history';
+import type { History } from './history';
 import { loadPickedFiles, type LoadResult } from './load-dashboard';
-import { changeDocument, editDocument, type OpenDocument } from './open-document';
+import {
+  changeDocument,
+  changeTestState,
+  editDocument,
+  hasUnexportedChanges,
+  markExported,
+  newDocument,
+  type OpenDocument,
+} from './open-document';
 import { OpenDashboard } from './OpenDashboard';
+import { ReplaceDialog } from './ReplaceDialog';
+import { useSaving } from './use-saving';
 
 export function App() {
   // The open dashboard stays while another one loads, and when that one cannot be opened.
@@ -16,11 +34,32 @@ export function App() {
   const lastOpen = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
+  // Until the browser's storage is read, it is not known whether to show the start page.
+  const [restoring, setRestoring] = useState(true);
+  // A loaded dashboard waiting for the user's answer before it replaces the open one.
+  const [next, setNext] = useState<OpenDocument | null>(null);
+  const latest = useRef(opened);
+  useLayoutEffect(() => {
+    latest.current = opened;
+  }, [opened]);
+
+  const onRestored = useCallback((document: OpenDocument | null, reason: string | null) => {
+    setRestoring(false);
+    setOpened(document);
+    if (reason !== null) {
+      setError(
+        `Cannot open the dashboard saved in this browser: ${reason} ` +
+          'It stays saved until you open another one.',
+      );
+    }
+  }, []);
+  const saveStatus = useSaving(opened, onRestored);
 
   const open = (files: Promise<PickedFile[]>) => {
     const id = ++lastOpen.current;
     setLoading(true);
     setError(null);
+    setNext(null);
     void files
       .then(loadPickedFiles)
       .catch((reason: unknown): LoadResult => ({
@@ -31,15 +70,13 @@ export function App() {
         // A later open supersedes this one.
         if (id !== lastOpen.current) return;
         setLoading(false);
-        if (result.ok) {
-          setOpened({
-            id,
-            history: startHistory(result.dashboardPackage),
-            warnings: result.warnings,
-          });
-        } else {
-          setError(result.error);
+        if (!result.ok) {
+          setError(`Cannot open this dashboard: ${result.error}`);
+          return;
         }
+        const loaded = newDocument(id, result.dashboardPackage, result.warnings);
+        if (latest.current !== null && hasUnexportedChanges(latest.current)) setNext(loaded);
+        else setOpened(loaded);
       });
   };
 
@@ -47,11 +84,23 @@ export function App() {
   // Stable, so that the keys are not listened to anew on every render.
   const changeHistory = useCallback(
     (change: (history: History) => History) => {
-      if (openedId === undefined) return;
+      // Undo keys still arrive while the question is open.
+      if (openedId === undefined || next !== null) return;
       setOpened((document) => changeDocument(document, openedId, change));
     },
-    [openedId],
+    [openedId, next],
   );
+
+  const exportOpened = () => {
+    if (opened === null) return;
+    const { present } = opened.history;
+    downloadSimhubdash(present);
+    setOpened((document) => markExported(document, opened.id, present));
+  };
+  const replace = () => {
+    setOpened(next);
+    setNext(null);
+  };
 
   const openInput = (event: ChangeEvent<HTMLInputElement>) => {
     const files = [...(event.target.files ?? [])];
@@ -82,7 +131,7 @@ export function App() {
         setError(null);
       }}
     >
-      Cannot open this dashboard: {error}
+      {error}
     </Alert>
   );
 
@@ -104,7 +153,7 @@ export function App() {
         setDragging(false);
         if (!hasFiles(event)) return;
         event.preventDefault();
-        open(droppedFiles(event.dataTransfer));
+        if (!restoring) open(droppedFiles(event.dataTransfer));
       }}
     >
       <input
@@ -125,7 +174,9 @@ export function App() {
         hidden
         onChange={openInput}
       />
-      {opened === null ? (
+      {restoring ? (
+        <Text m="auto">Loading…</Text>
+      ) : opened === null ? (
         <Stack component="main" align="center" justify="center" gap="lg" p="md" h="100%">
           <Title order={1}>SimHub Dash Editor</Title>
           <OpenDashboard dragging={dragging}>
@@ -145,12 +196,29 @@ export function App() {
             key={opened.id}
             dashboardPackage={opened.history.present}
             warnings={opened.warnings}
+            testState={opened.testState}
+            onTestStateChange={(change) => {
+              setOpened((document) => changeTestState(document, opened.id, change));
+            }}
+            saveStatus={saveStatus}
+            onExport={exportOpened}
             onEdit={(edit, gesture) => {
               setOpened((document) => editDocument(document, opened.id, edit, gesture));
             }}
             onHistory={changeHistory}
             onOpenFile={openFile}
             onOpenFolder={openFolder}
+          />
+          <ReplaceDialog
+            asking={next !== null}
+            onCancel={() => {
+              setNext(null);
+            }}
+            onDiscard={replace}
+            onExport={() => {
+              exportOpened();
+              replace();
+            }}
           />
           <Stack
             pos="absolute"
