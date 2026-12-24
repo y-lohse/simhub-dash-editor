@@ -21,8 +21,7 @@ test.afterEach(() => {
 
 const canvas = (page: Page) => page.getByRole('img', { name: 'Screen preview' });
 const selected = (page: Page) => page.getByTestId('selected-outline');
-const notice = (page: Page) =>
-  page.getByRole('region', { name: 'Canvas' }).getByRole('status').getByRole('alert');
+const notice = (page: Page) => page.getByRole('region', { name: 'Canvas' }).getByRole('alert');
 const menu = (page: Page) => page.getByRole('menu');
 const entry = (page: Page, label: string) =>
   menu(page).getByRole('menuitem', { name: new RegExp(`^${label}`) });
