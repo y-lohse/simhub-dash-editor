@@ -11,8 +11,13 @@ import {
 import { baseSize, shownWidget, type ScreenAssets } from '../renderer/render-screen';
 import { dashboardToPointer, pointerToDashboard, type Placement } from './dashboard-point';
 import { childHolding, clickTarget, currentContainer, samePaths, toggled } from './item-selection';
+import { axisLocked, containerMatrix } from './move-direction';
+import { positionMarker } from './position-hint';
+import { PositionMarkers } from './PositionMarkers';
 import { itemAtPath } from './problem-item';
+import type { ItemMove } from './use-item-move';
 import type { SelectionControl } from './use-item-selection';
+import { useMoveKeys } from './use-move-keys';
 
 /** How far the pointer moves before a press is a drag, not a click, in CSS pixels. */
 const DRAG_DISTANCE = 4;
@@ -25,6 +30,9 @@ interface Props {
   /** Whether a press pans the canvas instead of selecting. */
   panning: boolean;
   control: SelectionControl;
+  move: ItemMove;
+  /** Whether formulas hold their items in place. */
+  live: boolean;
   onOpenWidget: (fileName: string, screenIndex: number) => void;
 }
 
@@ -35,12 +43,17 @@ interface Press {
   readonly hit: string | null;
   /** What a box drawn from here adds to. */
   readonly kept: readonly string[];
+  /** With Cmd/Ctrl, which reaches the item itself. */
+  readonly deep: boolean;
+  readonly shift: boolean;
+  /** The dashboard point pressed, which stays right when the canvas zooms or pans meanwhile. */
+  readonly from: Point;
   readonly dragged: boolean;
 }
 
 /**
- * The layer above the canvas: selects items with the pointer, and outlines the selected ones and
- * the one a click would select.
+ * The layer above the canvas: selects and moves items, and outlines the selected ones and the one a
+ * click would select.
  */
 export function SelectionLayer({
   dashboard,
@@ -49,6 +62,8 @@ export function SelectionLayer({
   placement,
   panning,
   control: { selection, select },
+  move,
+  live,
   onOpenWidget,
 }: Props) {
   const outlines = useMemo(() => {
@@ -57,12 +72,34 @@ export function SelectionLayer({
   }, [dashboard, screen, assets]);
   const paths = selection?.paths ?? [];
   const container = currentContainer(paths);
+  const items = screen.Items ?? [];
   const press = useRef<Press | null>(null);
   /** The box being drawn, by two opposite corners in dashboard pixels. */
   const [drawnBox, setDrawnBox] = useState<{ from: Point; to: Point } | null>(null);
   // In CSS pixels, so that what is under a resting pointer follows zooming, panning and live items.
   const [pointer, setPointer] = useState<{ at: Point; deep: boolean } | null>(null);
   const inside = pointer !== null;
+  /** The drag's movement in dashboard pixels, before Shift. */
+  const moved = useRef<Point>({ x: 0, y: 0 });
+  /** A drag is no click, so it starts no double-click either. */
+  const lastDragged = useRef(false);
+  useMoveKeys(move, paths, outlines, items);
+  const { dragging, finish, to: moveTo } = move;
+  useEffect(() => finish, [finish]);
+  // Shift pressed or released during a drag acts without a movement of the pointer.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const pressed = press.current;
+      if (event.key !== 'Shift' || pressed?.dragged !== true || pressed.hit === null) return;
+      moveTo(axisLocked(moved.current, event.type === 'keydown'));
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('keyup', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKey);
+    };
+  }, [moveTo]);
 
   // Pressing or releasing the key changes what a click would select, without moving the pointer.
   useEffect(() => {
@@ -84,11 +121,26 @@ export function SelectionLayer({
   const itemUnder = (at: Point) => itemAtPoint(outlines, pointerToDashboard(at, placement));
   const targetOf = (hit: string, deep: boolean) => (deep ? hit : clickTarget(container, hit));
 
-  const hovered = pointer === null || panning || drawnBox !== null ? null : itemUnder(pointer.at);
+  const hovered =
+    pointer === null || panning || dragging || drawnBox !== null ? null : itemUnder(pointer.at);
   const hoverTarget = pointer === null || hovered === null ? null : targetOf(hovered, pointer.deep);
 
+  const startMove = ({ hit, deep, shift }: Press & { hit: string }) => {
+    const held = childHolding(container, hit);
+    let dragged = paths;
+    // As a click would select it, unless it is selected already.
+    if (deep ? !paths.includes(hit) : held === null || !paths.includes(held)) {
+      const target = targetOf(hit, deep);
+      dragged = shift ? toggled(paths, target) : [target];
+      select(dragged);
+    }
+    const [first] = dragged;
+    if (first !== undefined) move.start(dragged, containerMatrix(outlines, items, first));
+  };
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
-    if (event.button !== 0 || panning) return;
+    // A second finger does not take over a drag.
+    if (event.button !== 0 || panning || dragging) return;
+    lastDragged.current = false;
     const at = pointIn(event);
     event.currentTarget.setPointerCapture(event.pointerId);
     press.current = {
@@ -96,6 +148,9 @@ export function SelectionLayer({
       at,
       hit: itemUnder(at),
       kept: event.shiftKey ? paths : [],
+      deep: event.metaKey || event.ctrlKey,
+      shift: event.shiftKey,
+      from: pointerToDashboard(at, placement),
       dragged: false,
     };
   };
@@ -107,10 +162,21 @@ export function SelectionLayer({
     if (!pressed.dragged && Math.hypot(at.x - pressed.at.x, at.y - pressed.at.y) < DRAG_DISTANCE) {
       return;
     }
+    // The release went to another window.
+    if ((event.buttons & 1) === 0) {
+      endPress();
+      return;
+    }
     press.current = { ...pressed, dragged: true };
-    if (pressed.hit !== null) return;
-    const from = drawnBox?.from ?? pointerToDashboard(pressed.at, placement);
+    lastDragged.current = true;
     const to = pointerToDashboard(at, placement);
+    const { hit, from } = pressed;
+    if (hit !== null) {
+      if (!pressed.dragged) startMove({ ...pressed, hit });
+      moved.current = { x: to.x - from.x, y: to.y - from.y };
+      move.to(axisLocked(moved.current, event.shiftKey));
+      return;
+    }
     setDrawnBox({ from, to });
     const level = currentContainer(pressed.kept);
     const touched = itemsTouching(outlines, boxBetween(from, to))
@@ -134,11 +200,13 @@ export function SelectionLayer({
   const endPress = () => {
     press.current = null;
     setDrawnBox(null);
+    finish();
   };
   // Follows the two clicks, which leave one item selected.
   const onDoubleClick = (event: React.MouseEvent<HTMLElement>) => {
     const [selected, ...others] = paths;
-    if (panning || event.shiftKey || selected === undefined || others.length > 0) return;
+    if (panning || lastDragged.current || event.shiftKey) return;
+    if (selected === undefined || others.length > 0) return;
     const hit = itemUnder(pointIn(event));
     if (hit === null) return;
     if (hit !== selected) {
@@ -154,6 +222,15 @@ export function SelectionLayer({
 
   const box = drawnBox === null ? null : boxBetween(drawnBox.from, drawnBox.to);
   const corner = box === null ? null : dashboardToPointer({ x: box.left, y: box.top }, placement);
+  // A hovered item gets its mark too.
+  const marked = outlines.flatMap((outline) => {
+    const { path, copy } = outline;
+    if (copy || !(paths.includes(path) || path === hoverTarget)) return [];
+    const marker = positionMarker(items, path, live);
+    if (marker === null) return [];
+    const points = outlineCorners(outline).map((point) => dashboardToPointer(point, placement));
+    return [{ path, corners: points, marker }];
+  });
   return (
     <div
       data-testid="selection-layer"
@@ -197,6 +274,7 @@ export function SelectionLayer({
           />
         )}
       </svg>
+      <PositionMarkers marked={marked} pointer={dragging ? null : (pointer?.at ?? null)} />
     </div>
   );
 }

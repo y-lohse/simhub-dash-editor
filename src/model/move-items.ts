@@ -1,0 +1,154 @@
+// What moving items writes, and what keeps them where they are: docs/decisions/0010-moving-items.md.
+import type { DashboardPackage, GroupItem, Item } from './dashboard';
+import { updateItem } from './edit-dashboard';
+import { positionsSetByLayout } from './group-layout';
+import { withSetting } from './item-settings';
+
+export type PositionKey = 'Left' | 'Top';
+
+const POSITION_KEYS: readonly PositionKey[] = ['Left', 'Top'];
+
+/** One reason why moving cannot change some positions of an item. */
+export type MoveBlock =
+  | { readonly cause: 'formula'; readonly keys: readonly PositionKey[] }
+  | { readonly cause: 'group'; readonly keys: readonly PositionKey[]; readonly group: GroupItem }
+  | { readonly cause: 'position'; readonly keys: readonly PositionKey[] };
+
+/**
+ * Why `item`, held by the group `holder` (null in a layer or on the screen), cannot be moved. A
+ * formula counts in live mode only. A layer has no position: what is in it is asked instead.
+ */
+export function whyNotMovable(item: Item, holder: GroupItem | null, live: boolean): MoveBlock[] {
+  if (item.kind === 'Layer') return [];
+  if (position(item) === null) return [{ cause: 'position', keys: POSITION_KEYS }];
+  const blocks: MoveBlock[] = [];
+  const formulas = live ? POSITION_KEYS.filter((key) => hasFormula(item, key)) : [];
+  if (formulas.length > 0) blocks.push({ cause: 'formula', keys: formulas });
+  if (holder !== null) {
+    const set = positionsSetByLayout(holder.props);
+    const keys = POSITION_KEYS.filter((key) => (key === 'Left' ? set.left : set.top));
+    if (keys.length > 0) blocks.push({ cause: 'group', keys, group: holder });
+  }
+  return blocks;
+}
+
+/** An item a move writes, with the position the file had when the move started. */
+export interface Mover {
+  readonly path: string;
+  readonly left: number;
+  readonly top: number;
+}
+
+export interface BlockedItem {
+  readonly path: string;
+  readonly item: Item;
+  readonly block: MoveBlock;
+}
+
+export interface MovePlan {
+  readonly movers: readonly Mover[];
+  /** Why positions cannot change; one blocked item blocks them for all. */
+  readonly blocked: readonly BlockedItem[];
+  readonly fixed: { readonly left: boolean; readonly top: boolean };
+}
+
+/**
+ * What moving the items at `paths` of a screen with `items` moves: the items themselves, and for a
+ * layer everything in it, through layers in layers. A group takes its children along by itself.
+ */
+export function planMove(
+  items: readonly Item[],
+  paths: readonly string[],
+  live: boolean,
+): MovePlan {
+  const movers: Mover[] = [];
+  const blocked: BlockedItem[] = [];
+  const add = (item: Item, path: string, holder: GroupItem | null) => {
+    blocked.push(...whyNotMovable(item, holder, live).map((block) => ({ path, item, block })));
+    if (item.kind === 'Layer') {
+      for (const [index, child] of (item.props.Childrens ?? []).entries()) {
+        add(child, `${path}.${String(index)}`, null);
+      }
+      return;
+    }
+    const at = position(item);
+    if (at !== null) movers.push({ path, ...at });
+  };
+  for (const path of paths) {
+    let holder: GroupItem | null = null;
+    let list = items;
+    let item: Item | undefined;
+    for (const index of path.split('.')) {
+      holder = item?.kind === 'GroupItem' ? item : null;
+      item = list[Number(index)];
+      if (item === undefined) throw new Error('The move names a place the screen does not have');
+      list = item.kind === 'Layer' || item.kind === 'GroupItem' ? (item.props.Childrens ?? []) : [];
+    }
+    if (item !== undefined) add(item, path, holder);
+  }
+  const fixed = (key: PositionKey) => blocked.some(({ block }) => block.keys.includes(key));
+  return { movers, blocked, fixed: { left: fixed('Left'), top: fixed('Top') } };
+}
+
+/** How far a move goes, in the coordinates of the items' container. */
+export interface Distance {
+  readonly left: number;
+  readonly top: number;
+}
+
+/** `distance` in whole pixels, with nothing in a fixed direction. */
+export function allowed({ fixed }: MovePlan, distance: Distance): Distance {
+  return {
+    left: fixed.left ? 0 : Math.round(distance.left),
+    top: fixed.top ? 0 : Math.round(distance.top),
+  };
+}
+
+/** Where a mover is after `distance`, as `allowed` gives it; unmoved, it keeps its value exactly. */
+export function movedPosition({ left, top }: Mover, distance: Distance): Distance {
+  return {
+    left: distance.left === 0 ? left : Math.round(left + distance.left),
+    top: distance.top === 0 ? top : Math.round(top + distance.top),
+  };
+}
+
+/**
+ * The package with the plan's items `distance` from where they started. It does not matter where
+ * they are now, so a move of many steps does not add up rounding.
+ */
+export function moveItems(
+  dashboardPackage: DashboardPackage,
+  fileName: string,
+  screenIndex: number,
+  plan: MovePlan,
+  distance: Distance,
+): DashboardPackage {
+  const by = allowed(plan, distance);
+  return plan.movers.reduce((current, mover) => {
+    const to = movedPosition(mover, by);
+    return updateItem(current, fileName, screenIndex, mover.path, (item) =>
+      withSetting(withSetting(item, 'Left', to.left), 'Top', to.top),
+    );
+  }, dashboardPackage);
+}
+
+/** Read from the raw JSON too, for an item of an unknown type. */
+function position({ props }: Item): { left: number; top: number } | null {
+  const left: unknown = Reflect.get(props, 'Left');
+  const top: unknown = Reflect.get(props, 'Top');
+  return typeof left === 'number' && typeof top === 'number' ? { left, top } : null;
+}
+
+function hasFormula(item: Item, key: PositionKey): boolean {
+  const binding = member(member(item.props, 'Bindings'), key);
+  if (binding === undefined) return false;
+  // A binding of a mode we do not know may set the value too.
+  if (item.kind !== 'Opaque' && member(binding, 'kind') === 'Opaque') return true;
+  const props = item.kind === 'Opaque' ? binding : member(binding, 'props');
+  const expression = member(member(props, 'Formula'), 'Expression');
+  return typeof expression === 'string' && expression.trim() !== '';
+}
+
+function member(value: unknown, key: string): unknown {
+  return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
+}
