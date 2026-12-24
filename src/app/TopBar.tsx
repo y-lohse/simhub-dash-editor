@@ -43,7 +43,10 @@ export function TopBar({
   useEffect(() => {
     if (!preview || menuOpen) return;
     const leave = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !isTextField(event.target)) onPreviewChange(false);
+      if (event.key !== 'Escape' || isTextField(event.target)) return;
+      // The editor is back before the key has passed: it must not clear the selection too.
+      event.preventDefault();
+      onPreviewChange(false);
     };
     // Capture: an open menu or field is judged before it reacts to the key itself.
     window.addEventListener('keydown', leave, true);

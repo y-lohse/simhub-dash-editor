@@ -23,22 +23,32 @@ const dashboardPackage: DashboardPackage = {
   fonts: [],
   otherFiles: [],
 };
-const at = (path: string, screenIndex = 0, fileName = 'Test.djson') => ({
+const at = (paths: string[], screenIndex = 0, fileName = 'Test.djson') => ({
   screen: { fileName, screenIndex },
-  path,
+  selection: { paths },
 });
 
 describe('keptSelection', () => {
   it('keeps a selection that has an item at its place', () => {
-    for (const selection of [at('0'), at('0.0')]) {
+    for (const selection of [at(['0']), at(['0.0'])]) {
       expect(keptSelection(dashboardPackage, selection)).toBe(selection);
     }
   });
 
   it('clears one whose item, screen or file is not there', () => {
-    for (const selection of [at('1'), at('0.1'), at('0.0.0'), at('0', 1), at('0', 0, 'Gone')]) {
+    for (const selection of [
+      at(['1']),
+      at(['0.1', '0.2']),
+      at(['0.0.0']),
+      at(['0'], 1),
+      at(['0'], 0, 'Gone'),
+    ]) {
       expect(keptSelection(dashboardPackage, selection)).toBeNull();
     }
     expect(keptSelection(dashboardPackage, null)).toBeNull();
+  });
+
+  it('keeps those of several items that are there', () => {
+    expect(keptSelection(dashboardPackage, at(['0.0', '0.1']))).toEqual(at(['0.0']));
   });
 });

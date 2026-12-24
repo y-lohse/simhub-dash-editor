@@ -1,20 +1,24 @@
 import type { DashboardPackage } from '../model/dashboard';
+import type { ItemSelection } from './item-selection';
 import { itemAtPath } from './problem-item';
 import type { ScreenRef } from './shown-screen';
 
-interface ItemPlace {
-  screen: ScreenRef;
-  path: string;
+export interface ScreenSelection {
+  readonly screen: ScreenRef;
+  readonly selection: ItemSelection;
 }
 
-/** `selection` while the package has an item at its place, else null. */
-export function keptSelection<S extends ItemPlace>(
+/** `selected` with the items the package has at their places: itself with all, null with none. */
+export function keptSelection(
   dashboardPackage: DashboardPackage,
-  selection: S | null,
-): S | null {
-  if (selection === null) return null;
+  selected: ScreenSelection | null,
+): ScreenSelection | null {
+  if (selected === null) return null;
+  const { screen, selection } = selected;
   const { main, widgets } = dashboardPackage;
-  const file = [main, ...widgets].find(({ fileName }) => fileName === selection.screen.fileName);
-  const items = file?.dashboard.Screens?.[selection.screen.screenIndex]?.Items ?? [];
-  return itemAtPath(items, selection.path) === undefined ? null : selection;
+  const file = [main, ...widgets].find(({ fileName }) => fileName === screen.fileName);
+  const items = file?.dashboard.Screens?.[screen.screenIndex]?.Items ?? [];
+  const paths = selection.paths.filter((path) => itemAtPath(items, path) !== undefined);
+  if (paths.length === selection.paths.length) return selected;
+  return paths.length === 0 ? null : { screen, selection: { paths } };
 }
