@@ -15,8 +15,7 @@ const nav = (page: Page) => page.getByRole('navigation', { name: 'Screens' });
 const list = (page: Page, file = 'ScreenList.djson') =>
   nav(page).getByRole('list', { name: `Screens of ${file}` });
 const screens = (page: Page, file?: string) => list(page, file).getByRole('button');
-const screen = (page: Page, name: string) =>
-  nav(page).getByRole('button', { name, exact: true });
+const screen = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
 const row = (page: Page, name: string) =>
   nav(page)
     .getByRole('listitem')
@@ -150,7 +149,9 @@ test('the last screen of a file cannot be deleted', async ({ page }) => {
   await expect(screens(page, 'Inner.djson')).toHaveText(['Laps']);
   await row(page, 'Laps').click({ button: 'right' });
   await expect(entry(page, 'Delete')).toBeDisabled();
-  await expect(page.getByRole('menu')).toContainText('The last screen of a file cannot be deleted.');
+  await expect(page.getByRole('menu')).toContainText(
+    'The last screen of a file cannot be deleted.',
+  );
 });
 
 /** Picks the screen `name` up and holds it over the upper or lower half of `target`. */
