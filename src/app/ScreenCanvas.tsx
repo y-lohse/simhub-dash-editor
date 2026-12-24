@@ -7,6 +7,7 @@ import { SelectionLayer } from './SelectionLayer';
 import { useCanvasGestures } from './use-canvas-gestures';
 import type { CanvasView } from './use-canvas-view';
 import type { ItemMove } from './use-item-move';
+import type { ItemResize } from './use-item-resize';
 import type { SelectionControl } from './use-item-selection';
 
 interface Props {
@@ -16,6 +17,7 @@ interface Props {
   view: CanvasView;
   selection: SelectionControl;
   move: ItemMove;
+  resize: ItemResize;
   /** Whether `screen` is computed, not as the file writes it. */
   live: boolean;
   /** Shows a screen of the widget file of that name, in any case. */
@@ -35,6 +37,7 @@ export function ScreenCanvas({
   view,
   selection,
   move,
+  resize,
   live,
   onOpenWidget,
   onWarnings,
@@ -123,6 +126,7 @@ export function ScreenCanvas({
           panning={cursor !== undefined}
           control={selection}
           move={move}
+          resize={resize}
           live={live}
           onOpenWidget={onOpenWidget}
         />

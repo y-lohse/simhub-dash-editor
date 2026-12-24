@@ -1,23 +1,28 @@
 import type { Item } from '../model/dashboard';
-import { planMove, type BlockedItem, type MoveBlock } from '../model/move-items';
+import { planMove, writtenItems, type BlockedItem, type MoveBlock } from '../model/move-items';
+import { whyNotResizable, type SizeBlock } from '../model/resize-items';
 import { itemName, itemType } from './item-summary';
 
 export interface PositionMarker {
-  /** ⊘ for a lock, ƒ for a formula, ▣ for a group, ! for a position the file does not give. */
+  /**
+   * ⊘ for a lock, ƒ for a formula, ▣ for a group, ▢ for a widget that sizes itself, ! for a position
+   * the file does not give.
+   */
   readonly glyph: string;
-  /** Why moving is limited, one sentence per reason. */
+  /** Why moving or resizing is limited, one sentence per reason. */
   readonly hint: readonly string[];
 }
 
-const GLYPHS: readonly (readonly [MoveBlock['cause'], string])[] = [
+const GLYPHS: readonly (readonly [MoveBlock['cause'] | SizeBlock['cause'], string])[] = [
   ['lock', '⊘'],
   ['formula', 'ƒ'],
   ['group', '▣'],
+  ['widget', '▢'],
   ['position', '!'],
 ];
 
 /**
- * What the outline of the item at `path` says about its position, null for nothing. A formula is
+ * What the outline of the item at `path` says about its position and size, null for nothing. A formula is
  * marked in static mode too, where it does not hold the item.
  */
 export function positionMarker(
@@ -26,13 +31,50 @@ export function positionMarker(
   live: boolean,
 ): PositionMarker | null {
   const { blocked } = planMove(items, [path], true);
-  if (blocked.length === 0) return null;
+  // A lock is said once, and an unsupported item has no handles to miss.
+  const sized = writtenItems(items, [path]).flatMap(({ item, path: at }) =>
+    whyNotResizable(items, at, true)
+      .filter(({ cause }) => cause !== 'unsupported')
+      .map((block) => ({ item, block, path: at })),
+  );
+  const locked = blocked.some(({ block }) => block.cause === 'lock');
+  const reasons = [...blocked, ...(locked ? [] : sized)];
+  if (reasons.length === 0) return null;
   return {
-    glyph: GLYPHS.filter(([cause]) => blocked.some(({ block }) => block.cause === cause))
+    glyph: GLYPHS.filter(([cause]) => reasons.some(({ block }) => block.cause === cause))
       .map(([, glyph]) => glyph)
       .join(''),
-    hint: blocked.map((entry) => sentence(entry, path, live)),
+    hint: [
+      ...blocked.map((entry) => sentence(entry, path, live)),
+      ...(locked ? [] : sized.map((entry) => sizeSentence(entry, path, live))),
+    ],
   };
+}
+
+function sizeSentence(
+  { item, block, path: at }: { item: Item; block: SizeBlock; path: string },
+  path: string,
+  live: boolean,
+): string {
+  const subject = at === path ? '' : `In it, ${named(item)}: `;
+  switch (block.cause) {
+    case 'formula': {
+      const keys = block.keys.join(' and ');
+      return live
+        ? `${subject}A formula sets ${keys}, so resizing cannot change ${block.keys.length > 1 ? 'them' : 'it'}.`
+        : `${subject}A formula sets ${keys}. Resizing changes the written value, not the formula.`;
+    }
+    case 'group': {
+      const keys = block.keys.join(' and ');
+      return block.how === 'stretches'
+        ? `${subject}The group ${named(block.group)} stretches this item, so resizing cannot change its ${keys}.`
+        : `${subject}The group ${named(block.group)} places this item by its size, so no side would stay in place: resizing cannot change its ${keys}.`;
+    }
+    case 'widget':
+      return `${subject}The widget sizes itself, so it cannot be resized.`;
+    case 'unsupported':
+      return `${subject}The editor cannot resize this type of item.`;
+  }
 }
 
 function sentence({ item, block, path: at }: BlockedItem, path: string, live: boolean): string {
