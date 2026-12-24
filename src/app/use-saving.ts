@@ -1,0 +1,75 @@
+import { useEffect, useRef, useState } from 'react';
+import { readSaved, writeSaved } from './browser-store';
+import { hasUnexportedChanges, restoredDocument, type OpenDocument } from './open-document';
+import { createSaver, failureReason, type SaveStatus } from './saver';
+import { fromStored, toStored, type RestoreResult } from './stored-dashboard';
+
+// Long enough that dragging and typing are not interrupted.
+const PAUSE_MS = 500;
+
+/**
+ * Reads the saved dashboard once, then saves the open one after each change and when the page is
+ * hidden. `onRestored` gets the saved dashboard, the reason it can't be read, or neither.
+ */
+export function useSaving(
+  opened: OpenDocument | null,
+  onRestored: (document: OpenDocument | null, error: string | null) => void,
+): SaveStatus {
+  const [status, setStatus] = useState<SaveStatus>({ kind: 'saved' });
+  const [saver] = useState(() => createSaver(setStatus, PAUSE_MS));
+  // The document the browser has, or is getting.
+  const saved = useRef<OpenDocument | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void readSaved()
+      .then((record): RestoreResult | null => (record === undefined ? null : fromStored(record)))
+      .catch((reason: unknown): RestoreResult => ({ ok: false, error: failureReason(reason) }))
+      .then((result) => {
+        if (cancelled) return;
+        if (result === null || !result.ok) {
+          onRestored(null, result?.error ?? null);
+          return;
+        }
+        saved.current = restoredDocument(result);
+        onRestored(saved.current, null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [onRestored]);
+
+  useEffect(() => {
+    const previous = saved.current;
+    if (opened === null || opened === previous) return;
+    saved.current = opened;
+    // Opening and exporting are single actions: nothing to wait for.
+    const now = previous?.id !== opened.id || previous.exported !== opened.exported;
+    saver.change(
+      () =>
+        writeSaved(
+          toStored(opened.history.present, hasUnexportedChanges(opened), opened.testState),
+        ),
+      now,
+    );
+  }, [opened, saver]);
+
+  // An asynchronous write started as the page closes may not finish; hiding comes earlier.
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') saver.flush();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [saver]);
+
+  const open = opened !== null;
+  useEffect(() => {
+    // Absent outside secure contexts. A refusal changes nothing about saving.
+    if (open && 'storage' in navigator) void navigator.storage.persist().catch(() => false);
+  }, [open]);
+
+  return status;
+}

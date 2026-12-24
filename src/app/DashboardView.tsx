@@ -1,11 +1,8 @@
 import { Box, Tabs, Text, Title } from '@mantine/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createDefaultLeaderboardField, type LeaderboardCar } from '../formula/leaderboard-field';
 import type { LiveState } from '../live/live-state';
-import type { GameState } from '../live/screen-choice';
 import type { DashboardPackage } from '../model/dashboard';
 import { renameItem, renameScreen } from '../model/edit-dashboard';
-import { writeSimhubdash } from '../model/export-package';
 import { findDashboardInputs } from '../model/input-finder';
 import { fontWarnings } from '../renderer/font-resolution';
 import { browserScreenAssets } from '../renderer/browser-screen-assets';
@@ -21,13 +18,15 @@ import { itemAtPath, problemItemPath } from './problem-item';
 import { ScreenCanvas } from './ScreenCanvas';
 import { ScreenList, screenLabel } from './ScreenList';
 import { ScreenProblems } from './ScreenProblems';
+import type { SaveStatus } from './saver';
 import { ProblemSection, StatusLine } from './StatusLine';
 import { TopBar } from './TopBar';
 import { sameScreen, type ScreenRef } from './shown-screen';
 import { hardwareFields, hardwareTestValues } from './hardware-values';
 import { SidePanel } from './SidePanel';
 import { localDateTicks } from './temporal-text';
-import { NO_SET_VALUES, testValuesFor, type SetValues } from './test-values';
+import type { TestState } from './test-state';
+import { testValuesFor } from './test-values';
 import { TestValuesPanel } from './TestValuesPanel';
 import { useCanvasView } from './use-canvas-view';
 import { useDashboardFonts, useDashboardImages } from './use-dashboard-resources';
@@ -39,6 +38,10 @@ import { writtenScreen } from './written-screen';
 interface Props {
   dashboardPackage: DashboardPackage;
   warnings: readonly string[];
+  testState: TestState;
+  onTestStateChange: (change: Partial<TestState>) => void;
+  saveStatus: SaveStatus;
+  onExport: () => void;
   /** Each change of one gesture passes that gesture's symbol. */
   onEdit: (edit: Edit, gesture?: Gesture) => void;
   onHistory: (change: (history: History) => History) => void;
@@ -53,11 +56,16 @@ interface ItemRef {
 
 /**
  * The editor of the open dashboard: top bar, screens and items, canvas, properties and test values.
- * All its state belongs to that dashboard: mount another one for another dashboard, not for an edit.
+ * All its state, like the test state passed in, belongs to that dashboard: mount another one for
+ * another dashboard, not for an edit.
  */
 export function DashboardView({
   dashboardPackage,
   warnings,
+  testState,
+  onTestStateChange,
+  saveStatus,
+  onExport,
   onEdit,
   onHistory,
   onOpenFile,
@@ -67,7 +75,7 @@ export function DashboardView({
   const files = [main, ...widgets];
   const [selected, setSelected] = useState<ScreenRef>({ fileName: main.fileName, screenIndex: 0 });
   const [auto, setAuto] = useState(true);
-  const [gameState, setGameState] = useState<GameState>('driving');
+  const { setValues, field, setHardware, gameState } = testState;
   const fonts = useDashboardFonts(dashboardPackage.fonts);
   const images = useDashboardImages(dashboardPackage);
   const allWarnings = [
@@ -75,9 +83,6 @@ export function DashboardView({
     ...(fonts === null ? [] : [...fonts.warnings, ...fontWarnings(dashboardPackage, fonts)]),
     ...(images === null ? [] : [...images.values()].flatMap((loaded) => loaded.warnings)),
   ];
-  const [setValues, setSetValues] = useState<SetValues>(NO_SET_VALUES);
-  const [field, setField] = useState<readonly LeaderboardCar[]>(createDefaultLeaderboardField);
-  const [setHardware, setSetHardware] = useState<SetValues>(NO_SET_VALUES);
   const { inputs, hardware } = useMemo(
     () => findDashboardInputs(dashboardPackage),
     [dashboardPackage],
@@ -226,7 +231,9 @@ export function DashboardView({
           setMode(next);
         }}
         gameState={gameState}
-        onGameStateChange={setGameState}
+        onGameStateChange={(next) => {
+          onTestStateChange({ gameState: next });
+        }}
         auto={auto}
         onAutoChange={(on) => {
           if (!on) setSelected(shown);
@@ -234,9 +241,8 @@ export function DashboardView({
         }}
         preview={preview}
         onPreviewChange={setPreview}
-        onExport={() => {
-          downloadSimhubdash(dashboardPackage);
-        }}
+        onExport={onExport}
+        saveStatus={saveStatus}
       />
       <Box style={{ display: 'flex', flex: 1, minHeight: 0 }}>
         <div style={editing}>
@@ -411,13 +417,19 @@ export function DashboardView({
                 <TestValuesPanel
                   inputs={inputs}
                   values={setValues}
-                  onChange={setSetValues}
+                  onChange={(values) => {
+                    onTestStateChange({ setValues: values });
+                  }}
                   hardware={hardwareList}
                   hardwareValues={setHardware}
-                  onHardwareChange={setSetHardware}
+                  onHardwareChange={(values) => {
+                    onTestStateChange({ setHardware: values });
+                  }}
                   variables={variables}
                   field={field}
-                  onFieldChange={setField}
+                  onFieldChange={(cars) => {
+                    onTestStateChange({ field: cars });
+                  }}
                 />
               </Tabs.Panel>
             </Tabs>
@@ -426,15 +438,4 @@ export function DashboardView({
       </Box>
     </>
   );
-}
-
-/** Downloads the package as `<folder>.simhubdash`. */
-function downloadSimhubdash(dashboardPackage: DashboardPackage): void {
-  const bytes = writeSimhubdash(dashboardPackage);
-  const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'application/zip' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `${dashboardPackage.folderName}.simhubdash`;
-  link.click();
-  URL.revokeObjectURL(url);
 }

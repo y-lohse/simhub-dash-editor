@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import type { GameState } from '../live/screen-choice';
 import { GameStateControl } from './GameStateControl';
 import { ModeControl, type CanvasMode } from './ModeControl';
+import type { SaveStatus as Status } from './saver';
+import { SaveStatus } from './SaveStatus';
 import { isTextField } from './text-field';
 
 interface Props {
@@ -18,6 +20,7 @@ interface Props {
   preview: boolean;
   onPreviewChange: (preview: boolean) => void;
   onExport: () => void;
+  saveStatus: Status;
 }
 
 export function TopBar({
@@ -33,6 +36,7 @@ export function TopBar({
   preview,
   onPreviewChange,
   onExport,
+  saveStatus,
 }: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -73,6 +77,7 @@ export function TopBar({
             <Menu.Item onClick={onOpenFolder}>Open folder…</Menu.Item>
           </Menu.Dropdown>
         </Menu>
+        <SaveStatus status={saveStatus} />
       </Group>
       <Group wrap="nowrap" gap="sm" style={{ flexShrink: 0 }}>
         <ModeControl mode={mode} onModeChange={onModeChange} preview={preview} />
