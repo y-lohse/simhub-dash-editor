@@ -1,7 +1,21 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { strFromU8, unzipSync } from 'fflate';
+import {
+  at,
+  click,
+  corners,
+  drag,
+  expectNoConsoleErrors,
+  exported,
+  frame,
+  itemIn,
+  keys,
+  moveTo,
+  open,
+  press,
+  selected,
+} from './canvas';
 import { status, toggle, treeItem } from './editor';
 
 // 800 × 480: "box" at 40,40 (120 × 80); "bound" at 200,40, whose Left formula puts it at 240; and
@@ -13,74 +27,10 @@ const revision = fileURLToPath(
   new URL('../fixtures/revision-endurance/Revision Endurance', import.meta.url),
 );
 
-let errors: string[];
-test.beforeEach(({ page }) => {
-  errors = [];
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
-  });
-  page.on('pageerror', (error) => errors.push(error.message));
-});
-test.afterEach(() => {
-  expect(errors).toEqual([]);
-});
+expectNoConsoleErrors();
 
-const canvas = (page: Page) => page.getByRole('img', { name: 'Screen preview' });
-const selected = (page: Page) => page.getByTestId('selected-outline');
 const position = (page: Page) => page.getByTestId('move-position');
 const marker = (page: Page) => page.getByTestId('position-marker');
-
-async function open(page: Page, folder = moving) {
-  await page.goto('/');
-  await page.getByLabel('Open a dashboard folder').setInputFiles(folder);
-  await expect.poll(async () => (await canvas(page).boundingBox())?.width).toBeGreaterThan(400);
-}
-
-const frame = (page: Page) =>
-  page.evaluate('new Promise((done) => requestAnimationFrame(() => setTimeout(done)))');
-
-/** Where a dashboard point of an 800 × 480 screen is on the page, while all of it is in view. */
-async function at(page: Page, x: number, y: number): Promise<[number, number]> {
-  await frame(page);
-  const box = await canvas(page).boundingBox();
-  if (box === null) throw new Error('Not laid out');
-  return [box.x + (x / 800) * box.width, box.y + (y / 480) * box.height];
-}
-
-async function click(page: Page, x: number, y: number) {
-  await page.mouse.click(...(await at(page, x, y)));
-}
-
-async function press(page: Page, x: number, y: number) {
-  await page.mouse.move(...(await at(page, x, y)));
-  await page.mouse.down();
-}
-
-async function moveTo(page: Page, x: number, y: number) {
-  await page.mouse.move(...(await at(page, x, y)), { steps: 5 });
-}
-
-async function drag(page: Page, from: [number, number], to: [number, number]) {
-  await press(page, ...from);
-  await moveTo(page, ...to);
-  await page.mouse.up();
-}
-
-async function keys(page: Page, ...pressed: string[]) {
-  for (const key of pressed) await page.keyboard.press(key);
-}
-
-/** The first selected outline's corners, in CSS pixels of the canvas area. */
-async function corners(page: Page): Promise<[number, number][]> {
-  await frame(page);
-  await frame(page);
-  const points = await selected(page).first().getAttribute('points');
-  if (points === null) throw new Error('No outline');
-  return points.split(' ').map((point) => {
-    const [x = NaN, y = NaN] = point.split(',').map(Number);
-    return [x, y];
-  });
-}
 
 /** Checks that every corner of the selected outline moved by `by` CSS pixels, within `tolerance`. */
 async function expectMoved(
@@ -102,40 +52,13 @@ async function expectMoved(
     .toBeLessThan(tolerance);
 }
 
-type Json = Record<string, unknown>;
-const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null;
-
-/** The item named `name` in a dashboard's JSON text, at any depth. */
-function itemIn(djson: string, name: string): Json {
-  const find = (value: unknown): Json | undefined => {
-    if (!isObject(value)) return undefined;
-    if (value['Name'] === name && '$type' in value) return value;
-    return Object.values(value)
-      .map(find)
-      .find((found) => found !== undefined);
-  };
-  const found = find(JSON.parse(djson.replace(/^\uFEFF/, '')));
-  if (found === undefined) throw new Error(`No item ${name}`);
-  return found;
-}
-
-async function exported(page: Page, file: string): Promise<string> {
-  const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: /Export/ }).click();
-  const files = unzipSync(readFileSync(await (await download).path()));
-  const name = Object.keys(files).find((entry) => entry.endsWith(file));
-  const bytes = name === undefined ? undefined : files[name];
-  if (bytes === undefined) throw new Error(`No ${file} in the export`);
-  return strFromU8(bytes);
-}
-
 async function expectPosition(page: Page, name: string, left: number, top: number) {
   const item = itemIn(await exported(page, 'Moving.djson'), name);
   expect([item['Left'], item['Top']]).toEqual([left, top]);
 }
 
 test('a drag moves an item, shows where it is and is one undo step', async ({ page }) => {
-  await open(page);
+  await open(page, moving);
   await press(page, 100, 80);
   await moveTo(page, 150, 130);
   await expect(position(page)).toHaveText('Left 90, Top 90');
@@ -153,7 +76,7 @@ test('a drag moves an item, shows where it is and is one undo step', async ({ pa
 test('Esc during a drag puts the item back, leaving the selection and no step', async ({
   page,
 }) => {
-  await open(page);
+  await open(page, moving);
   await drag(page, [100, 80], [110, 80]);
   await press(page, 110, 80);
   await moveTo(page, 300, 300);
@@ -169,7 +92,7 @@ test('Esc during a drag puts the item back, leaving the selection and no step', 
 });
 
 test('undo keys wait for the drag to end; a short movement is a click', async ({ page }) => {
-  await open(page);
+  await open(page, moving);
   await drag(page, [100, 80], [110, 80]);
   await press(page, 110, 80);
   await moveTo(page, 130, 80);
@@ -191,7 +114,7 @@ test('undo keys wait for the drag to end; a short movement is a click', async ({
 test('the arrows move by 1 px, with Shift by 10, and a run of them is one step', async ({
   page,
 }) => {
-  await open(page);
+  await open(page, moving);
   await click(page, 100, 80);
   await keys(page, 'ArrowRight', 'ArrowRight', 'ArrowDown', 'Shift+ArrowDown', 'Shift+ArrowLeft');
   await expectPosition(page, 'box', 32, 51);
@@ -209,7 +132,7 @@ test('the arrows move by 1 px, with Shift by 10, and a run of them is one step',
 });
 
 test('the arrows leave the list, menus, sliders and Preview alone', async ({ page }) => {
-  await open(page);
+  await open(page, moving);
   await treeItem(page, 'RectangleItem', 'box').click();
   await keys(page, 'ArrowDown', 'ArrowUp', 'ArrowRight');
   await page.getByRole('separator').first().focus();
@@ -225,7 +148,7 @@ test('the arrows leave the list, menus, sliders and Preview alone', async ({ pag
 });
 
 test('ƒ marks a formula, which holds its direction in live mode only', async ({ page }) => {
-  await open(page);
+  await open(page, moving);
   await click(page, 300, 80);
   await expect(marker(page)).toHaveText('ƒ');
   const box = await marker(page).boundingBox();
@@ -255,7 +178,7 @@ test('ƒ marks a formula, which holds its direction in live mode only', async ({
 });
 
 test('one blocked item blocks several; a stacked child names its group', async ({ page }) => {
-  await open(page);
+  await open(page, moving);
   await click(page, 100, 80);
   await page.keyboard.down('Shift');
   await click(page, 300, 80);
@@ -410,7 +333,7 @@ test('Revision Endurance: "pit lap" moves only vertically in live mode, both way
 test('a drag ends cleanly: outside the window, on a lost pointer, on another edit', async ({
   page,
 }) => {
-  await open(page);
+  await open(page, moving);
   // Released outside the window.
   await press(page, 100, 80);
   await page.mouse.move(-20, -20, { steps: 3 });
@@ -445,7 +368,7 @@ test('a drag ends cleanly: outside the window, on a lost pointer, on another edi
 test('a text field keeps the arrows; a value typed there counts before a drag', async ({
   page,
 }) => {
-  await open(page);
+  await open(page, moving);
   await click(page, 100, 80);
   const left = page.getByLabel('Inspected item').getByRole('textbox', { name: 'Left' });
   await left.fill('50');
@@ -461,7 +384,7 @@ const lock = (page: Page, name: string) =>
 const blur = (page: Page) => page.evaluate('document.activeElement.blur()');
 
 test('a locked item is outlined but moves with neither mouse nor arrows', async ({ page }) => {
-  await open(page);
+  await open(page, moving);
   await lock(page, 'box');
   await treeItem(page, 'RectangleItem', 'box').click();
   await expect(marker(page)).toHaveText('⊘');
@@ -478,7 +401,7 @@ test('a locked item is outlined but moves with neither mouse nor arrows', async 
 });
 
 test('one locked item blocks all that move with it', async ({ page }) => {
-  await open(page);
+  await open(page, moving);
   await lock(page, 'box');
   await treeItem(page, 'RectangleItem', 'box').click();
   await treeItem(page, 'RectangleItem', 'bound').click({ modifiers: ['ControlOrMeta'] });

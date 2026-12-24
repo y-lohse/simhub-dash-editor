@@ -5,7 +5,7 @@ import { ZOOM_STEP, type CanvasView } from './use-canvas-view';
 interface Props {
   baseSize: string;
   view: CanvasView;
-  /** Where the dragged items are; null without a drag. */
+  /** Where the dragged items are, or their size; null without a drag. */
   position: string | null;
   problemCount: number;
   /** The problem lists the count opens. */

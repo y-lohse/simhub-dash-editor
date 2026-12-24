@@ -33,6 +33,7 @@ import { useDashboardFonts, useDashboardImages } from './use-dashboard-resources
 import { useHistoryKeys } from './use-history-keys';
 import { useItemInspection } from './use-item-inspection';
 import { useItemMove } from './use-item-move';
+import { useItemResize } from './use-item-resize';
 import { useItemSelection } from './use-item-selection';
 import { useLockKeys } from './use-lock-keys';
 import { useLiveScreen } from './use-live-screen';
@@ -164,7 +165,8 @@ export function DashboardView({
   );
   const screenItems = selectedScreen?.Items ?? [];
   const itemMove = useItemMove(dashboardPackage, shown, !drawsStatic, onEdit);
-  // After `useItemMove`, which keeps the keys from these while dragging.
+  const itemResize = useItemResize(dashboardPackage, shown, !drawsStatic, onEdit);
+  // After `useItemMove` and `useItemResize`, which keeps the keys from these while dragging.
   useHistoryKeys(preview, onHistory);
   const itemSelection = useItemSelection(dashboardPackage, shown, screenItems, preview);
   const selectedPaths = itemSelection.selection?.paths ?? [];
@@ -342,6 +344,7 @@ export function DashboardView({
                   view={canvasView}
                   selection={itemSelection}
                   move={itemMove}
+                  resize={itemResize}
                   live={!drawsStatic}
                   onOpenWidget={(fileName, screenIndex) => {
                     const file = widgets.find(
@@ -358,7 +361,7 @@ export function DashboardView({
             <StatusLine
               baseSize={`${String(BaseWidth ?? '?')} × ${String(BaseHeight ?? '?')}`}
               view={canvasView}
-              position={itemMove.position}
+              position={itemMove.position ?? itemResize.size}
               problemCount={
                 formulaProblems.length +
                 screenProblems.length +

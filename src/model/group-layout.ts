@@ -59,6 +59,23 @@ export function positionsSetByLayout(group: GroupItemProps): { left: boolean; to
   }
 }
 
+/** Which of a child's sizes the group's layout sets. */
+export function sizesSetByLayout(group: GroupItemProps): { width: boolean; height: boolean } {
+  const positioning = effective(group, GROUP_ITEM_DEFAULTS, 'ChildsPositioning');
+  const stretches = (key: 'ChildAlignmentHorizontal' | 'ChildAlignmentVertical') =>
+    effective(group, GROUP_ITEM_DEFAULTS, key) === 4;
+  switch (positioning) {
+    case 1:
+      return { width: stretches('ChildAlignmentHorizontal'), height: false };
+    case 2:
+      return { width: false, height: stretches('ChildAlignmentVertical') };
+    case 3:
+      return { width: true, height: true };
+    default:
+      return { width: false, height: false };
+  }
+}
+
 function stackVertically(
   group: GroupItemProps,
   size: Size,
