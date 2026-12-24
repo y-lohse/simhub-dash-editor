@@ -2,12 +2,15 @@ import { Button, Group, Menu, Title } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import type { GameState } from '../live/screen-choice';
 import { GameStateControl } from './GameStateControl';
+import { ModeControl, type CanvasMode } from './ModeControl';
 import { isTextField } from './text-field';
 
 interface Props {
   title: string;
   onOpenFile: () => void;
   onOpenFolder: () => void;
+  mode: CanvasMode;
+  onModeChange: (mode: CanvasMode) => void;
   gameState: GameState;
   onGameStateChange: (gameState: GameState) => void;
   auto: boolean;
@@ -21,6 +24,8 @@ export function TopBar({
   title,
   onOpenFile,
   onOpenFolder,
+  mode,
+  onModeChange,
   gameState,
   onGameStateChange,
   auto,
@@ -73,7 +78,9 @@ export function TopBar({
         </Menu>
       </Group>
       <Group wrap="nowrap" gap="sm" style={{ flexShrink: 0 }}>
+        <ModeControl mode={mode} onModeChange={onModeChange} preview={preview} />
         <GameStateControl
+          disabled={mode === 'static' && !preview}
           gameState={gameState}
           onGameStateChange={onGameStateChange}
           auto={auto}

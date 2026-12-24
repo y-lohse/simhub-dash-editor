@@ -1,0 +1,248 @@
+{
+  "Variables": {
+    "DashboardVariables": [
+      {
+        "VariableName": "N",
+        "ValueExpression": {
+          "Expression": "if(isnull([variable.N]), 0, [variable.N]) + 1"
+        }
+      }
+    ]
+  },
+  "Version": 2,
+  "Id": "6f0c1a52-6c33-4d5e-9b1a-1d3b9f0e0a96",
+  "BaseWidth": 800,
+  "BaseHeight": 480,
+  "BackgroundColor": "#FF000000",
+  "Screens": [
+    {
+      "Name": "Slow",
+      "ScreenId": "00000000-0000-4000-8000-000000000961",
+      "InGameScreen": true,
+      "IdleScreen": false,
+      "PitScreen": false,
+      "BackgroundColor": "#FF000000",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "Name": "count",
+          "Visible": true,
+          "Left": 20,
+          "Top": 20,
+          "Width": 360,
+          "Height": 50,
+          "Font": "Arial",
+          "FontSize": 30,
+          "Text": "written count",
+          "TextColor": "#FFFFFFFF",
+          "BackgroundColor": "#00000000",
+          "Bindings": {
+            "Text": {
+              "Formula": {
+                "Expression": "'frames ' + [variable.N]"
+              },
+              "Mode": 2
+            }
+          },
+          "IsTextItem": true
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "blinker",
+          "Visible": true,
+          "Left": 600,
+          "Top": 20,
+          "Width": 100,
+          "Height": 100,
+          "BackgroundColor": "#FFFFFFFF",
+          "BlinkEnabled": true,
+          "BlinkDelay": 200
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.Layer, SimHub.Plugins",
+          "Name": "rows",
+          "Visible": true,
+          "Repetitions": 1,
+          "RepeatTopOffset": 60,
+          "Childrens": [
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+              "Name": "row",
+              "Visible": true,
+              "Left": 20,
+              "Top": 160,
+              "Width": 360,
+              "Height": 50,
+              "Font": "Arial",
+              "FontSize": 30,
+              "Text": "written row",
+              "TextColor": "#FFFFFFFF",
+              "BackgroundColor": "#00000000",
+              "Bindings": {
+                "Text": {
+                  "Formula": {
+                    "Expression": "'live row'"
+                  },
+                  "Mode": 2
+                }
+              },
+              "IsTextItem": true
+            }
+          ]
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "hidden",
+          "Visible": false,
+          "Left": 0,
+          "Top": 0,
+          "Width": 10,
+          "Height": 10
+        }
+      ],
+      "ScreenEnabledExpression": {
+        "Expression": "[SpeedKmh] < 100"
+      },
+      "BackgroundLayerScreenId": "00000000-0000-4000-8000-000000000963",
+      "ForegroundLayerScreenId": "00000000-0000-4000-8000-000000000964"
+    },
+    {
+      "Name": "Fast",
+      "ScreenId": "00000000-0000-4000-8000-000000000962",
+      "InGameScreen": true,
+      "IdleScreen": false,
+      "PitScreen": false,
+      "BackgroundColor": "#FF000000",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "Name": "fast",
+          "Visible": true,
+          "Left": 20,
+          "Top": 20,
+          "Width": 360,
+          "Height": 50,
+          "Font": "Arial",
+          "FontSize": 30,
+          "Text": "written fast",
+          "TextColor": "#FFFFFFFF",
+          "BackgroundColor": "#00000000",
+          "Bindings": {
+            "Text": {
+              "Formula": {
+                "Expression": "'live fast'"
+              },
+              "Mode": 2
+            }
+          },
+          "IsTextItem": true
+        }
+      ],
+      "ScreenEnabledExpression": {
+        "Expression": "[SpeedKmh] >= 100"
+      }
+    },
+    {
+      "Name": "Below",
+      "ScreenId": "00000000-0000-4000-8000-000000000963",
+      "InGameScreen": false,
+      "IdleScreen": false,
+      "PitScreen": false,
+      "BackgroundColor": "#FF000000",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "Name": "below",
+          "Visible": true,
+          "Left": 20,
+          "Top": 300,
+          "Width": 360,
+          "Height": 50,
+          "Font": "Arial",
+          "FontSize": 30,
+          "Text": "written below",
+          "TextColor": "#FFFFFFFF",
+          "BackgroundColor": "#00000000",
+          "Bindings": {
+            "Text": {
+              "Formula": {
+                "Expression": "'live below'"
+              },
+              "Mode": 2
+            }
+          },
+          "IsTextItem": true
+        }
+      ],
+      "IsBackgroundLayer": true
+    },
+    {
+      "Name": "Above",
+      "ScreenId": "00000000-0000-4000-8000-000000000964",
+      "InGameScreen": false,
+      "IdleScreen": false,
+      "PitScreen": false,
+      "BackgroundColor": "#FF000000",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "Name": "above",
+          "Visible": true,
+          "Left": 420,
+          "Top": 360,
+          "Width": 360,
+          "Height": 50,
+          "Font": "Arial",
+          "FontSize": 30,
+          "Text": "written above",
+          "TextColor": "#FFFFFFFF",
+          "BackgroundColor": "#00000000",
+          "Bindings": {
+            "Text": {
+              "Formula": {
+                "Expression": "'live above'"
+              },
+              "Mode": 2
+            }
+          },
+          "IsTextItem": true
+        }
+      ],
+      "IsForegroundLayer": true
+    },
+    {
+      "Name": "Popup",
+      "ScreenId": "00000000-0000-4000-8000-000000000965",
+      "InGameScreen": false,
+      "IdleScreen": false,
+      "PitScreen": false,
+      "BackgroundColor": "#FF000000",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "Name": "popup",
+          "Visible": true,
+          "Left": 420,
+          "Top": 420,
+          "Width": 360,
+          "Height": 50,
+          "Font": "Arial",
+          "FontSize": 30,
+          "Text": "written popup",
+          "TextColor": "#FFFFFFFF",
+          "BackgroundColor": "#00000000",
+          "Bindings": {
+            "Text": {
+              "Formula": {
+                "Expression": "'live popup'"
+              },
+              "Mode": 2
+            }
+          },
+          "IsTextItem": true
+        }
+      ],
+      "IsOverlayLayer": true
+    }
+  ]
+}
