@@ -1,6 +1,5 @@
 import { Stack, Text, Title } from '@mantine/core';
 import { memo, useId, type ReactNode } from 'react';
-import { formatColor, parseColor } from '../model/color';
 import type { DashboardFile } from '../model/dashboard';
 import { dashboardSetting } from '../model/dashboard-settings';
 import {
@@ -8,7 +7,7 @@ import {
   dashboardNameProblem,
   parseDashboardSize,
 } from '../model/new-dashboard';
-import { ColourPickerButton } from './ColourPickerButton';
+import { ColourField } from './ColourField';
 import { DraftField } from './DraftField';
 import { MultilineField } from './MultilineField';
 import { FieldRow } from './SettingField';
@@ -121,33 +120,14 @@ function Panel({ file, widget, covered, onEdit }: Props) {
         note={covered ? 'The shown screen has its own background, drawn over this one.' : null}
       >
         {(id) => (
-          <DraftField
+          <ColourField
             id={id}
             label="Background"
             text={colour}
-            refusal="Use #AARRGGBB, transparency first"
-            parse={(typed) => {
-              const color = parseColor(typed.trim());
-              return color === null ? undefined : formatColor(color);
-            }}
             onStart={background.start}
-            onAccept={(value) => {
-              background.write(String(value));
-            }}
+            onAccept={background.write}
             onCancel={background.restore}
-            input={{
-              placeholder: 'Not set',
-              leftSectionPointerEvents: 'all',
-              leftSection: (
-                <ColourPickerButton
-                  label="Background"
-                  color={colour}
-                  onStart={background.start}
-                  onPick={background.write}
-                  onCancel={background.restore}
-                />
-              ),
-            }}
+            input={{ placeholder: 'Not set' }}
           />
         )}
       </Row>

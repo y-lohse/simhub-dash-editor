@@ -24,6 +24,7 @@ import {
 } from '../model/defaults';
 import type { Box } from '../model/geometry';
 import { layoutGroupChildren } from '../model/group-layout';
+import { widgetFileNamed } from '../model/widget-files';
 import {
   BORDER_STYLE_TARGETS,
   ITEM_TARGETS,
@@ -59,6 +60,7 @@ import {
 } from './live-state';
 import { refreshDue, refreshed, type RefreshSource } from './refresh-limits';
 import { reuse } from './reuse-computed';
+import { chooseWidgetScreen, screenLabel, type GameState } from './screen-choice';
 
 export type { FrameTime, TestValues } from './live-formula';
 
@@ -130,6 +132,7 @@ export interface LiveScreen {
 /** What every file's frame of one `computeScreen` shares. */
 interface Shared {
   readonly widgetFiles: readonly DashboardFile[];
+  readonly gameState: GameState;
   readonly problems: Map<string, BindingProblem>;
   readonly variableProblems: Map<string, VariableProblem>;
   readonly widgets: Map<string, LiveWidgetScreen>;
@@ -184,6 +187,7 @@ interface Site {
  * updated; the model is never changed. `beforeScreenRoles` is this frame's
  * `computeVariablesBeforeScreenRoles` result when the caller computed it to choose the screen;
  * without it, that step runs here first.
+ * `gameState` chooses the screens of the widgets that follow screen roles.
  */
 export function computeScreen(
   file: DashboardFile,
@@ -192,6 +196,7 @@ export function computeScreen(
   testValues: TestValues,
   time: FrameTime,
   state: LiveState,
+  gameState: GameState,
   beforeScreenRoles?: LiveVariables,
 ): LiveScreen {
   const index = file.dashboard.Screens?.indexOf(screen) ?? -1;
@@ -213,7 +218,7 @@ export function computeScreen(
     false,
   );
   state.rootScreenName = name;
-  const shared = newShared(widgetFiles);
+  const shared = newShared(widgetFiles, gameState);
   addVariableProblems(shared, [...before.problems, ...after.problems], null);
   const names = { active: name, root: name };
   const computed = computeRootScreen(file, screen, index, names, testValues, time, state, shared);
@@ -258,11 +263,12 @@ export function computeLayerScreen(
   testValues: TestValues,
   time: FrameTime,
   state: LiveState,
+  gameState: GameState,
 ): LiveLayerScreen {
   const screen = file.dashboard.Screens?.[screenIndex];
   if (screen === undefined)
     throw new Error(`${file.fileName} has no screen ${String(screenIndex)}`);
-  const shared = newShared(widgetFiles);
+  const shared = newShared(widgetFiles, gameState);
   const names = { active: screen.Name ?? null, root: state.rootScreenName };
   const computed = computeRootScreen(
     file,
@@ -284,9 +290,10 @@ export function computeLayerScreen(
   };
 }
 
-function newShared(widgetFiles: readonly DashboardFile[]): Shared {
+function newShared(widgetFiles: readonly DashboardFile[], gameState: GameState): Shared {
   return {
     widgetFiles,
+    gameState,
     problems: new Map(),
     variableProblems: new Map(),
     widgets: new Map(),
@@ -349,10 +356,6 @@ function sizeOf({ dashboard }: DashboardFile): string {
   return `${String(dashboard.BaseWidth)}x${String(dashboard.BaseHeight)}`;
 }
 
-export function screenLabel(screen: Screen, index: number): string {
-  return screen.Name ?? `screen ${String(index + 1)}`;
-}
-
 function addVariableProblems(
   shared: Shared,
   problems: readonly VariableProblem[],
@@ -371,10 +374,7 @@ function addVariableProblems(
 function computeWidget(props: WidgetItem['props'], written: WidgetItem['props'], site: Site): void {
   const { frame } = site;
   const passed = computePassedVariables(props.Variables, site);
-  const fileName = props.FileName?.toLowerCase();
-  const file = frame.shared.widgetFiles.find(
-    (candidate) => candidate.fileName.toLowerCase() === fileName,
-  );
+  const file = widgetFileNamed(frame.shared.widgetFiles, props.FileName);
   const screens = file?.dashboard.Screens ?? [];
   // The renderer reports a missing widget file or screen.
   if (file === undefined || screens.length === 0) return;
@@ -390,11 +390,10 @@ function computeWidget(props: WidgetItem['props'], written: WidgetItem['props'],
       `${String(wanted)} selects no screen of ${file.fileName}, so its screen ${String(selected + 1)} is shown`,
     );
   }
-  const index =
-    props.FreezePageChanges === true ? frozenScreen(widget, written, selected) : selected;
-  const screen = screens[index];
-  // The renderer reports the cycle.
-  if (screen === undefined || frame.shown.has(screen)) return;
+  // A fixed page wins over roles and activation: SimHub deletes the other screens.
+  const fixed =
+    props.FreezePageChanges === true ? frozenScreen(widget, written, selected) : undefined;
+  const activated = fixed === undefined && props.EnableScreenRolesAndActivation === true;
   const path = `${frame.instance?.pathPrefix ?? ''}${site.path}`;
   const label = [
     ...(frame.instance === null ? [] : [frame.instance.label]),
@@ -405,25 +404,49 @@ function computeWidget(props: WidgetItem['props'], written: WidgetItem['props'],
   ].join(' › ');
   const instance: Instance = { pathPrefix: `${path}/`, label };
   const { testValues, time } = frame.formulas;
-  const names = { active: screen.Name ?? null, root: frame.formulas.screenNames.root };
+  const { root } = frame.formulas.screenNames;
+  // With roles and activation the screen is chosen after the first variable step, which then
+  // reads the screen shown last (docs/format/simhub-item-model.md, "Widgets in a frame").
+  let index = fixed ?? selected;
+  const last = activated ? widget.state.rootScreenName : (screens[index]?.Name ?? null);
   const formulas: FormulaFrame = {
     file,
     testValues,
     time,
     state: widget.state,
-    screenNames: names,
+    screenNames: { active: last, root },
     passed,
     repeatIndices: [],
   };
-  if (!frame.frozen) {
-    const before = computeVariables(formulas, true);
-    const after = computeVariables(formulas, false);
+  const before = frame.frozen ? null : computeVariables(formulas, true);
+  if (activated) {
+    if (frame.frozen) index = widget.state.screenChoice.current ?? selected;
+    else {
+      const chosen = chooseWidgetScreen(formulas, frame.shared.gameState, widget, selected);
+      index = chosen.screenIndex;
+      widget.screenProblems = chosen.problems;
+    }
+    for (const problem of widget.screenProblems) {
+      report(
+        site,
+        'EnableScreenRolesAndActivation',
+        `${problem.file} › ${problem.screen} ${problem.property}: ${problem.reason}`,
+      );
+    }
+  }
+  const screen = screens[index];
+  // The renderer reports the cycle.
+  if (screen === undefined || frame.shown.has(screen)) return;
+  const names = { active: screen.Name ?? null, root };
+  widget.state.rootScreenName = names.active;
+  if (before !== null) {
+    const after = computeVariables({ ...formulas, screenNames: names }, false);
     widget.variableProblems = [...before.problems, ...after.problems];
   }
   addVariableProblems(frame.shared, widget.variableProblems, instance);
   frame.shared.widgetVariables.set(path, { label, values: variableValues(file, widget.state) });
   const computed = computeScreenItems(screen, {
-    formulas,
+    formulas: { ...formulas, screenNames: names },
     screenLabel: screenLabel(screen, index),
     keyPrefix: screenKey(file.fileName, index),
     shared: frame.shared,

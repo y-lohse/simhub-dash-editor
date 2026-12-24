@@ -1,9 +1,13 @@
 // How SimHub picks the screen to show: docs/format/simhub-item-model.md, "Screen choice".
 import { conversionText, toDouble } from '../formula/conversions';
 import type { DashboardFile, Screen } from '../model/dashboard';
-import { screenLabel } from './compute-screen';
-import { computeFormula, type FrameTime, type TestValues } from './live-formula';
-import { bindingState, type LiveState } from './live-state';
+import { computeFormula, type FormulaFrame, type FrameTime, type TestValues } from './live-formula';
+import {
+  bindingState,
+  type LiveState,
+  type ScreenChoiceState,
+  type WidgetState,
+} from './live-state';
 
 /** What the game is doing: running with the car on track, running with the car in the pits, or not running. */
 export type GameState = 'driving' | 'inPits' | 'idle';
@@ -33,6 +37,8 @@ export interface ScreenChoice {
   readonly problems: readonly ScreenProblem[];
 }
 
+const MODES: readonly ScreenMode[] = ['inGame', 'pit', 'idle', 'any'];
+
 const ROLE: Record<Exclude<ScreenMode, 'any'>, 'InGameScreen' | 'PitScreen' | 'IdleScreen'> = {
   inGame: 'InGameScreen',
   pit: 'PitScreen',
@@ -53,9 +59,56 @@ export function chooseScreen(
 ): ScreenChoice {
   const screens = file.dashboard.Screens ?? [];
   const problems = new Map<string, ScreenProblem>();
+  const last = state.rootScreenName;
+  const formulas: FormulaFrame = {
+    file,
+    testValues,
+    time,
+    state,
+    screenNames: { active: last, root: last },
+    passed: new Map(),
+    repeatIndices: [],
+  };
   const enabled = screens.map((_, index) =>
-    screenFormulaOn(file, index, 'ScreenEnabledExpression', testValues, time, state, problems),
+    screenFormulaOn(formulas, index, 'ScreenEnabledExpression', problems),
   );
+  const picked = pickScreen(screens, enabled, gameState, state.screenChoice);
+  return { ...picked, enabled, problems: [...problems.values()] };
+}
+
+/**
+ * The screen a widget with `EnableScreenRolesAndActivation` shows, `formulas` being its widget
+ * file's frame and `selected` the screen its `InitialScreenIndex` picks: docs/format/
+ * simhub-item-model.md, "Widgets in a frame".
+ */
+export function chooseWidgetScreen(
+  formulas: FormulaFrame,
+  gameState: GameState,
+  widget: WidgetState,
+  selected: number,
+): { screenIndex: number; problems: readonly ScreenProblem[] } {
+  const screens = formulas.file.dashboard.Screens ?? [];
+  const problems = new Map<string, ScreenProblem>();
+  const enabled = screens.map((_, index) =>
+    screenFormulaOn(formulas, index, 'ScreenEnabledExpression', problems),
+  );
+  const choice = widget.state.screenChoice;
+  if (widget.selected !== selected) {
+    widget.selected = selected;
+    choice.current = selected;
+    for (const mode of MODES) choice.lastByMode.set(mode, selected);
+  }
+  const { screenIndex } = pickScreen(screens, enabled, gameState, choice);
+  return { screenIndex: screenIndex ?? selected, problems: [...problems.values()] };
+}
+
+/** The screen of the mode `gameState` calls for, among the screens `enabled` lets be chosen. */
+function pickScreen(
+  screens: readonly Screen[],
+  enabled: readonly boolean[],
+  gameState: GameState,
+  choice: ScreenChoiceState,
+): { screenIndex: number | null; mode: ScreenMode } {
   const candidates = screens.flatMap((screen, index) =>
     enabled[index] === true && !isLayerScreen(screen) ? [index] : [],
   );
@@ -64,7 +117,6 @@ export function chooseScreen(
       ? candidates
       : candidates.filter((index) => screens[index]?.[ROLE[mode]] === true);
   const mode = screenMode(gameState, (role) => carrying(role).length > 0);
-  const choice = state.screenChoice;
   const fitting = carrying(mode);
   // SimHub first keeps the current screen while the mode stays; without hand navigation feeding
   // the choice, that screen is always the one the mode remembers.
@@ -76,7 +128,7 @@ export function chooseScreen(
   choice.current = screenIndex;
   if (screenIndex !== null && fitting.includes(screenIndex))
     choice.lastByMode.set(mode, screenIndex);
-  return { screenIndex, mode, enabled, problems: [...problems.values()] };
+  return { screenIndex, mode };
 }
 
 function screenMode(gameState: GameState, anyCarries: (mode: ScreenMode) => boolean): ScreenMode {
@@ -107,19 +159,21 @@ const OFF: Record<ScreenFormulaProperty, string> = {
   OverlayTriggerExpression: 'the overlay counts as not triggered',
 };
 
+export function screenLabel(screen: Screen, index: number): string {
+  return screen.Name ?? `screen ${String(index + 1)}`;
+}
+
 /**
- * Computes a screen formula of the file's screen `index`: whether its result is above zero. A
+ * Computes a screen formula of the screen `index` of the file of `formulas`: whether its result is above zero. A
  * blank formula is on; a formula that fails is off, with its problem added to `problems`. Its memory is kept per screen and property.
  */
 export function screenFormulaOn(
-  file: DashboardFile,
+  formulas: FormulaFrame,
   index: number,
   property: ScreenFormulaProperty,
-  testValues: TestValues,
-  time: FrameTime,
-  state: LiveState,
   problems: Map<string, ScreenProblem>,
 ): boolean {
+  const { file, state } = formulas;
   const screen = file.dashboard.Screens?.[index];
   if (screen === undefined) throw new Error(`${file.fileName} has no screen ${String(index)}`);
   const report = (reason: string) => {
@@ -139,22 +193,8 @@ export function screenFormulaOn(
     );
     return false;
   }
-  const last = state.rootScreenName;
   const { memory } = bindingState(state, `${file.fileName}/screen ${String(index)}/${property}`);
-  const result = computeFormula(
-    expression,
-    {
-      file,
-      testValues,
-      time,
-      state,
-      screenNames: { active: last, root: last },
-      passed: new Map(),
-      repeatIndices: [],
-    },
-    memory,
-    report,
-  );
+  const result = computeFormula(expression, formulas, memory, report);
   if ('reason' in result) {
     report(`${result.reason}; ${off}`);
     return false;

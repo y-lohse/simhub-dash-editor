@@ -27,7 +27,11 @@ export function ChoiceField({ id, label, options, value, missing, styles, onChoo
       data={[
         ...(value === null ? [{ value: '-1', label: missing, disabled: true }] : []),
         ...(unlisted ? [{ value: '-2', label: String(value) }] : []),
-        ...options.map((option, index) => ({ value: String(index), label: option.label })),
+        ...options.map(({ label: name, disabled }, index) => ({
+          value: String(index),
+          label: name,
+          disabled: disabled ?? false,
+        })),
       ]}
       onChange={(event) => {
         const option = options[Number(event.currentTarget.value)];

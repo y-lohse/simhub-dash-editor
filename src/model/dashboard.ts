@@ -192,6 +192,8 @@ export interface LinearGaugeItemProps extends DrawableItemProps<'LinearGaugeItem
   GaugeAlignment?: number;
   /** The `Name` of an `Images` descriptor. */
   GaugeImage?: string;
+  /** The `Name` of an `Images` descriptor, drawn under the fill. */
+  BackgroundImage?: string;
   Steps?: number;
 }
 
@@ -200,6 +202,8 @@ export interface WidgetItemProps extends DrawableItemProps<'WidgetItem'> {
   InitialScreenIndex?: number;
   AutoSize?: boolean;
   FreezePageChanges?: boolean;
+  /** Whether the widget's screen roles and screen formulas apply. */
+  EnableScreenRolesAndActivation?: boolean;
   Variables?: DashboardVariables;
 }
 
