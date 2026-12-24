@@ -24,6 +24,7 @@ import {
 } from '../model/defaults';
 import type { Box } from '../model/geometry';
 import { layoutGroupChildren } from '../model/group-layout';
+import { beforeRenames } from '../model/variable-identity';
 import { widgetFileNamed } from '../model/widget-files';
 import {
   BORDER_STYLE_TARGETS,
@@ -639,7 +640,7 @@ function computePassedVariables(
       const problems: string[] = [];
       if (!keepsOnlyValue(variable, current)) {
         current.computed = true;
-        current.formula = variable.ValueExpression;
+        current.formula = beforeRenames(variable.ValueExpression);
         const result = computeVariable(variable, site.frame.formulas, current.memory, (reason) => {
           problems.push(reason);
         });

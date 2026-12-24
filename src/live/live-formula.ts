@@ -6,7 +6,8 @@ import type { FormulaMemory } from '../formula/formula-memory';
 import type { LeaderboardCar } from '../formula/leaderboard-field';
 import { parseFormula } from '../formula/parse-formula';
 import type { FormulaValue } from '../formula/values';
-import type { DashboardFile } from '../model/dashboard';
+import type { DashboardFile, DashboardVariable } from '../model/dashboard';
+import { variableIdentity } from '../model/variable-identity';
 import type { LiveState } from './live-state';
 
 export interface TestValues {
@@ -102,9 +103,16 @@ export function computeFormula(
     : result;
 }
 
-/** The key of the file's variable at `index` in the live state's `variables`. */
-export function variableKey(file: DashboardFile, index: number): string {
-  return `${file.fileName}/${String(index)}`;
+/**
+ * The key of the file's variable, which is at `index` of its list, in the live state's
+ * `variables`: the same wherever the variable moves.
+ */
+export function variableKey(
+  file: DashboardFile,
+  variable: DashboardVariable | undefined,
+  index: number,
+): string {
+  return `${file.fileName}/${variableIdentity(variable, index)}`;
 }
 
 /** The current value of the file's first variable named `name` (lowercase); undefined if none. */
@@ -113,11 +121,12 @@ function readVariable(
   state: LiveState,
   name: string,
 ): FormulaValue | undefined {
-  const index = (file.dashboard.Variables?.DashboardVariables ?? []).findIndex(
+  const variables = file.dashboard.Variables?.DashboardVariables ?? [];
+  const index = variables.findIndex(
     (variable) => (variable.VariableName ?? '').toLowerCase() === name,
   );
   if (index < 0) return undefined;
-  return state.variables.get(variableKey(file, index))?.value ?? null;
+  return state.variables.get(variableKey(file, variables[index], index))?.value ?? null;
 }
 
 function numberInput(inputs: TestValues['inputs'], name: string): number | undefined {

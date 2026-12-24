@@ -2,6 +2,7 @@
 import type { FormulaMemory } from '../formula/formula-memory';
 import type { FormulaValue } from '../formula/values';
 import type { DashboardFile, DashboardVariable } from '../model/dashboard';
+import { beforeRenames } from '../model/variable-identity';
 import {
   computeFormula,
   variableKey,
@@ -65,7 +66,7 @@ export function computeVariables(frame: FormulaFrame, beforeScreenRoles: boolean
   };
   variables.forEach((variable, index) => {
     if ((variable.EvaluateBeforeScreenRoles ?? false) !== beforeScreenRoles) return;
-    const current = variableState(state, variableKey(file, index));
+    const current = variableState(state, variableKey(file, variable, index));
     const name = (variable.VariableName ?? '').toLowerCase();
     if (
       variable.OverrideWithParentDashboardVariableWhenAvailable === true &&
@@ -73,12 +74,12 @@ export function computeVariables(frame: FormulaFrame, beforeScreenRoles: boolean
     ) {
       current.value = frame.passed.get(name) ?? null;
       current.computed = true;
-      current.formula = variable.ValueExpression;
+      current.formula = beforeRenames(variable.ValueExpression);
       return;
     }
     if (keepsOnlyValue(variable, current)) return;
     current.computed = true;
-    current.formula = variable.ValueExpression;
+    current.formula = beforeRenames(variable.ValueExpression);
     const result = computeVariable(variable, frame, current.memory, (reason) => {
       report(variable, reason);
     });
@@ -93,7 +94,7 @@ export function keepsOnlyValue(variable: DashboardVariable, current: VariableSta
   return (
     variable.EvaluateOnlyOnce === true &&
     current.computed &&
-    current.formula === variable.ValueExpression
+    current.formula === beforeRenames(variable.ValueExpression)
   );
 }
 
@@ -127,7 +128,7 @@ export function variableValues(file: DashboardFile, state: LiveState): Map<strin
     const name = variable.VariableName ?? '';
     if (seen.has(name.toLowerCase())) return;
     seen.add(name.toLowerCase());
-    values.set(name, state.variables.get(variableKey(file, index))?.value ?? null);
+    values.set(name, state.variables.get(variableKey(file, variable, index))?.value ?? null);
   });
   return values;
 }
