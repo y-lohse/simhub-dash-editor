@@ -182,6 +182,17 @@ describe('ButtonItem images', () => {
     expect(pixel(25, 51)).toEqual(BLACK);
   });
 
+  it('keeps the proportions of the image, centred in the box', () => {
+    // A square image in 100 × 60: 60 × 60 from x 40.
+    const { pixel } = render([button()]);
+    expect([pixel(38, 50), pixel(41, 21), pixel(98, 78), pixel(101, 50)]).toEqual([
+      GREEN,
+      RED,
+      RED,
+      GREEN,
+    ]);
+  });
+
   it('marks the box of an image that comes with SimHub, and says so', () => {
     const { pixel, warnings } = render([button({ Image: 'library:Icons\\Arrow.png' })]);
     expect(pixel(20, 60)).toEqual(MAGENTA);

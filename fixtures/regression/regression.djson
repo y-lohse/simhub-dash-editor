@@ -10342,7 +10342,7 @@
           "Font": "Turret Road",
           "FontWeight": "Medium",
           "FontSize": 14,
-          "Text": "Image arrow over BackgroundColor",
+          "Text": "Image arrow (64 x 32) over BackgroundColor in 160 x 100",
           "TextColor": "#FF9E9E9E",
           "HorizontalAlignment": 0,
           "VerticalAlignment": 0,
@@ -10353,7 +10353,7 @@
           "Visible": true,
           "BlinkPhasisInverted": false,
           "Width": 310,
-          "Name": "label: Image arrow over BackgroundColor",
+          "Name": "label: Image arrow (64 x 32) over BackgroundColor in 160 x 100",
           "RenderingSkip": 0,
           "MinimumRefreshIntervalMS": 0,
           "TextWrapping": 2
@@ -10412,7 +10412,7 @@
           "Visible": true,
           "BlinkPhasisInverted": false,
           "Width": 160,
-          "Name": "Image arrow over BackgroundColor",
+          "Name": "Image arrow (64 x 32) over BackgroundColor in 160 x 100",
           "RenderingSkip": 0,
           "MinimumRefreshIntervalMS": 0,
           "Image": "arrow"

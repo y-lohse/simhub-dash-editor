@@ -30,8 +30,8 @@ export function buttonLook(
   return pressed === pressedKey(button, path) ? 'pressed' : 'normal';
 }
 
-/** Draws the image of the look stretched to `box`, faded by the look's opacity. */
-export function drawButtonImage<Bitmap>(
+/** Draws the image of the look as large as fits in `box`, centred, faded by the look's opacity. */
+export function drawButtonImage<Bitmap extends Size>(
   ctx: RenderContext & ImageDrawing<Bitmap>,
   base: Size,
   box: Box,
@@ -66,7 +66,16 @@ export function drawButtonImage<Bitmap>(
     );
     drawPlaceholder(ctx, base, box, 'ButtonItem');
   } else {
-    ctx.drawImage(image.bitmap, box.left, box.top, box.width, box.height);
+    // Unlike an ImageItem's, which is stretched.
+    const { width, height } = image.size ?? image.bitmap;
+    const scale = Math.min(box.width / width, box.height / height);
+    ctx.drawImage(
+      image.bitmap,
+      box.left + (box.width - width * scale) / 2,
+      box.top + (box.height - height * scale) / 2,
+      width * scale,
+      height * scale,
+    );
   }
   ctx.restore();
 }
