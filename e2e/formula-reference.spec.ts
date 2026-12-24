@@ -46,6 +46,8 @@ async function settledPixels(page: Page): Promise<string> {
 }
 
 async function find(page: Page, query: string) {
+  // The code editor loads on first use and takes the focus when it appears.
+  await expect(formula(page)).toBeVisible();
   await tab(page, 'Reference').click();
   await searchField(page).fill(query);
 }
@@ -56,9 +58,10 @@ async function openResult(page: Page, name: string) {
   await expect(entry(page, name)).toBeVisible();
 }
 
-// The tests are typed without the DOM; the cast names all that is read of the element.
-const scrollTop = (list: Locator) =>
-  list.evaluate((element: unknown) => (element as { scrollTop: number }).scrollTop);
+async function scrollTop(list: Locator): Promise<number> {
+  const element = await list.elementHandle();
+  return Number(await (await element.getProperty('scrollTop')).jsonValue());
+}
 
 /** Puts the cursor `offset` characters into the formula's first line. */
 async function cursorAt(page: Page, offset: number) {
