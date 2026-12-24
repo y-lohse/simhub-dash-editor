@@ -1,4 +1,4 @@
-import { createCanvas, loadImage, type Image } from '@napi-rs/canvas';
+import { createCanvas, loadImage, type Canvas, type Image } from '@napi-rs/canvas';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   ITEM_ID,
@@ -82,7 +82,7 @@ function block(Left: number, colour = '#FFFFFFFF', Width = 20): Item {
 
 function render(items: Item[], pressed?: string) {
   const ctx = createCanvas(BASE.width, BASE.height).getContext('2d');
-  const assets: ScreenAssets<Image> = {
+  const assets: ScreenAssets<Image | Canvas> = {
     fonts: { families: new Map(), lineMetrics: new Map() },
     images,
     ...NO_WIDGETS,
