@@ -10,6 +10,8 @@ export function ItemNotice({ text, onClose }: { text: string | null; onClose: ()
       bottom={8}
       left={8}
       right={8}
+      mah="60%"
+      style={{ overflow: 'auto' }}
       color="yellow"
       variant="filled"
       c="black"

@@ -177,6 +177,14 @@ How the live computation (`src/live/dashboard-variables.ts`) computes a dashboar
 - **Memory** (editor policy). Each variable's time-based functions (`changed`, `blink`, …) keep their memory in the live state under the file and the variable's place in the list, apart from every binding and other variable.
 - **`OverrideWithParentDashboardVariableWhenAvailable`** only matters in a widget whose `WidgetItem` passes a variable of that name ([OpenDash][od-widgets]); the main dashboard has no parent, so the flag does nothing there. How a widget uses it: "Widgets in a frame" below.
 
+### Editing dashboard variables
+What the editor writes (`src/model/edit-variables.ts`).
+
+- **A new variable** has `VariableName`, `EvaluateOnlyOnce` false, `OverrideWithParentDashboardVariableWhenAvailable` true, `ValueExpression` `{ "Expression": "" }` and `EvaluateBeforeScreenRoles` false, in that order. **Verified** (`fixtures/revision-endurance/`) that SimHub writes these keys in this order. **Assumed** that a new one starts with these values: every one of the corpus's variables has the override true, the main dashboard's too, and all have `EvaluateBeforeScreenRoles` false.
+- **A file without `Variables`** gets `{ "DashboardVariables": [ … ] }` as its first root key, where SimHub writes it (**verified**: every `.djson` of `fixtures/revision-endurance/`).
+- **Names** (editor policy): unique without regard to case, not blank, without `]` (a bracketed name ends at the first one) and without tabs or line breaks. A new one is `Variable1`, or the first number free.
+- **Renaming**: decision 0017.
+
 ## Screen choice
 How the live computation (`chooseScreen` in `src/live/screen-choice.ts`, run by `computeDashboardFrame` in `src/live/compute-frame.ts`) picks the screen a dashboard shows. Everything here is **assumed**; "guess" marks what no source covers. Sources: [OpenDash, "Screens" and "How the three roles actually pick a screen"][od-screens] (decompiled `EditorModel.CheckGameModeScreen`, `UpdateScreenEnabledStatus`, `FindModeScreen`, `UpdateMetadatas`) and ["A dashboard can remember which screen it was on"][od-frame] (order of one frame, "Forcing one screen selects it"); `fixtures/revision-endurance/` (`Main`: `InGameScreen` and `PitScreen` true; `Garage`: `IdleScreen` true). The SimHub wiki's Dash Studio pages at `e44fc48` say nothing about screen roles or screen formulas.
 
@@ -269,7 +277,7 @@ Sources: OpenDash `docs/research/simhub-dash-format.md` at `94993d4` (sections "
 - **Assumed** (OpenDash, "Bindings"): `"Interpreter": 1` in a `Formula` makes it JavaScript; without it, or with another value, the formula is NCalc. JavaScript formulas are reported as unsupported and never read (decision 0004).
 - **Assumed** (OpenDash, "A variable reading itself…": `[variable.X]` reads the dashboard's own `Variables`, case-insensitively; "Widgets and dashboard variables": a `WidgetItem` passes variables that the widget reads as `[variable.Name]`): each `.djson` has its own variables. A variable read in a file is defined when that file declares it or a `WidgetItem` naming the file in `FileName` (compared case-insensitively, as the package import does) passes it. A widget does not see its parent's other variables. **Guess**: the expression of a passed variable is evaluated where it is written, in the parent's file, so its `[variable.X]` reads the parent's variables (the live computation does this, "Widgets in a frame").
 - **Assumed** (Revision Endurance, `Brake Indicator.djson`): a passed variable the widget never reads has no effect. Every `Brake Indicator` instance passes `Wear` and `Temperature`, while the widget declares and reads `Damage` and `Temperature`, so its damage colour always uses the widget's own `Damage` value `0`. The editor reports such a passed variable as unused.
-- Editor policy, not SimHub facts: opaque items (unknown `$type`) and opaque bindings (a `Mode` other than 2 or 4) are not searched for formulas (decision 0005); `PreExpression` is not read.
+- Editor policy, not SimHub facts: opaque items (unknown `$type`) and opaque bindings (a `Mode` other than 2 or 4) are not searched for formulas (decision 0005), though renaming a variable rewrites theirs (decision 0017); `PreExpression` is not read.
 
 ## Serialisation details the model relies on
 "Corpus" below means `Revision Endurance/source/` in https://github.com/y-lohse/simhub-dash at commit `19c9597` (written by SimHub 9.10.15; five `.djson` files, 92 items).
