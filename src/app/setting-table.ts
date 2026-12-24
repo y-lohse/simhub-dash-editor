@@ -231,7 +231,7 @@ export const SETTINGS: readonly Setting[] = [
     ...number(0),
     step: 0.01,
   },
-  { key: 'Color', label: 'Gradient', ...gradient, control: 'gradient' },
+  { key: 'Color', label: 'Brush', ...gradient, control: 'gradient' },
   { key: 'Value', label: 'Value', ...gauge, ...number() },
   { key: 'Minimum', label: 'Minimum', ...gauge, ...number() },
   { key: 'Maximum', label: 'Maximum', ...gauge, ...number() },
