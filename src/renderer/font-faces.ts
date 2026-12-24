@@ -77,6 +77,11 @@ export interface LoadedFonts {
   /** Families with at least one face loaded: lower-cased name → CSS family name. */
   families: ReadonlyMap<string, string>;
   /**
+   * The names to choose from, one per family. A font file known by two names is offered by the
+   * derived one, which SimHub writes: docs/format/package.md, "Fonts".
+   */
+  offered: readonly string[];
+  /**
    * Lower-cased family name → the line metrics of its face closest to Normal weight and style,
    * which WPF uses for every face of the family; absent when that face's tables cannot be read.
    */
@@ -101,12 +106,17 @@ export async function loadFonts(fonts: FontFile[], fontSet: FontFaceSet): Promis
   const faces: FontFace[] = [];
   const warnings: string[] = [];
   const loaded = await Promise.all(fonts.map(loadFace));
+  const offered = new Map<string, string>();
   const names = new Set(
     loaded.flatMap(({ direct }) => (direct?.ok ? [direct.family.toLowerCase()] : [])),
   );
   for (const { direct, derived } of loaded) {
     if (direct !== null) register(direct);
-    if (derived !== null && !names.has(derived.family.toLowerCase())) register(derived.result);
+    const alias =
+      derived !== null && !names.has(derived.family.toLowerCase()) ? derived.result : null;
+    if (alias !== null) register(alias);
+    const offer = alias?.ok ? alias : direct;
+    if (offer?.ok) offered.set(offer.family.toLowerCase(), offer.family);
   }
   function register(result: FaceResult): void {
     if (!result.ok) {
@@ -133,7 +143,14 @@ export async function loadFonts(fonts: FontFile[], fontSet: FontFaceSet): Promis
       );
     }
   }
-  return { families, lineMetrics: metrics, weights, faces, warnings };
+  return {
+    families,
+    offered: [...offered.values()],
+    lineMetrics: metrics,
+    weights,
+    faces,
+    warnings,
+  };
 }
 
 // Upright before italic or oblique, then the weight nearest to 400.

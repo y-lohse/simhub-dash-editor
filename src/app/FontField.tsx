@@ -40,7 +40,7 @@ export function FontField({ id, label, text, onStart, onAccept, onCancel, input 
         aria-label={label}
         autoComplete="off"
         spellCheck={false}
-        data={[...(fonts?.families.values() ?? [])].sort((a, b) => a.localeCompare(b))}
+        data={[...(fonts?.offered ?? [])].sort((a, b) => a.localeCompare(b))}
         // All fonts, also while the field holds a name.
         filter={({ options }) => options}
         renderOption={({ option }) => (

@@ -143,6 +143,7 @@ describe('fontWarnings', () => {
   });
   const loaded: LoadedFonts = {
     families,
+    offered: [],
     lineMetrics: new Map(),
     weights: new Map(),
     faces: [],

@@ -7,6 +7,7 @@ import { openTestValues, treeItem } from './editor';
 // An 800 × 480 screen with three texts, the fonts Turret Road (two files) and D-DIN Condensed:
 // "title" with two lines ended by \r\n and undeclared keys; "gauge", whose switch for equal-width
 // characters has a formula (speed over 50) and is not written; and "odd", with values no list knows.
+// D-DIN Condensed is offered as "D-DIN DINCondensed", the name SimHub writes for that file.
 const fixture = fileURLToPath(new URL('./fixtures/TextSettings', import.meta.url));
 const original = readFileSync(`${fixture}/TextSettings.djson`, 'utf8');
 
@@ -120,11 +121,16 @@ test('text, font, size and alignment change the canvas, undo and export', async 
   const font = field(page, 'Font').or(list(page, 'Font'));
   await font.click();
   const options = page.getByRole('listbox').getByRole('option');
-  await expect(options).toHaveText(['D-DIN Condensed', 'D-DIN DINCondensed', 'Turret Road']);
-  await expect(options.getByText('D-DIN Condensed')).toHaveCSS('font-family', /"D-DIN Condensed"/);
-  await options.getByText('D-DIN Condensed').click();
-  await expect(font).toHaveValue('D-DIN Condensed');
-  await expect.poll(async () => (await drawnAs(page, 'Hello'))?.font).toContain('D-DIN Condensed');
+  await expect(options).toHaveText(['D-DIN DINCondensed', 'Turret Road']);
+  await expect(options.getByText('D-DIN DINCondensed')).toHaveCSS(
+    'font-family',
+    /"D-DIN DINCondensed"/,
+  );
+  await options.getByText('D-DIN DINCondensed').click();
+  await expect(font).toHaveValue('D-DIN DINCondensed');
+  await expect
+    .poll(async () => (await drawnAs(page, 'Hello'))?.font)
+    .toContain('D-DIN DINCondensed');
 
   await field(page, 'Size').fill('60');
   await field(page, 'Size').press('Enter');
@@ -137,7 +143,7 @@ test('text, font, size and alignment change the canvas, undo and export', async 
   expect(await exported(page, 'title')).toBe(
     changed('title', (props) => {
       props['Text'] = 'Hello\r\nthere\r\nsS';
-      props['Font'] = 'D-DIN Condensed';
+      props['Font'] = 'D-DIN DINCondensed';
       props['FontSize'] = 60;
       props['HorizontalAlignment'] = 2;
     }),
@@ -183,7 +189,7 @@ test('another font name can be typed and is warned about next to the field', asy
 
   await font.fill('Comic');
   // Every font stays in the list while typing.
-  await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(3);
+  await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(2);
   await font.press('Enter');
   await expect(warning).toContainText('not one of the dashboard');
   await expect(warning).toContainText('drawn with sans-serif');
@@ -199,11 +205,11 @@ test('another font name can be typed and is warned about next to the field', asy
   await font.click();
   await font.press('ArrowDown');
   await font.press('Enter');
-  await expect(font).toHaveValue('D-DIN Condensed');
+  await expect(font).toHaveValue('D-DIN DINCondensed');
   await blur(page);
   expect(await exported(page, 'title')).toBe(
     changed('title', (props) => {
-      props['Font'] = 'D-DIN Condensed';
+      props['Font'] = 'D-DIN DINCondensed';
     }),
   );
 });
