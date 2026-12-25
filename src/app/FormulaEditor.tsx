@@ -1,11 +1,13 @@
 import { Badge, Box, Button, Group, Stack, Tabs, Text, Title } from '@mantine/core';
-import { lazy, memo, Suspense, useCallback, useMemo, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useCallback, useId, useMemo, useRef, useState } from 'react';
 import type { DashboardVariable } from '../model/dashboard';
 import type { InputUse } from '../model/input-finder';
 import type { CodeEditorHandle } from './CodeEditor';
 import { formulaInputs } from './formula-inputs';
 import { FormulaResult } from './FormulaResult';
 import { InputRow } from './InputRow';
+import { MarkList, type ListedMark } from './MarkList';
+import { textareaText } from './line-endings';
 import type { ShownResult } from './item-inspection';
 import type { FormulaName } from './formula-tokens';
 import { findReferenceItem, referenceItems, type Insertion } from './reference-items';
@@ -35,6 +37,10 @@ interface Props {
   text: string;
   /** Why the formula cannot be changed; null when it can. */
   locked: string | null;
+  /** The names the formula can read as `[variable.…]`. */
+  variableNames: readonly string[];
+  /** A place of `text` to select; each new object asks again. */
+  reveal: { readonly position: number } | null;
   /** Whether the cursor goes into the text as the formula appears. */
   autoFocus: boolean;
   onChange: (text: string) => void;
@@ -59,6 +65,8 @@ export const FormulaEditor = memo(function FormulaEditor({
   mode,
   text,
   locked,
+  variableNames,
+  reveal,
   autoFocus,
   onChange,
   onRemove,
@@ -72,6 +80,13 @@ export const FormulaEditor = memo(function FormulaEditor({
   const drag = useRef<{ startY: number; startHeight: number } | null>(null);
   const clamp = (next: number) => Math.min(Math.max(next, MIN_HEIGHT), MAX_HEIGHT);
   const inputs = useMemo(() => formulaInputs(text), [text]);
+  // A failure marked in the text is not said again beside it.
+  const failure = locked === null ? (result?.failure ?? null) : null;
+  const placed = failure !== null && textareaText(failure.source) === textareaText(text);
+  const beside =
+    result !== null && placed
+      ? { ...result, problems: result.problems.filter((problem) => problem !== failure.reason) }
+      : result;
   const [tab, setTab] = useState<string | null>('result');
   const reference = useReferenceView();
   const items = useMemo(() => referenceItems(variables), [variables]);
@@ -80,6 +95,17 @@ export const FormulaEditor = memo(function FormulaEditor({
     [dashboardInputs],
   );
   const codeEditor = useRef<CodeEditorHandle>(null);
+  const [marks, setMarks] = useState<{ of: string; list: readonly ListedMark[] }>({
+    of: formulaKey,
+    list: [],
+  });
+  const onMarks = useCallback(
+    (list: readonly ListedMark[]) => {
+      setMarks({ of: formulaKey, list });
+    },
+    [formulaKey],
+  );
+  const marksId = useId();
   const insert = useCallback((insertion: Insertion) => {
     codeEditor.current?.insert(insertion);
   }, []);
@@ -182,6 +208,11 @@ export const FormulaEditor = memo(function FormulaEditor({
                 items={items}
                 used={used}
                 values={values}
+                variableNames={variableNames}
+                failure={failure}
+                reveal={reveal}
+                onMarks={onMarks}
+                describedBy={marksId}
               />
             </Suspense>
           </Box>
@@ -211,12 +242,12 @@ export const FormulaEditor = memo(function FormulaEditor({
           <Tabs.Panel value="result" p="sm" style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
             <Stack gap="xs">
               <Stack component="section" gap={4} aria-label="Result now">
-                {result === null ? (
+                {beside === null ? (
                   <Text size="xs" style={{ whiteSpace: 'pre-line' }}>
                     {notComputed}
                   </Text>
                 ) : (
-                  <FormulaResult result={result} />
+                  <FormulaResult result={beside} />
                 )}
               </Stack>
               {inputs.length > 0 && (
@@ -232,6 +263,14 @@ export const FormulaEditor = memo(function FormulaEditor({
               onInsert={locked === null ? insert : null}
             />
           </Tabs.Panel>
+          {/* Beside the text, which therefore never changes height as problems come and go. */}
+          <MarkList
+            id={marksId}
+            marks={marks.of === formulaKey ? marks.list : []}
+            onSelect={(mark) => {
+              codeEditor.current?.select(mark);
+            }}
+          />
         </Tabs>
       </Box>
     </Box>

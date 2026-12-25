@@ -1,5 +1,6 @@
-import { useCallback } from 'react';
-import type { InputUse } from '../model/input-finder';
+import { useCallback, useMemo } from 'react';
+import type { DashboardPackage } from '../model/dashboard';
+import { readableVariables, type InputUse } from '../model/input-finder';
 import { FormulaEditor } from './FormulaEditor';
 import { screenLabel } from './ScreenList';
 import { screenFormulaName } from './ScreenSettingsPanel';
@@ -10,6 +11,7 @@ import type { InspectedScreen, ScreenSettingsActions } from './use-screen-settin
 import { formulaMode } from './variable-mode';
 
 interface Props {
+  dashboardPackage: DashboardPackage;
   inspected: InspectedScreen;
   actions: ScreenSettingsActions;
   dashboardInputs: readonly InputUse[];
@@ -19,6 +21,7 @@ interface Props {
 
 /** The formula editor on the screen's formula that is open; nothing without one. */
 export function SelectedScreenFormula({
+  dashboardPackage,
   inspected,
   actions,
   dashboardInputs,
@@ -32,6 +35,10 @@ export function SelectedScreenFormula({
     [onTestStateChange],
   );
   const { file, screen, screenIndex, identity, formula, status } = inspected;
+  const variableNames = useMemo(
+    () => readableVariables(dashboardPackage, file.fileName),
+    [dashboardPackage, file.fileName],
+  );
   if (formula === null) return null;
   const written = screen[formula];
   const text = written?.Expression ?? '';
@@ -52,6 +59,8 @@ export function SelectedScreenFormula({
       mode={mode}
       text={text}
       locked={locked}
+      variableNames={variableNames}
+      reveal={null}
       autoFocus
       onChange={actions.write}
       onRemove={text === '' || locked !== null ? null : actions.removeFormula}

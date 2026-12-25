@@ -84,6 +84,8 @@ export interface BindingProblem {
    * (`Layer "Rows" copy 2 › Layer "Cells" copy 1`).
    */
   readonly copy?: string;
+  /** Where in the binding's expression it applies, when that is known. */
+  readonly position?: number;
   /** The item; the first one when several with the same name have the same problem. */
   readonly itemId?: ItemId;
 }
@@ -840,12 +842,22 @@ function applyBinding(
   const state = bindingState(site.frame.formulas.state, key, binding[ADDED_BINDING]);
   if (!site.frame.frozen) {
     const problems: string[] = [];
+    state.failure = undefined;
+    const source = Formula?.Expression;
     const result =
-      Formula?.Expression === undefined
+      source === undefined
         ? { reason: 'the binding has no formula' }
-        : computeFormula(Formula.Expression, site.frame.formulas, state.memory, (reason) => {
-            problems.push(reason);
-          });
+        : computeFormula(
+            source,
+            site.frame.formulas,
+            state.memory,
+            (reason) => {
+              problems.push(reason);
+            },
+            (failure) => {
+              state.failure = { ...failure, source };
+            },
+          );
     state.result = 'value' in result ? result.value : undefined;
     const written: unknown = Reflect.get(owner, property);
     if (state.written !== written) state.last = undefined;
@@ -860,11 +872,14 @@ function applyBinding(
     else problems.push(conversion.reason);
     state.problems = problems;
   }
-  for (const reason of state.problems) report(site, property, reason);
+  for (const reason of state.problems) {
+    const { failure } = state;
+    report(site, property, reason, failure?.reason === reason ? failure.from : undefined);
+  }
   if (state.last !== undefined) values.set(property, state.last);
 }
 
-function report(site: Site, property: string, reason: string): void {
+function report(site: Site, property: string, reason: string, position?: number): void {
   const { instance } = site.frame;
   const problem: BindingProblem = {
     file: site.frame.formulas.file.fileName,
@@ -877,7 +892,9 @@ function report(site: Site, property: string, reason: string): void {
   };
   const { problems } = site.frame.shared;
   const text = JSON.stringify(Object.values(problem));
-  if (!problems.has(text)) problems.set(text, { ...problem, itemId: site.itemId });
+  if (problems.has(text)) return;
+  const place = position === undefined ? {} : { position };
+  problems.set(text, { ...problem, ...place, itemId: site.itemId });
 }
 
 /** The item as problems name it (`BindingProblem.item`). */

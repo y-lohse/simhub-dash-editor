@@ -170,7 +170,7 @@ describe('chooseScreen', () => {
     expect(choice.screenIndex).toBe(3);
     expect(choice.problems.map(({ screen: name }) => name)).toEqual(['Broken', 'Word', 'Script']);
     expect(choice.problems[0]).toMatchObject({ file: 'Test.djson' });
-    expect(choice.problems[0]?.reason).toMatch(/^syntax error .*; the screen counts as off$/);
+    expect(choice.problems[0]?.reason).toMatch(/^syntax error: .*; the screen counts as off$/);
     expect(choice.problems[1]?.reason).toBe('"abc" is not a number; the screen counts as off');
     expect(choice.problems[2]?.reason).toMatch(/JavaScript/);
   });

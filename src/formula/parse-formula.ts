@@ -107,6 +107,21 @@ function error(message: string, position: number): ParseResult {
   return { error: { message, position } };
 }
 
+const UNCLOSED_PARENTHESIS = 'This “(” has no matching “)”. Add one.';
+
+/** Where a value was expected and `found` stands. */
+function missingValue(found: string): string {
+  return found === ''
+    ? 'Something is missing here. Add a value, an [input] or a function.'
+    : `“${found}” cannot stand here. Put a value before it, or remove it.`;
+}
+
+/** What follows a complete value and cannot. */
+function unexpected(found: string): string {
+  if (found === ')') return 'This “)” has no matching “(”. Remove it, or add the “(”.';
+  return `“${found}” follows a complete value. Add an operator or a comma before it, or remove it.`;
+}
+
 function trimArgumentRange(source: string, start: number, end: number): ArgumentRange {
   const whitespace = /[\s\u0085]/;
   while (start < end && whitespace.test(source.charAt(start))) start++;
@@ -126,7 +141,7 @@ export function parseFormula(source: string): ParseResult {
     const { context, operand, conditional } = frame;
 
     if (current.kind === 'end' && context.kind !== 'root') {
-      return error('Unclosed parenthesis', context.open);
+      return error(UNCLOSED_PARENTHESIS, context.open);
     }
 
     if (!operand) {
@@ -179,7 +194,7 @@ export function parseFormula(source: string): ParseResult {
           position: context.position,
         });
       } else {
-        return error('Expected an operand', position);
+        return error(missingValue(source.slice(position, end)), position);
       }
     } else {
       const next = symbol === undefined ? undefined : binary.get(symbol);
@@ -187,7 +202,9 @@ export function parseFormula(source: string): ParseResult {
         frame.pending.push({ binary: next, left: reduce(frame, operand, next) });
         frame.operand = undefined;
       } else if (symbol === '?') {
-        if (conditional) return error('Parenthesize a nested conditional expression', position);
+        if (conditional) {
+          return error('Put parentheses around a second “? :”: a ? b : (c ? d : e).', position);
+        }
         frame.conditional = { condition: reduce(frame, operand), whenTrue: undefined };
         frame.operand = undefined;
       } else if (symbol === ':' && conditional && !conditional.whenTrue) {
@@ -199,7 +216,7 @@ export function parseFormula(source: string): ParseResult {
         (symbol === ',' && context.kind === 'call')
       ) {
         if (conditional && !conditional.whenTrue)
-          return error('Expected ":" in conditional expression', position);
+          return error('Add “:” and the value for when the “?” condition is false.', position);
         const value = reduce(frame, operand);
         const tree: FormulaNode = conditional?.whenTrue
           ? {
@@ -237,10 +254,7 @@ export function parseFormula(source: string): ParseResult {
           );
         }
       } else {
-        return error(
-          `Unexpected ${JSON.stringify(source.slice(position, end))} after expression`,
-          position,
-        );
+        return error(unexpected(source.slice(position, end)), position);
       }
     }
     token = readToken(source, end);

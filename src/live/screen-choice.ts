@@ -226,6 +226,7 @@ export function screenFormulaOn(
   if (expression.trim() === '') return true;
   const off = OFF[property];
   const binding = bindingState(state, screenFormulaKey(file, screen, index, property));
+  binding.failure = undefined;
   const reasons: string[] = [];
   const failed = (reason: string) => {
     reasons.push(reason);
@@ -246,7 +247,10 @@ export function screenFormulaOn(
     );
     return computed(false);
   }
-  const result = computeFormula(expression, formulas, binding.memory, failed);
+  const result = computeFormula(expression, formulas, binding.memory, failed, (failure) => {
+    // The reason as reported, so that the editor doesn't say it twice.
+    binding.failure = { ...failure, reason: `${failure.reason}; ${off}`, source: expression };
+  });
   if ('reason' in result) {
     failed(`${result.reason}; ${off}`);
     return computed(false);
@@ -284,7 +288,8 @@ export function screenFormulaResult(
   if (screen === undefined || (screen[property]?.Expression ?? '').trim() === '') return null;
   const binding = state.bindings.get(screenFormulaKey(file, screen, index, property));
   if (binding === undefined) return null;
-  return { result: binding.result, value: binding.last, problems: binding.problems };
+  const { result, last: value, problems, failure } = binding;
+  return { result, value, problems, ...(failure && { failure }) };
 }
 
 /** Whether the overlay screen's trigger and durations have it showing on the last frame. */

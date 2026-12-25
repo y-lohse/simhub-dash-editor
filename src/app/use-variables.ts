@@ -123,7 +123,8 @@ export function useVariables({
       if (computed === undefined) return;
       const identity = variableIdentity(variable, index);
       values[identity] = formatVariableValue(computed.value);
-      results[identity] = shownResult({ result: computed.value, value: undefined, problems: [] });
+      const { value: result, failure } = computed;
+      results[identity] = shownResult({ result, value: undefined, problems: [], failure });
     });
     const next = { values, results };
     setSampled((previous) => (JSON.stringify(previous) === JSON.stringify(next) ? previous : next));

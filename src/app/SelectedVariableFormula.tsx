@@ -11,6 +11,8 @@ interface Props {
   selected: SelectedVariable;
   actions: VariableActions;
   dashboardInputs: readonly InputUse[];
+  /** The names a formula of the variable's file can read as `[variable.…]`. */
+  variableNames: readonly string[];
   values: SetValues;
   onTestStateChange: (change: Partial<TestState>) => void;
 }
@@ -20,6 +22,7 @@ export function SelectedVariableFormula({
   selected,
   actions,
   dashboardInputs,
+  variableNames,
   values,
   onTestStateChange,
 }: Props) {
@@ -46,6 +49,8 @@ export function SelectedVariableFormula({
       mode={mode}
       text={variable.ValueExpression?.Expression ?? ''}
       locked={locked}
+      variableNames={variableNames}
+      reveal={null}
       autoFocus={selected.focusFormula}
       onChange={actions.write}
       onRemove={null}

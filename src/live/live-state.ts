@@ -3,6 +3,7 @@ import type { ParseResult } from '../formula/parse-formula';
 import type { FormulaValue } from '../formula/values';
 import type { Formula, Item, Screen } from '../model/dashboard';
 import type { LiveValue } from './convert-result';
+import type { FormulaFailure } from './live-formula';
 import type { VariableProblem } from './dashboard-variables';
 import type { OverlayState } from './layer-screens';
 import type { RefreshState } from './refresh-limits';
@@ -19,6 +20,8 @@ export interface BindingState {
   result?: FormulaValue;
   /** What its last computation reported, listed again while its item is not recomputed. */
   problems: readonly string[];
+  /** Why its formula failed in its last computation, and the expression that did. */
+  failure?: FormulaFailure & { readonly source: string };
   /** The binding's `ADDED_BINDING`: another one is another binding, which starts afresh. */
   readonly added: number | undefined;
 }
@@ -32,6 +35,8 @@ export interface VariableState {
   computed: boolean;
   /** The formula it was last computed from; `EvaluateOnlyOnce` computes a changed one again. */
   formula?: Formula;
+  /** As `BindingState.failure`, for the last computation. */
+  failure?: BindingState['failure'];
   /**
    * For a variable a `WidgetItem` passes: what its last computation reported, listed again while
    * the item is not recomputed.

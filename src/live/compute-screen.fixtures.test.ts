@@ -59,26 +59,42 @@ it('computes Revision Endurance with a few inputs, reporting what the missing on
       collectTexts(result.screen.Items ?? [], texts);
     }
   }
-  const main0 = (item: string, property: string, reason: string): unknown =>
+  const main0 = (item: string, property: string, reason: string, position: number): unknown =>
     expect.objectContaining({
       file: 'Revision Endurance.djson',
       screen: 'Main',
       item,
       property,
       reason,
+      position,
     } satisfies BindingProblem);
   expect(texts.get('speed')).toBe('188');
   expect(texts.get('fuel remaining')).toBe('42');
   expect(problems).toContainEqual(
-    main0('TextItem "end lap"', 'Visible', 'formula error at 0: Null operand in comparison'),
+    main0(
+      'TextItem "end lap"',
+      'Visible',
+      'formula error: Null operand in comparison: a value is empty. Give it a default with isnull().',
+      0,
+    ),
   );
   expect(problems).toContainEqual(
-    main0('GradientItem "stint"', 'Width', 'formula error at 7: Null operand for *'),
+    main0(
+      'GradientItem "stint"',
+      'Width',
+      'formula error: Null operand for *: a value is empty. Give it a default with isnull().',
+      7,
+    ),
   );
   expect(problems).toContainEqual(
-    main0('EllipseItem "pit lap marker"', 'Left', 'formula error at 7: Null operand for /'),
+    main0(
+      'EllipseItem "pit lap marker"',
+      'Left',
+      'formula error: Null operand for /: a value is empty. Give it a default with isnull().',
+      7,
+    ),
   );
-  expect(problems.every((problem) => problem.reason.startsWith('formula error at '))).toBe(true);
+  expect(problems.every((problem) => problem.reason.startsWith('formula error: '))).toBe(true);
   expect(problems.every((problem) => /Null operand/.test(problem.reason))).toBe(true);
 });
 
