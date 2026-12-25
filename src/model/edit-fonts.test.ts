@@ -30,7 +30,7 @@ const font = (name: string, bytes: Uint8Array): FontFile => ({
 function stintExtraCondensed(): Uint8Array {
   const copy = new Uint8Array(STINT);
   // Names are UTF-16, big-endian.
-  const utf16 = (word: string) => [...word].flatMap((letter) => [0, letter.charCodeAt(0)]);
+  const utf16 = (word: string) => Array.from(word, (letter) => [0, letter.charCodeAt(0)]).flat();
   const from = utf16('Ultra');
   for (let i = 0; i < copy.length - from.length; i++) {
     if (from.every((byte, k) => copy[i + k] === byte)) copy.set(utf16('Extra'), i);

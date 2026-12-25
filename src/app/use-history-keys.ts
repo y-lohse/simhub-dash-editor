@@ -1,4 +1,5 @@
 import { redone, undone, type History } from './history';
+import { modalOpen } from './modal-open';
 import { isTextField } from './text-field';
 import { useKeyDown } from './use-key-down';
 
@@ -32,7 +33,7 @@ export function historyShortcut(
   return letter === 'y' && platform === 'windows' && !shiftKey ? 'redo' : null;
 }
 
-/** Undo and redo from the keyboard, everywhere but in a text field and in Preview. */
+/** Undo and redo from the keyboard, everywhere but in a text field, in a dialog and in Preview. */
 export function useHistoryKeys(
   preview: boolean,
   onHistory: (change: (history: History) => History) => void,
@@ -44,7 +45,7 @@ export function useHistoryKeys(
       if (action === null || isTextField(event.target)) return;
       // Also with nothing to do: the browser would undo what was typed in a field left earlier.
       event.preventDefault();
-      if (!preview) onHistory(action === 'undo' ? undone : redone);
+      if (!preview && !modalOpen()) onHistory(action === 'undo' ? undone : redone);
     },
     { capture: true },
   );
