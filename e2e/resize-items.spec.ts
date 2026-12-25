@@ -125,7 +125,7 @@ test('Cmd/Ctrl + Alt + arrows resize, a run of them being one step', async ({ pa
   await treeItem(page, 'RectangleItem', 'box').click();
   await keys(page, 'Control+Alt+ArrowRight');
   await page.getByRole('button', { name: 'File' }).click();
-  await expect(page.getByRole('menu')).toBeVisible();
+  await expect(page.getByRole('menu').locator(':focus')).toHaveCount(1);
   await keys(page, 'Control+Alt+ArrowRight', 'Escape');
   expect(await boxOf(page, 'box')).toEqual([40, 40, 120, 80]);
 });

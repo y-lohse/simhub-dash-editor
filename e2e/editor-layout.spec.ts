@@ -74,7 +74,7 @@ test('Esc leaves Preview, but closes an open menu first', async ({ page }) => {
   await open(page);
   await preview(page).click();
   await page.getByRole('button', { name: 'File' }).click();
-  await expect(page.getByRole('menu')).toBeVisible();
+  await expect(page.getByRole('menu').locator(':focus')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu')).toBeHidden();
   await expect(left(page)).toBeHidden();

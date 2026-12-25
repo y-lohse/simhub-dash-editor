@@ -239,7 +239,7 @@ test('the shortcut does nothing in a text field, in Preview or with a menu or di
   await unchanged();
 
   await page.getByRole('banner').getByRole('button', { name: 'File' }).click();
-  await expect(page.getByRole('menu')).toBeVisible();
+  await expect(page.getByRole('menu').locator(':focus')).toHaveCount(1);
   await press();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu')).toHaveCount(0);

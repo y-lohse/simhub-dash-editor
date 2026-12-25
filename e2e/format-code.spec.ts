@@ -147,15 +147,12 @@ test('a formula that gives no text has no format code', async ({ page }) => {
   await expect(codesLink(page)).toHaveCount(0);
 });
 
-test('a code that does not fit or is invalid is said once, under the field', async ({ page }) => {
+test('a code that cannot be used is said once, under the field', async ({ page }) => {
   await openSpeed(page);
-  await code(page).fill('mm\\:ss');
+  await code(page).fill('t');
   await expect(problem(page)).toHaveText('Does not fit a number: this is a duration or date code.');
   await expect(code(page)).toHaveAttribute('aria-invalid', 'true');
   await expect(code(page)).toHaveAccessibleDescription(/Does not fit a number/);
-
-  await code(page).fill('t');
-  await expect(problem(page)).toHaveText('Does not fit a number: this is a duration or date code.');
   // Shown once the result has followed the code; before that nothing could be said twice.
   await expect(editor(page).getByText('Keeps')).toBeVisible();
   await expect(editor(page).getByText(/FormatString|Invalid numeric format/)).toHaveCount(0);
@@ -164,10 +161,11 @@ test('a code that does not fit or is invalid is said once, under the field', asy
   await expect(problem(page)).toHaveCount(0);
   await expect(code(page)).not.toHaveAttribute('aria-invalid', 'true');
 
+  // The same code on a text has no effect, which is not reported.
+  await code(page).fill('t');
+  await expect(problem(page)).toHaveCount(1);
   await write(page, "'P' + '1'");
-  await expect(problem(page)).toHaveText(
-    'Not used: the result is text, which is written as it is.',
-  );
+  await expect(problem(page)).toHaveCount(0);
 });
 
 test('the link lists the codes for the kind of value, by keyboard', async ({ page }) => {

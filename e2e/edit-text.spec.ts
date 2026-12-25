@@ -394,7 +394,7 @@ test('Enter is left to the list and menus, and another screen or dashboard ends 
   await expect(field(page)).toHaveCount(0);
   await click(page, 170, 40);
   await page.mouse.click(...(await at(page, 170, 40)), { button: 'right' });
-  await expect(page.getByRole('menu')).toBeVisible();
+  await expect(page.getByRole('menu').locator(':focus')).toHaveCount(1);
   await page.keyboard.press('Enter');
   await expect(field(page)).toHaveCount(0);
   await page.keyboard.press('Escape');

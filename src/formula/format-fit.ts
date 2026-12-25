@@ -1,4 +1,4 @@
-// Whether a format code says anything about a value: what `formatValue` rejects or leaves unused.
+// Why `formatValue` rejects a format code, and which kind of value the code is for.
 import { writtenSections } from './display-number';
 import { ticksPerSecond } from './display-temporal';
 import { formatValue } from './format-value';
@@ -32,15 +32,10 @@ function shows(value: FormulaValue, code: string): boolean {
   return typeof formatValue(value, code) === 'string' && !leavesValueOut(value, code);
 }
 
-/** Why `code` does not write `value` as asked, in words for the user; null when it does. */
+/** Why `value` cannot be written with `code`, in words for the user; null when it can. */
 export function formatProblem(value: FormulaValue, code: string): string | null {
-  if (code === '') return null;
-  if (value === null) return 'Not used: the formula gives no value now.';
-  if (typeof value === 'string') return 'Not used: the result is text, which is written as it is.';
-  if (typeof value === 'boolean') {
-    return 'Not used: the result is true or false, which is written as it is.';
-  }
-  if (shows(value, code)) return null;
+  if (value === null || typeof value !== 'object') return null;
+  if (typeof formatValue(value, code) === 'string') return null;
   const kind: Kind = isNumeric(value) ? 'number' : value.kind === 'date' ? 'date' : 'duration';
   const fitting = [
     ...new Set(probes.filter(([, probe]) => shows(probe, code)).map(([name]) => name)),
