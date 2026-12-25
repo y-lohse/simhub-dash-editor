@@ -12,8 +12,11 @@ export type TakeMoment = () => Promise<LiveMoment | null>;
 export interface Exporting {
   /** For the view of the open dashboard to fill. */
   readonly takeMoment: RefObject<TakeMoment | null>;
-  /** Downloads the dashboard; false when another export is still under way. */
-  readonly run: (document: OpenDocument) => Promise<boolean>;
+  /**
+   * Downloads the dashboard, calling `onMade` just before; false when another export is still under
+   * way.
+   */
+  readonly run: (document: OpenDocument, onMade: () => void) => Promise<boolean>;
   /** What the last export says about its pictures. */
   readonly notice: string | null;
   readonly dismiss: () => void;
@@ -23,17 +26,17 @@ export function useExport(): Exporting {
   const takeMoment = useRef<TakeMoment | null>(null);
   const busy = useRef(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const run = useCallback(async (document: OpenDocument) => {
+  const run = useCallback(async (document: OpenDocument, onMade: () => void) => {
     if (busy.current) return false;
     busy.current = true;
     setNotice(null);
     try {
       const { present } = document.history;
       if (picturesAreCurrent(document)) {
-        downloadSimhubdash(present);
+        await downloadSimhubdash(present, onMade);
       } else {
         const pictured = await withNewPictures(present, takeMoment.current);
-        downloadSimhubdash(pictured.dashboardPackage);
+        await downloadSimhubdash(pictured.dashboardPackage, onMade);
         setNotice(pictured.notice);
       }
     } finally {

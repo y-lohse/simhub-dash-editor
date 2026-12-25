@@ -7,6 +7,7 @@ import {
   type ChangeEvent,
   type DragEvent,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { DashboardView } from './DashboardView';
 import { droppedFiles, type PickedFile } from './dropped-files';
 import { countFormulaErrors } from '../model/formula-errors';
@@ -135,9 +136,14 @@ export function App() {
   };
   const exportOpened = (thenReplace: boolean) => {
     if (opened === null) return;
-    void runExport(opened).then((done) => {
+    const onMade = () => {
+      // Rendered at once, which starts saving it as exported.
+      flushSync(() => {
+        setOpened((document) => markExported(document, opened.id, opened.history.present));
+      });
+    };
+    void runExport(opened, onMade).then((done) => {
       if (!done) return;
-      setOpened((document) => markExported(document, opened.id, opened.history.present));
       // Unless the question was answered otherwise meanwhile.
       if (thenReplace && latestNext.current === next) replace();
     });

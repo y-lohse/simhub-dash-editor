@@ -338,6 +338,29 @@ test('saving in the browser makes no pictures, and an export after a reload does
   expect((await look(files['Previews.djson.png'], [100, 240])).colours).toEqual([RGB.green]);
 });
 
+test('an export is saved as such before the download starts, so the page can be left then', async ({
+  page,
+}) => {
+  await page.addInitScript(`
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (record, ...rest) {
+      window.unexported = record.unexported;
+      return put.call(this, record, ...rest);
+    };
+    const click = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () {
+      window.unexportedAtDownload = window.unexported;
+      click.call(this);
+    };
+  `);
+  await openPrevious(page);
+  await nudge(page, 'RectangleItem', 'speed');
+  await saved(page);
+  expect(await page.evaluate('window.unexported')).toBe(true);
+  await exportFiles(page);
+  expect(await page.evaluate('window.unexportedAtDownload')).toBe(false);
+});
+
 test('clicking twice makes one file', async ({ page }) => {
   const downloads: Download[] = [];
   page.on('download', (download) => downloads.push(download));
