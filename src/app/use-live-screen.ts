@@ -41,6 +41,7 @@ export interface ShownWidget {
   readonly key: string;
   readonly pages: readonly number[];
   readonly hidden: boolean;
+  readonly roles: boolean;
 }
 
 const NO_LAYERS: LiveLayers = { below: [], above: [] };
@@ -195,11 +196,12 @@ function nextShownWidget(
   key: string,
 ): ShownWidget | null {
   if (widget === null) return null;
-  const { pages, hidden } = widget;
+  const { pages, hidden, roles } = widget;
   return shown?.key === key &&
     shown.hidden === hidden &&
+    shown.roles === roles &&
     shown.pages.length === pages.length &&
     shown.pages.every((page, i) => page === pages[i])
     ? shown
-    : { key, pages, hidden };
+    : { key, pages, hidden, roles };
 }

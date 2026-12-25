@@ -63,7 +63,7 @@ import {
 import { childOnWay, isOnWay, wayTo, type Way } from './opened-widget';
 import { refreshDue, refreshed, type RefreshSource } from './refresh-limits';
 import { reuse } from './reuse-computed';
-import { chooseWidgetScreen, screenLabel, type GameState } from './screen-choice';
+import { chooseWidgetScreen, enabledScreens, screenLabel, type GameState } from './screen-choice';
 
 export type { FrameTime, TestValues } from './live-formula';
 
@@ -467,6 +467,10 @@ function computeWidget(props: WidgetItem['props'], written: WidgetItem['props'],
       );
     }
   }
+  // The opened copy's screen formulas, for the editor, also when its item ignores them.
+  if (way !== null && way.rest.length === 0 && !activated && !frame.frozen) {
+    enabledScreens(formulas);
+  }
   if (way !== null) {
     way.opening.pages.push(index);
     index = way.step.screenIndex ?? index;
@@ -509,6 +513,7 @@ function computeWidget(props: WidgetItem['props'], written: WidgetItem['props'],
     screenIndex: index,
     pages: opening.pages,
     hidden: opening.hidden,
+    roles: activated,
     state: widget.state,
   };
 }

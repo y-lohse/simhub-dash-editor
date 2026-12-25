@@ -2507,6 +2507,73 @@
           "MinimumRefreshIntervalMS": 0
         }
       ]
+    },
+    {
+      "RenderingSkip": 0,
+      "Name": "Screen background image",
+      "InGameScreen": false,
+      "IdleScreen": false,
+      "PitScreen": false,
+      "ScreenId": "a4d0c7b2-6f19-4c3e-8a57-1b2e9d4f6197",
+      "AllowOverlays": true,
+      "IsForegroundLayer": false,
+      "IsOverlayLayer": false,
+      "OverlayTriggerExpression": {
+        "Expression": ""
+      },
+      "ScreenEnabledExpression": {
+        "Expression": ""
+      },
+      "OverlayMaxDuration": 0,
+      "OverlayMinDuration": 0,
+      "IsBackgroundLayer": false,
+      "BackgroundColor": "#FF1E5AA8",
+      "Background": "ring",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Turret Road",
+          "FontWeight": "Medium",
+          "FontSize": 24,
+          "Text": "Screen background image",
+          "TextColor": "#FFFFFFFF",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 0,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 32,
+          "Left": 12,
+          "Top": 6,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 1000,
+          "Name": "title",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "IsTextItem": true,
+          "Font": "Turret Road",
+          "FontWeight": "Medium",
+          "FontSize": 14,
+          "Text": "Screen Background ring (32 x 32, transparent around), BackgroundColor blue",
+          "TextColor": "#FF9E9E9E",
+          "HorizontalAlignment": 0,
+          "VerticalAlignment": 0,
+          "BackgroundColor": "#00FFFFFF",
+          "Height": 20,
+          "Left": 12,
+          "Top": 48,
+          "Visible": true,
+          "BlinkPhasisInverted": false,
+          "Width": 1000,
+          "Name": "label",
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        }
+      ],
+      "MinimumRefreshIntervalMS": 0
     }
   ],
   "SnapToGrid": false,
@@ -2540,7 +2607,7 @@
     }
   ],
   "Metadata": {
-    "ScreenCount": 3,
+    "ScreenCount": 7,
     "InGameScreensIndexs": [
       0
     ],

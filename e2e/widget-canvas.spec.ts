@@ -267,6 +267,9 @@ test('opened from the list: the first copy, a hidden one, or none', async ({ pag
     'Spare.djson on its own, with the values of its own variables. No item uses this widget.',
   );
   await expectColour(page, 100, 50, 50, CYAN);
+  // The screen picked in the list shows its settings, which the first Esc closes.
+  await keys(page, 'Escape');
+  await expect(page.getByRole('region', { name: 'Screen settings' })).toHaveCount(0);
   await keys(page, 'Escape');
   await expect(path(page)).toHaveCount(0);
   await expect(screen(page, 'Race')).toHaveAttribute('aria-pressed', 'true');

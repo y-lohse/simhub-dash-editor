@@ -235,10 +235,11 @@ describe('renderScreen', () => {
     ]);
   });
 
-  it('warns that a screen background image is not drawn', () => {
+  it('warns about a screen background image it does not have, but not about None', () => {
     expect(render([], { BackgroundColor: '#FF000000', Background: 'matrix1' }).warnings).toEqual([
-      'The screen\'s background image "matrix1" (Background) is not drawn yet.',
+      'The screen\'s background image "matrix1" (Background) is not loaded (see the dashboard\'s warnings); it is not drawn.',
     ]);
+    expect(render([], { BackgroundColor: '#FF000000', Background: 'None' }).warnings).toEqual([]);
   });
 
   it('draws items in file order, later items on top, as labelled placeholders', () => {
