@@ -246,6 +246,8 @@ test('screens are moved, duplicated and deleted by keyboard', async ({ page }) =
   await page.keyboard.press('Shift+F10');
   await expect(page.getByRole('menu')).toBeVisible();
   await expect(entry(page, 'Move up')).toBeVisible();
+  // The menu takes the focus after it shows, and a key pressed outside it closes it.
+  await expect(page.getByRole('menu').locator(':focus')).toHaveCount(1);
   // To the third entry, "Move up".
   await keys(page, 'ArrowDown', 'ArrowDown', 'ArrowDown');
   await expect(entry(page, 'Move up')).toBeFocused();

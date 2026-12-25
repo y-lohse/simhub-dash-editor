@@ -1,0 +1,65 @@
+{
+  "Version": 2,
+  "BaseHeight": 480,
+  "BaseWidth": 800,
+  "BackgroundColor": "#FF000000",
+  "Screens": [
+    {
+      "Name": "Race",
+      "InGameScreen": true,
+      "IdleScreen": true,
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.WidgetItem, SimHub.Plugins",
+          "Name": "one",
+          "FileName": "Lamp.djson",
+          "InitialScreenIndex": 0,
+          "AutoSize": false,
+          "EnableScreenRolesAndActivation": true,
+          "Left": 20,
+          "Top": 20,
+          "Width": 200,
+          "Height": 100,
+          "Variables": {
+            "DashboardVariables": [
+              { "VariableName": "Value", "ValueExpression": { "Expression": "1" } }
+            ]
+          }
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.WidgetItem, SimHub.Plugins",
+          "Name": "two",
+          "FileName": "Lamp.djson",
+          "InitialScreenIndex": 0,
+          "AutoSize": false,
+          "EnableScreenRolesAndActivation": true,
+          "Left": 300,
+          "Top": 20,
+          "Width": 200,
+          "Height": 100,
+          "Variables": {
+            "DashboardVariables": [
+              { "VariableName": "Value", "ValueExpression": { "Expression": "2" } }
+            ]
+          }
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.WidgetItem, SimHub.Plugins",
+          "Name": "plain",
+          "FileName": "Lamp.djson",
+          "InitialScreenIndex": 0,
+          "AutoSize": false,
+          "Left": 580,
+          "Top": 20,
+          "Width": 200,
+          "Height": 100,
+          "Variables": {
+            "DashboardVariables": [
+              { "VariableName": "Value", "ValueExpression": { "Expression": "2" } }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -23,6 +23,8 @@ export interface OpenedWidget {
   readonly pages: readonly number[];
   /** Whether the dashboard hides the widget, or something it is in. */
   readonly hidden: boolean;
+  /** Whether the item applies the file's screen roles and formulas. */
+  readonly roles: boolean;
   /** The item's own live state. */
   readonly state: LiveState;
 }

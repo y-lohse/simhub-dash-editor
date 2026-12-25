@@ -228,6 +228,16 @@ How the live computation (`chooseLayerScreens` in `src/live/layer-screens.ts`, `
 - **Not drawn** (editor limits): a static render (without the live computation, such as the screen baselines and `npm run render`) draws the screen alone, with its own background and without its layer screens.
 - **Static mode** (editor policy) draws the values the file writes, with no formula and no blinking. The background and foreground layer screens the screen names are drawn too, also one whose `ScreenEnabledExpression` would switch it off; overlays are not, as their trigger is a formula.
 
+## Screen settings
+What the editor writes for one screen's settings (`src/model/screen-settings.ts`). Editor policy unless marked; how they act is under "Screen choice" and "Overlay and layer screens".
+
+- **Kind.** A kind is written as all three flags, `IsForegroundLayer`, `IsOverlayLayer` and `IsBackgroundLayer`, one true for a layer screen and none for a normal one (**verified** that SimHub writes all three on a normal screen, `package.md`, "A new dashboard"; **assumed** that one of them alone is true for a layer screen: Dash Studio's dialogs are per kind, [#1744][sh-1744], [#1476][sh-1476]). No other key changes. A file with several true is left as it is until a kind is chosen.
+- **A layer screen that stops being one** is removed from the `BackgroundLayerScreenId` or `ForegroundLayerScreenId` of the screens using it as that layer (decision 0021).
+- **Choosing a layer screen** writes its `ScreenId`, and none removes the key, as public dashboards omit it. A chosen screen without a `ScreenId`, or with one an earlier screen has, gets a new one in the same edit, as the id would name no screen or the earlier one.
+- **Roles** write one flag each, and the role lists of the metadata follow ("Changing the screens"). A value equal to what a missing key means is not added.
+- **Durations** (`OverlayMinDuration`, `OverlayMaxDuration`) are kept and not offered: Dash Studio's overlay dialog has no field for them ([#1476][sh-1476]).
+- **Widget files.** Their overlay, background and foreground screens are not drawn. Roles and screen formulas are offered only when some `WidgetItem` showing the file applies them ("Widgets in a frame").
+
 ## Changing the screens
 What the editor writes when screens are added, duplicated, deleted and reordered (`src/model/edit-screens.ts`). Editor policy unless marked.
 
@@ -331,6 +341,7 @@ Sources: OpenDash `docs/research/simhub-dash-format.md` at `94993d4` (sections "
   - Stretch (3): every child gets `Width = W − P.Left − P.Right − M.Left − M.Right`, `Height = H − P.Top − P.Bottom − M.Top − M.Bottom`, `Top = P.Top + M.Top` and `Left = P.Left + M.Bottom` (the code adds `MarginBottom`, not `MarginLeft`).
   - Centring a child (`ChildAlignmentHorizontal`/`ChildAlignmentVertical` 2: `W/2 − Width/2`, `H/2 − Height/2`) ignores both `GroupPadding` and `ChildsMargin`. Centring the stack (`ChildsPositioningAlignment` 1) ignores only `GroupPadding`: the margins still count in the stack size and in each child's offset. `ChildAlignmentHorizontal` only applies to vertical stacking and `ChildAlignmentVertical` only to horizontal stacking (Dash Studio greys out the other one).
   - **Assumed** (decompile, same methods): a value outside the enums is not an error. Each `switch` has no `default` case, so an unknown `ChildsPositioning` places nothing, an unknown `ChildsPositioningAlignment` starts the stack at 0, and an unknown `ChildAlignmentHorizontal`/`ChildAlignmentVertical` leaves the child's own `Left`/`Top` (and size). Json.NET reads any number into an enum; the corpus, `fixtures/regression/` and `fixtures/to-confirm/` have none outside.
+  - **Assumed** (the maths above, from the decompile, names no `Rotation`; WPF's [`RenderTransform`](https://learn.microsoft.com/en-us/dotnet/api/system.windows.uielement.rendertransform) does not affect layout): `Rotation` plays no part. A turned child is placed by its box before the turn, and turns about the centre of the box the layout gave it.
   - **Assumed**: a `Layer` inside a `GroupItem` adds no offset there either, so its children are placed relative to the group, like the group's other children. Neither `fixtures/regression/`, `fixtures/to-confirm/` nor the corpus (every `.djson` of every corpus folder and `.simhubdash`, `_Backups` excluded) has a layer inside a group.
 - **Verified** (decompile, `TextItem` and `GroupItem`): `TextPadding` and `GroupPadding` are both a `PaddingStyle`, and `PaddingStyle` and `MarginStyle` derive from `SubPropertyBindingBase`, as `BorderStyle` does, so the model reads a `Bindings` map in each of them like in `BorderStyle`.
 - **Verified** (owner SimHub screenshot "02 Text alignment and padding", in git at `2bbe079`: `fixtures/feature-test/simhub-screenshots/02 Text alignment and padding.jpg`) and (owner SimHub screenshot "12 Linear gauge", in git at `2bbe079`: `fixtures/feature-test/simhub-screenshots/12 Linear gauge.jpg`): `TextItem` `HorizontalAlignment`/`VerticalAlignment` 0/1/2 = left-top/centre/right-bottom; `LinearGaugeItem` `GaugeOrientation` 0 horizontal / 1 vertical; `GaugeAlignment` 0/1/2 = `LeftOrBottom`/`Center`/`RightOrTop`, so on a vertical gauge 0 fills from the bottom. Sources of the names: OpenDash `model.ts`/`serialize.ts` and the decompile.
@@ -401,6 +412,11 @@ Not included because no source records it: `LinearGaugeItem.Value`, `Minimum`, `
 - `ImageItem.AutoSize` is written on all 117 corpus ImageItems (the `.djson` files of every corpus folder, `_Backups` excluded), so its default is unknown; without it the editor stretches the image and warns.
 - **Assumed**: the dashboard's `BackgroundColor` is painted first and the screen's `BackgroundColor` over it. Every dashboard and screen in the corpus uses `#FF000000`, so the order cannot be seen.
 - `Screen.Background` holds an image name. **Assumed** to be a background image of the screen: it is set on 11 corpus screens (`UC-10` screens 2–5, `IC-7` screens 4–10); all 7 `IC-7` values and 1 of the 4 `UC-10` values (`classic1280x480`) are the `Name` of an `Images` descriptor of the same `.djson`.
+- **Assumed** (preview): the image covers the whole screen. `IC-7`'s images are 859 or 860 × 480 on a 1280 × 720 screen, and its preview `IC-7.djson.05.png` shows `iqc71bg` filling the picture, not at its own size.
+- **Assumed** (guess): the image is stretched to the screen, ignoring its aspect ratio. The corpus images have the screen's ratio within 1 %, so it cannot tell this from fitting or cropping. Case: the `Screen background image` screen of `fixtures/to-confirm/`.
+- **Assumed** (guess): it is painted over the screen's `BackgroundColor`, which shows through its transparent pixels, and under the items; a layer screen's, or one under a background layer, is not painted ("Overlay and layer screens", "Backgrounds").
+- **Assumed**: a screen's background takes no formula. No corpus screen has a `Bindings` map and no source shows one, so the editor offers none.
+- **Assumed** (by analogy with items): an empty or missing `Background`, or `None`, is no image. The editor removes the key for none.
 
 ## Background and BorderStyle
 
