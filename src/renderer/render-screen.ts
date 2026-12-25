@@ -177,14 +177,28 @@ function drawScreenLayer<Bitmap extends Size>(
 ): void {
   if (ownBackground) {
     fillBackground(ctx, base, screen.BackgroundColor, 'The screen', warnings);
-    if (screen.Background !== undefined && screen.Background !== '') {
-      warnings.push(
-        `The screen's background image "${screen.Background}" (Background) is not drawn yet.`,
-      );
-    }
+    drawBackgroundImage(ctx, base, screen.Background, assets.images, warnings);
   }
   for (const [index, item] of (screen.Items ?? []).entries()) {
     renderItem(ctx, base, item, `${pathPrefix}${String(index)}`, assets, warnings);
+  }
+}
+
+/** docs/format/simhub-item-model.md, "Drawing": the screen's `Background`. */
+function drawBackgroundImage<Bitmap>(
+  ctx: ScreenContext<Bitmap>,
+  base: Size,
+  name: string | undefined,
+  images: ScreenAssets<Bitmap>['images'],
+  warnings: string[],
+): void {
+  if (name === undefined || name === '') return;
+  const image = images.get(name);
+  if (image !== undefined) ctx.drawImage(image.bitmap, 0, 0, base.width, base.height);
+  else if (name !== 'None') {
+    warnings.push(
+      `The screen's background image "${name}" (Background) is not loaded (see the dashboard's warnings); it is not drawn.`,
+    );
   }
 }
 

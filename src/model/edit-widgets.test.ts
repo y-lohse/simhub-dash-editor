@@ -81,6 +81,7 @@ const start = open({
         Name: 'B',
         ScreenId: '0d5f6a0e-0000-4000-8000-000000000003',
         BackgroundLayerScreenId: LAYER_ID,
+        ForegroundLayerScreenId: LAYER_ID,
         Items: [
           {
             $type: `${MODELS}.TextItem, SimHub.Plugins`,
@@ -293,7 +294,11 @@ describe('duplicating a widget', () => {
       JSON.stringify(value).match(/[\da-f]{8}-[\da-f-]{27}/g) ?? [];
     expect(guids(copy)).toHaveLength(guids(original).length);
     expect(guids(copy).filter((id) => guids(original).includes(id))).toEqual([]);
-    expect(copy?.Screens?.[1]?.BackgroundLayerScreenId).toBe(copy?.Screens?.[0]?.ScreenId);
+    const layer = copy?.Screens?.[0]?.ScreenId;
+    expect(copy?.Screens?.[1]).toMatchObject({
+      BackgroundLayerScreenId: layer,
+      ForegroundLayerScreenId: layer,
+    });
   });
 
   it('gives everything in it another identity', () => {

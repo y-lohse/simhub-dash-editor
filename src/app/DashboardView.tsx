@@ -9,6 +9,7 @@ import { parseColor } from '../model/color';
 import { fileIdentity } from '../model/file-identity';
 import { screenIdentity } from '../model/screen-identity';
 import { findDashboardInputs, readableVariables } from '../model/input-finder';
+import { widgetRolesApply } from '../model/screen-settings';
 import { setItemLocks } from '../model/item-lock';
 import { fontWarnings } from '../renderer/font-resolution';
 import { browserScreenAssets } from '../renderer/browser-screen-assets';
@@ -38,6 +39,8 @@ import { itemProblems, problemItemPath } from './problem-item';
 import { ScreenCanvas } from './ScreenCanvas';
 import { ScreenList, screenLabel } from './ScreenList';
 import { ScreenProblems } from './ScreenProblems';
+import { ScreenSettingsSection } from './ScreenSettingsSection';
+import { SelectedScreenFormula } from './SelectedScreenFormula';
 import { PropertyPanel } from './PropertyPanel';
 import type { SaveStatus } from './saver';
 import { ProblemSection, StatusLine } from './StatusLine';
@@ -68,6 +71,7 @@ import { useLiveScreen } from './use-live-screen';
 import { useReceivedValues } from './use-received-values';
 import { useScreenActions } from './use-screen-actions';
 import { useScreenPick } from './use-screen-pick';
+import { useScreenSettings } from './use-screen-settings';
 import { useSnapSetting } from './use-snap-setting';
 import { useTextEdit } from './use-text-edit';
 import { useTool } from './use-tool';
@@ -259,14 +263,39 @@ export function DashboardView({
     setTab('properties');
     setRightCollapsed(false);
   }, [setTab, setRightCollapsed]);
+  const screenSettings = useScreenSettings({
+    dashboardPackage,
+    shownFileName,
+    itemPicks: itemSelection.picks,
+    preview,
+    onEdit,
+  });
+  const { close: closeScreenSettings, sample: sampleScreen } = screenSettings;
+  const showVariable = useCallback(() => {
+    closeScreenSettings();
+    showProperties();
+  }, [closeScreenSettings, showProperties]);
+  const rolesApply = useMemo(
+    () =>
+      new Set(
+        [dashboardPackage.main, ...dashboardPackage.widgets]
+          .map((file) => file.fileName)
+          .filter(
+            (name) =>
+              name === dashboardPackage.main.fileName || widgetRolesApply(dashboardPackage, name),
+          ),
+      ),
+    [dashboardPackage],
+  );
   const dashboardVariables = useVariables({
     dashboardPackage,
     file: selectedFile,
     groups: variables,
-    itemsSelected: selectedPaths.length > 0,
+    // The screen's settings take the variable's place too.
+    itemsSelected: selectedPaths.length > 0 || screenSettings.inspected !== null,
     preview,
     clearItems,
-    onSelected: showProperties,
+    onSelected: showVariable,
     onEdit,
   });
   const { sample: sampleVariables, selected: selectedVariable } = dashboardVariables;
@@ -277,8 +306,9 @@ export function DashboardView({
       sampleItem(state);
       sampleVariables(state);
       sampleReceived(state);
+      sampleScreen(state);
     };
-  }, [sampleItem, sampleVariables, sampleReceived]);
+  }, [sampleItem, sampleVariables, sampleReceived, sampleScreen]);
   const formula = useFormulaSession(inspection.inspected, onEdit);
   const jumpToProblem = useProblemJump(selectedPath, inspection.inspected, formula);
   const variableNames = useMemo(
@@ -319,7 +349,12 @@ export function DashboardView({
     screenPick,
     shows: { choice: choice?.screenIndex ?? null, pages: opened?.pages ?? [] },
     select: selectItems,
-    escGoesBack: showsPick && !preview && selectedPaths.length === 0 && selectedVariable === null,
+    escGoesBack:
+      showsPick &&
+      !preview &&
+      selectedPaths.length === 0 &&
+      selectedVariable === null &&
+      screenSettings.inspected === null,
   });
   const widgetScreens = live?.widgets;
   const layerCopies = live?.layerCopies;
@@ -464,7 +499,10 @@ export function DashboardView({
         title="New widget"
         nameProblemOf={(name) => widgetActions.nameProblem(name, null)}
         onCancel={widgetActions.cancel}
-        onCreate={widgetActions.create}
+        onCreate={(values) => {
+          closeScreenSettings();
+          widgetActions.create(values);
+        }}
       />
       <DeleteWidgetDialog
         asking={widgetActions.deleting}
@@ -518,6 +556,8 @@ export function DashboardView({
                       <WidgetHeading
                         fileName={file.fileName}
                         onOpen={() => {
+                          // The widget's own settings, not those of the screen before.
+                          closeScreenSettings();
                           widgetActions.open(file.fileName);
                         }}
                         nameProblem={(name) => widgetActions.nameProblem(name, file.fileName)}
@@ -525,6 +565,7 @@ export function DashboardView({
                           widgetActions.rename(file.fileName, name);
                         }}
                         onDuplicate={() => {
+                          closeScreenSettings();
                           widgetActions.duplicate(file.fileName);
                         }}
                         onDelete={() => {
@@ -541,7 +582,11 @@ export function DashboardView({
                         ? (opened?.pages.at(-1) ?? null)
                         : null
                   }
-                  onSelect={showScreen}
+                  roles={rolesApply.has(file.fileName)}
+                  onSelect={(screen) => {
+                    showScreen(screen);
+                    screenSettings.open(screen);
+                  }}
                   itemDrop={itemDrop}
                   onAdd={() => {
                     screenActions.add(file.fileName);
@@ -627,6 +672,12 @@ export function DashboardView({
           <ItemMenu {...menuOf('canvas')}>
             <section
               aria-label="Canvas"
+              onPointerDown={({ target }) => {
+                // A notice is dismissed without leaving the screen's settings.
+                if (target instanceof Element && target.closest('[role="alert"]') === null) {
+                  closeScreenSettings();
+                }
+              }}
               style={{ position: 'relative', flex: 1, minHeight: 0, overflow: 'hidden' }}
             >
               {fonts === null ? (
@@ -668,13 +719,20 @@ export function DashboardView({
                 style={{ pointerEvents: 'none' }}
               >
                 <ItemNotice
-                  text={dashboardVariables.notice ?? screenActions.notice ?? itemActions.notice}
+                  text={
+                    screenSettings.notice ??
+                    dashboardVariables.notice ??
+                    screenActions.notice ??
+                    itemActions.notice
+                  }
                   onClose={
-                    dashboardVariables.notice !== null
-                      ? dashboardVariables.dismiss
-                      : screenActions.notice !== null
-                        ? screenActions.dismiss
-                        : itemActions.dismiss
+                    screenSettings.notice !== null
+                      ? screenSettings.dismiss
+                      : dashboardVariables.notice !== null
+                        ? dashboardVariables.dismiss
+                        : screenActions.notice !== null
+                          ? screenActions.dismiss
+                          : itemActions.dismiss
                   }
                 />
                 <ItemNotice text={adding.notice} onClose={adding.dismiss} />
@@ -684,7 +742,7 @@ export function DashboardView({
             </section>
           </ItemMenu>
           <div style={editing}>
-            {inspection.inspected !== null && (
+            {screenSettings.inspected === null && inspection.inspected !== null && (
               <SelectedFormula
                 inspected={inspection.inspected}
                 shown={inspection.shown}
@@ -696,6 +754,16 @@ export function DashboardView({
                   .filter((problem) => problem.property === formula.property)
                   .map((problem) => problem.reason)
                   .join('\n')}
+                values={setValues}
+                onTestStateChange={onTestStateChange}
+              />
+            )}
+            {screenSettings.inspected !== null && (
+              <SelectedScreenFormula
+                dashboardPackage={dashboardPackage}
+                inspected={screenSettings.inspected}
+                actions={screenSettings.actions}
+                dashboardInputs={inputs}
                 values={setValues}
                 onTestStateChange={onTestStateChange}
               />
@@ -774,7 +842,7 @@ export function DashboardView({
                 <Tabs.Tab value="values">Test values</Tabs.Tab>
               </Tabs.List>
               <Tabs.Panel value="properties" p="sm">
-                {arranging.refusals !== null && (
+                {screenSettings.inspected === null && arranging.refusals !== null && (
                   <ArrangeButtons refusals={arranging.refusals} onArrange={arranging.run} />
                 )}
                 {selectedVariable !== null && (
@@ -784,34 +852,50 @@ export function DashboardView({
                     actions={dashboardVariables.actions}
                   />
                 )}
+                <ImagesContext value={imagesSource}>
+                  <ScreenSettingsSection
+                    dashboardPackage={dashboardPackage}
+                    settings={screenSettings}
+                    shown={shown}
+                    nothingSelected={selectedPaths.length === 0 && selectedVariable === null}
+                    rolesApply={rolesApply}
+                    rolesIgnoredHere={above.length > 0 && opened?.roles === false}
+                  />
+                </ImagesContext>
                 {selectedPaths.length === 0 &&
                   selectedVariable === null &&
+                  screenSettings.inspected === null &&
                   selectedFile !== undefined && (
                     <DashboardSettingsPanel
                       key={fileIdentity(selectedFile)}
                       file={selectedFile}
                       widget={widgetNaming}
-                      covered={(parseColor(selectedScreen?.BackgroundColor ?? '')?.a ?? 0) > 0}
+                      covered={
+                        (parseColor(selectedScreen?.BackgroundColor ?? '')?.a ?? 0) > 0 ||
+                        !['', 'None'].includes(selectedScreen?.Background ?? '')
+                      }
                       onEdit={onEdit}
                     />
                   )}
-                <ImagesContext value={imagesSource}>
-                  <FontsContext value={fonts}>
-                    <WidgetFilesContext value={widgets}>
-                      <PropertyPanel
-                        selectedCount={selectedPaths.length}
-                        inspected={inspection.inspected}
-                        shown={inspection.shown}
-                        received={received}
-                        problems={live?.problems ?? []}
-                        live={!drawsStatic}
-                        onEdit={onEdit}
-                        openFormula={formula.property}
-                        onOpenFormula={formula.open}
-                      />
-                    </WidgetFilesContext>
-                  </FontsContext>
-                </ImagesContext>
+                {screenSettings.inspected === null && (
+                  <ImagesContext value={imagesSource}>
+                    <FontsContext value={fonts}>
+                      <WidgetFilesContext value={widgets}>
+                        <PropertyPanel
+                          selectedCount={selectedPaths.length}
+                          inspected={inspection.inspected}
+                          shown={inspection.shown}
+                          received={received}
+                          problems={live?.problems ?? []}
+                          live={!drawsStatic}
+                          onEdit={onEdit}
+                          openFormula={formula.property}
+                          onOpenFormula={formula.open}
+                        />
+                      </WidgetFilesContext>
+                    </FontsContext>
+                  </ImagesContext>
+                )}
               </Tabs.Panel>
               <Tabs.Panel value="values" p="sm">
                 <TestValuesPanel

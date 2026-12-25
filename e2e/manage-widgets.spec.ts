@@ -340,6 +340,46 @@ test('a copied widget item cannot be pasted into its own renamed widget', async 
   await expect(page.getByText(/A widget cannot contain itself/)).toBeVisible();
 });
 
+test('a widget screen’s settings follow a rename and close with a delete', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await open(page);
+  const settings = page.getByRole('region', { name: 'Screen settings' });
+  const widgetSettings = page.getByRole('region', { name: 'Dashboard settings' });
+  const screen = nav(page).getByRole('list', { name: 'Screens of Outer.djson' });
+  await screen.getByRole('button', { name: 'Closed', exact: true }).click();
+  await expect(settings.getByRole('heading', { name: 'Closed', exact: true })).toBeVisible();
+
+  await heading(page, 'Outer.djson').focus();
+  await keys(page, 'F2');
+  const field = page.getByRole('textbox', { name: 'Name of Outer.djson' });
+  await field.fill('Round');
+  await field.press('Enter');
+  await expect(heading(page, 'Round.djson')).toBeVisible();
+  await expect(settings.getByRole('heading', { name: 'Closed', exact: true })).toBeVisible();
+  // They still change that file.
+  const colour = settings.getByLabel('Background', { exact: true });
+  await colour.fill('#FF123456');
+  await colour.press('Enter');
+  expect(await exported(page, 'Round.djson')).toContain('#FF123456');
+
+  // Nothing in the list is wider than it.
+  const overflow = await nav(page).evaluate((list) => list.scrollWidth - list.clientWidth);
+  expect(overflow).toBe(0);
+
+  await action(page, 'Round.djson', 'Delete');
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(heading(page, 'Round.djson')).toHaveCount(0);
+  await expect(settings).toHaveCount(0);
+  await expect(widgetSettings).toContainText('Widgets.djson');
+
+  // Opening a widget shows its own settings, whatever screen's were open.
+  await nav(page).getByRole('button', { name: 'Pits', exact: true }).click();
+  await expect(settings).toBeVisible();
+  await heading(page, 'Spare.djson').click();
+  await expect(settings).toHaveCount(0);
+  await expect(widgetSettings).toContainText('Spare.djson');
+});
+
 test('manages widgets by keyboard in a narrow window', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 700 });
   await open(page);
