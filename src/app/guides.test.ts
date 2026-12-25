@@ -2,9 +2,18 @@ import { describe, expect, it } from 'vitest';
 import type { DashboardFile, DashboardPackage } from '../model/dashboard';
 import { renameScreen } from '../model/edit-dashboard';
 import { deleteScreen, duplicateScreen, moveScreen } from '../model/edit-screens';
+import { duplicateWidget, renameWidget } from '../model/edit-widgets';
 import { writeDashboardFolder } from '../model/export-package';
 import { asNewScreen, screenIdentity } from '../model/screen-identity';
-import { copyGuides, guidesOf, newGuide, NO_GUIDES, withGuide, type Guides } from './guides';
+import {
+  copyGuides,
+  guidesOf,
+  newGuide,
+  NO_GUIDES,
+  screenIdentities,
+  withGuide,
+  type Guides,
+} from './guides';
 import { fromStored, toStored } from './stored-dashboard';
 import { newTestState } from './test-state';
 
@@ -85,6 +94,30 @@ describe('the guides of a screen', () => {
     expect(positions(changed, dashboardPackage)).toEqual([[0], [1], [9], [2]]);
     // A screen without guides gives none.
     expect(copyGuides([[original, copy]])(NO_GUIDES)).toBe(NO_GUIDES);
+  });
+});
+
+describe('the guides of a widget', () => {
+  // Its ScreenIds are those of the main file.
+  const dashboard = opened(['a', 'b'], ['a', 'b']);
+  const guides = guided(dashboard);
+
+  it('stay when the file is renamed, also after a reload', () => {
+    const { dashboardPackage: renamed } = renameWidget(dashboard, WIDGET, 'Clock');
+    expect(positions(guides, renamed, 'Clock.djson')).toEqual([[2], [3]]);
+    const { dashboardPackage, guides: loaded } = reloaded(renamed, guides);
+    expect(positions(loaded, dashboardPackage, 'Clock.djson')).toEqual([[2], [3]]);
+    expect(positions(loaded, dashboardPackage)).toEqual([[0], [1]]);
+  });
+
+  it('are not a duplicate’s until they are copied', () => {
+    const copy = duplicateWidget(dashboard, WIDGET);
+    const originals = screenIdentities(copy.dashboardPackage, WIDGET);
+    const copies = screenIdentities(copy.dashboardPackage, copy.fileName);
+    expect(positions(guides, copy.dashboardPackage, copy.fileName)).toEqual([[], []]);
+    const copied = copyGuides(originals.map((from, i) => [from, copies[i] ?? '']))(guides);
+    expect(positions(copied, copy.dashboardPackage, copy.fileName)).toEqual([[2], [3]]);
+    expect(positions(copied, copy.dashboardPackage, WIDGET)).toEqual([[2], [3]]);
   });
 });
 

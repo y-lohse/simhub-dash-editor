@@ -12,6 +12,7 @@ export function FormulaCard({
   problems,
   open,
   action,
+  reset = null,
 }: {
   name: string;
   binding: ItemBinding;
@@ -22,6 +23,8 @@ export function FormulaCard({
   open: boolean;
   /** The button that opens the formula. */
   action: ReactNode;
+  /** The button that takes the formula away, where it is not left to the editor. */
+  reset?: ReactNode;
 }) {
   const card = useRef<HTMLDivElement>(null);
   // It may have been opened from the canvas, with the card out of view.
@@ -65,7 +68,9 @@ export function FormulaCard({
       <Box w={22} style={{ flexShrink: 0 }}>
         {action}
       </Box>
-      <Box w={22} style={{ flexShrink: 0 }} />
+      <Box w={22} style={{ flexShrink: 0 }}>
+        {reset}
+      </Box>
     </Group>
   );
 }

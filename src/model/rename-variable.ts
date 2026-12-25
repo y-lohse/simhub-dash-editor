@@ -4,6 +4,7 @@ import { renameVariableReads } from '../formula/variable-reads';
 import {
   RENAMED_FROM,
   type Dashboard,
+  type DashboardFile,
   type DashboardPackage,
   type DashboardVariable,
   type Formula,
@@ -82,6 +83,20 @@ export function renameVariable(
   return { dashboardPackage: renamed, left, passedTwice };
 }
 
+/** Whether a formula of the file reads the variable, or is one a rename would leave as it may. */
+export function readsVariable(file: DashboardFile, name: string): boolean {
+  let reads = false;
+  withDashboard(file, (object) => {
+    if (reads || !isFormula(object)) return object;
+    const renamed = renamedFormula(object, name, `${name}_`, () => {
+      reads = true;
+    });
+    if (renamed !== object) reads = true;
+    return object;
+  });
+  return reads;
+}
+
 function sameName(a: string | undefined, b: string): boolean {
   return (a ?? '').toLowerCase() === b.toLowerCase();
 }
@@ -156,7 +171,7 @@ type Change = (
  * The file with every object of its dashboard, unsupported items' JSON included, replaced by what
  * `change` makes of it; the file itself when nothing changes.
  */
-function withDashboard<File extends { fileName: string; dashboard: Dashboard }>(
+export function withDashboard<File extends { fileName: string; dashboard: Dashboard }>(
   file: File,
   change: Change,
 ): File {

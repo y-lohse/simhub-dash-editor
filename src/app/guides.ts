@@ -58,6 +58,15 @@ export function copyGuides(
   };
 }
 
+/** What names the screens of the file in `Guides`, in their order. */
+export function screenIdentities(
+  { main, widgets }: DashboardPackage,
+  fileName: string,
+): readonly string[] {
+  const file = [main, ...widgets].find((candidate) => candidate.fileName === fileName);
+  return (file?.dashboard.Screens ?? []).map(screenIdentity);
+}
+
 /** The guides of one screen as they are saved with the dashboard. */
 export interface StoredGuides {
   readonly fileName: string;
