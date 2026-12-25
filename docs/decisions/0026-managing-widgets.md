@@ -4,7 +4,7 @@
 
 **Decision.**
 
-- **A file has an identity,** as items, screens and variables have: a symbol key given by import, never exported (`src/model/file-identity.ts`). What the editor remembers about a file goes by it, so a rename restarts nothing, closes nothing and loads no image again, and undo finds the same file. A duplicate is another file, and so is everything in it.
+- **A file has an identity,** as items, screens and variables have: a symbol key given by import, never exported (`src/model/file-identity.ts`). What the editor remembers about a file goes by it, so a rename restarts nothing, closes nothing and keeps its images drawn, and undo finds the same file. A duplicate is another file, and so is everything in it.
 - **Everything named after the file is its own.** Files that start with its name and a dot follow a rename, are copied by a duplicate and go with a delete, whether or not the editor knows what they are.
 - **A rename reaches every item,** in all files, containers and spellings, in the raw JSON of unsupported items too, for the reason decision 0017 gives. A formula that gives the file is not rewritten; one message lists the items that have one.
 - **Names** follow the rules of a new dashboard's, and are refused when the dashboard, its folder, a widget or a left-over file has them, whatever the case. The folder's name is refused because import would take that file for the dashboard. A rename to a name that items already ask for is refused when the widget would then contain itself.
