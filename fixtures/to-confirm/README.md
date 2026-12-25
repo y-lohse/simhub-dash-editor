@@ -27,6 +27,7 @@ The JSON is indented for diffs; SimHub reads it like its own compact files. Edit
 | Gauge fill and ellipse image | a gauge without `PAW` and two whose `PAW` disagrees with `Value`; `EllipseBackgroundImage` with a clear and a filled ellipse, a transparent image and a thick outline | Does the gauge fill to `Value` (70, 70 and 30 %)? Is the image clipped to the ellipse, and over or under `FillColor`? |
 | Arc gauge | a 280 × 140 box without and with `UseEllipse` (the second with a 45° arc over its full circle); `CompleteCircleEnabled` on a half circle with a see-through unfilled colour; a value above and below the range | Where does the circle sit in a wide box? Where does 45° fall on an ellipse? Is the whole circle drawn, showing through the unfilled colour? Does the arc stop at its ends? |
 | Button | a disabled button with an image, a border and a child; two to hold with the pointer (`PressedOpacity` 25, and without the key); one to click once (`ButtonStyle` 1) | Is only the image faded, or the whole button? How does a held button look, with and without `PressedOpacity`? Does `ButtonStyle` 1 stay pressed after a click? |
+| Screen background image | a square transparent image as a 16:9 screen's `Background`, over an opaque `BackgroundColor` | Is it stretched to the screen, fitted, cropped, tiled or shown at its own size? Is the colour seen through it? |
 
 The editor does not draw skew, blur, text masks, text shadows or ellipse images yet, so its baselines show these items without them. Image filters have no case: their keys are unknown.
 
