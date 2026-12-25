@@ -8,6 +8,7 @@ import type { FormulaMemory } from '../formula/formula-memory';
 import type { LeaderboardCar } from '../formula/leaderboard-field';
 import { undefinedVariable as undefinedVariableMessage } from '../formula/formula-messages';
 import { parseFormula } from '../formula/parse-formula';
+import type { FormulaNode } from '../formula/syntax';
 import type { FormulaValue } from '../formula/values';
 import type { DashboardFile, DashboardVariable } from '../model/dashboard';
 import { variableIdentity } from '../model/variable-identity';
@@ -60,6 +61,9 @@ export interface FormulaFailure {
 
 const WALL_CLOCK = 'DataCorePlugin.CurrentDateTime';
 const VARIABLE = 'variable.';
+
+/** A failing formula fails on every frame; its parsed nodes are kept from one to the next. */
+const parts = new WeakMap<FormulaNode, { from: number; to: number }>();
 
 /**
  * Computes `expression` in `frame` with one binding's or variable's `memory`. Each read of a
@@ -120,7 +124,9 @@ export function computeFormula(
     field,
   };
   const result = evaluateFormula(parsed, context, (node) => {
-    part = partOf(expression, node);
+    let found = parts.get(node);
+    if (!found) parts.set(node, (found = partOf(expression, node)));
+    part = found;
   });
   return 'error' in result ? failure('formula error', result.error.reason, part) : result;
 }

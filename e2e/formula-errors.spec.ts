@@ -126,3 +126,24 @@ test('shows no NCalc errors on a JavaScript formula', async ({ page }) => {
   await expect(formula(page).locator('[class*="cm-formula-error"]')).toHaveCount(0);
   await expect(listed(page)).toHaveCount(0);
 });
+
+test('marks a dashboard variable’s formula in the same way', async ({ page }) => {
+  await page.goto('/');
+  await page
+    .getByLabel('Open a dashboard folder')
+    .setInputFiles(fileURLToPath(new URL('./fixtures/Variables', import.meta.url)));
+  await page.getByRole('tab', { name: 'Variables', exact: true }).click();
+  await page
+    .getByRole('region', { name: 'Dashboard variables' })
+    .getByRole('button', { name: /^Speed( |$)/ })
+    .click();
+  await formula(page).press('Control+a');
+  await page.keyboard.insertText('[variable.Hled] +\n1 + [variable.nothing] * 2');
+  await expect(hintMarks(page)).toHaveText(['[variable.Hled]', '[variable.nothing]']);
+  await expect(listed(page).filter({ hasText: 'Did you mean [variable.Held]?' })).toHaveCount(1);
+
+  await formula(page).press('Control+a');
+  await page.keyboard.insertText('1 + [variable.nothing] * 2');
+  await expect(listed(page).filter({ hasText: 'Error: Null operand for *' })).toHaveCount(1);
+  await expect(editor(page).getByText('Null operand for *')).toHaveCount(1);
+});

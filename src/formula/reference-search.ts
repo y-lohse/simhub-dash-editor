@@ -67,6 +67,9 @@ function withinOneMistake(a: string, b: string): boolean {
   );
 }
 
+/** Lists searched again and again are folded once. */
+const foldedNames = new WeakMap<readonly string[], readonly string[]>();
+
 /**
  * The one of `names` that `name` looks like a typing mistake of: written the same but for case,
  * spaces or underscores, else one mistake away. A different number is not a mistake.
@@ -75,10 +78,12 @@ export function nearestName(name: string, names: readonly string[]): string | un
   const query = fold(name);
   const last = (text: string) => text.slice(text.lastIndexOf('.') + 1);
   const letters = (text: string) => text.replace(/\d+/g, '0');
-  const same = names.find((one) => one !== name && fold(one) === query);
+  let folded = foldedNames.get(names);
+  if (!folded) foldedNames.set(names, (folded = names.map(fold)));
+  const same = names.find((one, i) => one !== name && folded[i] === query);
   if (same !== undefined || last(query).length < MIN_MISTAKE_IN_NAME) return same;
-  return names.find((one) => {
-    const other = fold(one);
+  return names.find((_, i) => {
+    const other = folded[i] ?? '';
     return (
       last(other).length >= MIN_MISTAKE_IN_NAME &&
       !(other !== query && letters(other) === letters(query)) &&
