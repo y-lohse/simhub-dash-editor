@@ -125,6 +125,7 @@ test('a new widget with a bound text, placed twice with two values, and undone',
   await dialog.getByRole('textbox', { name: 'Height' }).fill('480');
   await dialog.getByRole('button', { name: 'Create' }).click();
   await expect(files(page)).toHaveText(['Mine.djson (main)']);
+  await expect(dialog).toHaveCount(0);
 
   await nav(page).getByRole('button', { name: 'New widget…' }).click();
   await expect(dialog).toContainText('New widget');
@@ -194,6 +195,9 @@ test('values received: set, shown as unused, taken away, and undone', async ({ p
     .getByRole('button', { name: 'Edit formula of received value Value' })
     .click();
   await expect(editor(page)).toContainText('Received value Value');
+  // SimHub applies a format code to text settings only.
+  await expect(formula(page)).toBeFocused();
+  await expect(editor(page).getByRole('textbox', { name: 'Format code' })).toHaveCount(0);
   await type(page, '1 +');
   await expect(formula(page).locator('.cm-formula-error')).not.toHaveCount(0);
   await type(page, '1 + 1');

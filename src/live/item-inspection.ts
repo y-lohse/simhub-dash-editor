@@ -71,6 +71,7 @@ export interface BindingResult {
   readonly value?: LiveValue;
   readonly problems: readonly string[];
   readonly failure?: BindingState['failure'];
+  readonly format?: string;
 }
 
 /**
@@ -86,8 +87,14 @@ export function bindingResult(
   const item = itemKey(ids.at(-1), screenKey(fileName, screen), path, '');
   const binding = state.bindings.get(bindingKey(item, property));
   if (binding === undefined) return null;
-  const { result, last: value, problems, failure } = binding;
-  return { result, value, problems, ...(failure && { failure }) };
+  const { result, last: value, problems, failure, format } = binding;
+  return {
+    result,
+    value,
+    problems,
+    ...(failure && { failure }),
+    ...(format !== undefined && { format }),
+  };
 }
 
 /** The refresh limit keeping the item from computing on the last frame, outermost first. */

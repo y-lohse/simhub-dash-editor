@@ -49,10 +49,27 @@ export function withFormula<I extends Item>(item: I, property: string, expressio
         ? { ...binding, props: { ...binding.props, Formula } }
         : { ...binding, props: { ...binding.props, Formula } };
   }
+  return withBinding(item, property, next);
+}
+
+/**
+ * The item with `code` as the `FormatString` of the formula of `property`, without the key when
+ * `code` is empty; the item itself when nothing changes or it has no such formula.
+ */
+export function withFormatString<I extends Item>(item: I, property: string, code: string): I {
+  const binding = formulaBinding(item, property);
+  if (binding?.kind !== 'Formula' || (binding.props.FormatString ?? '') === code) return item;
+  const props =
+    code === '' ? without(binding.props, 'FormatString') : { ...binding.props, FormatString: code };
+  return withBinding(item, property, { ...binding, props });
+}
+
+function withBinding<I extends Item>(item: I, property: string, binding: Binding): I {
+  if (item.kind === 'Opaque') return item;
   const { parent, name } = split(property);
   const owner: Owner = ownerOf(item.props, parent) ?? created<SimHubObject>({});
   const bindings: Bindings = owner.Bindings ?? created<Bindings>({});
-  return withOwner(item, parent, { ...owner, Bindings: { ...bindings, [name]: next } });
+  return withOwner(item, parent, { ...owner, Bindings: { ...bindings, [name]: binding } });
 }
 
 /** The item without the binding of `property`; the item itself when it has none. */

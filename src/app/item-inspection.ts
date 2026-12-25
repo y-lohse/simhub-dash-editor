@@ -1,4 +1,7 @@
+import { formatProblem } from '../formula/format-fit';
+import { formatValue } from '../formula/format-value';
 import type { FormulaValue } from '../formula/values';
+import { formatFailure, type LiveValue } from '../live/convert-result';
 import {
   bindingResult,
   refreshStatus,
@@ -6,7 +9,6 @@ import {
   type ItemLocation,
   type RefreshStatus,
 } from '../live/item-inspection';
-import type { LiveValue } from '../live/convert-result';
 import type { LiveState } from '../live/live-state';
 import { passedState } from '../live/received-values';
 import type { Item, WidgetItem } from '../model/dashboard';
@@ -29,6 +31,13 @@ export interface ShownResult {
   readonly problems: readonly string[];
   /** Why the formula failed, to mark it in the text; its reason is one of `problems`. */
   readonly failure?: BindingResult['failure'];
+  /** For a result written with a format code. */
+  readonly format?: {
+    /** What is wrong with the code for this result; null when nothing is. */
+    readonly problem: string | null;
+    /** The one of `problems` that says the same; null when the frame lists none. */
+    readonly reason: string | null;
+  };
 }
 
 export interface ShownInspection {
@@ -74,14 +83,28 @@ function passedResult(
   return failed === true ? { ...shown, result: null, type: null, value: shown.result } : shown;
 }
 
-export function shownResult({ result, value, problems, failure }: BindingResult): ShownResult {
+export function shownResult(found: BindingResult): ShownResult {
+  const { result, value, problems, failure } = found;
   const resultText = result === undefined ? null : formatVariableValue(result);
   const valueText = value === undefined ? null : formatLiveValue(value);
-  const same = valueText === resultText || (typeof value === 'string' && value === resultText);
+  const format = shownFormat(found);
+  // With a format code the text is shown as written, also when it reads like the result.
+  const same =
+    format === undefined &&
+    (valueText === resultText || (typeof value === 'string' && value === resultText));
   const type = result === undefined ? null : typeName(result);
   const on = typeof value === 'boolean' ? value : null;
   const shown = { result: resultText, type, value: same ? null : valueText, on, problems };
-  return { ...shown, ...(failure && { failure }) };
+  return { ...shown, ...(failure && { failure }), ...(format && { format }) };
+}
+
+function shownFormat({ result, format: code }: BindingResult): ShownResult['format'] {
+  if (result === undefined || code === undefined || code === '') return undefined;
+  const written = formatValue(result, code);
+  return {
+    problem: formatProblem(result, code),
+    reason: typeof written === 'string' ? null : formatFailure(code, written.reason),
+  };
 }
 
 function typeName(value: FormulaValue): string {

@@ -21,7 +21,9 @@ export function FormulaResult({ result }: { result: ShownResult }) {
       )}
       {result.value !== null && (
         <Group gap="xs" wrap="nowrap" align="flex-start">
-          <Text size="xs">{result.result === null ? 'Keeps' : 'Sets'}</Text>
+          <Text size="xs">
+            {result.result === null || (result.format?.reason ?? null) !== null ? 'Keeps' : 'Sets'}
+          </Text>
           <Code aria-label="Value" style={{ overflowWrap: 'anywhere' }}>
             {result.value}
           </Code>
