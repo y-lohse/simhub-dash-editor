@@ -180,6 +180,37 @@ test('the link lists the codes for the kind of value, by keyboard', async ({ pag
   await expect(durations.getByRole('button', { name: /number/ })).toHaveCount(0);
 });
 
+test('looking at an empty code of the file changes nothing', async ({ page }, testInfo) => {
+  const djson = readFileSync(`${fixture}/Formulas.djson`, 'utf8').replace(
+    '"TargetPropertyName": "Text",',
+    '"TargetPropertyName": "Text", "FormatString": "",',
+  );
+  const folder = testInfo.outputPath('Formulas');
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(`${folder}/Formulas.djson`, djson);
+  await page.goto('/');
+  await page.getByLabel('Open a dashboard folder').setInputFiles(folder);
+  await expect(treeItem(page, 'TextItem', 'flags')).toBeVisible();
+  const before = await exported(page);
+  expect(before).toContain('"FormatString":""');
+
+  await treeItem(page, 'TextItem', 'flags').click();
+  await panel(page).getByRole('button', { name: 'Edit formula of text', exact: true }).click();
+  await code(page).focus();
+  await codesLink(page).press('Enter');
+  await expect(editor(page).getByRole('list', { name: 'Format codes' })).toBeVisible();
+  expect(await exported(page)).toBe(before);
+});
+
+test('in static mode the result and the code still follow each other', async ({ page }) => {
+  await openSpeed(page);
+  await page.getByRole('radiogroup', { name: 'Canvas mode' }).getByText('Static').click();
+  await code(page).fill('0.00');
+  await expect(value(page)).toHaveText('"84.00"');
+  await expect(problem(page)).toHaveCount(0);
+  expect(await exported(page)).toContain('"FormatString":"0.00"');
+});
+
 test('a JavaScript formula shows its code and keeps it', async ({ page }, testInfo) => {
   // Its formula is on a number; the fixture has none on a text, so the text gets one here.
   const djson = readFileSync(`${fixture}/Formulas.djson`, 'utf8').replace(
