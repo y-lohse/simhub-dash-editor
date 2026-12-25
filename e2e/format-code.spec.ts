@@ -137,6 +137,16 @@ test('a format code writes a speed, is one undo step and leaves the export when 
   await expect(code(page)).toHaveValue('');
 });
 
+test('a formula that gives no text has no format code', async ({ page }) => {
+  await treeItem(page, 'RectangleItem', 'box').click();
+  await panel(page)
+    .getByRole('button', { name: /formula.*left/i })
+    .click();
+  await expect(formula(page)).toBeFocused();
+  await expect(code(page)).toHaveCount(0);
+  await expect(codesLink(page)).toHaveCount(0);
+});
+
 test('a code that does not fit or is invalid is said once, under the field', async ({ page }) => {
   await openSpeed(page);
   await code(page).fill('mm\\:ss');
@@ -146,8 +156,9 @@ test('a code that does not fit or is invalid is said once, under the field', asy
 
   await code(page).fill('t');
   await expect(problem(page)).toHaveText('Does not fit a number: this is a duration or date code.');
-  await expect(editor(page).getByText(/FormatString|Invalid numeric format/)).toHaveCount(0);
+  // Shown once the result has followed the code; before that nothing could be said twice.
   await expect(editor(page).getByText('Keeps')).toBeVisible();
+  await expect(editor(page).getByText(/FormatString|Invalid numeric format/)).toHaveCount(0);
 
   await code(page).fill('0');
   await expect(problem(page)).toHaveCount(0);
