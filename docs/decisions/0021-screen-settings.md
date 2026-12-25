@@ -1,4 +1,4 @@
-# 0020 — Screen settings
+# 0021 — Screen settings
 
 **Context.** A screen has settings of its own (#197). The Properties tab already shows the selected items, the selected variable, or with nothing selected the dashboard. A screen is not selected the way they are: there is always one on the canvas, and with Auto on it changes by itself.
 

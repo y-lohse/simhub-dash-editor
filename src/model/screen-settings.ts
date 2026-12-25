@@ -48,7 +48,7 @@ export interface KindChanged {
 
 /**
  * Writes the three layer flags. Screens using it as a layer it stops being no longer do
- * (docs/decisions/0020-screen-settings.md).
+ * (docs/decisions/0021-screen-settings.md).
  */
 export function setScreenKind(
   dashboardPackage: DashboardPackage,

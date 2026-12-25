@@ -155,6 +155,13 @@ How the live computation (`src/live/refresh-limits.ts`, applied in `computeScree
 
 The keys of the types marked M3 or later are **assumed**, from the public dashboards described under "Effects".
 
+## New items
+The keys and starting values the editor writes for an item it adds are one table, `NEW_ITEMS` in `src/model/new-items.ts`, which marks each value's source: `corpus`, `public` (public dashboards, as cited under the item's type here), `docs` (a fact recorded here) or `ours` (the editor's choice). Besides the table each item has its box, `Visible` true, `BlinkPhasisInverted` false, `Name`, `RenderingSkip` 0 and `MinimumRefreshIntervalMS` 0, and a widget a new `WidgetUniqueInstanceId`.
+
+- **Assumed**: SimHub reads each of these without any other key. The screen `New items` of `fixtures/to-confirm/` checks it.
+- **Assumed**: a new text's `FontSize` is 50 (Dash Studio, "Defaults of omitted keys"). `Segoe UI` is a Windows font public dashboards use ([package.md](package.md), "Fonts"); which font Dash Studio gives a new text is not recorded. A rectangle's 2 px border is what Dash Studio gives a new one ("Seen in SimHub", RectangleItem).
+- **Assumed**: SimHub reads a `WidgetItem` without `FileName` and an `ImageItem` without `Image` as having none. Corpus image items have an empty or no `Image` ("Drawing"); no widget without a file has been seen.
+
 ## Dashboard-level
 - **Screens**: name, roles (InGame/Idle/Pit), `ScreenEnabledExpression`, layer flags (`IsOverlayLayer`, `IsBackgroundLayer`, `IsForegroundLayer`) with `AllowOverlays`, the layer screens attached to it (`BackgroundLayerScreenId`, `ForegroundLayerScreenId`), `OverlayTriggerExpression`, `OverlayMinDuration`, `OverlayMaxDuration`, background colour. Navigation via NextScreen/PreviousScreen actions. How the editor picks the shown screen: "Screen choice" below; the layer screens drawn with it: "Overlay and layer screens".
 - **Dashboard variables**: named NCalc values `[variable.X]`, evaluated in order each frame; self-reference reads last frame's value (stateful); `EvaluateBeforeScreenRoles`, `EvaluateOnlyOnce`. How the editor computes them: "Dashboard variables" below.
@@ -225,7 +232,7 @@ How the live computation (`chooseLayerScreens` in `src/live/layer-screens.ts`, `
 What the editor writes for one screen's settings (`src/model/screen-settings.ts`). Editor policy unless marked; how they act is under "Screen choice" and "Overlay and layer screens".
 
 - **Kind.** A kind is written as all three flags, `IsForegroundLayer`, `IsOverlayLayer` and `IsBackgroundLayer`, one true for a layer screen and none for a normal one (**verified** that SimHub writes all three on a normal screen, `package.md`, "A new dashboard"; **assumed** that one of them alone is true for a layer screen: Dash Studio's dialogs are per kind, [#1744][sh-1744], [#1476][sh-1476]). No other key changes. A file with several true is left as it is until a kind is chosen.
-- **A layer screen that stops being one** is removed from the `BackgroundLayerScreenId` or `ForegroundLayerScreenId` of the screens using it as that layer (decision 0020).
+- **A layer screen that stops being one** is removed from the `BackgroundLayerScreenId` or `ForegroundLayerScreenId` of the screens using it as that layer (decision 0021).
 - **Choosing a layer screen** writes its `ScreenId`, and none removes the key, as public dashboards omit it. A chosen screen without a `ScreenId`, or with one an earlier screen has, gets a new one in the same edit, as the id would name no screen or the earlier one.
 - **Roles** write one flag each, and the role lists of the metadata follow ("Changing the screens"). A value equal to what a missing key means is not added.
 - **Durations** (`OverlayMinDuration`, `OverlayMaxDuration`) are kept and not offered: Dash Studio's overlay dialog has no field for them ([#1476][sh-1476]).
