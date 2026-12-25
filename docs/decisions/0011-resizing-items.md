@@ -12,7 +12,8 @@
 - **A turned item among several is stretched along its own axes.** Its centre scales with the box, its angle stays, and its width and height are multiplied by how much the scaling lengthens those two directions. At 0° this is the plain scaling, at 90° width and height trade factors, and in between nothing skews. The items are then shifted together so that the side of the box opposite the handle stays where it was; the dragged side may end up short of the pointer.
 - **An image with automatic size keeps its proportions.** Among several items it takes the smaller of its two factors, so it fits in the box it would have had.
 - **An arrow key changes a size, keeping the item's own top-left side in place.** Right and Down grow, Left and Up shrink; on a turned item the arrow takes whichever of width and height runs closest to it.
-- **A widget with automatic size or an item of an unknown type has no handles,** and neither has a selection or a layer holding one.
+- **A widget with automatic size has no handles,** and neither has a selection or a layer holding one.
+- **An item of an unknown type is resized like any other,** as far as its JSON has the numbers (0005). A handle that would change a missing one is not shown.
 
 **Rejected.**
 
