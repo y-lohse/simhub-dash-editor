@@ -1,5 +1,4 @@
 import { redone, undone, type History } from './history';
-import { modalOpen } from './modal-open';
 import { isTextField } from './text-field';
 import { useKeyDown } from './use-key-down';
 
@@ -45,7 +44,10 @@ export function useHistoryKeys(
       if (action === null || isTextField(event.target)) return;
       // Also with nothing to do: the browser would undo what was typed in a field left earlier.
       event.preventDefault();
-      if (!preview && !modalOpen()) onHistory(action === 'undo' ? undone : redone);
+      // Not `modalOpen`: a dialog is on the page while it fades out, and what it did can be undone.
+      const inDialog =
+        event.target instanceof Element && event.target.closest('[aria-modal="true"]') !== null;
+      if (!preview && !inDialog) onHistory(action === 'undo' ? undone : redone);
     },
     { capture: true },
   );
