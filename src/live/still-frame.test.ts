@@ -146,10 +146,12 @@ describe('computeStill', () => {
   it('leaves the running dashboard as it is', () => {
     const run = (withStills: boolean) => {
       const { frame, take } = play();
-      for (let i = 0; i < 5; i += 1) frame(i * 16, 100 + i);
+      frame(0, 1, 1);
+      for (let i = 1; i < 5; i += 1) frame(i * 16, 100 + i);
       const { moment } = take(80, 105);
       if (withStills) for (const index of [0, 1, 0]) computeStill(dashboard, index, moment);
-      return [96, 112, 128].map((nowMs) => drawn(frame(nowMs, 200)));
+      // The other screen sees only then that the revs changed.
+      return [frame(96, 105), frame(112, 200), frame(1000, 105, 1)].map(drawn);
     };
 
     expect(run(true)).toEqual(run(false));
