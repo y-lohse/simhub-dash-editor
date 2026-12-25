@@ -1,0 +1,10 @@
+{
+  "Version": 2,
+  "BaseHeight": 100,
+  "BaseWidth": 200,
+  "Screens": [
+    { "Name": "Speed", "InGameScreen": true, "Items": [] },
+    { "Name": "Laps", "InGameScreen": true, "Items": [] }
+  ],
+  "Images": []
+}

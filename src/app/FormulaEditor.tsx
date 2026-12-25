@@ -41,6 +41,8 @@ interface Props {
   variableNames: readonly string[];
   /** A place of `text` to select; each new object asks again. */
   reveal: { readonly position: number } | null;
+  /** Whether the cursor goes into the text as the formula appears. */
+  autoFocus: boolean;
   onChange: (text: string) => void;
   /** Null when there is no formula to remove. */
   onRemove: (() => void) | null;
@@ -65,6 +67,7 @@ export const FormulaEditor = memo(function FormulaEditor({
   locked,
   variableNames,
   reveal,
+  autoFocus,
   onChange,
   onRemove,
   onClose,
@@ -199,6 +202,7 @@ export const FormulaEditor = memo(function FormulaEditor({
                 onLookUp={lookUp}
                 value={text}
                 readOnly={locked !== null}
+                autoFocus={autoFocus}
                 label="Formula text"
                 onChange={onChange}
                 items={items}

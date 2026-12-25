@@ -10,9 +10,9 @@ import type { SetValues } from './test-values';
 import type { FormulaSession } from './use-formula-session';
 import type { InspectedItem } from './use-item-inspection';
 
-const JAVASCRIPT =
+export const JAVASCRIPT_FORMULA =
   'This is a JavaScript formula. The editor cannot run or change JavaScript, so it only shows it and keeps it exactly as it is.';
-const UNKNOWN =
+export const UNKNOWN_FORMULA =
   'The editor does not know this kind of formula, so it cannot change it and keeps it as it is.';
 
 interface Props {
@@ -62,7 +62,11 @@ export function SelectedFormula({
   const name = item.props['Name'];
   const mode = bindings[index]?.mode ?? 'formula';
   const locked =
-    mode === 'JavaScript (unsupported)' ? JAVASCRIPT : mode === 'unknown' ? UNKNOWN : null;
+    mode === 'JavaScript (unsupported)'
+      ? JAVASCRIPT_FORMULA
+      : mode === 'unknown'
+        ? UNKNOWN_FORMULA
+        : null;
   return (
     <FormulaEditor
       // Not a `key` here: the reference's search stays for the next formula.
@@ -75,6 +79,7 @@ export function SelectedFormula({
       locked={locked}
       variableNames={variableNames}
       reveal={session.reveal}
+      autoFocus
       onChange={session.write}
       onRemove={binding === undefined || locked !== null ? null : session.remove}
       onClose={session.close}

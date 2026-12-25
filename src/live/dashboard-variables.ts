@@ -2,8 +2,10 @@
 import type { FormulaMemory } from '../formula/formula-memory';
 import type { FormulaValue } from '../formula/values';
 import type { DashboardFile, DashboardVariable } from '../model/dashboard';
+import { beforeRenames } from '../model/variable-identity';
 import {
   computeFormula,
+  type FormulaFailure,
   variableKey,
   type FormulaFrame,
   type FormulaResult,
@@ -65,7 +67,7 @@ export function computeVariables(frame: FormulaFrame, beforeScreenRoles: boolean
   };
   variables.forEach((variable, index) => {
     if ((variable.EvaluateBeforeScreenRoles ?? false) !== beforeScreenRoles) return;
-    const current = variableState(state, variableKey(file, index));
+    const current = variableState(state, variableKey(file, variable, index));
     const name = (variable.VariableName ?? '').toLowerCase();
     if (
       variable.OverrideWithParentDashboardVariableWhenAvailable === true &&
@@ -73,15 +75,24 @@ export function computeVariables(frame: FormulaFrame, beforeScreenRoles: boolean
     ) {
       current.value = frame.passed.get(name) ?? null;
       current.computed = true;
-      current.formula = variable.ValueExpression;
+      current.formula = beforeRenames(variable.ValueExpression);
       return;
     }
     if (keepsOnlyValue(variable, current)) return;
     current.computed = true;
-    current.formula = variable.ValueExpression;
-    const result = computeVariable(variable, frame, current.memory, (reason) => {
-      report(variable, reason);
-    });
+    current.formula = beforeRenames(variable.ValueExpression);
+    current.failure = undefined;
+    const result = computeVariable(
+      variable,
+      frame,
+      current.memory,
+      (reason) => {
+        report(variable, reason);
+      },
+      (failure) => {
+        current.failure = { ...failure, source: variable.ValueExpression?.Expression ?? '' };
+      },
+    );
     if ('value' in result) current.value = result.value;
     else report(variable, result.reason);
   });
@@ -93,7 +104,7 @@ export function keepsOnlyValue(variable: DashboardVariable, current: VariableSta
   return (
     variable.EvaluateOnlyOnce === true &&
     current.computed &&
-    current.formula === variable.ValueExpression
+    current.formula === beforeRenames(variable.ValueExpression)
   );
 }
 
@@ -103,6 +114,7 @@ export function computeVariable(
   frame: FormulaFrame,
   memory: FormulaMemory,
   undefinedVariable: (reason: string) => void,
+  failed?: (failure: FormulaFailure) => void,
 ): FormulaResult {
   const formula = variable.ValueExpression;
   const interpreter = formula?.Interpreter ?? 0;
@@ -116,7 +128,20 @@ export function computeVariable(
   }
   const expression = formula?.Expression ?? '';
   if (expression.trim() === '') return { value: null };
-  return computeFormula(expression, frame, memory, undefinedVariable);
+  return computeFormula(expression, frame, memory, undefinedVariable, failed);
+}
+
+/** The current value of the file's variable at `index`; undefined when it never computed. */
+export function computedValue(
+  state: LiveState,
+  file: DashboardFile,
+  index: number,
+): Pick<VariableState, 'value' | 'failure'> | undefined {
+  const variable = file.dashboard.Variables?.DashboardVariables?.[index];
+  const current = state.variables.get(variableKey(file, variable, index));
+  if (current?.computed !== true) return undefined;
+  const { value, failure } = current;
+  return { value, ...(failure && { failure }) };
 }
 
 /** The file's variables' current values in `state`, as `LiveVariables.values` lists them. */
@@ -127,7 +152,7 @@ export function variableValues(file: DashboardFile, state: LiveState): Map<strin
     const name = variable.VariableName ?? '';
     if (seen.has(name.toLowerCase())) return;
     seen.add(name.toLowerCase());
-    values.set(name, state.variables.get(variableKey(file, index))?.value ?? null);
+    values.set(name, state.variables.get(variableKey(file, variable, index))?.value ?? null);
   });
   return values;
 }

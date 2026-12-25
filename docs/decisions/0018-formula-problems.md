@@ -1,4 +1,4 @@
-# 0017 — Formula problems in the text
+# 0018 — Formula problems in the text
 
 **Context.** Errors and hints are underlined in the formula editor. Most of what is being typed is incomplete for a moment, and the editor's height is small.
 

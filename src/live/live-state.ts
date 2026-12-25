@@ -35,6 +35,8 @@ export interface VariableState {
   computed: boolean;
   /** The formula it was last computed from; `EvaluateOnlyOnce` computes a changed one again. */
   formula?: Formula;
+  /** As `BindingState.failure`, for the last computation. */
+  failure?: BindingState['failure'];
   /**
    * For a variable a `WidgetItem` passes: what its last computation reported, listed again while
    * the item is not recomputed.
@@ -47,7 +49,7 @@ export interface WidgetState {
   readonly state: LiveState;
   frozen?: FrozenScreen;
   /** The screen its `InitialScreenIndex` last picked, with screen roles and activation. */
-  selected?: number;
+  selected?: string;
   /** What its screens' formulas last reported, listed again while it is not recomputed. */
   screenProblems: readonly ScreenProblem[];
   /** What its variables' last computation reported, listed again while it is not recomputed. */
@@ -56,8 +58,9 @@ export interface WidgetState {
 
 /** The screen a widget keeps showing, and the written values it was chosen from. */
 export interface FrozenScreen {
-  readonly index: number;
-  readonly InitialScreenIndex?: number;
+  readonly screen: string;
+  /** The screen the written `InitialScreenIndex` names, so that reordering them is no change. */
+  readonly written: string;
   readonly FreezePageChanges?: boolean;
 }
 
@@ -100,9 +103,11 @@ export interface LiveState {
 }
 
 export interface ScreenChoiceState {
-  /** The index of the screen chosen last frame; null before the first choice. */
-  current: number | null;
-  readonly lastByMode: Map<ScreenMode, number>;
+  /** The screen chosen last frame, as `screenIdentity` names it; null before the first choice. */
+  current: string | null;
+  readonly lastByMode: Map<ScreenMode, string>;
+  /** The remembered screens that were deleted, the latest last, for undo to bring back. */
+  readonly displaced: Map<ScreenMode, string[]>;
 }
 
 export function createLiveState(): LiveState {
@@ -116,7 +121,7 @@ export function createLiveState(): LiveState {
     formulas: new Map(),
     storedValues: new Map(),
     rootScreenName: null,
-    screenChoice: { current: null, lastByMode: new Map() },
+    screenChoice: { current: null, lastByMode: new Map(), displaced: new Map() },
     overlays: new Map(),
   };
 }
