@@ -47,7 +47,8 @@ export function useScreenActions({
     setNotice(text === null ? null : { version: after, text });
   };
   const show = (change: ScreensChanged, fileName: string) => {
-    pick.showAfter(change.dashboardPackage, { fileName, screenIndex: change.screenIndex }, false);
+    const screen = { fileName, screenIndex: change.screenIndex };
+    pick.showAfter(change.dashboardPackage, screen, shown, false);
     apply(change);
   };
 
@@ -63,7 +64,7 @@ export function useScreenActions({
       const change = deleteScreen(dashboardPackage, fileName, screenIndex);
       if (sameScreen(screen, shown)) {
         const neighbour = { fileName, screenIndex: change.screenIndex };
-        pick.showAfter(change.dashboardPackage, neighbour, pick.auto);
+        pick.showAfter(change.dashboardPackage, neighbour, shown, pick.pick.auto);
       }
       apply(change);
     },
