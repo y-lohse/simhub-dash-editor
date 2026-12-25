@@ -28,6 +28,7 @@ import { ItemTree } from './ItemTree';
 import { LeftPanel } from './LeftPanel';
 import { withLiveFrame } from './live-screen-assets';
 import type { Edit } from './open-document';
+import { livePick } from './opened-widgets';
 import type { CanvasMode } from './ModeControl';
 import { itemProblems, problemItemPath } from './problem-item';
 import { ScreenCanvas } from './ScreenCanvas';
@@ -66,8 +67,10 @@ import { useSnapSetting } from './use-snap-setting';
 import { useTextEdit } from './use-text-edit';
 import { useTool } from './use-tool';
 import { useVariables } from './use-variables';
+import { useWidgetBack } from './use-widget-back';
 import { VariableList } from './VariableList';
 import { VariableSettingsPanel } from './VariableSettingsPanel';
+import { WidgetPath } from './WidgetPath';
 import { writtenScreen } from './written-screen';
 
 const NO_VARIABLES: readonly DashboardVariable[] = [];
@@ -108,7 +111,8 @@ export function DashboardView({
   const { main, widgets } = dashboardPackage;
   const files = [main, ...widgets];
   const screenPick = useScreenPick(dashboardPackage);
-  const { selected, setSelected, auto, setAuto } = screenPick;
+  const { pick } = screenPick;
+  const { held: selected, auto, above } = pick;
   const { setValues, field, setHardware, gameState } = testState;
   const fonts = useDashboardFonts(dashboardPackage.fonts);
   const images = useDashboardImages(dashboardPackage);
@@ -159,6 +163,11 @@ export function DashboardView({
   const onSample = useCallback((state: LiveState) => {
     sampleInspection.current(state);
   }, []);
+  // Static mode holds the screen that was shown when it was entered.
+  const computedPick = useMemo(
+    () => livePick(dashboardPackage, pick, drawsStatic),
+    [dashboardPackage, pick, drawsStatic],
+  );
   const {
     frame: live,
     shown: liveShown,
@@ -166,14 +175,8 @@ export function DashboardView({
     layers,
     variables,
     choice,
-  } = useLiveScreen(
-    dashboardPackage,
-    // Static mode holds the screen that was shown when it was entered.
-    auto && !drawsStatic ? null : selected,
-    gameState,
-    testValuesAt,
-    onSample,
-  );
+    opened,
+  } = useLiveScreen(dashboardPackage, computedPick, gameState, testValuesAt, onSample);
   const autoShown = { fileName: main.fileName, screenIndex: choice?.screenIndex ?? 0 };
   // The frame may be of an earlier version, with the screen at another place.
   // Memoised, which also lets the compiler keep the memos below.
@@ -182,7 +185,9 @@ export function DashboardView({
       liveShown === null || source === null ? null : placeIn(dashboardPackage, source, liveShown),
     [dashboardPackage, source, liveShown],
   );
-  const shown = drawsStatic ? selected : (liveNow ?? (auto ? autoShown : selected));
+  const shown = drawsStatic
+    ? selected
+    : (liveNow ?? (computedPick === null ? autoShown : selected));
   const drawnIndex = useMemo(
     () =>
       (source === null ? null : placeIn(source, dashboardPackage, shown)?.screenIndex) ??
@@ -204,6 +209,7 @@ export function DashboardView({
   const canvasView = useCanvasView(
     drawnFile?.dashboard,
     `${shownFileName}/${shownIdentity}`,
+    above.map(({ held }) => `${held.fileName}/${held.identity}`),
     preview,
   );
   const loadedAssets = useMemo(
@@ -293,9 +299,19 @@ export function DashboardView({
     onPlaced: showProperties,
   });
   const showScreen = (screen: ScreenRef) => {
-    setSelected(screen);
-    setAuto(false);
+    screenPick.show(screen, shown);
   };
+  // A frame later than the pick when it is live.
+  const showsPick =
+    drawsStatic ||
+    (shown.fileName === selected.fileName &&
+      (opened?.key ?? null) === (computedPick?.opened.length ? computedPick.key : null));
+  const goBack = useWidgetBack({
+    screenPick,
+    shows: { choice: choice?.screenIndex ?? null, pages: opened?.pages ?? [] },
+    select: selectItems,
+    escGoesBack: showsPick && !preview && selectedPaths.length === 0 && selectedVariable === null,
+  });
   const widgetScreens = live?.widgets;
   const layerCopies = live?.layerCopies;
   const assets = useMemo(
@@ -324,7 +340,7 @@ export function DashboardView({
   const title = [main.metadata?.Title, main.dashboard.Metadata?.Title].find(
     (candidate): candidate is string => typeof candidate === 'string' && candidate !== '',
   );
-  const { BaseWidth, BaseHeight } = main.dashboard;
+  const { BaseWidth, BaseHeight } = (selectedFile ?? main).dashboard;
   const formulaProblems = [...(live?.problems ?? []), ...layerProblems];
   const screenProblems = choice?.problems ?? [];
   // The items dragged in the list, on the screen they were dragged from.
@@ -404,7 +420,7 @@ export function DashboardView({
         onOpenFolder={onOpenFolder}
         mode={mode}
         onModeChange={(next) => {
-          if (next === 'static') setSelected(shown);
+          if (next === 'static') screenPick.hold(shown);
           setMode(next);
         }}
         gameState={gameState}
@@ -413,8 +429,8 @@ export function DashboardView({
         }}
         auto={auto}
         onAutoChange={(on) => {
-          if (!on) setSelected(shown);
-          setAuto(on);
+          if (!on) screenPick.hold(shown);
+          screenPick.setAuto(on);
         }}
         preview={preview}
         onPreviewChange={setPreview}
@@ -460,7 +476,13 @@ export function DashboardView({
                   file={file}
                   isMain={file === main}
                   shown={shown}
-                  autoScreenIndex={file === main ? (choice?.screenIndex ?? null) : null}
+                  autoScreenIndex={
+                    file === main
+                      ? (choice?.screenIndex ?? null)
+                      : file === selectedFile
+                        ? (opened?.pages.at(-1) ?? null)
+                        : null
+                  }
                   onSelect={showScreen}
                   itemDrop={itemDrop}
                   onAdd={() => {
@@ -533,6 +555,17 @@ export function DashboardView({
           bg="dark.8"
           style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 320, minHeight: 0 }}
         >
+          {above.length > 0 && (
+            <div style={editing}>
+              <WidgetPath
+                dashboardPackage={dashboardPackage}
+                title={title ?? dashboardPackage.folderName}
+                pick={pick}
+                hidden={opened?.hidden ?? false}
+                onBack={goBack}
+              />
+            </div>
+          )}
           <ItemMenu {...menuOf('canvas')}>
             <section
               aria-label="Canvas"
@@ -559,11 +592,8 @@ export function DashboardView({
                     onPlace={adding.place}
                     live={!drawsStatic}
                     snapping={snapping}
-                    onOpenWidget={(fileName, screenIndex) => {
-                      const file = widgets.find(
-                        (widget) => widget.fileName.toLowerCase() === fileName.toLowerCase(),
-                      );
-                      if (file !== undefined) showScreen({ fileName: file.fileName, screenIndex });
+                    onOpenWidget={(item, screenIndex) => {
+                      screenPick.open(item, screenIndex, shown);
                     }}
                     onWarnings={onDrawWarnings}
                   />

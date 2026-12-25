@@ -1,0 +1,28 @@
+{
+  "Version": 2,
+  "BaseHeight": 100,
+  "BaseWidth": 100,
+  "BackgroundColor": "#FF000000",
+  "Screens": [
+    {
+      "Name": "Secret",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "shade",
+          "Left": 0,
+          "Top": 0,
+          "Width": 100,
+          "Height": 100,
+          "BackgroundColor": "#FFFF0000",
+          "Bindings": {
+            "BackgroundColor": {
+              "Mode": 2,
+              "Formula": { "Expression": "if([variable.Value] = 1, '#FF00FF00', '#FFFF0000')" }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

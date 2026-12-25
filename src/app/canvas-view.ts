@@ -27,6 +27,23 @@ export interface Zoomed {
   centre: Point;
 }
 
+/** The view of the screen `key`, null while fitted, and those to come back to, by their screens. */
+export interface ScreenView {
+  key: string;
+  zoomed: Zoomed | null;
+  kept: ReadonlyMap<string, Zoomed | null>;
+}
+
+/** The view when the screen `key` takes over from `view`: as it was left if kept, else fitted. */
+export function viewOfScreen(view: ScreenView, key: string, keep: readonly string[]): ScreenView {
+  const left = new Map([...view.kept, [view.key, view.zoomed]]);
+  return {
+    key,
+    zoomed: view.kept.get(key) ?? null,
+    kept: new Map(keep.map((other) => [other, left.get(other) ?? null])),
+  };
+}
+
 export function fittedPlacement(base: Size, area: Size): Placement {
   const scale = fitScale(base, {
     width: area.width - 2 * FIT_MARGIN,

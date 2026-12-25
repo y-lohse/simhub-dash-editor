@@ -363,7 +363,8 @@ test('double-clicking a widget shows the screen it shows, for editing', async ({
   );
   await expect(treeItem(page, 'RectangleItem', 'high')).toBeVisible();
   await expectSelected(page);
-  await expect(page.getByRole('switch', { name: /auto/i })).not.toBeChecked();
+  // The canvas follows the screen the item shows.
+  await expect(page.getByRole('switch', { name: /auto/i })).toBeChecked();
 });
 
 test('an item of an unsupported type can be selected', async ({ page }) => {
