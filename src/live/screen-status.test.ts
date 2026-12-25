@@ -39,6 +39,15 @@ describe('what a screen formula gave last', () => {
     expect(overlayShowing(state, main, 5)).toBe(false);
   });
 
+  it('keeps where a broken formula fails, for the editor to mark it', () => {
+    const main = file('Main.djson', [{ ScreenEnabledExpression: formula('1 +') }]);
+    const state = createLiveState();
+    computeDashboardFrame(main, [], 'driving', null, values, time, state);
+    const found = screenFormulaResult(state, main, 0, 'ScreenEnabledExpression');
+    expect(found?.failure?.source).toBe('1 +');
+    expect(found?.problems).toContain(found?.failure?.reason);
+  });
+
   it('is computed for a widget file while one of its screens is shown', () => {
     const main = file('Main.djson', [{}]);
     const widget = file('Page.djson', [{}, { ScreenEnabledExpression: formula('1') }]);
