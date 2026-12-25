@@ -351,11 +351,21 @@ export function SelectionLayer({
       onDoubleClick={onDoubleClick}
       onContextMenu={onContextMenu}
     >
+      {/* Under the line that shows a snap to one, and the corners and handles, which win a press. */}
+      {guides.visible && (
+        <GuideLines
+          control={guides}
+          drag={guideDrag}
+          placement={placement}
+          area={area}
+          panning={panning}
+        />
+      )}
       <svg
         aria-hidden
         width="100%"
         height="100%"
-        style={{ display: 'block', pointerEvents: 'none' }}
+        style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
         fill="none"
         stroke="var(--mantine-color-blue-5)"
       >
@@ -387,16 +397,6 @@ export function SelectionLayer({
         marked={marked}
         pointer={placing || dragging || handled ? null : (pointer?.at ?? null)}
       />
-      {/* Before the corners and the handles, which win where they meet. */}
-      {guides.visible && (
-        <GuideLines
-          control={guides}
-          drag={guideDrag}
-          placement={placement}
-          area={area}
-          panning={panning}
-        />
-      )}
       {/* Before the handles, which win where the two meet. */}
       <RotateZones
         drawing={drawing}
