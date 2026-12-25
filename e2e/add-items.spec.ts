@@ -350,7 +350,8 @@ test('the bar is hidden in Preview, and fits a small window with the formula edi
   expect(box.x + box.width).toBeLessThanOrEqual(area.x + area.width);
   expect(box.y + box.height).toBeLessThanOrEqual(line.y);
 
-  // By keyboard.
+  // By keyboard, once the formula editor has loaded and taken the focus.
+  await expect(page.getByRole('textbox', { name: 'Formula text' })).toBeFocused();
   await tool(page, 'Gradient').focus();
   await page.keyboard.press('Enter');
   await expect(tool(page, 'Gradient')).toHaveAttribute('aria-pressed', 'true');
