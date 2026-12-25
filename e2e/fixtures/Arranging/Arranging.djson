@@ -1,0 +1,62 @@
+{
+  "Version": 2,
+  "Id": "6f0c1a52-6c33-4d5e-9b1a-1d3b9f0e1680",
+  "BaseHeight": 480,
+  "BaseWidth": 800,
+  "BackgroundColor": "#FF000000",
+  "Screens": [
+    {
+      "Name": "Race",
+      "InGameScreen": true,
+      "IdleScreen": false,
+      "PitScreen": false,
+      "ScreenId": "00000000-0000-4000-8000-000000001680",
+      "BackgroundColor": "#FF000000",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "speed",
+          "Left": 40,
+          "Top": 40,
+          "Width": 100,
+          "Height": 60,
+          "Visible": true,
+          "BackgroundColor": "#FF1F4E79"
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "gear",
+          "Left": 190,
+          "Top": 160,
+          "Width": 60,
+          "Height": 80,
+          "Visible": true,
+          "BackgroundColor": "#FF2E7D32"
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "fuel",
+          "Left": 500,
+          "Top": 250,
+          "Width": 80,
+          "Height": 40,
+          "Visible": true,
+          "BackgroundColor": "#FFC62828"
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "bound",
+          "Left": 600,
+          "Top": 380,
+          "Width": 120,
+          "Height": 60,
+          "Visible": true,
+          "BackgroundColor": "#FF37474F",
+          "Bindings": {
+            "Left": { "Formula": { "Expression": "620" }, "Mode": 2 }
+          }
+        }
+      ]
+    }
+  ]
+}

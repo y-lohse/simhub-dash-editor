@@ -15,6 +15,8 @@ interface Props {
   nothingSelected: boolean;
   /** Whether roles and screen formulas have an effect, by file name. */
   rolesApply: ReadonlySet<string>;
+  /** Whether the canvas shows a widget whose item ignores roles and screen formulas. */
+  rolesIgnoredHere: boolean;
 }
 
 export function ScreenSettingsSection({
@@ -23,6 +25,7 @@ export function ScreenSettingsSection({
   shown,
   nothingSelected,
   rolesApply,
+  rolesIgnoredHere,
 }: Props) {
   const { main, widgets } = dashboardPackage;
   const shownScreens = [main, ...widgets].find((file) => file.fileName === shown.fileName)
@@ -56,6 +59,7 @@ export function ScreenSettingsSection({
         inspected={inspected}
         isMain={file === main}
         roles={rolesApply.has(file.fileName)}
+        ignoredHere={rolesIgnoredHere && file.fileName === shown.fileName}
         onCanvas={elsewhere ? screenLabel(shownScreen.Name, shown.screenIndex) : null}
         actions={settings.actions}
       />

@@ -1,13 +1,17 @@
-// Which screen is picked by hand, or shown in static mode, as screens are added, removed and moved.
+// Which screen is picked by hand, opened through a widget or shown in static mode, as screens and
+// items are added, removed and moved.
 import { useEffect, useRef, useState } from 'react';
-import type { DashboardPackage } from '../model/dashboard';
-import { heldPlace, holdScreen, type HeldScreen, type ScreenRef } from './shown-screen';
-
-export interface ScreenPick {
-  readonly held: HeldScreen;
-  /** Whether the screen the automatic choice gives is shown instead. */
-  readonly auto: boolean;
-}
+import type { DashboardPackage, WidgetItem } from '../model/dashboard';
+import {
+  backTo,
+  followed,
+  keptPick,
+  openItem,
+  pickScreen,
+  type Followed,
+  type ScreenPick,
+} from './opened-widgets';
+import { holdScreen, type ScreenRef } from './shown-screen';
 
 /** What an action on the screens shows, before and after it, for undo and redo to bring back. */
 interface Step {
@@ -17,15 +21,16 @@ interface Step {
 }
 
 export function useScreenPick(dashboardPackage: DashboardPackage) {
-  const [pick, setPick] = useState<ScreenPick>(() => ({
+  const [stored, setPick] = useState<ScreenPick>(() => ({
     held: holdScreen(dashboardPackage, {
       fileName: dashboardPackage.main.fileName,
       screenIndex: 0,
     }),
     auto: true,
+    above: [],
   }));
-  const held = heldPlace(dashboardPackage, pick.held);
-  if (held !== pick.held) setPick({ ...pick, held });
+  const pick = keptPick(dashboardPackage, stored);
+  if (pick !== stored) setPick(pick);
 
   const [steps] = useState(() => new WeakMap<DashboardPackage, Step>());
   // Undo and redo put earlier versions back, the same objects.
@@ -41,17 +46,30 @@ export function useScreenPick(dashboardPackage: DashboardPackage) {
   }, [dashboardPackage, steps]);
 
   return {
-    selected: held,
-    auto: pick.auto,
-    setSelected: (screen: ScreenRef) => {
-      setPick((current) => ({ ...current, held: holdScreen(dashboardPackage, screen) }));
+    pick,
+    /** Shows `screen`, chosen by hand while `from` is shown. */
+    show: (screen: ScreenRef, from: ScreenRef) => {
+      setPick(pickScreen(dashboardPackage, pick, from, screen));
+    },
+    /** Remembers the screen the canvas shows, for when it does not follow by itself. */
+    hold: (shown: ScreenRef) => {
+      if (shown.fileName !== pick.held.fileName) return;
+      setPick((current) => ({ ...current, held: holdScreen(dashboardPackage, shown) }));
     },
     setAuto: (auto: boolean) => {
-      setPick((current) => ({ ...current, auto }));
+      setPick((current) => (auto ? followed(current) : { ...current, auto }));
     },
-    /** Shows `shown` with the edit that makes `after` of the dashboard. */
-    showAfter: (after: DashboardPackage, screen: ScreenRef, auto: boolean) => {
-      const next = { held: holdScreen(after, screen), auto };
+    /** Opens a widget item of the canvas showing `from`, which shows its screen `screenIndex`. */
+    open: (item: WidgetItem, screenIndex: number, from: ScreenRef) => {
+      setPick(openItem(dashboardPackage, pick, from, item, screenIndex) ?? pick);
+    },
+    /** Goes back to the canvas `pick.above[level]`. */
+    back: (level: number, shows: Followed) => {
+      setPick(backTo(pick, level, shows));
+    },
+    /** Shows `screen`, chosen while `from` is shown, with the edit that makes `after`. */
+    showAfter: (after: DashboardPackage, screen: ScreenRef, from: ScreenRef, auto: boolean) => {
+      const next = { ...pickScreen(after, pick, from, screen), auto };
       steps.set(after, { before: dashboardPackage, shownBefore: pick, shownAfter: next });
       setPick(next);
     },

@@ -180,6 +180,8 @@ export function useScreenSettings({
       if (event.defaultPrevented || isTextField(event.target)) return;
       // Its own Esc closes it.
       if (document.querySelector('[role="menu"], [role="dialog"]') !== null) return;
+      // One Esc, one level: it must not leave the opened widget too.
+      event.preventDefault();
       setOpened(null);
     },
     { capture: true },

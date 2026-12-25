@@ -65,6 +65,8 @@ export function useItemSelection(
         event.preventDefault();
         select(itemsIn(items, container).filter((path) => !isLocked(items, path)));
       } else if (!command && event.key === 'Escape' && selection !== null) {
+        // The selection may be gone before the key has passed: it must not close the widget too.
+        event.preventDefault();
         select(container === SCREEN ? [] : [container]);
       }
     },

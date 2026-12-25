@@ -11,6 +11,7 @@ import { computeVariablesBeforeScreenRoles } from './dashboard-variables';
 import { chooseLayerScreens } from './layer-screens';
 import type { FrameTime, TestValues } from './live-formula';
 import type { LiveState } from './live-state';
+import { wayTo, type OpenedStep, type OpenedWidget, type Opening } from './opened-widget';
 import {
   chooseScreen,
   computeEnabledFormulas,
@@ -22,6 +23,11 @@ import {
 export interface ScreenPick {
   readonly file: DashboardFile;
   readonly screenIndex: number;
+  /**
+   * The way from this screen to the widget opened on its own canvas. The dashboard is computed as
+   * without it, only that what is on the way is computed even while it is hidden.
+   */
+  readonly opened?: readonly OpenedStep[];
 }
 
 /** The layer screens drawn with the shown screen, computed, each list the first lowest. */
@@ -43,6 +49,8 @@ export interface DashboardFrame {
   readonly live: LiveScreen | null;
   /** None when the shown screen is not one of the main file's, or is itself a layer screen. */
   readonly layers: LiveLayers;
+  /** The widget `pick` opens, whose results `live` leaves out. */
+  readonly opened: OpenedWidget | null;
 }
 
 const NO_LAYERS: LiveLayers = { below: [], above: [] };
@@ -77,20 +85,31 @@ export function computeDashboardFrame(
     state,
   );
   const choice = { ...screenChoice, problems: [...screenChoice.problems, ...layerChoice.problems] };
-  if (shown === null) return { choice, shown, live: null, layers: NO_LAYERS };
+  if (shown === null) return { choice, shown, live: null, layers: NO_LAYERS, opened: null };
   const screen = shown.file.dashboard.Screens?.[shown.screenIndex];
   if (screen === undefined) {
     throw new Error(`${shown.file.fileName} has no screen ${String(shown.screenIndex)}`);
   }
-  const live =
-    shown.file === main
-      ? computeScreen(main, screen, widgetFiles, testValues, time, state, gameState, before)
-      : computeScreen(shown.file, screen, widgetFiles, testValues, time, state, gameState);
+  const opening: Opening = { pages: [], hidden: false, opened: null };
+  const live = computeScreen(
+    shown.file,
+    screen,
+    widgetFiles,
+    testValues,
+    time,
+    state,
+    gameState,
+    shown.file === main ? before : undefined,
+    wayTo(shown.opened ?? [], opening),
+  );
+  if (opening.opened === null && (shown.opened ?? []).length > 0) {
+    throw new Error(`No widget is where ${shown.file.fileName} was to open one`);
+  }
   const layer = (index: number) =>
     computeLayerScreen(main, index, widgetFiles, testValues, time, state, gameState);
   // A shown widget file's screen formulas, for the editor to say what they give.
   if (shown.file !== main) computeEnabledFormulas(shown.file, testValues, time, state);
   const below = layerChoice.background.map(layer);
   const above = [...layerChoice.foreground, ...layerChoice.overlays].map(layer);
-  return { choice, shown, live, layers: { below, above } };
+  return { choice, shown, live, layers: { below, above }, opened: opening.opened };
 }

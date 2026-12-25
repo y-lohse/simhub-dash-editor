@@ -209,6 +209,13 @@ test('the screen settings give way to items, the dashboard and the buttons', asy
   await keys(page, 'Escape');
   await expect(tool).toHaveAttribute('aria-pressed', 'false');
   await expect(settings(page)).toBeVisible();
+  // Then the selection under the settings, then the settings.
+  await keys(page, 'Escape');
+  await expect(treeItem(page, 'RectangleItem', 'race box')).toHaveAttribute(
+    'aria-selected',
+    'false',
+  );
+  await expect(settings(page)).toBeVisible();
   await keys(page, 'Escape');
   await expect(dashboardSettings(page)).toBeVisible();
 

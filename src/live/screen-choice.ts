@@ -84,10 +84,18 @@ export function computeEnabledFormulas(
     passed: new Map(),
     repeatIndices: [],
   };
-  const enabled = (file.dashboard.Screens ?? []).map((_, index) =>
+  const enabled = enabledScreens(formulas, problems);
+  return { enabled, problems: [...problems.values()] };
+}
+
+/** `computeEnabledFormulas` in a frame already made, such as a widget copy's. */
+export function enabledScreens(
+  formulas: FormulaFrame,
+  problems = new Map<string, ScreenProblem>(),
+): boolean[] {
+  return (formulas.file.dashboard.Screens ?? []).map((_, index) =>
     screenFormulaOn(formulas, index, 'ScreenEnabledExpression', problems),
   );
-  return { enabled, problems: [...problems.values()] };
 }
 
 /**

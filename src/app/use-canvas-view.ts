@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import type { Dashboard } from '../model/dashboard';
 import type { Size } from '../renderer/geometry';
 import { baseSize } from '../renderer/render-screen';
-import { panBy, placementOf, zoomAt, zoomedOf, type Zoomed } from './canvas-view';
+import { panBy, placementOf, viewOfScreen, zoomAt, zoomedOf, type ScreenView } from './canvas-view';
 import type { Placement, Point } from './dashboard-point';
 import { modalOpen } from './modal-open';
 import { isTextField } from './text-field';
@@ -32,20 +32,22 @@ export const ZOOM_STEP = 1.5;
 
 /**
  * The zoom and position of the canvas, and their keyboard shortcuts. Another `screenKey` fits
- * again.
+ * again, except when it comes back to one it was left for while in `keep`.
  */
 export function useCanvasView(
   dashboard: Dashboard | undefined,
   screenKey: string,
+  keep: readonly string[],
   preview: boolean,
 ): CanvasView {
   const [area, setAreaState] = useState<Area | null>(null);
-  const [stored, setStored] = useState<{ key: string; zoomed: Zoomed | null }>({
+  const [stored, setStored] = useState<ScreenView>({
     key: screenKey,
     zoomed: null,
+    kept: new Map(),
   });
   // Not in Preview, which may show another screen for a while.
-  if (!preview && stored.key !== screenKey) setStored({ key: screenKey, zoomed: null });
+  if (!preview && stored.key !== screenKey) setStored(viewOfScreen(stored, screenKey, keep));
   const zoomed = stored.key === screenKey ? stored.zoomed : null;
   const base = useMemo(() => (dashboard === undefined ? null : baseSize(dashboard)), [dashboard]);
   const placement = useMemo(
@@ -67,11 +69,11 @@ export function useCanvasView(
   const move = useCallback(
     (next: (from: Placement, base: Size, area: Size) => Placement) => {
       if (preview || base === null || area === null) return;
-      setStored(({ key, zoomed }) => {
-        const from = placementOf(zoomed, base, area);
+      setStored((view) => {
+        const from = placementOf(view.zoomed, base, area);
         // An area without room fits at scale 0, which gives no dashboard point to keep.
-        if (!(from.scale > 0)) return { key, zoomed };
-        return { key, zoomed: zoomedOf(next(from, base, area), area) };
+        if (!(from.scale > 0)) return view;
+        return { ...view, zoomed: zoomedOf(next(from, base, area), area) };
       });
     },
     [preview, base, area],
@@ -100,7 +102,7 @@ export function useCanvasView(
     zoomTo(() => 1);
   }, [zoomTo]);
   const fit = useCallback(() => {
-    if (!preview) setStored(({ key }) => ({ key, zoomed: null }));
+    if (!preview) setStored((view) => ({ ...view, zoomed: null }));
   }, [preview]);
   const pan = useCallback(
     (dx: number, dy: number) => {

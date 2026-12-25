@@ -39,6 +39,8 @@ interface Props {
   isMain: boolean;
   /** Whether roles and the on/off formula have an effect. */
   roles: boolean;
+  /** Whether the widget item opened on the canvas ignores them. */
+  ignoredHere: boolean;
   /** The canvas's screen when it is another one, else null. */
   onCanvas: string | null;
   actions: ScreenSettingsActions;
@@ -50,7 +52,7 @@ interface Props {
  */
 export const ScreenSettingsPanel = memo(Panel);
 
-function Panel({ inspected, isMain, roles, onCanvas, actions }: Props) {
+function Panel({ inspected, isMain, roles, ignoredHere, onCanvas, actions }: Props) {
   const { file, screen, screenIndex, status, formula } = inspected;
   const kind = screenKind(screen);
   const screens = file.dashboard.Screens ?? [];
@@ -226,6 +228,11 @@ function Panel({ inspected, isMain, roles, onCanvas, actions }: Props) {
       {roles && (
         <Text size="xs" role="status" aria-label="Screen status">
           {statusText(inspected, isMain, overlay)}
+        </Text>
+      )}
+      {roles && ignoredHere && (
+        <Text size="xs" c="dimmed">
+          The widget item opened here ignores roles and the on/off formula.
         </Text>
       )}
       {(isMain || roles || !normal) && (
