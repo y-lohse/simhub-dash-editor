@@ -9,6 +9,7 @@ describe('shownResult', () => {
       type: 'number',
       value: null,
       on: null,
+      number: 84,
       problems: [],
     });
     expect(shownResult({ result: '#FFFF0000', value: '#FFFF0000', problems: [] }).value).toBeNull();
@@ -26,6 +27,7 @@ describe('shownResult', () => {
       type: 'number',
       value: '"#FF00FF00"',
       on: null,
+      number: 3000,
       problems: [],
     });
   });
@@ -56,6 +58,7 @@ describe('shownResult', () => {
       type: null,
       value: '"84"',
       on: null,
+      number: null,
       problems: ['formula error at 0: Null operand'],
     });
     expect(
@@ -65,6 +68,7 @@ describe('shownResult', () => {
       type: 'nothing',
       value: null,
       on: null,
+      number: null,
       problems: ['the result is null, which is not a number'],
     });
   });

@@ -40,14 +40,12 @@ const boxColour = (page: Page) =>
   })()`);
 
 /** The strip's colour as painted at `share` of its width. */
-const stripColour = (page: Page, share: number) =>
-  strip(page).evaluate((element, at) => {
-    const { backgroundImage } = (element as unknown as { style: { backgroundImage: string } })
-      .style;
-    // Chromium writes a band as two stops of one colour, each rgb() or rgba().
-    const stops = [...backgroundImage.matchAll(/(rgba?\([^)]*\)) ([\d.]+)%/g)];
-    return stops.find(([, , place]) => Number(place) >= at)?.[1];
-  }, share * 100);
+async function stripColour(page: Page, share: number): Promise<string | undefined> {
+  const style = (await strip(page).getAttribute('style')) ?? '';
+  // Chromium writes a band as two stops of one colour, each rgb() or rgba().
+  const stops = [...style.matchAll(/(rgba?\([^)]*\)) ([\d.]+)%/g)];
+  return stops.find(([, , place]) => Number(place) >= share * 100)?.[1];
+}
 
 /** Undo from outside any field. */
 async function undo(page: Page, keys = 'Control+z') {
@@ -67,10 +65,11 @@ async function exported(page: Page): Promise<string> {
 
 /** The bindings of "box" in the export. */
 async function bindings(page: Page): Promise<string> {
-  const djson = JSON.parse(await exported(page)) as {
-    Screens: { Items: { Name: string; Bindings?: unknown }[] }[];
-  };
-  return JSON.stringify(djson.Screens[0]?.Items.find((item) => item.Name === 'box')?.Bindings);
+  const djson = await exported(page);
+  return page.evaluate<string>(
+    `JSON.stringify(JSON.parse(${JSON.stringify(djson)}).Screens[0].Items
+      .find((item) => item.Name === 'box').Bindings)`,
+  );
 }
 
 async function enter(page: Page, name: string, typed: string) {

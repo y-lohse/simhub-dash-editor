@@ -120,8 +120,10 @@ export function withScaleSettings<I extends Item>(
 function beforeMode<T extends SimHubObject>(props: T, added: object): T {
   const copy = { ...props };
   const keys = Object.keys(copy);
-  const moved = keys.slice(keys.indexOf('Mode')).map((key) => [key, Reflect.get(copy, key)]);
-  for (const [key] of moved) Reflect.deleteProperty(copy, String(key));
+  const moved = keys
+    .slice(keys.indexOf('Mode'))
+    .map((key): [string, unknown] => [key, Reflect.get(copy, key)]);
+  for (const [key] of moved) Reflect.deleteProperty(copy, key);
   return Object.assign(copy, added, Object.fromEntries(moved));
 }
 
