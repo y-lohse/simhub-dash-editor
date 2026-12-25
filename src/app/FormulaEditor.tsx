@@ -6,6 +6,7 @@ import type { CodeEditorHandle } from './CodeEditor';
 import { FormatCodeField, type FormatField } from './FormatCodeField';
 import { formulaInputs } from './formula-inputs';
 import { FormulaResult } from './FormulaResult';
+import type { Gesture } from './history';
 import { InputRow } from './InputRow';
 import { MarkList, type ListedMark } from './MarkList';
 import { textareaText } from './line-endings';
@@ -44,7 +45,10 @@ interface Props {
   reveal: { readonly position: number } | null;
   /** Whether the cursor goes into the text as the formula appears. */
   autoFocus: boolean;
-  onChange: (text: string) => void;
+  /** Whether the formula gives a colour. */
+  colourSetting: boolean;
+  /** `gesture` for changes that are an undo step apart from what is typed. */
+  onChange: (text: string, gesture?: Gesture) => void;
   /** Null when there is no formula to remove. */
   onRemove: (() => void) | null;
   onClose: () => void;
@@ -71,6 +75,7 @@ export const FormulaEditor = memo(function FormulaEditor({
   variableNames,
   reveal,
   autoFocus,
+  colourSetting,
   onChange,
   onRemove,
   onClose,
@@ -222,6 +227,7 @@ export const FormulaEditor = memo(function FormulaEditor({
                 autoFocus={autoFocus}
                 label="Formula text"
                 onChange={onChange}
+                colourSetting={colourSetting}
                 items={items}
                 used={used}
                 values={values}

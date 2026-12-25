@@ -70,7 +70,7 @@ export interface ScreenSettingsActions {
     readonly restore: () => void;
   };
   readonly openFormula: (key: ScreenFormulaKey) => void;
-  readonly write: (text: string) => void;
+  readonly write: (text: string, gesture?: Gesture) => void;
   readonly removeFormula: () => void;
   readonly closeFormula: () => void;
 }
@@ -257,14 +257,14 @@ function useScreenSettingsActions({
         return index < 0 ? current : change(current, index);
       }, gesture);
     };
-    const writeFormula = (text: string) => {
+    const writeFormula = (text: string, gesture?: Gesture) => {
       const formula = opened?.formula;
       if (formula === null || formula === undefined) return;
       // A formula added and emptied again leaves nothing behind.
       const value = formula.added && text === '' ? null : text;
       edit((current, index) => {
         return setScreenExpression(current, fileName, index, formula.key, value);
-      }, formula.gesture);
+      }, gesture ?? formula.gesture);
     };
 
     return {

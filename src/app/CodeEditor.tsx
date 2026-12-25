@@ -13,6 +13,7 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import {
+  useCallback,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
@@ -22,6 +23,7 @@ import {
   type Ref,
 } from 'react';
 import { createPortal, flushSync } from 'react-dom';
+import { formulaColours } from './code-colours';
 import { formulaHelp, writeInsertion, type Help, type Hovered } from './code-help';
 import {
   formulaProblems,
@@ -29,10 +31,14 @@ import {
   markTitle,
   setProblemContext,
   shownMarks,
+  type ProblemContext,
 } from './code-problems';
+import { pickStep, useColourPicking, type PickTarget } from './colour-picking';
 import { editorOffset, placeAt, type ComputingFailure } from './editor-problems';
 import type { ListedMark } from './MarkList';
+import { FormulaColourPicker } from './FormulaColourPicker';
 import { formulaTokens, matchingParentheses, nameAt, type FormulaName } from './formula-tokens';
+import type { Gesture } from './history';
 import { applyChanges, textareaText, type TextChange } from './line-endings';
 import { ReferenceDetails } from './ReferenceEntry';
 import type { Insertion, ReferenceItem } from './reference-items';
@@ -53,7 +59,10 @@ interface Props {
   /** Whether the cursor goes into the editor as it appears. */
   autoFocus: boolean;
   label: string;
-  onChange: (value: string) => void;
+  /** `gesture` for what the colour picker writes: all of one use is a step of its own. */
+  onChange: (value: string, gesture?: Gesture) => void;
+  /** Whether the formula gives a colour. */
+  colourSetting: boolean;
   /** A name was asked about, with F1 or Cmd/Ctrl + click. */
   onLookUp: (name: FormulaName) => void;
   /** What the suggestions and tips are made of. */
@@ -177,6 +186,7 @@ export function CodeEditor({
   autoFocus,
   label,
   onChange,
+  colourSetting,
   onLookUp,
   items,
   used,
@@ -201,11 +211,36 @@ export function CodeEditor({
     lookedUp.current = onLookUp;
     report.current = onMarks;
   }, [onChange, onLookUp, onMarks]);
+  const context = useRef<ProblemContext>({ variables: variableNames, failure });
+  const picking = useColourPicking((editor) => {
+    const { state } = editor;
+    const saved = { ...held.current };
+    return (gesture) => {
+      held.current = { ...saved };
+      // The very state, so that neither undo nor redo knows of what was picked.
+      editor.setState(state);
+      flushSync(() => {
+        changed.current(saved.text, gesture);
+      });
+      editor.dispatch({ effects: setProblemContext.of(context.current) });
+    };
+  });
+  const { open, isOpenAt, drop } = picking;
   const suggest = useMemo(() => suggester(items), [items]);
-  const help = useRef<Help>({ items, suggest, used });
+  const insertColour = useCallback(
+    (editor: EditorView, from: number, to: number) => {
+      const at = editor.coordsAtPos(from);
+      if (at === null) return;
+      const anchor = new DOMRect(at.left, at.top, 1, at.bottom - at.top);
+      const target: PickTarget = { from, to, written: null, anchor };
+      open(editor, target);
+    },
+    [open],
+  );
+  const help = useRef<Help>({ items, suggest, used, colourSetting, insertColour });
   useLayoutEffect(() => {
-    help.current = { items, suggest, used };
-  }, [items, suggest, used]);
+    help.current = { items, suggest, used, colourSetting, insertColour };
+  }, [items, suggest, used, colourSetting, insertColour]);
   const [hovered, setHovered] = useState<Hovered | null>(null);
   const marked = useRef('[]');
   const report = useRef(onMarks);
@@ -248,13 +283,18 @@ export function CodeEditor({
       update.changes.iterChanges((from, to, _fromB, _toB, inserted) => {
         changes.push({ from, to, insert: inserted.toString() });
       });
+      const step = update.transactions
+        .map((one) => one.annotation(pickStep))
+        .find((one) => one !== undefined);
+      // Another change than the picker's: what it was writing over may have moved.
+      if (step === undefined) drop();
       const { text, start } = held.current;
       const next =
         update.state.doc.toString() === textareaText(start) ? start : applyChanges(text, changes);
       held.current.text = next;
       // At once: a `value` behind the next key press would replace what was typed.
       flushSync(() => {
-        changed.current(next);
+        changed.current(next, step?.gesture);
       });
     });
     const doc = textareaText(held.current.text);
@@ -267,10 +307,14 @@ export function CodeEditor({
         doc,
         selection: { anchor: doc.length },
         extensions: [
-          history(),
+          history({
+            joinToEvent: (transaction, adjacent) =>
+              adjacent || transaction.annotation(pickStep)?.continues === true,
+          }),
           // Nothing helps to write what cannot be written.
           readOnly ? [] : formulaHelp(host, () => help.current, setHovered),
           readOnly ? [] : formulaProblems,
+          readOnly ? [] : formulaColours(colourSetting, { open, isOpenAt }),
           drawSelection(),
           EditorView.domEventHandlers({
             mousedown: (event, editor) => {
@@ -323,28 +367,29 @@ export function CodeEditor({
     if (focusFirst.current) created.focus();
     view.current = created;
     return () => {
+      drop();
       created.destroy();
       host.remove();
       view.current = null;
     };
-  }, [readOnly, label, describedBy]);
+  }, [readOnly, label, describedBy, colourSetting, open, isOpenAt, drop]);
 
   useLayoutEffect(() => {
     const editor = view.current;
     if (editor === null || value === held.current.text) return;
+    drop();
     held.current = { text: value, start: value };
     editor.dispatch({
       changes: { from: 0, to: editor.state.doc.length, insert: textareaText(value) },
       annotations: fromOutside.of(true),
     });
-  }, [value]);
+  }, [value, drop]);
 
   // After the text is in: a failure belongs to one text.
   useLayoutEffect(() => {
     if (readOnly) return;
-    view.current?.dispatch({
-      effects: setProblemContext.of({ variables: variableNames, failure }),
-    });
+    context.current = { variables: variableNames, failure };
+    view.current?.dispatch({ effects: setProblemContext.of(context.current) });
   }, [readOnly, variableNames, failure]);
 
   useLayoutEffect(() => {
@@ -358,6 +403,16 @@ export function CodeEditor({
   return (
     <>
       <div ref={parent} style={{ height: '100%' }} />
+      {picking.shown !== null && (
+        <FormulaColourPicker
+          shown={picking.shown}
+          onPick={picking.pick}
+          onEnd={(keep, toText) => {
+            picking.end(keep);
+            if (toText) view.current?.focus();
+          }}
+        />
+      )}
       {hovered !== null &&
         createPortal(<ReferenceDetails item={hovered.item} values={values} />, hovered.dom)}
     </>

@@ -3,7 +3,7 @@ import type { DashboardVariable } from '../model/dashboard';
 import type { InputUse } from '../model/input-finder';
 import type { FormatField } from './FormatCodeField';
 import { FormulaEditor } from './FormulaEditor';
-import { takesFormat } from './formula-target';
+import { isColourSetting, takesFormat } from './formula-target';
 import type { ShownInspection } from './item-inspection';
 import { itemType } from './item-summary';
 import { SETTINGS } from './setting-table';
@@ -91,6 +91,7 @@ export function SelectedFormula({
       variableNames={variableNames}
       reveal={session.reveal}
       autoFocus
+      colourSetting={isColourSetting(item.kind, property)}
       onChange={session.write}
       onRemove={binding === undefined || locked !== null ? null : session.remove}
       onClose={session.close}
