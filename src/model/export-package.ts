@@ -1,11 +1,23 @@
 import { strToU8, zipSync } from 'fflate';
 import type { DashboardFile, DashboardPackage, PackageFile } from './dashboard';
+import { withoutUnusedCopies } from './edit-images';
 import { serializeDjson, serializeMetadata } from './export-djson';
 
-/** The files of the dashboard folder, with paths relative to it and `/`-separated. */
-export function writeDashboardFolder(dashboardPackage: DashboardPackage): PackageFile[] {
+/** Makes the `.ressources` of a file from its images. */
+export type ZipImages = (images: readonly PackageFile[]) => Uint8Array;
+
+/**
+ * The files of the dashboard folder, with paths relative to it and `/`-separated. `zip` lets a
+ * caller that writes version after version keep what it zipped last.
+ */
+export function writeDashboardFolder(
+  dashboardPackage: DashboardPackage,
+  zip: ZipImages = zipImages,
+): PackageFile[] {
   return [
-    ...[dashboardPackage.main, ...dashboardPackage.widgets].flatMap(dashboardFiles),
+    ...[dashboardPackage.main, ...dashboardPackage.widgets].flatMap((file) =>
+      dashboardFiles(file, zip),
+    ),
     ...dashboardPackage.fonts.map(({ path, bytes }) => ({ path, bytes })),
     ...dashboardPackage.otherFiles,
   ];
@@ -15,7 +27,7 @@ export function writeDashboardFolder(dashboardPackage: DashboardPackage): Packag
 export function writeSimhubdash(dashboardPackage: DashboardPackage): Uint8Array {
   return zipSync(
     Object.fromEntries(
-      writeDashboardFolder(dashboardPackage).map((file) => [
+      writeDashboardFolder(withoutUnusedCopies(dashboardPackage)).map((file) => [
         `${dashboardPackage.folderName}\\${file.path.replaceAll('/', '\\')}`,
         file.bytes,
       ]),
@@ -23,8 +35,10 @@ export function writeSimhubdash(dashboardPackage: DashboardPackage): Uint8Array 
   );
 }
 
-function dashboardFiles(file: DashboardFile): PackageFile[] {
-  const files = [{ path: file.fileName, bytes: strToU8(serializeDjson(file.dashboard)) }];
+function dashboardFiles(file: DashboardFile, zip: ZipImages): PackageFile[] {
+  const files: PackageFile[] = [
+    { path: file.fileName, bytes: strToU8(serializeDjson(file.dashboard)) },
+  ];
   if (file.metadata !== null) {
     files.push({
       path: `${file.fileName}.metadata`,
@@ -32,10 +46,11 @@ function dashboardFiles(file: DashboardFile): PackageFile[] {
     });
   }
   if (file.images !== null) {
-    files.push({
-      path: `${file.fileName}.ressources`,
-      bytes: zipSync(Object.fromEntries(file.images.map((image) => [image.path, image.bytes]))),
-    });
+    files.push({ path: `${file.fileName}.ressources`, bytes: zip(file.images) });
   }
   return files;
+}
+
+export function zipImages(images: readonly PackageFile[]): Uint8Array {
+  return zipSync(Object.fromEntries(images.map((image) => [image.path, image.bytes])));
 }

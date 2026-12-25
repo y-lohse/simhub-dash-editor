@@ -52,6 +52,28 @@ describe('hasUnexportedChanges', () => {
 });
 
 describe('editDocument', () => {
+  it('gives a file the image an edit comes to name, in the same step', () => {
+    const bytes = new Uint8Array([1]);
+    const logo = { Name: 'logo', Extension: '.png' };
+    const widget = { fileName: 'Widget.djson', dashboard: {}, metadata: null, images: null };
+    const before: DashboardPackage = {
+      ...dashboardPackage,
+      main: {
+        ...dashboardPackage.main,
+        dashboard: { Images: [logo] },
+        images: [{ path: 'logo.png', bytes }],
+      },
+      widgets: [widget],
+    };
+    const opened = { ...document, history: startHistory(before) };
+    const after = editDocument(opened, 3, (current) => ({
+      ...current,
+      widgets: [{ ...widget, dashboard: { Screens: [{ Background: 'logo' }] } }],
+    }));
+    expect(after?.history.present.widgets[0]?.images).toEqual([{ path: 'logo.png', bytes }]);
+    expect(changeDocument(after ?? opened, 3, undone)?.history.present).toBe(before);
+  });
+
   it('replaces the package and stays the same document', () => {
     const edited = change();
     const after = editDocument(document, 3, () => edited);

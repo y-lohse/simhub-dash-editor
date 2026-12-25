@@ -164,7 +164,7 @@ test('a missing image stays shown with a warning, until another or none is chose
 
   await list(page, 'Image').click();
   const options = page.getByRole('option');
-  await expect(options).toHaveText(['No image', 'red', 'blue', 'gone']);
+  await expect(options).toHaveText(['No image', 'red', 'blue', 'gone', 'Add image…']);
   await expect(options.filter({ hasText: 'red' }).locator('img')).toHaveJSProperty(
     'naturalWidth',
     16,

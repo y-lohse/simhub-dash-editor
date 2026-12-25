@@ -358,7 +358,20 @@ export interface Screen extends SimHubObject {
   Items?: Item[];
 }
 
+/**
+ * Symbol key of a descriptor the editor copied from another file (decision 0025). Never exported.
+ */
+export const COPIED_IMAGE = Symbol('copiedImage');
+
+export interface CopiedImage {
+  /** The file had no `Images` before the copy. */
+  readonly addedList: boolean;
+  /** The file had no `.ressources` before the copy. */
+  readonly addedZip: boolean;
+}
+
 export interface ImageDescriptor extends SimHubObject {
+  [COPIED_IMAGE]?: CopiedImage;
   Name?: string;
   Extension?: string;
   Width?: number;

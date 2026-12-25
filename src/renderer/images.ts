@@ -1,4 +1,5 @@
 import type { DashboardFile, DashboardPackage } from '../model/dashboard';
+import { svgForDrawing, withoutOrientation } from '../model/image-file';
 import type { Size } from './geometry';
 
 export interface LoadedImage<Bitmap> {
@@ -65,6 +66,24 @@ export async function loadDashboardImages<Bitmap>(
 
 /** The browser's decoder for `loadImages`. */
 export function decodeImageBitmap(bytes: Uint8Array): Promise<ImageBitmap> {
+  const svg = svgForDrawing(bytes);
+  if (svg !== null) return decodeSvg(svg);
   // A copy: `Blob` does not take a view that may be backed by a `SharedArrayBuffer`.
-  return createImageBitmap(new Blob([new Uint8Array(bytes)]));
+  return createImageBitmap(new Blob([new Uint8Array(withoutOrientation(bytes))]));
+}
+
+/**
+ * An SVG stays an `<img>`, which `drawImage` draws from its shapes at any size. The browser runs no
+ * script in it and loads nothing from it. The `close` makes it stand where an `ImageBitmap` does.
+ */
+async function decodeSvg(svg: string): Promise<ImageBitmap> {
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    return Object.assign(image, { close: () => undefined });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
