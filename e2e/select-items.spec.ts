@@ -264,7 +264,7 @@ test('Esc closes an open menu, and only that', async ({ page }) => {
   await open(page);
   await click(page, 60, 60);
   await page.getByRole('button', { name: 'File' }).click();
-  await expect(page.getByRole('menu')).toBeVisible();
+  await expect(page.getByRole('menu').locator(':focus')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu')).toHaveCount(0);
   await expectSelected(page, '0');
