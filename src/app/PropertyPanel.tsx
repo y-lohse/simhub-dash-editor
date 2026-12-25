@@ -7,15 +7,16 @@ import type { Item } from '../model/dashboard';
 import { updateItem } from '../model/edit-dashboard';
 import { settingDefault, settingState } from '../model/item-settings';
 import { passedName, withoutPassedValue } from '../model/received-values';
+import { typeName } from '../renderer/item-properties';
 import { FormulaButton } from './FormulaButton';
 import { FormulaCard } from './FormulaCard';
 import { isBindable } from './formula-target';
 import type { ShownInspection } from './item-inspection';
-import { itemType } from './item-summary';
 import { itemProblems } from './problem-item';
 import { ReceivedValues } from './ReceivedValues';
 import { SettingField } from './SettingField';
 import { SECTIONS, SETTINGS, type Setting } from './setting-table';
+import { UnsupportedField, UnsupportedNotice } from './UnsupportedField';
 import type { InspectedItem } from './use-item-inspection';
 import type { ShownReceivedValues } from './use-received-values';
 import type { OnEdit } from './use-setting-edit';
@@ -185,18 +186,32 @@ function Panel({
     const name = settingName(setting);
     const formula = hasFormula(setting);
     if (formula && live) return card(name, setting.key);
+    const input = (
+      <SettingField
+        item={item}
+        location={location}
+        settings={[setting]}
+        label={name}
+        shortLabel={setting.label}
+        onEdit={onEdit}
+        extra={rowButtons.get(setting.key) ?? null}
+        {...(setting.control === 'action' ? { action: actionRow } : {})}
+      />
+    );
+    const { key } = setting;
+    if (
+      item.kind === 'Opaque' &&
+      (key === 'Left' || key === 'Top' || key === 'Width' || key === 'Height' || key === 'Visible')
+    ) {
+      return (
+        <UnsupportedField key={key} item={item} name={name} settingKey={key} live={live}>
+          {input}
+        </UnsupportedField>
+      );
+    }
     return (
       <Stack key={setting.key} gap={0}>
-        <SettingField
-          item={item}
-          location={location}
-          settings={[setting]}
-          label={name}
-          shortLabel={setting.label}
-          onEdit={onEdit}
-          extra={rowButtons.get(setting.key) ?? null}
-          {...(setting.control === 'action' ? { action: actionRow } : {})}
-        />
+        {input}
         {formula && (
           <Text size="xs" c="dimmed" ml={116}>
             Has a formula, shown in live mode.
@@ -309,11 +324,15 @@ function Panel({
     <Stack key={inspected.key} gap="md" aria-label="Inspected item">
       <div>
         <Title order={2} fz="md" style={{ overflowWrap: 'anywhere' }}>
-          {item.kind === 'Opaque' ? itemType(item) : TYPE_NAMES[item.kind]}
+          {item.kind === 'Opaque' ? typeName(item) : TYPE_NAMES[item.kind]}
         </Title>
-        <Text size="xs" c="dimmed" aria-label="Refresh limit">
-          {shown === null ? 'Not computed yet.' : shown.refresh}
-        </Text>
+        {item.kind === 'Opaque' ? (
+          <UnsupportedNotice item={item} />
+        ) : (
+          <Text size="xs" c="dimmed" aria-label="Refresh limit">
+            {shown === null ? 'Not computed yet.' : shown.refresh}
+          </Text>
+        )}
       </div>
       {unfolded}
       {folded.length > 0 && (
