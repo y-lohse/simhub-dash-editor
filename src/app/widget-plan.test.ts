@@ -244,6 +244,15 @@ function expectSame(before: readonly Buffer[], after: readonly Buffer[], soft = 
       : picture.filter((byte, at) => Math.abs(byte - (now[at] ?? NaN)) > soft).length;
   });
   expect(off).toEqual(before.map(() => 0));
+  // Only a few pixels may be softer: more of them would be a shift.
+  const softer = before.map((picture, i) => {
+    const pixels = new Set<number>();
+    picture.forEach((byte, at) => {
+      if (byte !== after[i]?.[at]) pixels.add(Math.floor(at / 4));
+    });
+    return pixels.size;
+  });
+  expect(Math.max(...softer)).toBeLessThanOrEqual(soft === 0 ? 0 : 70);
 }
 
 describe('nothing changes on screen, written and live', () => {
