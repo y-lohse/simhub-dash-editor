@@ -8,6 +8,7 @@ import { imageCopies } from '../model/edit-images';
 import { writeDashboardFolder } from '../model/export-package';
 import { parseDashboardFiles } from '../model/parse-package';
 import { withoutIds } from '../model/test-fixtures/without-ids';
+import { NO_GUIDES } from './guides';
 import { fromStored, toStored } from './stored-dashboard';
 import { newTestState, type TestState } from './test-state';
 
@@ -56,7 +57,7 @@ describe('a saved dashboard', () => {
   it('keeps undeclared keys, unknown items and invalid values', () => {
     const { dashboardPackage, warnings } = opened();
 
-    const restored = saveAndLoad(dashboardPackage, true, newTestState());
+    const restored = saveAndLoad(dashboardPackage, true, newTestState(), NO_GUIDES);
 
     expect(withoutIds(restored.dashboardPackage)).toEqual(withoutIds(dashboardPackage));
     expect(writeDashboardFolder(restored.dashboardPackage)).toEqual(
@@ -71,7 +72,7 @@ describe('a saved dashboard', () => {
   });
 
   it('copies no more than each file holds', () => {
-    const { files } = toStored(opened().dashboardPackage, false, newTestState());
+    const { files } = toStored(opened().dashboardPackage, false, newTestState(), NO_GUIDES);
 
     for (const { bytes } of files) expect(bytes.buffer.byteLength).toBe(bytes.byteLength);
   });
@@ -83,7 +84,7 @@ describe('a saved dashboard', () => {
       main: { ...dashboardPackage.main, images: [{ path: name, bytes: new Uint8Array([1]) }] },
     });
     const zipOf = (saved: DashboardPackage) =>
-      toStored(saved, false, newTestState()).files.find(
+      toStored(saved, false, newTestState(), NO_GUIDES).files.find(
         ({ path }) => path === `${saved.main.fileName}.ressources`,
       )?.bytes;
     const first = withImages('a.png');
@@ -108,7 +109,7 @@ describe('a saved dashboard', () => {
         Images: [{ ...logo, [COPIED_IMAGE]: { addedList: true, addedZip: false } }],
       },
     };
-    const stored = toStored({ ...dashboardPackage, main }, false, newTestState());
+    const stored = toStored({ ...dashboardPackage, main }, false, newTestState(), NO_GUIDES);
     const restored = fromStored(structuredClone(stored));
     if (!restored.ok) throw new Error(restored.error);
     expect(imageCopies(restored.dashboardPackage)).toEqual([
@@ -133,14 +134,14 @@ describe('a saved dashboard', () => {
       gameState: 'inPits',
     };
 
-    const restored = saveAndLoad(opened().dashboardPackage, false, testState);
+    const restored = saveAndLoad(opened().dashboardPackage, false, testState, NO_GUIDES);
 
     expect(restored.testState).toEqual(testState);
     expect(restored.unexported).toBe(false);
   });
 
   it('says why it cannot be read', () => {
-    const record = toStored(opened().dashboardPackage, false, newTestState());
+    const record = toStored(opened().dashboardPackage, false, newTestState(), NO_GUIDES);
 
     expect(fromStored({ ...record, version: 2 })).toEqual({
       ok: false,

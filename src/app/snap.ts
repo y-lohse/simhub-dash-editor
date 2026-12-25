@@ -53,7 +53,7 @@ function edges(box: Box, axis: Axis): SnapTarget[] {
 export function targetsOf(
   screen: Size,
   boxes: readonly Box[],
-  guides: readonly Pick<SnapLine, 'axis' | 'at'>[] = [],
+  guides: readonly Pick<SnapLine, 'axis' | 'at'>[],
 ): SnapTargets {
   const all = [{ left: 0, top: 0, ...screen }, ...boxes];
   const targets = (axis: Axis) => [
