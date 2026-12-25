@@ -1,0 +1,78 @@
+{
+  "Version": 2,
+  "Id": "6f0c1a52-6c33-4d5e-9b1a-1d3b9f0e1750",
+  "BaseHeight": 480,
+  "BaseWidth": 800,
+  "BackgroundColor": "#FF000000",
+  "Screens": [
+    {
+      "Name": "Race",
+      "InGameScreen": true,
+      "IdleScreen": false,
+      "PitScreen": false,
+      "ScreenId": "00000000-0000-4000-8000-000000001750",
+      "BackgroundColor": "#FF000000",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.ChartItem, SimHub.Plugins",
+          "Name": "chart",
+          "Left": 40,
+          "Top": 40,
+          "Width": 200,
+          "Height": 120,
+          "Series": { "Points": [1, 2.5], "Left": 7 },
+          "Note": null
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RadarItem, SimHub.Plugins",
+          "Name": "radar",
+          "Left": 400,
+          "Top": 40,
+          "Width": 120,
+          "Height": 120,
+          "Visible": true,
+          "Bindings": {
+            "Left": { "Formula": { "Expression": "420" }, "Mode": 2 },
+            "Visible": { "Mode": 9 }
+          }
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.MapItem, SimHub.Plugins",
+          "Name": "lost",
+          "Left": "600",
+          "Top": 40,
+          "Width": 100,
+          "Height": 100,
+          "Visible": true
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.Layer, SimHub.Plugins",
+          "Name": "pair",
+          "Childrens": [
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.MapItem, SimHub.Plugins",
+              "Name": "map",
+              "Left": 40,
+              "Top": 280,
+              "Width": 160,
+              "Height": 100,
+              "Visible": true,
+              "Sid": 1
+            },
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+              "Name": "plate",
+              "Left": 240,
+              "Top": 300,
+              "Width": 120,
+              "Height": 80,
+              "Visible": true,
+              "BackgroundColor": "#FF1F4E79"
+            }
+          ],
+          "Visible": true
+        }
+      ]
+    }
+  ]
+}

@@ -11,4 +11,4 @@
 - **A drag follows the pointer;** the movement is converted with the renderer's matrix of the group. A drag on a copy of a repeated layer moves the layer's contents by the same distance, so the dragged copy follows the pointer.
 - **An arrow key changes one written value:** `Left` or `Top`, whichever axis of the container points closest to the arrow. A step in the screen's direction would have to be rounded to whole pixels in a turned group, where one press could then move nothing.
 - **Arrow presses less than 1 s apart are one undo step.** The pause is longer than the delay before a held key repeats.
-- **An item of an unknown type can be moved** when its JSON has `Left` and `Top` numbers. Only those two are written (0005).
+- **An item of an unknown type can be moved** when its JSON has `Left` and `Top` numbers. Only those two are written, and any binding on one counts as a formula (0005).

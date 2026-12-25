@@ -34,7 +34,7 @@ export function whyNotMovable(items: readonly Item[], path: string, live: boolea
   if (item === undefined) throw new Error('The move names a place the screen does not have');
   if (isLocked(items, path)) return [{ cause: 'lock', keys: POSITION_KEYS }];
   if (item.kind === 'Layer') return [];
-  if (position(item) === null) return [{ cause: 'position', keys: POSITION_KEYS }];
+  if (writtenPosition(item) === null) return [{ cause: 'position', keys: POSITION_KEYS }];
   const blocks: MoveBlock[] = [];
   const formulas = live ? POSITION_KEYS.filter((key) => hasFormula(item, key)) : [];
   if (formulas.length > 0) blocks.push({ cause: 'formula', keys: formulas });
@@ -100,7 +100,7 @@ export function planMove(
   const blocked: BlockedItem[] = [];
   for (const { item, path } of writtenItems(items, paths)) {
     blocked.push(...whyNotMovable(items, path, live).map((block) => ({ path, item, block })));
-    const at = item.kind === 'Layer' ? null : position(item);
+    const at = item.kind === 'Layer' ? null : writtenPosition(item);
     if (at !== null) movers.push({ path, ...at });
   }
   const fixed = (key: PositionKey) => blocked.some(({ block }) => block.keys.includes(key));
@@ -150,7 +150,7 @@ export function moveItems(
 }
 
 /** Read from the raw JSON too, for an item of an unknown type. */
-function position({ props }: Item): { left: number; top: number } | null {
+export function writtenPosition({ props }: Item): { left: number; top: number } | null {
   const left: unknown = Reflect.get(props, 'Left');
   const top: unknown = Reflect.get(props, 'Top');
   return typeof left === 'number' && typeof top === 'number' ? { left, top } : null;
@@ -160,10 +160,10 @@ function position({ props }: Item): { left: number; top: number } | null {
 export function hasFormula(item: Item, key: string): boolean {
   const binding = member(member(item.props, 'Bindings'), key);
   if (binding === undefined) return false;
-  // A binding of a mode we do not know may set the value too.
-  if (item.kind !== 'Opaque' && member(binding, 'kind') === 'Opaque') return true;
-  const props = item.kind === 'Opaque' ? binding : member(binding, 'props');
-  const expression = member(member(props, 'Formula'), 'Expression');
+  // None of an unsupported item's bindings is computed, so any of them may set the value, as one
+  // of a mode we do not know may.
+  if (item.kind === 'Opaque' || member(binding, 'kind') === 'Opaque') return true;
+  const expression = member(member(member(binding, 'props'), 'Formula'), 'Expression');
   return typeof expression === 'string' && expression.trim() !== '';
 }
 
