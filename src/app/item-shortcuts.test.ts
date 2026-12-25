@@ -3,6 +3,7 @@ import { itemShortcut, shortcutLabel } from './item-shortcuts';
 
 const keys = (key: string, more: object = {}) => ({
   key,
+  code: '',
   ctrlKey: false,
   metaKey: false,
   shiftKey: false,
@@ -54,5 +55,32 @@ describe('itemShortcut', () => {
     expect(shortcutLabel('front', 'mac')).toBe(']');
     expect(shortcutLabel('backward', 'mac')).toBe('⌘[');
     expect(shortcutLabel('forward', 'windows')).toBe('Ctrl+]');
+  });
+});
+
+describe('grouping keys', () => {
+  const g = (key: string, more: object) => keys(key, { code: 'KeyG', ...more });
+
+  it('takes Cmd/Ctrl with G, Shift and Alt', () => {
+    expect(itemShortcut(g('g', { metaKey: true }), 'mac')).toBe('group');
+    expect(itemShortcut(g('G', { ctrlKey: true, shiftKey: true }), 'windows')).toBe('ungroup');
+    expect(itemShortcut(g('g', { ctrlKey: true, altKey: true }), 'other')).toBe('layer');
+    expect(itemShortcut(g('g', {}), 'mac')).toBeNull();
+    expect(
+      itemShortcut(g('g', { ctrlKey: true, shiftKey: true, altKey: true }), 'other'),
+    ).toBeNull();
+  });
+
+  it('knows the key when Option or AltGr types another character', () => {
+    expect(itemShortcut(g('©', { metaKey: true, altKey: true }), 'mac')).toBe('layer');
+    expect(itemShortcut(g('ŋ', { ctrlKey: true, altKey: true }), 'windows')).toBe('layer');
+    // A layout with another letter on that key.
+    expect(itemShortcut(g('i', { metaKey: true, altKey: true }), 'mac')).toBeNull();
+    expect(itemShortcut(g('i', { metaKey: true }), 'mac')).toBeNull();
+  });
+
+  it('is written as the platform writes it', () => {
+    expect(shortcutLabel('layer', 'mac')).toBe('⌥⌘G');
+    expect(shortcutLabel('ungroup', 'windows')).toBe('Ctrl+Shift+G');
   });
 });
