@@ -4,8 +4,10 @@ import {
   ITEM_TARGETS,
   MARGIN_STYLE_TARGETS,
   PADDING_STYLE_TARGETS,
+  type TargetType,
 } from '../live/bindable-properties';
 import type { Item } from '../model/dashboard';
+import { formulaBinding } from '../model/edit-formula';
 import { settingState, type SettingKey } from '../model/item-settings';
 
 const SUB_TARGETS = new Map([
@@ -15,13 +17,22 @@ const SUB_TARGETS = new Map([
   ['ChildsMargin', MARGIN_STYLE_TARGETS],
 ]);
 
+function targetType(kind: Item['kind'], key: string): TargetType | undefined {
+  if (kind === 'Opaque') return undefined;
+  const [first = '', second] = key.split('.');
+  return second === undefined ? ITEM_TARGETS[kind].get(first) : SUB_TARGETS.get(first)?.get(second);
+}
+
 /** Whether SimHub binds the setting on an item of this kind. */
 export function isBindable(kind: Item['kind'], key: SettingKey): boolean {
-  if (kind === 'Opaque') return false;
-  const [first = '', second] = key.split('.');
-  const type =
-    second === undefined ? ITEM_TARGETS[kind].get(first) : SUB_TARGETS.get(first)?.get(second);
+  const type = targetType(kind, key);
   return type !== undefined && type !== 'unbindable';
+}
+
+/** Whether a formula of `property` gives a text, the only result SimHub applies a format to. */
+export function takesFormat(item: Item, property: string): boolean {
+  const binding = formulaBinding(item, property);
+  return targetType(item.kind, property) === 'string' && (binding?.kind ?? 'Formula') === 'Formula';
 }
 
 /** What a new formula starts with: the written value; empty when the file has none. */

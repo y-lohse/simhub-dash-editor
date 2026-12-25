@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { search } from '../formula/reference-search';
 import {
+  formatCodeItems,
   groupReferenceItems,
   itemSummary,
   referenceIndex,
@@ -35,7 +36,7 @@ export const ReferencePanel = memo(function ReferencePanel({
   values,
   onInsert,
 }: Props) {
-  const { query, open, unknown, scrollTop, scrolled } = view;
+  const { query, open, unknown, codes, scrollTop, scrolled, takeFocus } = view;
   const item = open === null ? undefined : items.find((one) => one.key === open);
   const inEntry = item !== undefined || unknown !== null;
   const searchField = useRef<HTMLInputElement>(null);
@@ -52,13 +53,14 @@ export const ReferencePanel = memo(function ReferencePanel({
     element.scrollTop = scrollTop(inEntry ? 'entry' : 'list');
     const next = focusNext.current;
     focusNext.current = null;
-    if (next === 'entry') element.querySelector('button')?.focus({ preventScroll: true });
+    if (takeFocus()) element.querySelector<HTMLElement>('[data-row]')?.focus();
+    else if (next === 'entry') element.querySelector('button')?.focus({ preventScroll: true });
     else if (next !== null) {
       element
         .querySelector<HTMLElement>(`[data-row="${CSS.escape(next.row)}"]`)
         ?.focus({ preventScroll: true });
     }
-  }, [open, unknown, inEntry, listed, scrollTop]);
+  }, [open, unknown, inEntry, listed, codes, scrollTop, takeFocus]);
 
   const back = () => {
     if (open !== null) focusNext.current = { row: open };
@@ -123,6 +125,8 @@ export const ReferencePanel = memo(function ReferencePanel({
           <List
             items={items}
             query={listed}
+            codes={codes}
+            onBack={view.back}
             expanded={view.expanded}
             onToggle={view.toggle}
             onOpen={(opened) => {
@@ -139,12 +143,16 @@ export const ReferencePanel = memo(function ReferencePanel({
 function List({
   items,
   query,
+  codes,
+  onBack,
   expanded,
   onToggle,
   onOpen,
 }: {
   items: readonly ReferenceItem[];
   query: string;
+  codes: ReferenceView['codes'];
+  onBack: () => void;
   expanded: ReadonlySet<string>;
   onToggle: (group: string) => void;
   onOpen: (item: ReferenceItem) => void;
@@ -175,6 +183,20 @@ function List({
     </ul>
   );
 
+  if (codes !== null) {
+    const title = codes.of === null ? 'Format codes' : `Format codes for ${codes.of}s`;
+    return (
+      <>
+        <button type="button" className={classes['row']} onClick={onBack}>
+          ‹ Back
+        </button>
+        <Text component="h3" size="xs" fw={600} px="sm" m={0}>
+          {title}
+        </Text>
+        {rows(title, formatCodeItems(items, codes.of))}
+      </>
+    );
+  }
   if (query.trim() !== '') {
     return found.length === 0 ? (
       <Text size="xs" px="sm" role="status">
