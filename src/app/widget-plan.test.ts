@@ -666,7 +666,10 @@ describe('copy numbers', () => {
     };
     const { plan } = await convert({ items: [rows('1', cells)] }, '0.0.1');
     expect(plan.formulas).toEqual([
-      { place: '“c” › Height', reason: expect.stringContaining('copy number') as string },
+      {
+        place: '“c” › Height',
+        reason: 'it reads the copy number of a layer that is not known beforehand',
+      },
     ]);
   });
 });
@@ -777,10 +780,10 @@ describe('what is said beforehand', () => {
 
   it('items without a size, or of too large a one, make no widget', async () => {
     expect(await planOf([layer('empty', {})], '0')).toEqual({
-      refusal: expect.stringContaining('are not drawn') as string,
+      refusal: 'These items are not drawn, so a widget of them would have no size.',
     });
     expect(await planOf([rect('a', [0, 0, 9000, 10])], '0')).toEqual({
-      refusal: expect.stringContaining('8192') as string,
+      refusal: 'These items reach over more than 8192 pixels, the most a widget can have.',
     });
   });
 });

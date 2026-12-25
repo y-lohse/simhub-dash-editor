@@ -256,12 +256,9 @@ function imageFormulas(items: readonly Item[]): JsonObject[] {
 
 /** The file with the image kept, whether or not something names it. */
 function kept(file: DashboardFile, image: string): DashboardFile {
-  const Images = file.dashboard.Images?.map((descriptor) => {
-    if (descriptor.Name !== image) return descriptor;
-    const own = { ...descriptor };
-    delete own[COPIED_IMAGE];
-    return own;
-  });
+  const Images = file.dashboard.Images?.map((descriptor) =>
+    descriptor.Name === image ? { ...descriptor, [COPIED_IMAGE]: undefined } : descriptor,
+  );
   return { ...file, dashboard: { ...file.dashboard, ...(Images === undefined ? {} : { Images }) } };
 }
 
