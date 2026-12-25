@@ -1,4 +1,4 @@
-import { Button, Group, Stack, Text, Tooltip, VisuallyHidden } from '@mantine/core';
+import { Button, SimpleGrid, Stack, Text, Tooltip, VisuallyHidden } from '@mantine/core';
 import { memo, useId } from 'react';
 import type { Arrangement } from './align-items';
 import { ARRANGE_LETTERS, arrangeShortcutLabel } from './arrange-shortcuts';
@@ -66,7 +66,8 @@ function Buttons({ refusals, onArrange }: Props) {
           <Text size="xs" fw={600}>
             {title}
           </Text>
-          <Group gap={4}>
+          {/* Aligning across the screen above aligning down it. */}
+          <SimpleGrid cols={buttons.length === 2 ? 2 : 3} spacing={4} verticalSpacing={4}>
             {buttons.map(({ arrangement, label, icon }) => {
               const refusal = refusals[arrangement];
               const letter = ARRANGE_LETTERS[arrangement];
@@ -110,7 +111,7 @@ function Buttons({ refusals, onArrange }: Props) {
                 </Tooltip>
               );
             })}
-          </Group>
+          </SimpleGrid>
         </Stack>
       ))}
     </Stack>

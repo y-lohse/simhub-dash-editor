@@ -1,6 +1,15 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { click, expectNoConsoleErrors, exported, itemIn, keys, open, selected } from './canvas';
+import {
+  click,
+  expectNoConsoleErrors,
+  exported,
+  itemIn,
+  keys,
+  open,
+  press,
+  selected,
+} from './canvas';
 import { treeItem } from './editor';
 
 // 800 × 480: "speed" at 40,40 (100 × 60), "gear" at 190,160 (60 × 80), "fuel" at 500,250
@@ -82,7 +91,11 @@ test('the shortcuts align, but not from a text field, a menu or Preview', async 
   await page.getByRole('button', { name: 'Preview' }).click();
   await expectPositions(page, ...START);
 
-  // One item goes to the screen's edges and middle.
+  // One item goes to the screen's edges and middle. Not while the mouse button is down.
+  await press(page, 90, 70);
+  await keys(page, 'Alt+d');
+  await page.mouse.up();
+  await expectPositions(page, ...START);
   await click(page, 90, 70);
   await keys(page, 'Alt+d', 'Alt+s');
   await expectPositions(page, ['speed', 700, 420]);

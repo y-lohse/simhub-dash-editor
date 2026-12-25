@@ -39,10 +39,17 @@ export interface Arrange {
 
 /** Aligning and distributing the selected items, by the buttons and by keyboard. */
 export function useArrange(options: Options): Arrange {
-  const { items, drawing, base, paths, live, preview } = options;
+  const { items, drawing, paths, live, preview } = options;
   const screen = drawing?.screen;
   const assets = drawing?.assets;
   const selected = paths.length > 0;
+  // `base` is a new object at every render.
+  const width = options.base?.width;
+  const height = options.base?.height;
+  const base = useMemo<Size | null>(
+    () => (width === undefined || height === undefined ? null : { width, height }),
+    [width, height],
+  );
   const outlines = useMemo(
     () =>
       !selected || base === null || screen === undefined || assets === undefined
@@ -50,28 +57,31 @@ export function useArrange(options: Options): Arrange {
         : itemOutlines(base, screen, assets),
     [selected, base, screen, assets],
   );
-  const arranging: Arranging | null =
-    outlines === null || base === null || screen === undefined
-      ? null
-      : { items, drawn: screen.Items ?? [], outlines, base, paths, live };
-
-  const refusalOf = (arrangement: Arrangement) => {
-    const result = arranging === null ? null : arrange(arranging, arrangement);
-    return result !== null && 'refusal' in result ? result.refusal : null;
-  };
-  const refusals =
-    arranging === null
-      ? null
-      : {
-          left: refusalOf('left'),
-          centre: refusalOf('centre'),
-          right: refusalOf('right'),
-          top: refusalOf('top'),
-          middle: refusalOf('middle'),
-          bottom: refusalOf('bottom'),
-          horizontally: refusalOf('horizontally'),
-          vertically: refusalOf('vertically'),
-        };
+  const arranging = useMemo<Arranging | null>(
+    () =>
+      outlines === null || base === null || screen === undefined
+        ? null
+        : { items, drawn: screen.Items ?? [], outlines, base, paths, live },
+    [items, screen, outlines, base, paths, live],
+  );
+  // The app renders up to 60 times a second.
+  const refusals = useMemo(() => {
+    if (arranging === null) return null;
+    const refusalOf = (arrangement: Arrangement) => {
+      const result = arrange(arranging, arrangement);
+      return 'refusal' in result ? result.refusal : null;
+    };
+    return {
+      left: refusalOf('left'),
+      centre: refusalOf('centre'),
+      right: refusalOf('right'),
+      top: refusalOf('top'),
+      middle: refusalOf('middle'),
+      bottom: refusalOf('bottom'),
+      horizontally: refusalOf('horizontally'),
+      vertically: refusalOf('vertically'),
+    };
+  }, [arranging]);
 
   // The buttons are memoised, so `run` stays the same function.
   const latest = useRef({ options, arranging });
