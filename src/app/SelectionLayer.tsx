@@ -16,6 +16,7 @@ import { childHolding, clickTarget, currentContainer, samePaths, toggled } from 
 import { containerMatrix } from './move-direction';
 import { positionMarker } from './position-hint';
 import { ResizeHandles } from './ResizeHandles';
+import { RotateZones } from './RotateZones';
 import { snapReach } from './snap';
 import { SnapLines } from './SnapLines';
 import { PositionMarkers } from './PositionMarkers';
@@ -23,6 +24,7 @@ import { itemAtPath } from './problem-item';
 import { platformOf } from './use-history-keys';
 import type { ItemMove } from './use-item-move';
 import type { ItemResize } from './use-item-resize';
+import type { ItemRotate } from './use-item-rotate';
 import type { SelectionControl } from './use-item-selection';
 import { useMoveKeys } from './use-move-keys';
 
@@ -39,6 +41,7 @@ interface Props {
   control: SelectionControl;
   move: ItemMove;
   resize: ItemResize;
+  rotate: ItemRotate;
   /** Whether formulas hold their items in place. */
   live: boolean;
   /** Whether drags snap, unless Cmd/Ctrl is held. */
@@ -67,8 +70,8 @@ interface Press {
 }
 
 /**
- * The layer above the canvas: selects, moves and resizes items, and outlines the selected ones and the one a
- * click would select.
+ * The layer above the canvas: selects, moves, resizes and turns items, and outlines the selected
+ * ones and the one a click would select.
  */
 export function SelectionLayer({
   dashboard,
@@ -79,6 +82,7 @@ export function SelectionLayer({
   control: { selection, select },
   move,
   resize,
+  rotate,
   live,
   snapping,
   placing,
@@ -168,8 +172,10 @@ export function SelectionLayer({
   const itemUnder = (at: Point) => itemAtPoint(pickable, pointerToDashboard(at, placement));
   const targetOf = (hit: string, deep: boolean) => (deep ? hit : clickTarget(container, hit));
 
+  /** Whether a handle or a corner is being dragged. */
+  const handled = resize.dragging || rotate.dragging;
   const hovered =
-    pointer === null || placing || panning || dragging || resize.dragging || drawnBox !== null
+    pointer === null || placing || panning || dragging || handled || drawnBox !== null
       ? null
       : itemUnder(pointer.at);
   const hoverTarget = pointer === null || hovered === null ? null : targetOf(hovered, pointer.deep);
@@ -188,7 +194,7 @@ export function SelectionLayer({
   };
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
     // A second finger does not take over a drag.
-    if (event.button !== 0 || panning || dragging || resize.dragging) return;
+    if (event.button !== 0 || panning || dragging || handled) return;
     // On a Mac, Ctrl + click is a right-click.
     if (event.ctrlKey && platformOf(navigator.userAgent) === 'mac') return;
     lastDragged.current = false;
@@ -241,13 +247,18 @@ export function SelectionLayer({
     const pressed = press.current;
     if (pressed?.pointerId !== event.pointerId) return;
     endPress();
-    if (pressed.dragged) return;
-    if (pressed.hit === null) {
-      if (!event.shiftKey) select([]);
+    if (!pressed.dragged) clickOn(pressed.hit, event);
+  };
+  const clickOn = (
+    hit: string | null,
+    { shiftKey, metaKey, ctrlKey }: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean },
+  ) => {
+    if (hit === null) {
+      if (!shiftKey) select([]);
       return;
     }
-    const target = targetOf(pressed.hit, event.metaKey || event.ctrlKey);
-    select(event.shiftKey ? toggled(paths, target) : [target]);
+    const target = targetOf(hit, metaKey || ctrlKey);
+    select(shiftKey ? toggled(paths, target) : [target]);
   };
   const endPress = () => {
     press.current = null;
@@ -256,7 +267,7 @@ export function SelectionLayer({
   };
   // Before the menu opens: it acts on the selection.
   const onContextMenu = (event: React.MouseEvent<HTMLElement>) => {
-    if (press.current !== null || resize.dragging) {
+    if (press.current !== null || handled) {
       event.preventDefault();
       return;
     }
@@ -355,14 +366,27 @@ export function SelectionLayer({
       </svg>
       <PositionMarkers
         marked={marked}
-        pointer={placing || dragging || resize.dragging ? null : (pointer?.at ?? null)}
+        pointer={placing || dragging || handled ? null : (pointer?.at ?? null)}
+      />
+      {/* Before the handles, which win where the two meet. */}
+      <RotateZones
+        drawing={drawing}
+        paths={paths}
+        placement={placement}
+        rotate={rotate}
+        hidden={placing || dragging || resize.dragging || drawnBox !== null}
+        panning={panning}
+        onClick={(click) => {
+          lastDragged.current = false;
+          clickOn(itemUnder(click.at), click);
+        }}
       />
       <ResizeHandles
         drawing={drawing}
         paths={paths}
         placement={placement}
         resize={resize}
-        hidden={placing || dragging || drawnBox !== null}
+        hidden={placing || dragging || rotate.dragging || drawnBox !== null}
         panning={panning}
         snapping={snapping}
       />

@@ -97,11 +97,18 @@ test('the shortcuts align, but not from a text field, a menu or Preview', async 
   await page.mouse.up();
   await expectPositions(page, ...START);
   await click(page, 90, 70);
-  await keys(page, 'Alt+d', 'Alt+s');
+  // One at a time: a shortcut is ignored until the canvas has drawn the move before it.
+  await keys(page, 'Alt+d');
+  await expectPositions(page, ['speed', 700, 40]);
+  await keys(page, 'Alt+s');
   await expectPositions(page, ['speed', 700, 420]);
-  await keys(page, 'Alt+h', 'Alt+v');
+  await keys(page, 'Alt+h');
+  await expectPositions(page, ['speed', 350, 420]);
+  await keys(page, 'Alt+v');
   await expectPositions(page, ['speed', 350, 210]);
-  await keys(page, 'Alt+a', 'Alt+w');
+  await keys(page, 'Alt+a');
+  await expectPositions(page, ['speed', 0, 210]);
+  await keys(page, 'Alt+w');
   await expectPositions(page, ['speed', 0, 0]);
   // What Option types on a Mac.
   await page.evaluate(

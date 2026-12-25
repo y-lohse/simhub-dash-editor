@@ -12,6 +12,8 @@ export interface HandlePlace {
   readonly cursor: string;
 }
 
+/** A handle's side in CSS pixels, whatever the zoom. */
+export const HANDLE_SIZE = 10;
 /** Below this side length, in CSS pixels, the handles leave the item. */
 const SMALL = 32;
 /** The resize cursors by the direction on the screen they point along, every 45° from 3 o'clock. */
