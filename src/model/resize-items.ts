@@ -8,7 +8,8 @@ import { sizesSetByLayout, sizesThatShiftChild } from './group-layout';
 import { isSizedByImage } from './image-size';
 import { isLocked } from './item-lock';
 import { withSetting } from './item-settings';
-import { hasFormula, whyNotMovable, writtenItems } from './move-items';
+import { hasFormula, whyNotMovable, writtenItems, writtenPosition } from './move-items';
+import { whyNotWritable } from './unsupported-item';
 
 type Key = 'Left' | 'Top' | 'Width' | 'Height' | 'AutoSizeScale';
 type SizeKey = 'Width' | 'Height' | 'AutoSizeScale';
@@ -44,7 +45,8 @@ export type SizeBlock =
       readonly how: 'stretches' | 'aligns';
     }
   | { readonly cause: 'widget' }
-  | { readonly cause: 'unsupported' };
+  /** An item of an unknown type without a readable position, or without these sizes. */
+  | { readonly cause: 'position' | 'size'; readonly keys: readonly SizeKey[] };
 
 /** Where an item is drawn, as the renderer says. */
 export interface DrawnItem {
@@ -102,11 +104,17 @@ export function whyNotResizable(items: readonly Item[], path: string, live: bool
   const item = itemAtPath(items, path);
   if (item === undefined) throw new Error('The resize names a place the screen does not have');
   if (item.kind === 'Layer') return [];
-  if (item.kind === 'Opaque') return [{ cause: 'unsupported' }];
   if (item.kind === 'WidgetItem' && item.props.AutoSize === true) return [{ cause: 'widget' }];
   const image = isSizedByImage(item);
   const keys: SizeKey[] = image ? ['AutoSizeScale'] : ['Width', 'Height'];
   const blocks: SizeBlock[] = [];
+  if (item.kind === 'Opaque') {
+    if (writtenPosition(item) === null) return [{ cause: 'position', keys }];
+    const missing = (['Width', 'Height'] as const).filter(
+      (key) => whyNotWritable(item, key) !== null,
+    );
+    if (missing.length > 0) blocks.push({ cause: 'size', keys: missing });
+  }
   const formulas = live ? keys.filter((key) => hasFormula(item, key)) : [];
   if (formulas.length > 0) blocks.push({ cause: 'formula', keys: formulas });
   const container = containerOf(path);
@@ -141,7 +149,7 @@ export function planResize(
     const at = drawn(path);
     const blocks = whyNotResizable(items, path, live);
     if (item.kind === 'Layer' || isLocked(items, path) || at === undefined) return null;
-    if (blocks.some(({ cause }) => cause === 'widget' || cause === 'unsupported')) return null;
+    if (blocks.some(({ cause }) => cause === 'widget' || cause === 'position')) return null;
     const image = isSizedByImage(item);
     if (image && !at.imageKnown) return null;
 
