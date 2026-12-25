@@ -17,6 +17,8 @@ export interface SelectionControl {
    * an edit, the paths are those after it. `screen` is the shown one unless given.
    */
   readonly select: (paths: readonly string[], screen?: ScreenRef) => void;
+  /** Counts the calls that selected something, also what was selected already. */
+  readonly picks: number;
 }
 
 /**
@@ -38,8 +40,10 @@ export function useItemSelection(
   if (kept !== stored) setStored(kept);
   const selection =
     kept !== null && sameScreen(kept.screen, { fileName, screenIndex }) ? kept.selection : null;
+  const [picks, setPicks] = useState(0);
   const select = useCallback(
     (paths: readonly string[], screen: ScreenRef = { fileName, screenIndex }) => {
+      if (paths.length > 0) setPicks((count) => count + 1);
       setStored(paths.length === 0 ? null : { screen, selection: { paths }, ids: null });
     },
     [fileName, screenIndex],
@@ -68,5 +72,8 @@ export function useItemSelection(
   );
 
   const screenKey = `${fileName}/${String(screenIndex)}`;
-  return useMemo(() => ({ screenKey, selection, select }), [screenKey, selection, select]);
+  return useMemo(
+    () => ({ screenKey, selection, select, picks }),
+    [screenKey, selection, select, picks],
+  );
 }

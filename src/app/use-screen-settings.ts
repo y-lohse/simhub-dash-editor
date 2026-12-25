@@ -89,8 +89,8 @@ interface Options {
   dashboardPackage: DashboardPackage;
   /** The file of the screen on the canvas. */
   shownFileName: string;
-  /** Whether items are selected, which leaves the screen. */
-  itemsSelected: boolean;
+  /** `SelectionControl.picks`: selecting an item leaves the screen. */
+  itemPicks: number;
   preview: boolean;
   onEdit: OnEdit;
 }
@@ -98,12 +98,16 @@ interface Options {
 export function useScreenSettings({
   dashboardPackage,
   shownFileName,
-  itemsSelected,
+  itemPicks,
   preview,
   onEdit,
 }: Options) {
   const [opened, setOpened] = useState<Opened | null>(null);
-  if (opened !== null && itemsSelected) setOpened(null);
+  const [seenPicks, setSeenPicks] = useState(itemPicks);
+  if (seenPicks !== itemPicks) {
+    setSeenPicks(itemPicks);
+    setOpened(null);
+  }
   const files = [dashboardPackage.main, ...dashboardPackage.widgets];
   const file = files.find((candidate) => candidate.fileName === opened?.fileName);
   const screens = file?.dashboard.Screens ?? [];

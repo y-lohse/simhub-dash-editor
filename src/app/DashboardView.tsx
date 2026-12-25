@@ -248,7 +248,7 @@ export function DashboardView({
   const screenSettings = useScreenSettings({
     dashboardPackage,
     shownFileName,
-    itemsSelected: selectedPaths.length > 0,
+    itemPicks: itemSelection.picks,
     preview,
     onEdit,
   });
@@ -476,9 +476,7 @@ export function DashboardView({
                   roles={rolesApply.has(file.fileName)}
                   onSelect={(screen) => {
                     showScreen(screen);
-                    itemSelection.select([]);
                     screenSettings.open(screen);
-                    setTab('properties');
                   }}
                   itemDrop={itemDrop}
                   onAdd={() => {
@@ -625,7 +623,7 @@ export function DashboardView({
             </section>
           </ItemMenu>
           <div style={editing}>
-            {inspection.inspected !== null && (
+            {screenSettings.inspected === null && inspection.inspected !== null && (
               <SelectedFormula
                 inspected={inspection.inspected}
                 shown={inspection.shown}
@@ -756,22 +754,24 @@ export function DashboardView({
                       onEdit={onEdit}
                     />
                   )}
-                <ImagesContext value={imagesSource}>
-                  <FontsContext value={fonts}>
-                    <WidgetFilesContext value={widgets}>
-                      <PropertyPanel
-                        selectedCount={selectedPaths.length}
-                        inspected={inspection.inspected}
-                        shown={inspection.shown}
-                        problems={live?.problems ?? []}
-                        live={!drawsStatic}
-                        onEdit={onEdit}
-                        openFormula={formula.property}
-                        onOpenFormula={formula.open}
-                      />
-                    </WidgetFilesContext>
-                  </FontsContext>
-                </ImagesContext>
+                {screenSettings.inspected === null && (
+                  <ImagesContext value={imagesSource}>
+                    <FontsContext value={fonts}>
+                      <WidgetFilesContext value={widgets}>
+                        <PropertyPanel
+                          selectedCount={selectedPaths.length}
+                          inspected={inspection.inspected}
+                          shown={inspection.shown}
+                          problems={live?.problems ?? []}
+                          live={!drawsStatic}
+                          onEdit={onEdit}
+                          openFormula={formula.property}
+                          onOpenFormula={formula.open}
+                        />
+                      </WidgetFilesContext>
+                    </FontsContext>
+                  </ImagesContext>
+                )}
               </Tabs.Panel>
               <Tabs.Panel value="values" p="sm">
                 <TestValuesPanel

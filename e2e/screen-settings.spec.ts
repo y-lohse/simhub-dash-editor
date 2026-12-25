@@ -188,8 +188,18 @@ test('the screen settings give way to items, the dashboard and the buttons', asy
   await expect(page.getByLabel('Inspected item')).toBeVisible();
   await expect(settings(page)).toHaveCount(0);
 
+  // The items stay selected under the screen's settings, and clicking one again shows it.
   await select(page, 'Race');
   await expect(page.getByLabel('Inspected item')).toHaveCount(0);
+  await expect(treeItem(page, 'RectangleItem', 'race box')).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await treeItem(page, 'RectangleItem', 'race box').click();
+  await expect(page.getByLabel('Inspected item')).toBeVisible();
+  await expect(settings(page)).toHaveCount(0);
+
+  await select(page, 'Race');
   // With a tool of the floating bar picked, Esc puts the tool down first.
   const tool = page
     .getByRole('group', { name: 'Add an item' })
