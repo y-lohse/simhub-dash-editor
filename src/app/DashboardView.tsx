@@ -13,6 +13,7 @@ import { browserScreenAssets } from '../renderer/browser-screen-assets';
 import { outlinesAndExtents } from '../renderer/item-outlines';
 import { baseSize } from '../renderer/render-screen';
 import { AddBar } from './AddBar';
+import { ArrangeButtons } from './ArrangeButtons';
 import { ContainerButtons } from './ContainerButtons';
 import { DashboardSettingsPanel } from './DashboardSettingsPanel';
 import { FontsContext } from './font-context';
@@ -36,6 +37,7 @@ import { PropertyPanel } from './PropertyPanel';
 import type { SaveStatus } from './saver';
 import { ProblemSection, StatusLine } from './StatusLine';
 import { TopBar } from './TopBar';
+import { useArrange } from './use-arrange';
 import { WidgetFilesContext } from './widget-context';
 import { placeIn, sameScreen, type ScreenRef } from './shown-screen';
 import { hardwareFields, hardwareTestValues } from './hardware-values';
@@ -353,6 +355,19 @@ export function DashboardView({
     onEdit,
     memory: selectionMemory,
   });
+  const arranging = useArrange({
+    dashboardPackage,
+    screen: shown,
+    items: screenItems,
+    drawing,
+    base: drawnFile === undefined ? null : baseSize(drawnFile.dashboard),
+    current: source === dashboardPackage,
+    paths: selectedPaths,
+    live: !drawsStatic,
+    preview,
+    dragging: dragged !== null,
+    onEdit,
+  });
   const screenActions = useScreenActions({ dashboardPackage, shown, pick: screenPick, onEdit });
   const [openMenu, setOpenMenu] = useState<'list' | 'canvas' | null>(null);
   const menuOf = (where: 'list' | 'canvas') => ({
@@ -669,6 +684,9 @@ export function DashboardView({
                 <Tabs.Tab value="values">Test values</Tabs.Tab>
               </Tabs.List>
               <Tabs.Panel value="properties" p="sm">
+                {arranging.refusals !== null && (
+                  <ArrangeButtons refusals={arranging.refusals} onArrange={arranging.run} />
+                )}
                 {selectedVariable !== null && (
                   <VariableSettingsPanel
                     selected={selectedVariable}
