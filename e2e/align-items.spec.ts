@@ -83,7 +83,8 @@ test('the shortcuts align, but not from a text field, a menu or Preview', async 
   await width.focus();
   await keys(page, 'Alt+d', 'Alt+s');
   await page.getByRole('button', { name: 'File' }).click();
-  await expect(page.getByRole('menu')).toBeVisible();
+  // The menu takes the focus after it shows, and only then hears Esc.
+  await expect(page.getByRole('menu').locator(':focus')).toHaveCount(1);
   await keys(page, 'Alt+d', 'Escape');
   await expect(page.getByRole('menu')).toHaveCount(0);
   await page.getByRole('button', { name: 'Preview' }).click();

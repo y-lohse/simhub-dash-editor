@@ -339,7 +339,7 @@ test('the brackets are left to text fields, Preview, drags and menus', async ({ 
   await rectangle(page, 'front').dblclick();
   await keys(page, 'BracketRight', 'Escape');
   await rectangle(page, 'front').click({ button: 'right' });
-  await expect(page.getByRole('menu')).toBeVisible();
+  await expect(page.getByRole('menu').locator(':focus')).toHaveCount(1);
   await keys(page, 'BracketRight', 'Escape');
   await page.getByRole('button', { name: 'Preview' }).click();
   await keys(page, 'BracketRight');
