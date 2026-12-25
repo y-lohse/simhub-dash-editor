@@ -14,14 +14,17 @@ export function usePointerHeld(): RefObject<boolean> {
       pressed.current = false;
     };
     window.addEventListener('pointerdown', press, true);
-    for (const type of ['pointerup', 'pointercancel', 'contextmenu', 'blur']) {
+    for (const type of ['pointerup', 'pointercancel', 'contextmenu']) {
       window.addEventListener(type, release, true);
     }
+    // The window losing the focus, not an element: the press itself takes it from a button.
+    window.addEventListener('blur', release);
     return () => {
       window.removeEventListener('pointerdown', press, true);
-      for (const type of ['pointerup', 'pointercancel', 'contextmenu', 'blur']) {
+      for (const type of ['pointerup', 'pointercancel', 'contextmenu']) {
         window.removeEventListener(type, release, true);
       }
+      window.removeEventListener('blur', release);
     };
   }, []);
   return pressed;

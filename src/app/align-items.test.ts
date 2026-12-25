@@ -251,6 +251,20 @@ describe('rotated and layered items', () => {
     expect(at('bottom')).toEqual([50, 168]);
   });
 
+  it('puts one item of a button inside the button', () => {
+    const settings: Props = {
+      Left: 100,
+      Top: 100,
+      Width: 200,
+      Height: 200,
+      BorderStyle: { BorderRight: 8 },
+    };
+    const $type = `${TYPE}ButtonItem, SimHub.Plugins`;
+    const Childrens = [rectangle(50, 50, 20, 20)];
+    const items: Item[] = [{ kind: 'ButtonItem', props: { $type, ...settings, Childrens } }];
+    expect(positions(after(items, ['0.0'], 'right'), '0.0')).toEqual([[172, 50]]);
+  });
+
   it('puts one item of a layer on the screen', () => {
     const items = [layer([rectangle(50, 50, 20, 20), rectangle(90, 90, 20, 20)])];
     expect(positions(after(items, ['0.0'], 'right'), '0.0', '0.1')).toEqual([

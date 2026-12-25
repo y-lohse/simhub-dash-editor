@@ -1,4 +1,4 @@
-// Aligning and distributing the selected items: docs/decisions/0021-aligning-items.md.
+// Aligning and distributing the selected items: docs/decisions/0022-aligning-items.md.
 import { containerOf, isGroup, itemAtPath, SCREEN } from '../model/containers';
 import { inFileOrder } from '../model/copy-items';
 import type { DashboardPackage, Item } from '../model/dashboard';

@@ -1,4 +1,4 @@
-// Figma's keys for aligning: docs/decisions/0021-aligning-items.md.
+// Figma's keys for aligning: docs/decisions/0022-aligning-items.md.
 import type { Arrangement } from './align-items';
 import type { Platform } from './use-history-keys';
 
