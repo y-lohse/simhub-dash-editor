@@ -8,6 +8,7 @@ import {
   itemOutlines,
   itemsTouching,
   outlineCorners,
+  outlinesAndExtents,
   type ItemOutline,
   type OutlineAssets,
 } from './item-outlines';
@@ -192,6 +193,15 @@ describe('itemOutlines', () => {
     const layerCopies = new Map([['0@2', computed]]);
     expect(hit(own, 105, 5, { layerCopies })).toBeNull();
     expect(hit(own, 155, 5, { layerCopies })).toBe('0.0');
+  });
+
+  it('tells how far an item reaches over all copies of its layer', () => {
+    const own = [layer({ Repetitions: 1, RepeatLeftOffset: 100 }, rect([0, 0, 10, 10]))];
+    const computed: Item[] = parse([rect([50, 0, 10, 10])]).screen.Items ?? [];
+    const layerCopies = new Map([['0@2', computed]]);
+    const { extents } = outlinesAndExtents(base, parse(own).screen, { ...NO_ASSETS, layerCopies });
+    // In the layer's coordinates, so without the distance between the copies.
+    expect(extents.get('0.0')?.visible).toEqual({ left: 0, top: 0, width: 60, height: 10 });
   });
 
   it('surrounds the visible contents of a layer, along the edges of the group it is in', () => {

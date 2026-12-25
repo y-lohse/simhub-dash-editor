@@ -19,7 +19,14 @@ export type Moved =
       readonly notice: string | null;
     };
 
-const LOCKED = 'Locked items cannot be moved out of their container.';
+export const LOCKED_IN_CONTAINER = 'Locked items cannot be moved out of their container.';
+
+/** Those of `paths` that may go into another container: the canvas's rule, a lock holds what moving would have to write. */
+export function movableByLock(items: DrawnItems['items'], paths: readonly string[]): string[] {
+  return paths.filter((path) =>
+    planMove(items, [path], false).blocked.every(({ block }) => block.cause !== 'lock'),
+  );
+}
 
 /**
  * The items at `paths` of the `source` screen, all in one container and in file order, at `place`,
@@ -40,13 +47,8 @@ export function movedInList(
   const changesContainer =
     !sameScreen(from, place) ||
     idAt(source.items, holder) !== idAt(destination.items, place.container);
-  // The canvas's rule: a lock holds what moving would have to write.
-  const moved = changesContainer
-    ? paths.filter((path) =>
-        planMove(source.items, [path], false).blocked.every(({ block }) => block.cause !== 'lock'),
-      )
-    : paths;
-  const locked = moved.length < paths.length ? LOCKED : null;
+  const moved = changesContainer ? movableByLock(source.items, paths) : paths;
+  const locked = moved.length < paths.length ? LOCKED_IN_CONTAINER : null;
   if (moved.length === 0) return { dashboardPackage, paths: [], notice: locked };
 
   const originals = moved.flatMap((path) => itemAtPath(source.items, path) ?? []);
