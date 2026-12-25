@@ -266,6 +266,9 @@ test('weights change in one step, and a font in use asks before it goes', async 
   await expect(weight(page, 'Regular')).toBeChecked();
   const save = weights.getByRole('button', { name: 'Save' });
   await expect(save).toBeDisabled();
+  // Does nothing in a dialog: else undoing the change of weights would not bring Regular back.
+  await weight(page, 'Regular').focus();
+  await page.keyboard.press('Control+z');
   await weight(page, 'Regular').uncheck();
   await expect(weights).toContainText('Tick at least one.');
   await expect(save).toBeDisabled();
