@@ -135,7 +135,7 @@ test('a formula added to a text is one undo step, and keeps its last result whil
   const bye = await settledPixels(page);
 
   await formula(page).pressSequentially(' +');
-  await expect(editor(page).getByText(/syntax error at/)).toBeVisible();
+  await expect(editor(page).getByText(/Something is missing here/)).toBeVisible();
   await expect(editor(page).getByLabel('Value', { exact: true })).toHaveText('"bye now"');
   expect(await settledPixels(page)).toBe(bye);
   const listed = page.getByText(/TextItem "label" › Text: syntax error/);
@@ -260,7 +260,7 @@ test('a formula with an error survives a reload and an export, which warns', asy
   await treeItem(page, 'TextItem', 'label').click();
   await button(page, 'Add formula to background').click();
   await write(page, "'broken");
-  await expect(editor(page).getByText(/Unclosed string literal/)).toBeVisible();
+  await expect(editor(page).getByText(/has no closing quote/)).toBeVisible();
   await expect(page.getByRole('status')).toHaveText('Saved in this browser');
 
   await page.reload();

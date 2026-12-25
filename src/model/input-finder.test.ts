@@ -404,7 +404,7 @@ describe('findDashboardInputs: problems', () => {
     expect(result.problems).toEqual([
       {
         kind: 'unknown function',
-        message: 'Unknown function: nosuch',
+        message: 'Unknown function: nosuch. Find it in the Reference tab.',
         location: {
           file: 'Dash.djson',
           screen: { index: 0, name: 'Main' },
@@ -433,12 +433,12 @@ describe('findDashboardInputs: problems', () => {
         problem.location.items[0]?.name,
       ]),
     ).toEqual([
-      ['wrong argument count', 'round takes 2 arguments, not 1', 't0'],
-      ['wrong argument count', 'format takes 2 or 3 arguments, not 1', 't1'],
-      ['wrong argument count', 'in takes at least 2 arguments, not 1', 't2'],
-      ['wrong argument count', 'abs takes 1 argument, not 2', 't3'],
-      ['wrong argument count', 'getcontrollerbuttonstate takes 2 arguments, not 1', 't4'],
-      ['wrong argument count', 'driverbestlap takes 1 argument, not 0', 't5'],
+      ['wrong argument count', 'round takes 2 arguments, not 1. Add 1.', 't0'],
+      ['wrong argument count', 'format takes 2 or 3 arguments, not 1. Add 1.', 't1'],
+      ['wrong argument count', 'in takes at least 2 arguments, not 1. Add 1.', 't2'],
+      ['wrong argument count', 'abs takes 1 argument, not 2. Remove 1.', 't3'],
+      ['wrong argument count', 'getcontrollerbuttonstate takes 2 arguments, not 1. Add 1.', 't4'],
+      ['wrong argument count', 'driverbestlap takes 1 argument, not 0. Add 1.', 't5'],
     ]);
     expect(result.hardware).toEqual([]);
     expect(result.leaderboard).toEqual([]);
@@ -455,10 +455,18 @@ describe('findDashboardInputs: problems', () => {
     expect(
       result.problems.map((problem) => [problem.kind, problem.message, problem.position]),
     ).toEqual([
-      ['unknown driver field', 'Unknown driver field: driverfoo', 0],
-      ['unknown driver field', 'Unknown driver field: driversectorfoo', 0],
-      ['unknown driver field', 'Unknown driver field: driverbest', 0],
-      ['unknown driver field', 'Unknown driver field: driversectorshortname', 0],
+      ['unknown driver field', expect.stringContaining('Unknown driver field: driverfoo.'), 0],
+      [
+        'unknown driver field',
+        expect.stringContaining('Unknown driver field: driversectorfoo.'),
+        0,
+      ],
+      ['unknown driver field', expect.stringContaining('Unknown driver field: driverbest.'), 0],
+      [
+        'unknown driver field',
+        expect.stringContaining('Unknown driver field: driversectorshortname.'),
+        0,
+      ],
     ]);
     expect(result.leaderboard.map((entry) => entry.name)).toEqual(['drivergamespecificdata']);
   });
@@ -483,12 +491,12 @@ describe('findDashboardInputs: problems', () => {
     ).toEqual([
       [
         'undefined variable',
-        'variable.Gone is read but never defined in Dash.djson',
+        'variable.Gone is read but never defined in Dash.djson. Add it to the dashboard variables, or check the name.',
         'Dash.djson | - | - | dashboard variable Known @0',
       ],
       [
         'undefined variable',
-        'variable.Gone is read but never defined in Dash.djson',
+        'variable.Gone is read but never defined in Dash.djson. Add it to the dashboard variables, or check the name.',
         'Dash.djson | 0 Main | 0:t | binding Text @23',
       ],
     ]);

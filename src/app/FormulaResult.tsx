@@ -5,6 +5,9 @@ import type { ShownResult } from './item-inspection';
 export function FormulaResult({ result }: { result: ShownResult }) {
   return (
     <>
+      {result.result === null && result.value === null && result.problems.length === 0 && (
+        <Text size="xs">No result: the formula has an error.</Text>
+      )}
       {result.result !== null && (
         <Group gap="xs" wrap="nowrap" align="flex-start">
           <Text size="xs">Result</Text>

@@ -1,7 +1,7 @@
 import type { FormulaValue } from '../formula/values';
 import type { ItemId } from '../model/dashboard';
 import type { LiveValue } from './convert-result';
-import type { LiveState } from './live-state';
+import type { BindingState, LiveState } from './live-state';
 
 /** An item of the screen `computeScreen` computes, located as the live state keys it. */
 export interface ItemLocation {
@@ -51,6 +51,7 @@ export interface BindingResult {
   /** The value the property has, kept from an earlier frame when the binding fails. */
   readonly value?: LiveValue;
   readonly problems: readonly string[];
+  readonly failure?: BindingState['failure'];
 }
 
 /**
@@ -66,7 +67,8 @@ export function bindingResult(
   const item = itemKey(ids.at(-1), screenKey(fileName, screen), path, '');
   const binding = state.bindings.get(bindingKey(item, property));
   if (binding === undefined) return null;
-  return { result: binding.result, value: binding.last, problems: binding.problems };
+  const { result, last: value, problems, failure } = binding;
+  return { result, value, problems, ...(failure && { failure }) };
 }
 
 /** The refresh limit keeping the item from computing on the last frame, outermost first. */
