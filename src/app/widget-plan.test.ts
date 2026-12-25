@@ -1,4 +1,4 @@
-import { createCanvas, loadImage, type Image } from '@napi-rs/canvas';
+import { loadImage, type Canvas, type Image } from '@napi-rs/canvas';
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { double, type FormulaValue } from '../formula/values';
@@ -56,6 +56,8 @@ const rect = (
   Bindings: bind(formulas),
   ...props,
 });
+/** Drawn as nothing, so that formulas can place and size what is with it anywhere on the screen. */
+const area = rect('area', [0, 0, base.width, base.height], {}, { BackgroundColor: '#00FFFFFF' });
 const image = (Name: string, box: number[], formulas: Record<string, string>, Image = '') => ({
   ...rect(Name, box, formulas, { Image, AutoSize: false, BackgroundColor: '#00FFFFFF' }),
   $type: T('ImageItem'),
@@ -104,7 +106,7 @@ function open({ items, variables = [], widgets = {}, images = {} }: Source): Das
     Screens: [{ Name: 'Main', BackgroundColor: '#00FFFFFF', Items }],
   });
   const pictures = Object.fromEntries(
-    Object.entries(images).map(([name, colour]) => [`${name}.png`, png(4, 4, null, colour)]),
+    Object.entries(images).map(([name, colour]) => [`${name}.png`, png(4, 4, { rgb: colour })]),
   );
   const read = readDashboardFolder([
     {
@@ -136,7 +138,7 @@ function open({ items, variables = [], widgets = {}, images = {} }: Source): Das
 
 const itemsOf = ({ dashboard }: DashboardFile): Item[] => dashboard.Screens?.[0]?.Items ?? [];
 
-type Assets = ScreenAssets<Image | ReturnType<typeof createCanvas>>;
+type Assets = ScreenAssets<Image | Canvas>;
 
 async function assetsOf(dashboardPackage: DashboardPackage): Promise<Assets> {
   const loaded = await loadDashboardImages(dashboardPackage, (bytes) =>
@@ -233,10 +235,13 @@ const passed = (item: WidgetItem) =>
     ValueExpression?.Expression,
   ]);
 
-function expectSame(before: readonly Buffer[], after: readonly Buffer[]) {
+/** `soft` is how much a pixel on an edge may differ. */
+function expectSame(before: readonly Buffer[], after: readonly Buffer[], soft = 0) {
   const off = before.map((picture, i) => {
     const now = after[i];
-    return now === undefined ? -1 : picture.filter((byte, at) => byte !== now[at]).length;
+    return now === undefined
+      ? -1
+      : picture.filter((byte, at) => Math.abs(byte - (now[at] ?? NaN)) > soft).length;
   });
   expect(off).toEqual(before.map(() => 0));
 }
@@ -269,9 +274,10 @@ describe('nothing changes on screen, written and live', () => {
         items: [
           rect('a', [10, 10, 30, 20], { Left: '10 + [N] * 2', Top: "'12'" }),
           rect('b', [5, 5, 90, 60], {}, { BackgroundColor: '#80FFFFFF' }),
+          area,
         ],
       },
-      ['0', '1'],
+      ['0', '1', '2'],
     ],
     [
       'a formula that places an item of a layer',
@@ -328,9 +334,10 @@ describe('nothing changes on screen, written and live', () => {
             { Repetitions: 3, RepeatTopOffset: 25, RepeatLeftOffset: 5 },
             rect('a', [10, 10, 10, 20], { Width: 'repeatindex() * 10 + [N]' }),
           ),
+          area,
         ],
       },
-      ['0'],
+      ['0', '1'],
     ],
     [
       'variables, one by way of another, in every way of reading',
@@ -345,9 +352,10 @@ describe('nothing changes on screen, written and live', () => {
             Height: "prop('variable.Count') * 3",
             Left: "60 + prop([On] ? 'variable.Count' : 'variable.Twice')",
           }),
+          area,
         ],
       },
-      ['0', '1'],
+      ['0', '1', '2'],
     ],
     [
       'the size and the name of the dashboard and its screen',
@@ -359,9 +367,10 @@ describe('nothing changes on screen, written and live', () => {
             BackgroundColor:
               "if(activescreenname() = 'Main' and rootdashboardscreenname() = 'Main', '#00ff00', '#0000ff')",
           }),
+          area,
         ],
       },
-      ['0'],
+      ['0', '1'],
     ],
     [
       'a value set before the widget',
@@ -369,9 +378,10 @@ describe('nothing changes on screen, written and live', () => {
         items: [
           rect('sets', [150, 0, 10, 10], { Width: "setvalue('w', [N] * 4)" }),
           rect('a', [10, 10, 30, 20], { Width: "getvalue('w', 5) + 3" }),
+          area,
         ],
       },
-      ['1'],
+      ['1', '2'],
     ],
     [
       'values only the selection sets and reads',
@@ -379,9 +389,10 @@ describe('nothing changes on screen, written and live', () => {
         items: [
           rect('sets', [150, 0, 10, 10], { Width: "setvalue('w', [N] * 4)" }),
           rect('a', [10, 10, 30, 20], { Width: "getvalue('w', 5) + 3" }),
+          area,
         ],
       },
-      ['0', '1'],
+      ['0', '1', '2'],
     ],
     [
       'widgets among the items, with what they receive',
@@ -433,11 +444,12 @@ describe('nothing changes on screen, written and live', () => {
     ],
   ];
 
-  it.each(cases)('%s', async (_, source, paths) => {
+  it.each(cases)('%s', async (title, source, paths) => {
     const { pictures, now, plan } = await convert(source, ...paths);
     // The pictures say something: they are not all the same.
     expect(pictures.length).toBe(6);
-    expectSame(pictures, now.pictures);
+    // The widget's own edge runs along that of a turned item, and softens it.
+    expectSame(pictures, now.pictures, title.startsWith('items of a turned group') ? 100 : 0);
     expect(plan.formulas).toEqual([]);
     expect(now.problems).toEqual([]);
   });
@@ -477,9 +489,9 @@ it('makes one widget of the size of what is drawn, transparent, where the frontm
   expect(file.dashboard.Variables).toBeUndefined();
   expect(file.dashboard.Screens?.[0]?.BackgroundColor).toBe('#00FFFFFF');
   expect(file.dashboard.Id).not.toBe(before.main.dashboard.Id);
-  expect(itemsOf(file).map(({ props }) => [props['Name'], props['Left'], props['Top']])).toEqual([
-    ['a', 0.5, 0],
-    ['b', 40, 10],
+  expect(itemsOf(file).map(({ props }) => props)).toMatchObject([
+    { Name: 'a', Left: 0.5, Top: 0 },
+    { Name: 'b', Left: 40, Top: 10 },
   ]);
   // They are the same items.
   expect(itemsOf(file).map((each) => each[ITEM_ID])).toEqual(

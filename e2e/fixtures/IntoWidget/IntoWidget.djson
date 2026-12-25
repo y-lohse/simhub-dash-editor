@@ -1,0 +1,109 @@
+{
+  "Variables": {
+    "DashboardVariables": [
+      {
+        "VariableName": "Step",
+        "EvaluateOnlyOnce": false,
+        "OverrideWithParentDashboardVariableWhenAvailable": true,
+        "ValueExpression": { "Expression": "20" },
+        "EvaluateBeforeScreenRoles": false
+      }
+    ]
+  },
+  "BaseWidth": 800,
+  "BaseHeight": 480,
+  "BackgroundColor": "#FF000000",
+  "Screens": [
+    {
+      "Name": "Board",
+      "InGameScreen": true,
+      "IdleScreen": true,
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.Layer, SimHub.Plugins",
+          "Repetitions": 3,
+          "RepeatTopOffset": 60.0,
+          "RepeatLeftOffset": 0.0,
+          "Visible": true,
+          "Name": "rows",
+          "Childrens": [
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+              "BackgroundColor": "#FF1F4E79",
+              "Left": 20.0,
+              "Top": 20.0,
+              "Width": 300.0,
+              "Height": 50.0,
+              "Visible": true,
+              "Name": "line"
+            },
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+              "BackgroundColor": "#FFD43131",
+              "Left": 30.0,
+              "Top": 50.0,
+              "Width": 10.0,
+              "Height": 10.0,
+              "Visible": true,
+              "Name": "bar",
+              "Bindings": {
+                "Width": {
+                  "Formula": { "Expression": "repeatindex() * 40 + [variable.Step]" },
+                  "Mode": 2
+                }
+              }
+            },
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+              "BackgroundColor": "#00FFFFFF",
+              "Font": "Segoe UI",
+              "FontSize": 20.0,
+              "TextColor": "#FFFFFFFF",
+              "Text": "row",
+              "Left": 30.0,
+              "Top": 20.0,
+              "Width": 200.0,
+              "Height": 30.0,
+              "Visible": true,
+              "Name": "number",
+              "Bindings": {
+                "Text": { "Formula": { "Expression": "'row ' + repeatindex()" }, "Mode": 2 }
+              }
+            }
+          ]
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "BackgroundColor": "#FF2E7D32",
+          "Left": 400.0,
+          "Top": 20.0,
+          "Width": 100.0,
+          "Height": 50.0,
+          "Visible": true,
+          "Name": "script",
+          "Bindings": {
+            "Opacity": {
+              "Formula": { "Expression": "return $prop('variable.Step');", "Interpreter": 1 },
+              "Mode": 2
+            },
+            "Visible": {
+              "Formula": { "Expression": "prop('variable.S' + 'tep') > 0" },
+              "Mode": 2
+            }
+          }
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "BackgroundColor": "#FF757575",
+          "Left": 400.0,
+          "Top": 120.0,
+          "Width": 100.0,
+          "Height": 50.0,
+          "Visible": true,
+          "IsFreezed": true,
+          "Name": "held"
+        }
+      ]
+    }
+  ]
+}
