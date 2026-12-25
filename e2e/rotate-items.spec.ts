@@ -151,7 +151,7 @@ test('a click in a zone is one on what lies there, and a handle wins', async ({ 
   expect(hit).toBe('resize-handle');
   // "neighbour" is under this zone.
   await page.mouse.click(x, y, { button: 'right' });
-  await expect(page.getByRole('menu')).toBeVisible();
+  await expect(page.getByRole('menu').locator(':focus')).toHaveCount(1);
   await expect(selected(page)).toHaveAttribute('data-path', '1');
   await keys(page, 'Escape');
   await expect(page.getByRole('menu')).toHaveCount(0);

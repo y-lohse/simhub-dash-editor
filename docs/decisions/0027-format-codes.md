@@ -5,11 +5,11 @@
 **Decision.**
 
 - **A plain field beside the formula text**, for text settings only, written as it is typed. Its problem stands under it, so the text never changes height (0018).
-- **A problem is what the evaluator rejects or leaves unused** (`src/formula/format-fit.ts`): a code it cannot apply, any code on a text, a true/false or an empty result, and a pattern with no place for a number or a date although its letters are not marked as text with quotes or `\`.
+- **A problem is only what the evaluator rejects** (`src/formula/format-fit.ts`). A code without effect, such as any code on a text, is not reported: the owner did not want it, and it would come and go with the live value.
 - **A JavaScript formula's code, like that of an unknown interpreter, is shown and cannot be changed.** The formula is kept exactly as it is (0004), and the editor cannot show what a code does to a result it does not compute.
 
 **Rejected.**
 
 - A menu of ready-made codes: it hides what else can be written.
 - Editing the code of a JavaScript formula: nothing would check or show it.
-- Errors only for what the evaluator rejects: a duration code on a number would pass without a word.
+- A message for a code without effect: see above. It was there at first.
