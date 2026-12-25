@@ -316,6 +316,13 @@ describe('distributing', () => {
     ]);
   });
 
+  it('keeps the item that ends last, also when another one starts later', () => {
+    const items = [rectangle(0, 0, 10, 10), rectangle(50, 0, 100, 10), rectangle(100, 0, 10, 10)];
+    // From 10 to 50, 10 wide: 15 on both sides.
+    const moved = after(items, ['0', '1', '2'], 'horizontally');
+    expect(positions(moved, '0', '1', '2').map(([left]) => left)).toEqual([0, 50, 25]);
+  });
+
   it('needs three items', () => {
     expect(refusal(uneven, ['0', '1'], 'horizontally')).toBe('Distributing needs three items.');
     expect(refusal(uneven, ['0'], 'vertically')).toBe('Distributing needs three items.');
