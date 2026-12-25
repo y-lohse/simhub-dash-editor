@@ -1,5 +1,5 @@
 import { Button, Checkbox, Stack, Text, Title } from '@mantine/core';
-import { useId, type ReactNode } from 'react';
+import { memo, useId, type ReactNode } from 'react';
 import { INVALID_VALUES, type Screen } from '../model/dashboard';
 import {
   attachedLayer,
@@ -44,8 +44,13 @@ interface Props {
   actions: ScreenSettingsActions;
 }
 
-/** The settings of the screen picked in the list: those that act on a screen of its kind. */
-export function ScreenSettingsPanel({ inspected, isMain, roles, onCanvas, actions }: Props) {
+/**
+ * The settings of the screen picked in the list: those that act on a screen of its kind. Memoised,
+ * as the live loop renders the app at 60 Hz.
+ */
+export const ScreenSettingsPanel = memo(Panel);
+
+function Panel({ inspected, isMain, roles, onCanvas, actions }: Props) {
   const { file, screen, screenIndex, status, formula } = inspected;
   const kind = screenKind(screen);
   const screens = file.dashboard.Screens ?? [];

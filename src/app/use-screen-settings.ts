@@ -231,104 +231,108 @@ function useScreenSettingsActions({
     gesture: Symbol(),
     before: null,
   });
-  const fileName = opened?.fileName ?? '';
-  const identity = opened?.identity ?? '';
-  const indexIn = (current: DashboardPackage) => {
-    const file = [current.main, ...current.widgets].find((one) => one.fileName === fileName);
-    return indexOfScreen(file?.dashboard.Screens ?? [], identity);
-  };
-  /** An edit of the screen, wherever it is by the time the edit applies. */
-  const edit = (
-    change: (current: DashboardPackage, index: number) => DashboardPackage,
-    gesture?: Gesture,
-  ) => {
-    onEdit((current) => {
-      const index = indexIn(current);
-      return index < 0 ? current : change(current, index);
-    }, gesture);
-  };
-  const writeFormula = (text: string) => {
-    const formula = opened?.formula;
-    if (formula === null || formula === undefined) return;
-    // A formula added and emptied again leaves nothing behind.
-    const value = formula.added && text === '' ? null : text;
-    edit((current, index) => {
-      return setScreenExpression(current, fileName, index, formula.key, value);
-    }, formula.gesture);
-  };
+  // The same object until something it acts on changes, for the memoised panel.
+  return useMemo((): ScreenSettingsActions => {
+    const fileName = opened?.fileName ?? '';
+    const identity = opened?.identity ?? '';
+    const indexIn = (current: DashboardPackage) => {
+      const file = [current.main, ...current.widgets].find((one) => one.fileName === fileName);
+      return indexOfScreen(file?.dashboard.Screens ?? [], identity);
+    };
+    /** An edit of the screen, wherever it is by the time the edit applies. */
+    const edit = (
+      change: (current: DashboardPackage, index: number) => DashboardPackage,
+      gesture?: Gesture,
+    ) => {
+      onEdit((current) => {
+        const index = indexIn(current);
+        return index < 0 ? current : change(current, index);
+      }, gesture);
+    };
+    const writeFormula = (text: string) => {
+      const formula = opened?.formula;
+      if (formula === null || formula === undefined) return;
+      // A formula added and emptied again leaves nothing behind.
+      const value = formula.added && text === '' ? null : text;
+      edit((current, index) => {
+        return setScreenExpression(current, fileName, index, formula.key, value);
+      }, formula.gesture);
+    };
 
-  return {
-    setKind: (kind) => {
-      const index = indexIn(dashboardPackage);
-      if (index < 0) return;
-      const change = setScreenKind(dashboardPackage, fileName, index, kind);
-      const after = change.dashboardPackage;
-      // Worked out once, so that the notice names the version the edit makes.
-      onEdit((current) => (current === dashboardPackage ? after : current));
-      const text = detachedNotice(change, fileName, index);
-      setNotice(text === null ? null : { version: after, text });
-    },
-    setRole: (role, on) => {
-      edit((current, index) => setScreenRole(current, fileName, index, role, on));
-    },
-    setAllowOverlays: (on) => {
-      edit((current, index) => setAllowOverlays(current, fileName, index, on));
-    },
-    setLayer: (layer, screenIndex) => {
-      const newId = crypto.randomUUID();
-      edit((current, index) =>
-        setAttachedLayer(current, fileName, index, layer, screenIndex, newId),
-      );
-    },
-    setImage: (name) => {
-      edit((current, index) => setScreenBackgroundImage(current, fileName, index, name));
-    },
-    setLimit: (key, value) => {
-      edit((current, index) => setScreenLimit(current, fileName, index, key, value));
-    },
-    colour: {
-      start: () => {
-        colour.current = { gesture: Symbol(), before: null };
+    return {
+      setKind: (kind) => {
+        const index = indexIn(dashboardPackage);
+        if (index < 0) return;
+        const change = setScreenKind(dashboardPackage, fileName, index, kind);
+        const after = change.dashboardPackage;
+        // Worked out once, so that the notice names the version the edit makes.
+        onEdit((current) => (current === dashboardPackage ? after : current));
+        const text = detachedNotice(change, fileName, index);
+        setNotice(text === null ? null : { version: after, text });
       },
-      write: (color) => {
-        const started = colour.current;
-        edit((current, index) => {
-          const next = setScreenBackgroundColor(current, fileName, index, color);
-          if (next !== current) {
-            started.before ??=
-              [current.main, ...current.widgets].find((file) => file.fileName === fileName) ?? null;
-          }
-          return next;
-        }, started.gesture);
+      setRole: (role, on) => {
+        edit((current, index) => setScreenRole(current, fileName, index, role, on));
       },
-      restore: () => {
-        const started = colour.current;
-        onEdit(
-          (current) => updateFile(current, fileName, (file) => started.before ?? file),
-          started.gesture,
+      setAllowOverlays: (on) => {
+        edit((current, index) => setAllowOverlays(current, fileName, index, on));
+      },
+      setLayer: (layer, screenIndex) => {
+        const newId = crypto.randomUUID();
+        edit((current, index) =>
+          setAttachedLayer(current, fileName, index, layer, screenIndex, newId),
         );
       },
-    },
-    openFormula: (key) => {
-      const file = [dashboardPackage.main, ...dashboardPackage.widgets].find(
-        (one) => one.fileName === fileName,
-      );
-      const added = file?.dashboard.Screens?.[indexIn(dashboardPackage)]?.[key] === undefined;
-      setOpened((previous) =>
-        previous === null || previous.formula?.key === key
-          ? previous
-          : { ...previous, formula: { key, gesture: Symbol(), added } },
-      );
-    },
-    write: writeFormula,
-    removeFormula: () => {
-      writeFormula('');
-      setOpened((previous) => (previous === null ? previous : { ...previous, formula: null }));
-    },
-    closeFormula: () => {
-      setOpened((previous) => (previous === null ? previous : { ...previous, formula: null }));
-    },
-  };
+      setImage: (name) => {
+        edit((current, index) => setScreenBackgroundImage(current, fileName, index, name));
+      },
+      setLimit: (key, value) => {
+        edit((current, index) => setScreenLimit(current, fileName, index, key, value));
+      },
+      colour: {
+        start: () => {
+          colour.current = { gesture: Symbol(), before: null };
+        },
+        write: (color) => {
+          const started = colour.current;
+          edit((current, index) => {
+            const next = setScreenBackgroundColor(current, fileName, index, color);
+            if (next !== current) {
+              started.before ??=
+                [current.main, ...current.widgets].find((file) => file.fileName === fileName) ??
+                null;
+            }
+            return next;
+          }, started.gesture);
+        },
+        restore: () => {
+          const started = colour.current;
+          onEdit(
+            (current) => updateFile(current, fileName, (file) => started.before ?? file),
+            started.gesture,
+          );
+        },
+      },
+      openFormula: (key) => {
+        const file = [dashboardPackage.main, ...dashboardPackage.widgets].find(
+          (one) => one.fileName === fileName,
+        );
+        const added = file?.dashboard.Screens?.[indexIn(dashboardPackage)]?.[key] === undefined;
+        setOpened((previous) =>
+          previous === null || previous.formula?.key === key
+            ? previous
+            : { ...previous, formula: { key, gesture: Symbol(), added } },
+        );
+      },
+      write: writeFormula,
+      removeFormula: () => {
+        writeFormula('');
+        setOpened((previous) => (previous === null ? previous : { ...previous, formula: null }));
+      },
+      closeFormula: () => {
+        setOpened((previous) => (previous === null ? previous : { ...previous, formula: null }));
+      },
+    };
+  }, [dashboardPackage, opened, setOpened, setNotice, onEdit]);
 }
 
 /** The screens that no longer use the screen whose kind changed. */

@@ -18,7 +18,6 @@ const RED = '255,0,0';
 const GREEN = '0,255,0';
 const BLUE = '0,0,255';
 const YELLOW = '255,255,0';
-const BLACK = '0,0,0';
 
 /** The canvas colour at a point of the 800 × 480 base area. */
 const colourAt = (page: Page, x: number, y: number) =>
