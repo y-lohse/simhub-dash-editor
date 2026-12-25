@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { cpSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { strFromU8, unzipSync } from 'fflate';
@@ -311,6 +311,21 @@ test('Insert colour… writes a colour in one step, and Esc writes nothing', asy
   await expect.poll(() => labelColour(page)).not.toBe('32,32,96');
   await page.keyboard.press('Control+z');
   await expect.poll(() => text(page)).toBe('if(true, col, 1)');
+});
+
+test('a JavaScript formula has no swatches', async ({ page }, testInfo) => {
+  const folder = testInfo.outputPath('Formulas');
+  cpSync(formulas, folder, { recursive: true });
+  const file = `${folder}/Formulas.djson`;
+  const written = readFileSync(file, 'utf8');
+  const coloured = written.replace('return 500;', "return '#336699';");
+  expect(coloured).not.toBe(written);
+  writeFileSync(file, coloured);
+  await open(page, folder);
+  await treeItem(page, 'RectangleItem', 'script').click();
+  await button(page, 'Edit formula of left').click();
+  await expect(formula(page)).toHaveText("return '#336699';");
+  await expect(swatches(page)).toHaveCount(0);
 });
 
 test('a variable’s formula has swatches too', async ({ page }) => {
