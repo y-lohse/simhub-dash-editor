@@ -11,6 +11,7 @@ import {
 } from '../renderer/item-outlines';
 import { baseSize, shownWidget, type ScreenAssets } from '../renderer/render-screen';
 import { dashboardToPointer, pointerToDashboard, type Placement } from './dashboard-point';
+import { ImagePlaceholders } from './ImagePlaceholders';
 import { childHolding, clickTarget, currentContainer, samePaths, toggled } from './item-selection';
 import { containerMatrix } from './move-direction';
 import { positionMarker } from './position-hint';
@@ -42,6 +43,8 @@ interface Props {
   live: boolean;
   /** Whether drags snap, unless Cmd/Ctrl is held. */
   snapping: boolean;
+  /** While an item is being placed, which highlights nothing. */
+  placing: boolean;
   onOpenWidget: (fileName: string, screenIndex: number) => void;
   /** A double-click on the selected item, which may be a text. */
   onEditText: (path: string) => void;
@@ -77,6 +80,7 @@ export function SelectionLayer({
   resize,
   live,
   snapping,
+  placing,
   onOpenWidget,
   onEditText,
 }: Props) {
@@ -164,7 +168,7 @@ export function SelectionLayer({
   const targetOf = (hit: string, deep: boolean) => (deep ? hit : clickTarget(container, hit));
 
   const hovered =
-    pointer === null || panning || dragging || resize.dragging || drawnBox !== null
+    pointer === null || placing || panning || dragging || resize.dragging || drawnBox !== null
       ? null
       : itemUnder(pointer.at);
   const hoverTarget = pointer === null || hovered === null ? null : targetOf(hovered, pointer.deep);
@@ -345,18 +349,19 @@ export function SelectionLayer({
             fillOpacity={0.15}
           />
         )}
+        <ImagePlaceholders items={items} outlines={outlines} placement={placement} />
         <SnapLines lines={[...move.lines, ...resize.lines]} placement={placement} />
       </svg>
       <PositionMarkers
         marked={marked}
-        pointer={dragging || resize.dragging ? null : (pointer?.at ?? null)}
+        pointer={placing || dragging || resize.dragging ? null : (pointer?.at ?? null)}
       />
       <ResizeHandles
         drawing={drawing}
         paths={paths}
         placement={placement}
         resize={resize}
-        hidden={dragging || drawnBox !== null}
+        hidden={placing || dragging || drawnBox !== null}
         panning={panning}
         snapping={snapping}
       />

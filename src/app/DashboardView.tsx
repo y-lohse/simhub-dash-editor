@@ -1,8 +1,8 @@
-import { Box, Tabs, Text, Title } from '@mantine/core';
+import { Box, Stack, Tabs, Text, Title } from '@mantine/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LiveState } from '../live/live-state';
 import { containerOf, SCREEN } from '../model/containers';
-import type { DashboardPackage, DashboardVariable } from '../model/dashboard';
+import { ITEM_ID, type DashboardPackage, type DashboardVariable } from '../model/dashboard';
 import { renameItem, renameScreen } from '../model/edit-dashboard';
 import { parseColor } from '../model/color';
 import { screenIdentity } from '../model/screen-identity';
@@ -12,6 +12,7 @@ import { fontWarnings } from '../renderer/font-resolution';
 import { browserScreenAssets } from '../renderer/browser-screen-assets';
 import { outlinesAndExtents } from '../renderer/item-outlines';
 import { baseSize } from '../renderer/render-screen';
+import { AddBar } from './AddBar';
 import { ArrangeButtons } from './ArrangeButtons';
 import { ContainerButtons } from './ContainerButtons';
 import { DashboardSettingsPanel } from './DashboardSettingsPanel';
@@ -45,6 +46,7 @@ import { localDateTicks } from './temporal-text';
 import type { TestState } from './test-state';
 import { testValuesFor } from './test-values';
 import { TestValuesPanel } from './TestValuesPanel';
+import { useAddItem } from './use-add-item';
 import { useCanvasView } from './use-canvas-view';
 import { useDashboardFonts, useDashboardImages, useImagesSource } from './use-dashboard-resources';
 import { useFormulaSession } from './use-formula-session';
@@ -61,6 +63,7 @@ import { useScreenActions } from './use-screen-actions';
 import { useScreenPick } from './use-screen-pick';
 import { useSnapSetting } from './use-snap-setting';
 import { useTextEdit } from './use-text-edit';
+import { useTool } from './use-tool';
 import { useVariables } from './use-variables';
 import { VariableList } from './VariableList';
 import { VariableSettingsPanel } from './VariableSettingsPanel';
@@ -210,6 +213,8 @@ export function DashboardView({
     [source, drawnFile, fonts, images],
   );
   const screenItems = selectedScreen?.Items ?? [];
+  // Before the other hooks that read keys (see `useTool`).
+  const tool = useTool(preview);
   const [selectionMemory] = useState<SelectionMemory>(() => new WeakMap());
   const itemMove = useItemMove(dashboardPackage, shown, !drawsStatic, onEdit, selectionMemory);
   const itemResize = useItemResize(dashboardPackage, shown, !drawsStatic, onEdit);
@@ -274,6 +279,15 @@ export function DashboardView({
       setTab('properties');
       setRightCollapsed(false);
     },
+  });
+  const adding = useAddItem({
+    dashboardPackage,
+    screen: shown,
+    selection: itemSelection,
+    textEdit,
+    inspectedId: inspection.inspected?.item[ITEM_ID],
+    onEdit,
+    onPlaced: showProperties,
   });
   const showScreen = (screen: ScreenRef) => {
     setSelected(screen);
@@ -537,6 +551,8 @@ export function DashboardView({
                     move={itemMove}
                     resize={itemResize}
                     textEdit={textEdit}
+                    tool={tool}
+                    onPlace={adding.place}
                     live={!drawsStatic}
                     snapping={snapping}
                     onOpenWidget={(fileName, screenIndex) => {
@@ -549,16 +565,29 @@ export function DashboardView({
                   />
                 )
               )}
-              <ItemNotice
-                text={dashboardVariables.notice ?? screenActions.notice ?? itemActions.notice}
-                onClose={
-                  dashboardVariables.notice !== null
-                    ? dashboardVariables.dismiss
-                    : screenActions.notice !== null
-                      ? screenActions.dismiss
-                      : itemActions.dismiss
-                }
-              />
+              <Stack
+                pos="absolute"
+                top={8}
+                bottom={8}
+                left={8}
+                right={8}
+                gap={8}
+                justify="flex-end"
+                style={{ pointerEvents: 'none' }}
+              >
+                <ItemNotice
+                  text={dashboardVariables.notice ?? screenActions.notice ?? itemActions.notice}
+                  onClose={
+                    dashboardVariables.notice !== null
+                      ? dashboardVariables.dismiss
+                      : screenActions.notice !== null
+                        ? screenActions.dismiss
+                        : itemActions.dismiss
+                  }
+                />
+                <ItemNotice text={adding.notice} onClose={adding.dismiss} />
+                {!preview && <AddBar picked={tool.picked} onPick={tool.pick} />}
+              </Stack>
             </section>
           </ItemMenu>
           <div style={editing}>

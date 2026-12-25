@@ -1,0 +1,191 @@
+{
+  "Id": "9d0a5e7e-1111-4c1e-9a6b-000000000000",
+  "BaseWidth": 800,
+  "BaseHeight": 480,
+  "BackgroundColor": "#FF000000",
+  "Screens": [
+    {
+      "Name": "Main",
+      "InGameScreen": true,
+      "IdleScreen": true,
+      "PitScreen": true,
+      "ScreenId": "9d0a5e7e-1111-4c1e-9a6b-000000000001",
+      "BackgroundColor": "#FF000000",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GroupItem, SimHub.Plugins",
+          "ChildsPositioning": 0,
+          "ChildsPositioningAlignment": 0,
+          "GroupPadding": {
+            "PaddingTop": 20,
+            "PaddingBottom": 20,
+            "PaddingLeft": 20,
+            "PaddingRight": 20
+          },
+          "ChildsMargin": {},
+          "ChildAlignmentHorizontal": 0,
+          "ChildAlignmentVertical": 0,
+          "Childrens": [
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+              "IsRectangleItem": true,
+              "BackgroundColor": "#FF2060E0",
+              "Height": 40,
+              "Left": 0,
+              "Top": 0,
+              "Visible": true,
+              "Width": 40,
+              "Name": "in padded"
+            }
+          ],
+          "BackgroundColor": "#FF303030",
+          "Height": 180,
+          "Left": 40,
+          "Top": 40,
+          "Visible": true,
+          "Width": 300,
+          "Name": "padded"
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GroupItem, SimHub.Plugins",
+          "ChildsPositioning": 1,
+          "ChildsPositioningAlignment": 0,
+          "GroupPadding": {},
+          "ChildsMargin": {},
+          "ChildAlignmentHorizontal": 0,
+          "ChildAlignmentVertical": 0,
+          "Childrens": [
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+              "IsRectangleItem": true,
+              "BackgroundColor": "#FF2060E0",
+              "Height": 40,
+              "Left": 0,
+              "Top": 0,
+              "Visible": true,
+              "Width": 200,
+              "Name": "in stack"
+            }
+          ],
+          "BackgroundColor": "#FF303030",
+          "Height": 200,
+          "Left": 40,
+          "Top": 260,
+          "Visible": true,
+          "Width": 200,
+          "Name": "stack"
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GroupItem, SimHub.Plugins",
+          "ChildsPositioning": 0,
+          "ChildsPositioningAlignment": 0,
+          "GroupPadding": {},
+          "ChildsMargin": {},
+          "ChildAlignmentHorizontal": 0,
+          "ChildAlignmentVertical": 0,
+          "Childrens": [
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+              "IsRectangleItem": true,
+              "BackgroundColor": "#FF2060E0",
+              "Height": 40,
+              "Left": 0,
+              "Top": 0,
+              "Visible": true,
+              "Width": 40,
+              "Name": "in turned"
+            }
+          ],
+          "BackgroundColor": "#FF303030",
+          "Height": 100,
+          "Left": 500,
+          "Top": 200,
+          "Visible": true,
+          "Width": 200,
+          "Name": "turned",
+          "Rotation": 90
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.Layer, SimHub.Plugins",
+          "Group": false,
+          "Repetitions": 0,
+          "Childrens": [
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+              "IsRectangleItem": true,
+              "BackgroundColor": "#FF2060E0",
+              "Height": 60,
+              "Left": 400,
+              "Top": 40,
+              "Visible": true,
+              "Width": 60,
+              "Name": "in layer"
+            }
+          ],
+          "Visible": true,
+          "Name": "layer"
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.ButtonItem, SimHub.Plugins",
+          "ChildsPositioning": 0,
+          "ChildsPositioningAlignment": 0,
+          "GroupPadding": {},
+          "ChildsMargin": {},
+          "ChildAlignmentHorizontal": 0,
+          "ChildAlignmentVertical": 0,
+          "Childrens": [
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+              "IsRectangleItem": true,
+              "BackgroundColor": "#FF2060E0",
+              "Height": 40,
+              "Left": 0,
+              "Top": 0,
+              "Visible": true,
+              "Width": 40,
+              "Name": "in button"
+            }
+          ],
+          "BackgroundColor": "#FF303030",
+          "Height": 120,
+          "Left": 300,
+          "Top": 320,
+          "Visible": true,
+          "Width": 200,
+          "Name": "button"
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GroupItem, SimHub.Plugins",
+          "ChildsPositioning": 0,
+          "ChildsPositioningAlignment": 0,
+          "GroupPadding": {},
+          "ChildsMargin": {},
+          "ChildAlignmentHorizontal": 0,
+          "ChildAlignmentVertical": 0,
+          "Childrens": [
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+              "IsRectangleItem": true,
+              "BackgroundColor": "#FF2060E0",
+              "Height": 40,
+              "Left": 0,
+              "Top": 0,
+              "Visible": true,
+              "Width": 40,
+              "Name": "in safe"
+            }
+          ],
+          "BackgroundColor": "#FF303030",
+          "Height": 120,
+          "Left": 620,
+          "Top": 340,
+          "Visible": true,
+          "Width": 150,
+          "Name": "safe",
+          "IsFreezed": true
+        }
+      ]
+    }
+  ],
+  "Images": []
+}
