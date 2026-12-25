@@ -189,9 +189,9 @@ test('the screen settings give way to items, the dashboard and the buttons', asy
   await expect(dashboardSettings(page)).toBeVisible();
   await expect(settings(page)).toHaveCount(0);
 
-  // A press on the canvas where there is no item.
+  // A press on the canvas where there is no item, beside the rulers.
   await select(page, 'Race');
-  await page.getByRole('region', { name: 'Canvas' }).click({ position: { x: 5, y: 5 } });
+  await page.getByRole('region', { name: 'Canvas' }).click({ position: { x: 20, y: 20 } });
   await expect(dashboardSettings(page)).toBeVisible();
   await expect(settings(page)).toHaveCount(0);
 

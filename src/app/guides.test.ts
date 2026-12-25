@@ -92,6 +92,9 @@ describe('the guides of a screen', () => {
     if (own === undefined) throw new Error('No copy');
     const changed = withGuide(copied, copy, { ...own, at: 9 });
     expect(positions(changed, dashboardPackage)).toEqual([[0], [1], [9], [2]]);
+    // React may apply one edit twice.
+    const edit = copyGuides([[original, copy]]);
+    expect(edit(guides)).toEqual(edit(guides));
     // A screen without guides gives none.
     expect(copyGuides([[original, copy]])(NO_GUIDES)).toBe(NO_GUIDES);
   });

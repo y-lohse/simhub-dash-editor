@@ -47,12 +47,18 @@ export function withoutGuide(guides: Guides, screen: string, id: number): Guides
 export function copyGuides(
   copies: readonly (readonly [original: string, copy: string])[],
 ): (guides: Guides) => Guides {
+  // Made once, as React may apply an edit twice and both must give the same ids.
+  const made = new Map<string, Guide>();
+  const copyOf = (copy: string, { id, axis, at }: Guide) => {
+    const key = `${copy} ${String(id)}`;
+    const guide = made.get(key) ?? newGuide(axis, at);
+    made.set(key, guide);
+    return guide;
+  };
   return (guides) => {
     const copied = copies.flatMap(([original, copy]) => {
       const own = guidesOf(guides, original);
-      return own.length === 0
-        ? []
-        : [[copy, own.map(({ axis, at }) => newGuide(axis, at))] as const];
+      return own.length === 0 ? [] : [[copy, own.map((guide) => copyOf(copy, guide))] as const];
     });
     return copied.length === 0 ? guides : { ...guides, ...Object.fromEntries(copied) };
   };

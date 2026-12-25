@@ -19,6 +19,8 @@ async function action(page: Page, file: string, name: string) {
     .getByRole('button', { name: `Actions for ${file}` })
     .click();
   await page.getByRole('menuitem', { name }).click();
+  // Until it has faded out, the shortcuts are off.
+  await expect(page.getByRole('menu')).toHaveCount(0);
 }
 
 test('a widget keeps its guides when renamed or brought back; a duplicate has its own', async ({
