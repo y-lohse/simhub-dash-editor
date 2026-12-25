@@ -1,6 +1,6 @@
 import type { Followed } from './opened-widgets';
 import { useKeyDown } from './use-key-down';
-import { usePointerPressed } from './use-pointer-pressed';
+import { usePointerHeld } from './use-pointer-held';
 import type { SelectionControl } from './use-item-selection';
 import type { useScreenPick } from './use-screen-pick';
 import { isTextField } from './text-field';
@@ -31,7 +31,7 @@ export function useWidgetBack({
     if (canvas.opened !== null) select([canvas.opened.path], canvas.held);
   };
 
-  const pressed = usePointerPressed();
+  const pressed = usePointerHeld();
   // Capture: before the key closes an open menu.
   useKeyDown(
     (event) => {

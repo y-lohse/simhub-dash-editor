@@ -22,7 +22,7 @@ import { hasOwnKeys, isTextField } from './text-field';
 import { platformOf } from './use-history-keys';
 import type { SelectionControl } from './use-item-selection';
 import { useKeyDown } from './use-key-down';
-import { usePointerPressed } from './use-pointer-pressed';
+import { usePointerHeld } from './use-pointer-held';
 import type { OnEdit } from './use-setting-edit';
 
 /**
@@ -185,8 +185,7 @@ export function useItemActions({
     tell(result.notice, result.dashboardPackage);
   };
 
-  // Also a box being drawn or the canvas panned: no key may change what is under the pointer.
-  const pressed = usePointerPressed();
+  const pressed = usePointerHeld();
 
   useKeyDown(
     (event) => {
