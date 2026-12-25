@@ -93,9 +93,10 @@ test('Shift steps by 15 at once, keys wait, Esc and a lost pointer end it', asyn
 
   await turn(page, 'ne', 40);
   await expect(angle(page)).toHaveText('40°');
-  await zone(page, 'ne').evaluate((element) => {
-    element.parentElement?.releasePointerCapture(1);
-  });
+  // The mouse is pointer 1.
+  await page.evaluate(
+    `document.querySelector('[data-testid="rotate-zone"]').parentElement.releasePointerCapture(1)`,
+  );
   await page.mouse.move(5, 5);
   await expect(angle(page)).toHaveCount(0);
   await page.mouse.up();

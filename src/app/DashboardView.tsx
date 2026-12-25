@@ -221,7 +221,8 @@ export function DashboardView({
   const itemResize = useItemResize(dashboardPackage, shown, !drawsStatic, onEdit);
   const itemRotate = useItemRotate(dashboardPackage, shown, !drawsStatic, onEdit);
   const [snapping, setSnapping] = useSnapSetting();
-  // After `useItemMove`, `useItemResize` and `useItemRotate`, which keep the keys from these while dragging.
+  // After `useItemMove`, `useItemResize` and `useItemRotate`, which keep the keys from these while
+  // dragging.
   useHistoryKeys(preview, onHistory);
   const itemSelection = useItemSelection(dashboardPackage, shown, screenItems, preview);
   const selectedPaths = itemSelection.selection?.paths ?? [];
