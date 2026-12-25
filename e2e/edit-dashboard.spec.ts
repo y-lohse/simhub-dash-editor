@@ -207,7 +207,10 @@ test('a renamed item is in the export, and nothing else changed', async ({ page 
   const written = before.files.get(djson) ?? '';
   expect(written).toContain('"UndeclaredKey":{"b":1,"a":null}');
   expect(written).toContain('"FontStyle":5');
-  expect([...after.files]).toEqual(
+  // Except for the pictures, which a changed dashboard gets.
+  const isPicture = (path: string) => path.startsWith(`${djson}.`) && path.endsWith('.png');
+  expect([...after.files.keys()].filter(isPicture)).toHaveLength(3);
+  expect([...after.files].filter(([path]) => !isPicture(path))).toEqual(
     [...before.files].map(([path, content]) => [
       path,
       path === djson ? content.replace('"Name":"count"', '"Name":"frame counter"') : content,
