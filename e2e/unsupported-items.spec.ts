@@ -156,6 +156,23 @@ test('without a readable position it is only hidden and locked', async ({ page }
   await keys(page, 'ArrowRight', 'Control+Alt+ArrowRight');
   expect(await text(page)).toBe(before);
 
+  // Grouped and pasted, it is written as it was.
+  await page.getByRole('button', { name: 'Group', exact: true }).click();
+  await expect.poll(async () => (await text(page)).includes('.GroupItem, ')).toBe(true);
+  expect(itemIn(await text(page), 'lost')).toEqual(itemIn(before, 'lost'));
+  await keys(page, 'Control+z');
+  expect(await text(page)).toBe(before);
+  await row(page, 'MapItem', 'lost').click();
+  await keys(page, 'Control+c', 'Control+v');
+  await expect.poll(async () => (await text(page)).includes('"Name":"lost 2"')).toBe(true);
+  expect(itemIn(await text(page), 'lost 2')).toEqual({
+    ...itemIn(before, 'lost'),
+    Name: 'lost 2',
+  });
+  await keys(page, 'Control+z');
+  expect(await text(page)).toBe(before);
+  await row(page, 'MapItem', 'lost').click();
+
   await visible(page).press('Space');
   await page.getByRole('button', { name: 'Lock lost', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Unlock lost', exact: true })).toBeVisible();
@@ -183,6 +200,17 @@ test('a layer and a selection with such items move and resize in one step', asyn
   await expect(handles(page)).toHaveCount(8);
   await keys(page, 'Control+Alt+Shift+ArrowDown');
   await expect.poll(async () => Number((await boxOf(page, 'map'))[3])).toBeGreaterThan(100);
+  await keys(page, 'Control+z');
+  expect(await text(page)).toBe(before);
+
+  await page.keyboard.down('Alt');
+  await drag(page, [140, 100], [140, 220]);
+  await page.keyboard.up('Alt');
+  await expect.poll(async () => (await text(page)).includes('"Name":"chart 2"')).toBe(true);
+  const dragged = itemIn(await text(page), 'chart 2');
+  expect(dragged['Series']).toEqual(itemIn(before, 'chart')['Series']);
+  expect(dragged['Top']).not.toBe(40);
+  expect(itemIn(await text(page), 'chart')).toEqual(itemIn(before, 'chart'));
   await keys(page, 'Control+z');
   expect(await text(page)).toBe(before);
 
