@@ -1,10 +1,14 @@
 // What a formula reads in one frame: docs/format/simhub-item-model.md, "Bindings" and
 // "Dashboard variables".
+import { partOf } from '../formula/check-formula';
 import { toDouble } from '../formula/conversions';
 import { evaluateFormula } from '../formula/evaluate-formula';
+import type { FormulaContext } from '../formula/formula-context';
 import type { FormulaMemory } from '../formula/formula-memory';
 import type { LeaderboardCar } from '../formula/leaderboard-field';
+import { undefinedVariable as undefinedVariableMessage } from '../formula/formula-messages';
 import { parseFormula } from '../formula/parse-formula';
+import type { FormulaNode } from '../formula/syntax';
 import type { FormulaValue } from '../formula/values';
 import type { DashboardFile, DashboardVariable } from '../model/dashboard';
 import { variableIdentity } from '../model/variable-identity';
@@ -47,8 +51,19 @@ export interface FormulaFrame {
 
 export type FormulaResult = { value: FormulaValue } | { reason: string };
 
+/** `message` is `reason` without its kind; `from` and `to` are where in the expression it is. */
+export interface FormulaFailure {
+  readonly reason: string;
+  readonly message: string;
+  readonly from: number;
+  readonly to: number;
+}
+
 const WALL_CLOCK = 'DataCorePlugin.CurrentDateTime';
 const VARIABLE = 'variable.';
+
+/** A failing formula fails on every frame; its parsed nodes are kept from one to the next. */
+const parts = new WeakMap<FormulaNode, { from: number; to: number }>();
 
 /**
  * Computes `expression` in `frame` with one binding's or variable's `memory`. Each read of a
@@ -59,6 +74,8 @@ export function computeFormula(
   frame: FormulaFrame,
   memory: FormulaMemory,
   undefinedVariable: (reason: string) => void,
+  /** Told where a formula that fails does so. */
+  failed?: (failure: FormulaFailure) => void,
 ): FormulaResult {
   const { file, testValues, time, state, screenNames, passed, repeatIndices } = frame;
   let parsed = state.formulas.get(expression);
@@ -66,19 +83,27 @@ export function computeFormula(
     parsed = parseFormula(expression);
     state.formulas.set(expression, parsed);
   }
+  const failure = (kind: string, message: string, part: { from: number; to: number }) => {
+    const reason = `${kind}: ${message}`;
+    failed?.({ reason, message, ...part });
+    return { reason };
+  };
   if ('error' in parsed) {
-    return { reason: `syntax error at ${String(parsed.error.position)}: ${parsed.error.message}` };
+    const { message, position } = parsed.error;
+    return failure('syntax error', message, { from: position, to: position });
   }
   const { inputs, field, hardware } = testValues;
   const wallClock = inputs.get(WALL_CLOCK);
-  const result = evaluateFormula(parsed, {
+  // The whole formula, should the evaluator not say.
+  let part = { from: 0, to: expression.length };
+  const context: FormulaContext = {
     lookup: (name) => {
       if (!name.startsWith(VARIABLE)) return inputs.get(name);
       const variable = name.slice(VARIABLE.length);
       const declared = readVariable(file, state, variable);
       const value = declared === undefined ? passed.get(variable) : declared;
       if (value === undefined) {
-        undefinedVariable(`${name} is read but never defined in ${file.fileName}`);
+        undefinedVariable(undefinedVariableMessage(name, file.fileName));
       }
       return value;
     },
@@ -97,10 +122,13 @@ export function computeFormula(
     },
     hardwareValues: hardware,
     field,
+  };
+  const result = evaluateFormula(parsed, context, (node) => {
+    let found = parts.get(node);
+    if (!found) parts.set(node, (found = partOf(expression, node)));
+    part = found;
   });
-  return 'error' in result
-    ? { reason: `formula error at ${String(result.error.position)}: ${result.error.reason}` }
-    : result;
+  return 'error' in result ? failure('formula error', result.error.reason, part) : result;
 }
 
 /**

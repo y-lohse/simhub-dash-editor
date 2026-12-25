@@ -367,15 +367,21 @@ describe('leaderboard selectors', () => {
 });
 
 it.each([
-  ['driverghost(unknown())', 'Unknown driver field: driverghost'],
-  ['driversectorghost(1, 2, false)', 'Unknown driver sector field: driversectorghost'],
+  [
+    'driverghost(unknown())',
+    'Unknown driver field: driverghost. Find the driver functions in the Reference tab.',
+  ],
+  [
+    'driversectorghost(1, 2, false)',
+    'Unknown driver field: driversectorghost. Find the driver functions in the Reference tab.',
+  ],
   ["drivername('bad')", 'drivername position must convert to Int32'],
   ["driversectorbest(1, 'bad', false)", 'driversectorbest sector must convert to Int32'],
   ["driversectorbest(1, 2, 'bad')", 'driversectorbest includePrevious must convert to Boolean'],
   ['drivergamespecificdata(1, 2)', 'drivergamespecificdata key must be text'],
   [
     'getbestlapopponentleaderboardposition_playerclassonly()',
-    'Wrong argument count for getbestlapopponentleaderboardposition_playerclassonly: expected 1, got 0',
+    'getbestlapopponentleaderboardposition_playerclassonly takes 1 argument, not 0. Add 1.',
   ],
 ])('reports useful failures for %s', (source, reason) => {
   expect(evaluate(source)).toEqual({ error: { position: 0, reason } });

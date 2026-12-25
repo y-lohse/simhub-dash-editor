@@ -24,6 +24,8 @@ export interface ShownResult {
   /** The property's value when it is a boolean; null otherwise. */
   readonly on: boolean | null;
   readonly problems: readonly string[];
+  /** Why the formula failed, to mark it in the text; its reason is one of `problems`. */
+  readonly failure?: BindingResult['failure'];
 }
 
 export interface ShownInspection {
@@ -47,13 +49,14 @@ export function inspectItem(
   };
 }
 
-export function shownResult({ result, value, problems }: BindingResult): ShownResult {
+export function shownResult({ result, value, problems, failure }: BindingResult): ShownResult {
   const resultText = result === undefined ? null : formatVariableValue(result);
   const valueText = value === undefined ? null : formatLiveValue(value);
   const same = valueText === resultText || (typeof value === 'string' && value === resultText);
   const type = result === undefined ? null : typeName(result);
   const on = typeof value === 'boolean' ? value : null;
-  return { result: resultText, type, value: same ? null : valueText, on, problems };
+  const shown = { result: resultText, type, value: same ? null : valueText, on, problems };
+  return { ...shown, ...(failure && { failure }) };
 }
 
 function typeName(value: FormulaValue): string {

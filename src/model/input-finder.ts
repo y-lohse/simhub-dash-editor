@@ -3,10 +3,12 @@
 
 import { isContainer, isGroup } from './containers';
 import {
-  acceptsArgumentCount,
-  describeArgumentCounts,
-  findFormulaFunction,
-} from '../formula/function-table';
+  undefinedVariable,
+  unknownDriverField,
+  unknownFunction,
+  wrongArgumentCount,
+} from '../formula/formula-messages';
+import { acceptsArgumentCount, findFormulaFunction } from '../formula/function-table';
 import { normaliseInputName } from '../formula/inputs';
 import { driverFieldNames, driverSectorSeriesNames } from '../formula/leaderboard-functions';
 import { parseFormula } from '../formula/parse-formula';
@@ -157,7 +159,7 @@ export function findDashboardInputs(dashboardPackage: DashboardPackage): Dashboa
       for (const read of reads) {
         finder.problems.push({
           kind: 'undefined variable',
-          message: `variable.${read.name} is read but never defined in ${file}`,
+          message: undefinedVariable(`variable.${read.name}`, file),
           location: read.use.location,
           position: read.use.position,
         });
@@ -208,6 +210,18 @@ export function findDashboardInputs(dashboardPackage: DashboardPackage): Dashboa
     ),
     problems: finder.problems,
   };
+}
+
+/** The names a formula of `fileName` can read as `[variable.…]`: its own and those passed to it. */
+export function readableVariables(dashboardPackage: DashboardPackage, fileName: string): string[] {
+  const files = [dashboardPackage.main, ...dashboardPackage.widgets];
+  const passes: VariablePass[] = [];
+  for (const file of files) collectFile(file, [], passes);
+  const own = files.find((file) => file.fileName === fileName)?.dashboard.Variables;
+  return [
+    ...variableList(own).map((variable) => variable.name),
+    ...passes.filter((pass) => pass.target === fileName.toLowerCase()).map((pass) => pass.name),
+  ];
 }
 
 function compare(a: string, b: string): number {
@@ -395,14 +409,13 @@ class Finder {
     const name = node.name.toLowerCase();
     const entry = findFormulaFunction(name);
     if (!entry) {
-      this.problem('unknown function', `Unknown function: ${node.name}`, location, node.position);
+      this.problem('unknown function', unknownFunction(node.name), location, node.position);
       return;
     }
     if (!acceptsArgumentCount(entry.counts, node.args.length)) {
-      const counts = describeArgumentCounts(entry.counts);
       this.problem(
         'wrong argument count',
-        `${node.name} takes ${counts} argument${counts === '1' ? '' : 's'}, not ${String(node.args.length)}`,
+        wrongArgumentCount(node.name, entry.counts, node.args.length),
         location,
         node.position,
       );
@@ -413,7 +426,7 @@ class Finder {
       if (!fields.has(name.slice(entry.name.length))) {
         this.problem(
           'unknown driver field',
-          `Unknown driver field: ${node.name}`,
+          unknownDriverField(node.name),
           location,
           node.position,
         );

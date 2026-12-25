@@ -34,7 +34,11 @@ function readString(source: string, position: number): Token | { error: FormulaE
     if (character === "'") return leaf({ kind: 'string', value, position }, cursor + 1);
     if (character.charCodeAt(0) < 32) {
       return {
-        error: { message: 'Unescaped control character in string literal', position: cursor },
+        error: {
+          message:
+            'A text in quotes cannot hold a line break or tab. Close it, or write \\n or \\t.',
+          position: cursor,
+        },
       };
     }
     if (character !== '\\') {
@@ -47,7 +51,10 @@ function readString(source: string, position: number): Token | { error: FormulaE
       const digits = source.slice(cursor + 2, cursor + 6);
       if (!hex.test(digits)) {
         return {
-          error: { message: 'Expected four hexadecimal digits after \\u', position: cursor },
+          error: {
+            message: 'Write four hexadecimal digits after \\u, as in \\u00E9.',
+            position: cursor,
+          },
         };
       }
       const code = Number.parseInt(digits, 16);
@@ -57,12 +64,20 @@ function readString(source: string, position: number): Token | { error: FormulaE
     }
     const decoded = escapes.get(escape);
     if (decoded === undefined) {
-      return { error: { message: `Unknown string escape \\${escape}`, position: cursor } };
+      const message = `Unknown escape \\${escape}. Write \\\\ for a backslash.`;
+      return { error: { message, position: cursor } };
     }
     value += decoded;
     cursor++;
   }
-  return { error: { message: 'Unclosed string literal', position } };
+  return { error: { message: "This text has no closing quote. Add “'”.", position } };
+}
+
+function unexpectedCharacter(source: string, position: number): string {
+  const found = String.fromCodePoint(source.codePointAt(position) ?? 0);
+  if (found === '"') return 'Write text in single quotes: use \' instead of ".';
+  if (found === '.') return 'Unexpected “.”: a number needs a digit after its point.';
+  return `“${found}” is not used in formulas. Remove it, or put it inside a text.`;
 }
 
 export function readToken(source: string, offset: number): Token | { error: FormulaError } {
@@ -75,7 +90,10 @@ export function readToken(source: string, offset: number): Token | { error: Form
     if (close < 0) {
       return {
         error: {
-          message: first === '[' ? 'Unclosed bracketed name' : 'Unclosed date literal',
+          message:
+            first === '['
+              ? 'This “[” has no closing “]”. Add one.'
+              : 'This date has no closing “#”. Add one.',
           position,
         },
       };
@@ -94,7 +112,8 @@ export function readToken(source: string, offset: number): Token | { error: Form
     return leaf({ kind, text: numeric, position }, position + numeric.length);
   }
   if (match(signedExponent, source, position) !== undefined) {
-    return { error: { message: 'A signed exponent must follow a number', position } };
+    const message = '“e+” and “e-” only follow a number. Add spaces around the sign.';
+    return { error: { message, position } };
   }
   const name = match(word, source, position);
   if (name !== undefined) {
@@ -111,5 +130,5 @@ export function readToken(source: string, offset: number): Token | { error: Form
   const punctuation = match(symbol, source, position);
   if (punctuation !== undefined)
     return { kind: 'symbol', text: punctuation, position, end: position + punctuation.length };
-  return { error: { message: `Unexpected character ${JSON.stringify(first)}`, position } };
+  return { error: { message: unexpectedCharacter(source, position), position } };
 }
