@@ -1,8 +1,9 @@
 // How SimHub picks the screen to show: docs/format/simhub-item-model.md, "Screen choice".
 import { conversionText, toDouble } from '../formula/conversions';
+import type { FormulaValue } from '../formula/values';
 import type { DashboardFile, Screen } from '../model/dashboard';
 import { indexOfScreen, screenIdentity } from '../model/screen-identity';
-import { screenKey } from './item-inspection';
+import { screenKey, type BindingResult } from './item-inspection';
 import { computeFormula, type FormulaFrame, type FrameTime, type TestValues } from './live-formula';
 import {
   bindingState,
@@ -60,6 +61,18 @@ export function chooseScreen(
   state: LiveState,
 ): ScreenChoice {
   const screens = file.dashboard.Screens ?? [];
+  const { enabled, problems } = computeEnabledFormulas(file, testValues, time, state);
+  const picked = pickScreen(screens, enabled, gameState, state.screenChoice);
+  return { ...picked, enabled, problems };
+}
+
+/** Every screen's `ScreenEnabledExpression`, computed for this frame, choosing none. */
+export function computeEnabledFormulas(
+  file: DashboardFile,
+  testValues: TestValues,
+  time: FrameTime,
+  state: LiveState,
+): Pick<ScreenChoice, 'enabled' | 'problems'> {
   const problems = new Map<string, ScreenProblem>();
   const last = state.rootScreenName;
   const formulas: FormulaFrame = {
@@ -71,11 +84,10 @@ export function chooseScreen(
     passed: new Map(),
     repeatIndices: [],
   };
-  const enabled = screens.map((_, index) =>
+  const enabled = (file.dashboard.Screens ?? []).map((_, index) =>
     screenFormulaOn(formulas, index, 'ScreenEnabledExpression', problems),
   );
-  const picked = pickScreen(screens, enabled, gameState, state.screenChoice);
-  return { ...picked, enabled, problems: [...problems.values()] };
+  return { enabled, problems: [...problems.values()] };
 }
 
 /**
@@ -213,28 +225,71 @@ export function screenFormulaOn(
   const expression = formula?.Expression ?? '';
   if (expression.trim() === '') return true;
   const off = OFF[property];
+  const binding = bindingState(state, screenFormulaKey(file, screen, index, property));
+  const reasons: string[] = [];
+  const failed = (reason: string) => {
+    reasons.push(reason);
+    report(reason);
+  };
+  const computed = (on: boolean, value?: FormulaValue) => {
+    binding.result = value;
+    binding.last = on;
+    binding.problems = reasons;
+    return on;
+  };
   const interpreter = formula?.Interpreter ?? 0;
   if (interpreter !== 0) {
-    report(
+    failed(
       interpreter === 1
         ? `JavaScript formulas are not supported; ${off}`
         : `formula Interpreter ${String(interpreter)} is unknown; ${off}`,
     );
-    return false;
+    return computed(false);
   }
-  const key = screenKey(file.fileName, screenIdentity(screen, index));
-  const { memory } = bindingState(state, `${key}/${property}`);
-  const result = computeFormula(expression, formulas, memory, report);
+  const result = computeFormula(expression, formulas, binding.memory, failed);
   if ('reason' in result) {
-    report(`${result.reason}; ${off}`);
-    return false;
+    failed(`${result.reason}; ${off}`);
+    return computed(false);
   }
   const number = toDouble(result.value);
   if (number === undefined) {
     const shown =
       typeof result.value === 'string' ? `"${result.value}"` : conversionText(result.value);
-    report(`${shown} is not a number; ${off}`);
-    return false;
+    failed(`${shown} is not a number; ${off}`);
+    return computed(false, result.value);
   }
-  return number > 0;
+  return computed(number > 0, result.value);
+}
+
+function screenFormulaKey(
+  file: DashboardFile,
+  screen: Screen,
+  index: number,
+  property: ScreenFormulaProperty,
+): string {
+  return `${screenKey(file.fileName, screenIdentity(screen, index))}/${property}`;
+}
+
+/**
+ * What the last computation of a screen formula gave, `value` being whether it held; null when it
+ * never computed, as for a blank one.
+ */
+export function screenFormulaResult(
+  state: LiveState,
+  file: DashboardFile,
+  index: number,
+  property: ScreenFormulaProperty,
+): BindingResult | null {
+  const screen = file.dashboard.Screens?.[index];
+  if (screen === undefined || (screen[property]?.Expression ?? '').trim() === '') return null;
+  const binding = state.bindings.get(screenFormulaKey(file, screen, index, property));
+  if (binding === undefined) return null;
+  return { result: binding.result, value: binding.last, problems: binding.problems };
+}
+
+/** Whether the overlay screen's trigger and durations have it showing on the last frame. */
+export function overlayShowing(state: LiveState, file: DashboardFile, index: number): boolean {
+  const screen = file.dashboard.Screens?.[index];
+  const key = screenKey(file.fileName, screenIdentity(screen, index));
+  return (state.overlays.get(key)?.shownSinceMs ?? null) !== null;
 }

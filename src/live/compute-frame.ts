@@ -11,7 +11,12 @@ import { computeVariablesBeforeScreenRoles } from './dashboard-variables';
 import { chooseLayerScreens } from './layer-screens';
 import type { FrameTime, TestValues } from './live-formula';
 import type { LiveState } from './live-state';
-import { chooseScreen, type GameState, type ScreenChoice } from './screen-choice';
+import {
+  chooseScreen,
+  computeEnabledFormulas,
+  type GameState,
+  type ScreenChoice,
+} from './screen-choice';
 
 /** A screen of one of the package's files. */
 export interface ScreenPick {
@@ -83,6 +88,8 @@ export function computeDashboardFrame(
       : computeScreen(shown.file, screen, widgetFiles, testValues, time, state, gameState);
   const layer = (index: number) =>
     computeLayerScreen(main, index, widgetFiles, testValues, time, state, gameState);
+  // A shown widget file's screen formulas, for the editor to say what they give.
+  if (shown.file !== main) computeEnabledFormulas(shown.file, testValues, time, state);
   const below = layerChoice.background.map(layer);
   const above = [...layerChoice.foreground, ...layerChoice.overlays].map(layer);
   return { choice, shown, live, layers: { below, above } };
