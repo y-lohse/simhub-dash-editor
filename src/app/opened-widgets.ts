@@ -1,5 +1,5 @@
 // Which screen is on the canvas, and through which widget items it was opened:
-// docs/decisions/0018-widgets-on-their-own-canvas.md.
+// docs/decisions/0019-widgets-on-their-own-canvas.md.
 import type { OpenedStep } from '../live/opened-widget';
 import { itemAtPath, itemsWithPaths, SCREEN } from '../model/containers';
 import {

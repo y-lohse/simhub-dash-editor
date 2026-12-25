@@ -255,7 +255,7 @@ How the live computation (`computeScreen` in `src/live/compute-screen.ts`) compu
 - **Not computed** (editor limits): the widget's layer screens, and the keys under "Widget keys the editor leaves alone". A widget in a repeated layer is computed once, for the original, the only copy that draws it ("Repeated layers in a frame").
 
 ### Opening a widget
-How the live computation treats a widget opened on its own canvas (editor policy; SimHub has no such view of a running dashboard). Why: `docs/decisions/0018-widgets-on-their-own-canvas.md`.
+How the live computation treats a widget opened on its own canvas (editor policy; SimHub has no such view of a running dashboard). Why: `docs/decisions/0019-widgets-on-their-own-canvas.md`.
 
 - **Same computation.** The dashboard is computed as without it, with the screen the item is on as its shown screen. The opened widget keeps its passed variables, own variables, memory, blinking and refresh limits.
 - **Names.** `activescreenname()` answers the screen on the widget's canvas, also one picked by hand, and `rootdashboardscreenname()` the dashboard's screen, as in "Widgets in a frame".
