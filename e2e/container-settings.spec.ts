@@ -149,7 +149,7 @@ test('a group’s placement, alignment, padding and margins', async ({ page }) =
 
 test('a widget’s screen and file change the canvas, undo and export', async ({ page }) => {
   await treeItem(page, 'WidgetItem', 'panel').click();
-  const passed = panel(page).getByRole('group', { name: 'Values passed to the widget' });
+  const passed = panel(page).getByRole('group', { name: 'Values received' });
   await expect(passed).toContainText('Side');
   await expect(passed).toContainText("'left'");
   await expect(passed.getByRole('textbox')).toHaveCount(0);

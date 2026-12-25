@@ -1,5 +1,5 @@
 import { ActionIcon, Badge, Box, Group, Text, UnstyledButton } from '@mantine/core';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { DashboardFile } from '../model/dashboard';
 import { screenIdentity } from '../model/screen-identity';
 import { ItemMenu, type ItemMenuEntry } from './ItemMenu';
@@ -11,7 +11,8 @@ import { ITEM_DRAG } from './use-tree-drag';
 
 interface Props {
   file: DashboardFile;
-  isMain: boolean;
+  /** Names a widget file, with its actions; null for the main file. */
+  heading: ReactNode;
   /** Whether roles and screen formulas have an effect in the file. */
   roles: boolean;
   /** The screen on the canvas. */
@@ -36,7 +37,7 @@ const LAST_SCREEN = 'The last screen of a file cannot be deleted.';
  */
 export function ScreenList({
   file,
-  isMain,
+  heading,
   roles,
   shown,
   autoScreenIndex,
@@ -59,9 +60,11 @@ export function ScreenList({
   return (
     <>
       <Group wrap="nowrap" gap={4} mt={6}>
-        <Text component="h3" size="xs" c="dimmed" my={0} truncate style={{ flex: 1 }}>
-          {file.fileName} {isMain ? '(main)' : '(widget)'}
-        </Text>
+        {heading ?? (
+          <Text component="h3" size="xs" c="dimmed" my={0} truncate style={{ flex: 1 }}>
+            {file.fileName} (main)
+          </Text>
+        )}
         <ActionIcon
           size="sm"
           variant="subtle"

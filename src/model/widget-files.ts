@@ -1,6 +1,6 @@
 // The widget files a `WidgetItem` can show, and the change of one for another.
-import { childItems } from './containers';
-import type { DashboardFile, Item, WidgetItem } from './dashboard';
+import { shownWidgets } from './copy-items';
+import type { DashboardFile, WidgetItem } from './dashboard';
 import { withSetting } from './item-settings';
 
 /** The widget file `FileName` names, without regard to case. */
@@ -59,12 +59,5 @@ export function withWidgetFile(
 
 /** The `FileName`s the widgets of any screen of `file` show, at any depth. */
 function shownFiles(file: DashboardFile): string[] {
-  const names = (items: readonly Item[]): string[] =>
-    items.flatMap((item) => [
-      ...(item.kind === 'WidgetItem' && item.props.FileName !== undefined
-        ? [item.props.FileName]
-        : []),
-      ...names(childItems(item)),
-    ]);
-  return (file.dashboard.Screens ?? []).flatMap((screen) => names(screen.Items ?? []));
+  return (file.dashboard.Screens ?? []).flatMap((screen) => shownWidgets(screen.Items ?? []));
 }

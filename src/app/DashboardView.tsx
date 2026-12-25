@@ -1,10 +1,12 @@
-import { Box, Stack, Tabs, Text, Title } from '@mantine/core';
+import { Box, Button, Group, Stack, Tabs, Text, Title } from '@mantine/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { screenKey } from '../live/item-inspection';
 import type { LiveState } from '../live/live-state';
 import { containerOf, SCREEN } from '../model/containers';
 import { ITEM_ID, type DashboardPackage, type DashboardVariable } from '../model/dashboard';
 import { renameItem, renameScreen } from '../model/edit-dashboard';
 import { parseColor } from '../model/color';
+import { fileIdentity } from '../model/file-identity';
 import { screenIdentity } from '../model/screen-identity';
 import { findDashboardInputs, readableVariables } from '../model/input-finder';
 import { widgetRolesApply } from '../model/screen-settings';
@@ -17,6 +19,7 @@ import { AddBar } from './AddBar';
 import { ArrangeButtons } from './ArrangeButtons';
 import { ContainerButtons } from './ContainerButtons';
 import { DashboardSettingsPanel } from './DashboardSettingsPanel';
+import { DeleteWidgetDialog } from './DeleteWidgetDialog';
 import { FontsContext } from './font-context';
 import { ImagesContext } from './images-context';
 import { ImagesTab } from './ImagesTab';
@@ -29,6 +32,7 @@ import { ItemNotice } from './ItemNotice';
 import { ItemTree } from './ItemTree';
 import { LeftPanel } from './LeftPanel';
 import { withLiveFrame } from './live-screen-assets';
+import { NewDashboardDialog } from './NewDashboardDialog';
 import type { Edit } from './open-document';
 import { livePick } from './opened-widgets';
 import type { CanvasMode } from './ModeControl';
@@ -66,6 +70,7 @@ import { useItemSelection } from './use-item-selection';
 import { useLockKeys } from './use-lock-keys';
 import { useProblemJump } from './use-problem-jump';
 import { useLiveScreen } from './use-live-screen';
+import { useReceivedValues } from './use-received-values';
 import { useScreenActions } from './use-screen-actions';
 import { useScreenPick } from './use-screen-pick';
 import { useScreenSettings } from './use-screen-settings';
@@ -73,7 +78,9 @@ import { useSnapSetting } from './use-snap-setting';
 import { useTextEdit } from './use-text-edit';
 import { useTool } from './use-tool';
 import { useVariables } from './use-variables';
+import { useWidgetActions } from './use-widget-actions';
 import { useWidgetBack } from './use-widget-back';
+import { WidgetHeading } from './WidgetHeading';
 import { VariableList } from './VariableList';
 import { VariableSettingsPanel } from './VariableSettingsPanel';
 import { WidgetPath } from './WidgetPath';
@@ -194,10 +201,8 @@ export function DashboardView({
   const shown = drawsStatic
     ? selected
     : (liveNow ?? (computedPick === null ? autoShown : selected));
-  const drawnIndex = useMemo(
-    () =>
-      (source === null ? null : placeIn(source, dashboardPackage, shown)?.screenIndex) ??
-      shown.screenIndex,
+  const { fileName: drawnFileName, screenIndex: drawnIndex } = useMemo(
+    () => (source === null ? null : placeIn(source, dashboardPackage, shown)) ?? shown,
     [dashboardPackage, source, shown],
   );
   const selectedFile = files.find((file) => file.fileName === shown.fileName);
@@ -209,13 +214,13 @@ export function DashboardView({
     () =>
       source === null
         ? undefined
-        : [source.main, ...source.widgets].find((file) => file.fileName === shownFileName),
-    [source, shownFileName],
+        : [source.main, ...source.widgets].find((file) => file.fileName === drawnFileName),
+    [source, drawnFileName],
   );
   const canvasView = useCanvasView(
     drawnFile?.dashboard,
-    `${shownFileName}/${shownIdentity}`,
-    above.map(({ held }) => `${held.fileName}/${held.identity}`),
+    screenKey(shownFileName, shownIdentity),
+    above.map(({ held }) => screenKey(held.fileName, held.identity)),
     preview,
   );
   const loadedAssets = useMemo(
@@ -233,9 +238,11 @@ export function DashboardView({
   const itemResize = useItemResize(dashboardPackage, shown, !drawsStatic, onEdit);
   const itemRotate = useItemRotate(dashboardPackage, shown, !drawsStatic, onEdit);
   const [snapping, setSnapping] = useSnapSetting();
+  const widgetActions = useWidgetActions({ dashboardPackage, shown, pick: screenPick, onEdit });
+  const asksAboutWidget = widgetActions.creating || widgetActions.deleting !== null;
   // After `useItemMove`, `useItemResize` and `useItemRotate`, which keep the keys from these while
   // dragging.
-  useHistoryKeys(preview, onHistory);
+  useHistoryKeys(preview || asksAboutWidget, onHistory);
   const itemSelection = useItemSelection(dashboardPackage, shown, screenItems, preview);
   const selectedPaths = itemSelection.selection?.paths ?? [];
   const lockItems = (paths: readonly string[], locked: boolean) => {
@@ -295,13 +302,15 @@ export function DashboardView({
   });
   const { sample: sampleVariables, selected: selectedVariable } = dashboardVariables;
   const { sample: sampleItem } = inspection;
+  const { received, sample: sampleReceived } = useReceivedValues(inspection.inspected, widgets);
   useEffect(() => {
     sampleInspection.current = (state) => {
       sampleItem(state);
       sampleVariables(state);
+      sampleReceived(state);
       sampleScreen(state);
     };
-  }, [sampleItem, sampleVariables, sampleScreen]);
+  }, [sampleItem, sampleVariables, sampleReceived, sampleScreen]);
   const formula = useFormulaSession(inspection.inspected, onEdit);
   const jumpToProblem = useProblemJump(selectedPath, inspection.inspected, formula);
   const variableNames = useMemo(
@@ -422,6 +431,19 @@ export function DashboardView({
     dragging: dragged !== null,
     onEdit,
   });
+  const { nameProblem: widgetNameProblem, rename: renameWidget } = widgetActions;
+  const widgetNaming = useMemo(
+    () =>
+      shownFileName === main.fileName
+        ? null
+        : {
+            nameProblem: (name: string) => widgetNameProblem(name, shownFileName),
+            onRename: (name: string) => {
+              renameWidget(shownFileName, name);
+            },
+          },
+    [main.fileName, shownFileName, widgetNameProblem, renameWidget],
+  );
   const screenActions = useScreenActions({ dashboardPackage, shown, pick: screenPick, onEdit });
   const [openMenu, setOpenMenu] = useState<'list' | 'canvas' | null>(null);
   const menuOf = (where: 'list' | 'canvas') => ({
@@ -487,6 +509,21 @@ export function DashboardView({
         onExport={onExport}
         saveStatus={saveStatus}
       />
+      <NewDashboardDialog
+        opened={widgetActions.creating}
+        title="New widget"
+        nameProblemOf={(name) => widgetActions.nameProblem(name, null)}
+        onCancel={widgetActions.cancel}
+        onCreate={(values) => {
+          closeScreenSettings();
+          widgetActions.create(values);
+        }}
+      />
+      <DeleteWidgetDialog
+        asking={widgetActions.deleting}
+        onCancel={widgetActions.cancel}
+        onDelete={widgetActions.confirmDelete}
+      />
       <Box style={{ display: 'flex', flex: 1, minHeight: 0 }}>
         <div style={editing}>
           <LeftPanel
@@ -518,14 +555,41 @@ export function DashboardView({
                 borderBottom: '1px solid var(--mantine-color-default-border)',
               }}
             >
-              <Title order={2} fz="sm" mt="xs">
-                Screens
-              </Title>
+              <Group justify="space-between" wrap="nowrap" gap="xs" mt="xs">
+                <Title order={2} fz="sm">
+                  Screens
+                </Title>
+                <Button size="compact-xs" variant="subtle" onClick={widgetActions.askNew}>
+                  New widget…
+                </Button>
+              </Group>
               {files.map((file) => (
                 <ScreenList
-                  key={file.fileName}
+                  key={fileIdentity(file)}
                   file={file}
-                  isMain={file === main}
+                  heading={
+                    file === main ? null : (
+                      <WidgetHeading
+                        fileName={file.fileName}
+                        onOpen={() => {
+                          // The widget's own settings, not those of the screen before.
+                          closeScreenSettings();
+                          widgetActions.open(file.fileName);
+                        }}
+                        nameProblem={(name) => widgetActions.nameProblem(name, file.fileName)}
+                        onRename={(name) => {
+                          widgetActions.rename(file.fileName, name);
+                        }}
+                        onDuplicate={() => {
+                          closeScreenSettings();
+                          widgetActions.duplicate(file.fileName);
+                        }}
+                        onDelete={() => {
+                          widgetActions.remove(file.fileName);
+                        }}
+                      />
+                    )
+                  }
                   shown={shown}
                   autoScreenIndex={
                     file === main
@@ -577,7 +641,7 @@ export function DashboardView({
               <ItemMenu {...menuOf('list')}>
                 <Box px="xs" pb="xs" style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
                   <ItemTree
-                    key={`${shown.fileName}/${shownIdentity}`}
+                    key={screenKey(shown.fileName, shownIdentity)}
                     items={screenItems}
                     label="Items"
                     selection={itemSelection.selection}
@@ -689,6 +753,7 @@ export function DashboardView({
                   }
                 />
                 <ItemNotice text={adding.notice} onClose={adding.dismiss} />
+                <ItemNotice text={widgetActions.notice} onClose={widgetActions.dismiss} />
                 <ItemNotice text={imageDrop.notice} onClose={imageDrop.dismiss} />
                 {!preview && <AddBar picked={tool.picked} onPick={tool.pick} />}
               </Stack>
@@ -820,9 +885,9 @@ export function DashboardView({
                   screenSettings.inspected === null &&
                   selectedFile !== undefined && (
                     <DashboardSettingsPanel
-                      key={selectedFile.fileName}
+                      key={fileIdentity(selectedFile)}
                       file={selectedFile}
-                      widget={selectedFile !== main}
+                      widget={widgetNaming}
                       covered={
                         (parseColor(selectedScreen?.BackgroundColor ?? '')?.a ?? 0) > 0 ||
                         !['', 'None'].includes(selectedScreen?.Background ?? '')
@@ -838,6 +903,7 @@ export function DashboardView({
                           selectedCount={selectedPaths.length}
                           inspected={inspection.inspected}
                           shown={inspection.shown}
+                          received={received}
                           problems={live?.problems ?? []}
                           live={!drawsStatic}
                           onEdit={onEdit}

@@ -1,4 +1,5 @@
 import type { DashboardFile, DashboardPackage } from '../model/dashboard';
+import { fileIdentity } from '../model/file-identity';
 import type { LoadedImages } from './images';
 import type { ScreenAssets } from './render-screen';
 import type { TextFonts } from './text-item';
@@ -11,14 +12,17 @@ export function browserScreenAssets(
 ): ScreenAssets<ImageBitmap | HTMLCanvasElement> {
   return {
     fonts,
-    images: images.get(file.fileName)?.images ?? new Map(),
+    images: images.get(fileIdentity(file))?.images ?? new Map(),
     widgetScreens: new Map(),
     layerCopies: new Map(),
     layerScreens: { below: [], above: [] },
     widgets: new Map(
-      dashboardPackage.widgets.map(({ fileName, dashboard }) => [
-        fileName.toLowerCase(),
-        { dashboard, images: images.get(fileName)?.images ?? new Map() },
+      dashboardPackage.widgets.map((widget) => [
+        widget.fileName.toLowerCase(),
+        {
+          dashboard: widget.dashboard,
+          images: images.get(fileIdentity(widget))?.images ?? new Map(),
+        },
       ]),
     ),
     createSurface(width, height) {

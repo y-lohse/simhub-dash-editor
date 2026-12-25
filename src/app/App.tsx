@@ -11,7 +11,7 @@ import { DashboardView } from './DashboardView';
 import { downloadSimhubdash } from './download-simhubdash';
 import { droppedFiles, type PickedFile } from './dropped-files';
 import { countFormulaErrors } from '../model/formula-errors';
-import { newDashboard } from '../model/new-dashboard';
+import { dashboardNameProblem, newDashboard } from '../model/new-dashboard';
 import { ExportWarning } from './ExportWarning';
 import type { History } from './history';
 import { loadPickedFiles, type LoadResult } from './load-dashboard';
@@ -219,6 +219,8 @@ export function App() {
       />
       <NewDashboardDialog
         opened={creating}
+        title="New dashboard"
+        nameProblemOf={dashboardNameProblem}
         onCancel={() => {
           setCreating(false);
         }}

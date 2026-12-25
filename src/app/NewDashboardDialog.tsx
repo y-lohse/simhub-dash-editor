@@ -1,10 +1,6 @@
 import { Button, Group, Modal, Stack, TextInput } from '@mantine/core';
 import { useState } from 'react';
-import {
-  DASHBOARD_SIZE_RULE,
-  dashboardNameProblem,
-  parseDashboardSize,
-} from '../model/new-dashboard';
+import { DASHBOARD_SIZE_RULE, parseDashboardSize } from '../model/new-dashboard';
 
 export interface NewDashboardValues {
   name: string;
@@ -14,33 +10,37 @@ export interface NewDashboardValues {
 
 interface Props {
   opened: boolean;
+  /** What is made: a dashboard, or a widget of the open one. */
+  title: string;
+  /** Why it cannot have the name; null when it can. */
+  nameProblemOf: (name: string) => string | null;
   onCancel: () => void;
   onCreate: (values: NewDashboardValues) => void;
 }
 
-export function NewDashboardDialog({ opened, onCancel, onCreate }: Props) {
+export function NewDashboardDialog({ opened, title, nameProblemOf, onCancel, onCreate }: Props) {
   return (
     <Modal
       opened={opened}
       onClose={onCancel}
-      title="New dashboard"
+      title={title}
       closeButtonProps={{ 'aria-label': 'Close' }}
       centered
     >
       {/* Mounted with the dialog, so that it starts empty each time. */}
-      <Form onCancel={onCancel} onCreate={onCreate} />
+      <Form nameProblemOf={nameProblemOf} onCancel={onCancel} onCreate={onCreate} />
     </Modal>
   );
 }
 
-function Form({ onCancel, onCreate }: Omit<Props, 'opened'>) {
+function Form({ nameProblemOf, onCancel, onCreate }: Omit<Props, 'opened' | 'title'>) {
   const [name, setName] = useState('');
   const [width, setWidth] = useState('');
   const [height, setHeight] = useState('');
   // Nothing is called wrong before the user has tried to create.
   const [tried, setTried] = useState(false);
   const size = { width: parseDashboardSize(width), height: parseDashboardSize(height) };
-  const nameProblem = dashboardNameProblem(name);
+  const nameProblem = nameProblemOf(name);
 
   return (
     <form

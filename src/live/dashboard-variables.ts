@@ -75,8 +75,15 @@ export function computeVariables(frame: FormulaFrame, beforeScreenRoles: boolean
     ) {
       current.value = frame.passed.get(name) ?? null;
       current.computed = true;
-      current.formula = beforeRenames(variable.ValueExpression);
+      current.passed = true;
+      current.failure = undefined;
       return;
+    }
+    if (current.passed === true) {
+      // The user took the passed value away: the variable starts on its own one.
+      current.passed = false;
+      current.computed = false;
+      current.value = null;
     }
     if (keepsOnlyValue(variable, current)) return;
     current.computed = true;
