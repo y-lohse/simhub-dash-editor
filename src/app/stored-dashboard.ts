@@ -1,7 +1,8 @@
 // The saved form and its version: docs/decisions/0009-saving-in-the-browser.md.
 import type { DashboardPackage } from '../model/dashboard';
 import { readDashboardFolder, type PackageFile } from '../model/dashboard-files';
-import { writeDashboardFolder } from '../model/export-package';
+import { imageCopies, withImageCopies, type ImageCopy } from '../model/edit-images';
+import { writeDashboardFolder, zipImages } from '../model/export-package';
 import { parseDashboardFiles } from '../model/parse-package';
 import type { TestState } from './test-state';
 
@@ -14,6 +15,8 @@ export interface StoredDashboard {
   readonly files: readonly PackageFile[];
   readonly unexported: boolean;
   readonly testState: TestState;
+  /** Missing from records saved before the editor copied images. */
+  readonly imageCopies?: readonly ImageCopy[];
 }
 
 export type RestoreResult =
@@ -26,20 +29,38 @@ export type RestoreResult =
     }
   | { ok: false; error: string };
 
-// Packages are never changed in place, so a change of test values alone writes no dashboard.
-const written = new WeakMap<DashboardPackage, readonly PackageFile[]>();
+// What the last save wrote, and only that: kept for each version of the undo history, it would hold
+// a zip of the pictures for every change of them. Packages are never changed in place, so a change
+// of test values alone writes no dashboard, and an edit that leaves a file's images zips nothing.
+let latest: {
+  readonly dashboardPackage: DashboardPackage;
+  readonly files: readonly PackageFile[];
+  readonly zips: ReadonlyMap<readonly PackageFile[], Uint8Array>;
+} | null = null;
 
 function filesOf(dashboardPackage: DashboardPackage): readonly PackageFile[] {
-  let files = written.get(dashboardPackage);
-  if (files === undefined) {
-    files = writeDashboardFolder(dashboardPackage).map(({ path, bytes }) => ({
-      path,
-      // IndexedDB copies the whole buffer behind a view, which may be all of the opened zip.
-      bytes: bytes.byteLength === bytes.buffer.byteLength ? bytes : bytes.slice(),
-    }));
-    written.set(dashboardPackage, files);
-  }
+  if (latest?.dashboardPackage === dashboardPackage) return latest.files;
+  const zips = new Map<readonly PackageFile[], Uint8Array>();
+  const files = writeDashboardFolder(dashboardPackage, (images) => {
+    const bytes = latest?.zips.get(images) ?? zipImages(images);
+    zips.set(images, bytes);
+    return bytes;
+  }).map(({ path, bytes }) => ({ path, bytes: wholeBuffer(bytes) }));
+  latest = { dashboardPackage, files, zips };
   return files;
+}
+
+const trimmed = new WeakMap<Uint8Array, Uint8Array>();
+
+// IndexedDB copies the whole buffer behind a view, which may be all of the opened zip. Copied once
+// for all the versions that share the bytes.
+function wholeBuffer(bytes: Uint8Array): Uint8Array {
+  if (bytes.byteLength === bytes.buffer.byteLength) return bytes;
+  const known = trimmed.get(bytes);
+  if (known !== undefined) return known;
+  const copy = bytes.slice();
+  trimmed.set(bytes, copy);
+  return copy;
 }
 
 export function toStored(
@@ -53,6 +74,7 @@ export function toStored(
     files: filesOf(dashboardPackage),
     unexported,
     testState,
+    imageCopies: imageCopies(dashboardPackage),
   };
 }
 
@@ -70,7 +92,7 @@ export function fromStored(record: unknown): RestoreResult {
   if (!parsed.ok) return fail(parsed.error.message);
   return {
     ok: true,
-    dashboardPackage: parsed.dashboardPackage,
+    dashboardPackage: withImageCopies(parsed.dashboardPackage, record.imageCopies ?? []),
     warnings: [...read.warnings, ...parsed.warnings],
     unexported: record.unexported,
     testState: record.testState,

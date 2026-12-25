@@ -1,4 +1,5 @@
 import type { DashboardPackage } from '../model/dashboard';
+import { withNeededImages } from '../model/edit-images';
 import { changedTo, startHistory, type Gesture, type History } from './history';
 import type { RestoreResult } from './stored-dashboard';
 import { newTestState, type TestState } from './test-state';
@@ -93,6 +94,6 @@ export function editDocument(
   gesture?: Gesture,
 ): OpenDocument | null {
   return changeDocument(document, id, (history) =>
-    changedTo(history, edit(history.present), gesture),
+    changedTo(history, withNeededImages(history.present, edit(history.present)), gesture),
   );
 }

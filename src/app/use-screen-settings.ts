@@ -24,6 +24,7 @@ import {
 } from '../model/screen-settings';
 import type { Gesture } from './history';
 import { shownResult, type ShownResult } from './item-inspection';
+import type { Edit } from './open-document';
 import { screenLabel } from './ScreenList';
 import type { ScreenRef } from './shown-screen';
 import { isTextField } from './text-field';
@@ -60,7 +61,8 @@ export interface ScreenSettingsActions {
   readonly setRole: (role: ScreenRole, on: boolean) => void;
   readonly setAllowOverlays: (on: boolean) => void;
   readonly setLayer: (layer: LayerKind, screenIndex: number | null) => void;
-  readonly setImage: (name: string | null) => void;
+  /** `prepare` puts the image into the file first, in the same undo step. */
+  readonly setImage: (name: string | null, prepare?: Edit) => void;
   readonly setLimit: (key: ScreenLimitKey, value: number) => void;
   /** As `DashboardEdit`: the changes from `start` on are one undo step. */
   readonly colour: {
@@ -296,8 +298,10 @@ function useScreenSettingsActions({
           setAttachedLayer(current, fileName, index, layer, screenIndex, newId),
         );
       },
-      setImage: (name) => {
-        edit((current, index) => setScreenBackgroundImage(current, fileName, index, name));
+      setImage: (name, prepare) => {
+        edit((current, index) =>
+          setScreenBackgroundImage(prepare?.(current) ?? current, fileName, index, name),
+        );
       },
       setLimit: (key, value) => {
         edit((current, index) => setScreenLimit(current, fileName, index, key, value));
