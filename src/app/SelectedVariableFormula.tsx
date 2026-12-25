@@ -52,6 +52,7 @@ export function SelectedVariableFormula({
       variableNames={variableNames}
       reveal={null}
       autoFocus={selected.focusFormula}
+      colourSetting={false}
       onChange={actions.write}
       onRemove={null}
       onClose={actions.closeFormula}

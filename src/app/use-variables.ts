@@ -51,7 +51,7 @@ export interface VariableActions {
   readonly move: (identity: string, to: number) => void;
   readonly setFlag: (identity: string, flag: VariableFlag, on: boolean) => void;
   /** Writes the selected variable's formula. */
-  readonly write: (text: string) => void;
+  readonly write: (text: string, gesture?: Gesture) => void;
   readonly openFormula: () => void;
   readonly closeFormula: () => void;
 }
@@ -204,10 +204,13 @@ export function useVariables({
       setFlag: (identity, flag, on) => {
         commit(setVariableFlag(dashboardPackage, fileName, identity, flag, on));
       },
-      write: (text) => {
+      write: (text, gesture) => {
         if (selection === null) return;
-        const { identity, gesture } = selection;
-        onEdit((latest) => setVariableExpression(latest, fileName, identity, text), gesture);
+        const { identity } = selection;
+        onEdit(
+          (latest) => setVariableExpression(latest, fileName, identity, text),
+          gesture ?? selection.gesture,
+        );
       },
       openFormula: () => {
         setSelection((previous) =>
