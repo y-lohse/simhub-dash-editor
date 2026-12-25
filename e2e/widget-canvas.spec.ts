@@ -339,9 +339,12 @@ test('adding, grouping and dragging work in a widget, and their Esc stays in it'
 
 test('a formula error in a widget is marked, and its problem leads to it', async ({ page }) => {
   await openFolder(page, fixture);
-  await openLeft(page);
-  await treeItem(page, 'TextItem', 'count').click();
-  await page.getByRole('button', { name: 'Edit formula of text', exact: true }).click();
+  await screen(page, 'Secret').click();
+  await expectColour(page, 100, 50, 50, GREEN);
+  await treeItem(page, 'RectangleItem', 'shade').click();
+  await panel(page)
+    .getByRole('button', { name: /^Edit formula of/ })
+    .click();
   const editor = page.getByRole('region', { name: 'Formula editor' });
   const formula = page.getByRole('textbox', { name: 'Formula text' });
   await expect(formula).toBeFocused();
@@ -351,9 +354,11 @@ test('a formula error in a widget is marked, and its problem leads to it', async
   const mark = formula.locator('.cm-formula-error');
   await expect(mark).toHaveText('[variable.none] * [variable.Value]');
   await editor.getByRole('button', { name: 'Close' }).click();
-  await treeItem(page, 'RectangleItem', 'mark').click();
+  await expect(editor).toHaveCount(0);
   await openProblems(page);
-  await page.getByRole('button', { name: /TextItem "count" › Text: formula error/ }).click();
+  await page
+    .getByRole('button', { name: /RectangleItem "shade" › BackgroundColor: formula error/ })
+    .click();
   await expect(formula).toBeFocused();
   await expect(mark).toHaveText('[variable.none] * [variable.Value]');
   await expect(path(page)).toHaveCount(1);
