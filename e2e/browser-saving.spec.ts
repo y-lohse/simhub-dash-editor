@@ -79,7 +79,10 @@ test('a reload brings the dashboard back with its changes and test values', asyn
   await page.getByRole('group', { name: 'Game state' }).getByText('Idle').click();
   await page.getByRole('button', { name: 'Zoom to 100%' }).click();
   await saved(page);
-  const before = await exportFiles(page, testInfo, 'before.simhubdash');
+  // The pictures show a count of frames.
+  const written = async (name: string) =>
+    (await exportFiles(page, testInfo, name)).filter(([entry]) => !entry.endsWith('.png'));
+  const before = await written('before.simhubdash');
   await saved(page);
 
   await page.reload();
@@ -95,7 +98,7 @@ test('a reload brings the dashboard back with its changes and test values', asyn
   await expect(speed(page)).toHaveValue('42');
   await page.getByRole('tab', { name: 'Cars' }).click();
   await expect(cars.getByRole('row', { name: /Ada Fast/ })).toBeVisible();
-  expect(await exportFiles(page, testInfo, 'after.simhubdash')).toEqual(before);
+  expect(await written('after.simhubdash')).toEqual(before);
   await page
     .getByRole('navigation', { name: 'Screens' })
     .getByRole('button', { name: 'Race' })
