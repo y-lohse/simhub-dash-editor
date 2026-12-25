@@ -171,6 +171,12 @@ test('roles and the on/off formula move the automatic choice and the metadata', 
   await expect(screen(page, 'Practice')).toHaveAccessibleDescription(
     'Shows when: Driving, Idle, has an on/off formula',
   );
+
+  // A formula added and emptied again leaves nothing in the file.
+  await editor(page).getByRole('textbox', { name: 'Formula text' }).focus();
+  await keys(page, 'ControlOrMeta+a', 'Backspace');
+  await expect(status(page)).toHaveText('On now: yes.');
+  expect((await written(page)).Screens[1]).not.toHaveProperty('ScreenEnabledExpression');
 });
 
 test('the screen settings give way to items, the dashboard and the buttons', async ({ page }) => {
@@ -180,6 +186,12 @@ test('the screen settings give way to items, the dashboard and the buttons', asy
   await expect(dashboardSettings(page)).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Dashboard settings' }).click();
+  await expect(dashboardSettings(page)).toBeVisible();
+  await expect(settings(page)).toHaveCount(0);
+
+  // A press on the canvas where there is no item.
+  await select(page, 'Race');
+  await page.getByRole('region', { name: 'Canvas' }).click({ position: { x: 5, y: 5 } });
   await expect(dashboardSettings(page)).toBeVisible();
   await expect(settings(page)).toHaveCount(0);
 
