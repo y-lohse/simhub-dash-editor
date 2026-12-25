@@ -4,6 +4,8 @@ import type { DashboardFile, DashboardPackage, Item, WidgetItem } from '../model
 import { updateItem } from '../model/edit-dashboard';
 import { deleteScreen, moveScreen } from '../model/edit-screens';
 import { insertItems, moveItems, removeItems } from '../model/edit-structure';
+import { deleteWidget, renameWidget } from '../model/edit-widgets';
+import { asNewFile } from '../model/file-identity';
 import { asNewItem } from '../model/item-identity';
 import { withSetting } from '../model/item-settings';
 import { asNewScreen } from '../model/screen-identity';
@@ -185,6 +187,28 @@ describe('what stays open through edits', () => {
     const second = pickScreen(open, inLayer, at('Dial.djson', 0), at('Dial.djson', 1));
     const { dashboardPackage } = deleteScreen(open, 'Dial.djson', 1);
     expect(shown(keptPick(dashboardPackage, second))).toBe('Main.djson 1* [0.0] › Dial.djson 0');
+  });
+
+  it('follows a renamed file, the opened one or one above, and undo of that', () => {
+    const files = { ...open, widgets: open.widgets.map(asNewFile), main: asNewFile(open.main) };
+    const from = { ...dashboard(true), held: holdScreen(files, RACE) };
+    const first = openItem(files, from, RACE, itemAt(files, RACE, '1'), 1);
+    const inOuter = at('Outer.djson', 1);
+    const inner = first && openItem(files, first, inOuter, itemAt(files, inOuter, '0'), 0);
+    if (inner === null) throw new Error('Not opened');
+    const outside = renameWidget(files, 'Outer.djson', 'Round').dashboardPackage;
+    const both = renameWidget(outside, 'Dial.djson', 'Clock').dashboardPackage;
+    const now = keptPick(both, inner);
+    expect(shown(now)).toBe('Main.djson 1* [1] › Round.djson 1* [0] › Clock.djson 0*');
+    expect(shown(keptPick(files, now))).toBe(shown(inner));
+  });
+
+  it('closes down to where the deleted file was opened', () => {
+    const files = { ...open, widgets: open.widgets.map(asNewFile), main: asNewFile(open.main) };
+    const from = { ...dashboard(true), held: holdScreen(files, RACE) };
+    const first = openItem(files, from, RACE, itemAt(files, RACE, '1'), 1);
+    if (first === null) throw new Error('Not opened');
+    expect(shown(keptPick(deleteWidget(files, 'Outer.djson'), first))).toBe('Main.djson 1*');
   });
 
   it('stays on the file while a formula says which one the item shows', () => {

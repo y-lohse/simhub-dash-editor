@@ -1,4 +1,5 @@
 import type { DashboardFile, DashboardPackage } from '../model/dashboard';
+import { fileIdentity } from '../model/file-identity';
 import { svgForDrawing, withoutOrientation } from '../model/image-file';
 import type { Size } from './geometry';
 
@@ -52,6 +53,7 @@ export async function loadImages<Bitmap>(
   return { images, warnings };
 }
 
+/** Each file's images by its `fileIdentity`, so that they stay with a renamed one. */
 export async function loadDashboardImages<Bitmap>(
   dashboardPackage: DashboardPackage,
   decode: (bytes: Uint8Array) => Promise<Bitmap>,
@@ -59,7 +61,7 @@ export async function loadDashboardImages<Bitmap>(
   const files = [dashboardPackage.main, ...dashboardPackage.widgets];
   return new Map(
     await Promise.all(
-      files.map(async (file) => [file.fileName, await loadImages(file, decode)] as const),
+      files.map(async (file) => [fileIdentity(file), await loadImages(file, decode)] as const),
     ),
   );
 }

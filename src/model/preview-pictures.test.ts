@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DashboardFile, DashboardPackage, Screen } from './dashboard';
 import { addScreen, deleteScreen, duplicateScreen, moveScreen } from './edit-screens';
+import { deleteWidget, duplicateWidget, renameWidget } from './edit-widgets';
 import { pictureSize, previewPictures, withPreviewPictures } from './preview-pictures';
 
 const file = (fileName: string, Screens: Screen[]): DashboardFile => ({
@@ -125,6 +126,20 @@ describe('withPreviewPictures', () => {
     ];
     const made = withPreviewPictures({ ...dashboard, otherFiles }, [at('Dash.djson.00.png')]);
     expect(made.otherFiles.map(({ path }) => path)).toEqual([...untouched, 'Dash.djson.00.png']);
+  });
+});
+
+describe('pictures of a widget', () => {
+  const otherFiles = [...dashboard.otherFiles, at('Dial.djson.png'), at('Dial.djson.00.png')];
+  const own = ['Dash.djson.png', 'Dash.djson.00.png', 'Dash.djson.01.png', 'Dash.djson.02.png'];
+  const opened = { ...dashboard, otherFiles };
+
+  it.each([
+    ['renamed', renameWidget(opened, 'Dial.djson', 'Clock').dashboardPackage],
+    ['duplicated', duplicateWidget(opened, 'Dial.djson').dashboardPackage],
+    ['deleted', deleteWidget(opened, 'Dial.djson')],
+  ])('are not exported once it is %s', (_, edited) => {
+    expect(exported(edited)).toEqual([...untouched, ...own]);
   });
 });
 

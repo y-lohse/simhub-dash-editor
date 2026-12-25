@@ -43,6 +43,10 @@ export interface VariableState {
   formula?: Formula;
   /** As `BindingState.failure`, for the last computation. */
   failure?: BindingState['failure'];
+  /** For a widget's variable: whether `value` is the one its item passed, not its own. */
+  passed?: boolean;
+  /** For a variable a `WidgetItem` passes: whether its last computation gave nothing. */
+  failed?: boolean;
   /**
    * For a variable a `WidgetItem` passes: what its last computation reported, listed again while
    * the item is not recomputed.
@@ -85,8 +89,8 @@ export interface LiveState {
   /** Last computed screens, keyed by file and screen. */
   readonly screens: Map<string, Reused<Screen>>;
   /**
-   * Keyed by file and index in the file's variable list; the variables a `WidgetItem` passes by
-   * the item and the index in its list.
+   * Keyed by the variable's identity (`variableKey`); those a `WidgetItem` passes by the item and
+   * theirs (`passedKey`).
    */
   readonly variables: Map<string, VariableState>;
   /** The widget instances shown by this file, keyed by the WidgetItem and widget file. */

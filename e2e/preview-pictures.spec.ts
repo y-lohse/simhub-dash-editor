@@ -231,6 +231,55 @@ test('pictures follow the places of the screens', async ({ page }) => {
   expect((await look(files['Previews.djson.00.png'], [700, 240])).colours).toEqual([RGB.blue]);
 });
 
+test('pictures show a renamed widget, and a deleted one leaves none behind', async ({ page }) => {
+  // SimHub writes none for widgets, but a file may have them.
+  await openPrevious(page, {
+    ...original,
+    'Dial.djson.png': strToU8('dial'),
+    'Dial.djson.00.png': strToU8('dial'),
+  });
+  const action = async (file: string, name: string) => {
+    await screens(page)
+      .getByRole('button', { name: `Actions for ${file}` })
+      .click();
+    await page.getByRole('menuitem', { name }).click();
+  };
+  const widget = (name: string) => screens(page).getByRole('button', { name, exact: true });
+  const pictures = (files: Record<string, Uint8Array>) =>
+    Object.keys(files)
+      .filter((name) => name.endsWith('.png'))
+      .sort();
+
+  await action('Dial.djson', 'Rename');
+  const field = page.getByRole('textbox', { name: 'Name of Dial.djson' });
+  await expect(field).toBeFocused();
+  await field.fill('Clock');
+  await field.press('Enter');
+  await expect(widget('Clock.djson')).toBeVisible();
+  // Opens the copy, so the canvas shows no screen of the dashboard.
+  await action('Clock.djson', 'Duplicate');
+  await expect(widget('Clock 2.djson')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Opened widget' })).toBeVisible();
+
+  let files = await exportFiles(page);
+  expect(Object.keys(files)).toEqual(expect.arrayContaining(['Clock.djson', 'Clock 2.djson']));
+  expect(pictures(files)).toEqual(PICTURES.toSorted());
+  expect((await look(files['Previews.djson.png'], [100, 240], [700, 240])).colours).toEqual([
+    RGB.green,
+    RGB.blue,
+  ]);
+
+  await action('Clock.djson', 'Delete');
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(widget('Clock.djson')).toHaveCount(0);
+  files = await exportFiles(page);
+  expect(pictures(files)).toEqual(PICTURES.toSorted());
+  expect((await look(files['Previews.djson.png'], [100, 240], [700, 240])).colours).toEqual([
+    RGB.green,
+    '0,0,0',
+  ]);
+});
+
 test('a dashboard nobody changed is exported with every file as it was opened', async ({
   page,
 }) => {

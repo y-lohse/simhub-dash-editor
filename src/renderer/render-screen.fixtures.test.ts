@@ -9,6 +9,7 @@ import {
 } from '../../scripts/fixture/fixture-dashboards';
 import type { DashboardFile, DashboardPackage, Item } from '../model/dashboard';
 import { readDashboardFolder, readSimhubdash } from '../model/dashboard-files';
+import { fileIdentity } from '../model/file-identity';
 import { parseDashboardFiles } from '../model/parse-package';
 import { cssColor } from './css-color';
 import { loadDashboardImages, type LoadedImages } from './images';
@@ -42,14 +43,17 @@ function fixtureAssets(
 ): ScreenAssets<Image | Canvas> {
   return {
     fonts: NO_FONTS,
-    images: images.get(file.fileName)?.images ?? new Map(),
+    images: images.get(fileIdentity(file))?.images ?? new Map(),
     widgetScreens: new Map(),
     layerCopies: new Map(),
     layerScreens: { below: [], above: [] },
     widgets: new Map(
-      dashboardPackage.widgets.map(({ fileName, dashboard }) => [
-        fileName.toLowerCase(),
-        { dashboard, images: images.get(fileName)?.images ?? new Map() },
+      dashboardPackage.widgets.map((widget) => [
+        widget.fileName.toLowerCase(),
+        {
+          dashboard: widget.dashboard,
+          images: images.get(fileIdentity(widget))?.images ?? new Map(),
+        },
       ]),
     ),
     createSurface(width, height) {
@@ -172,7 +176,7 @@ describe.each(revisionEndurance)('renderScreen: $id', (fixtureDashboard) => {
     const images = await loadDashboardImages(dashboardPackage, (bytes) => loadImage(bytes));
     for (const file of [main, ...widgets]) {
       const assets = fixtureAssets(dashboardPackage, file, images);
-      expect(images.get(file.fileName)?.warnings, file.fileName).toEqual([]);
+      expect(images.get(fileIdentity(file))?.warnings, file.fileName).toEqual([]);
       expect([...assets.images.keys()].sort(), file.fileName).toEqual(
         (file.dashboard.Images ?? []).map((image) => image.Name).sort(),
       );

@@ -8,6 +8,7 @@
 - **They are made for the exported file only** (`src/app/use-export.ts`). The open dashboard, its undo history and the browser's record keep the pictures that were opened, so saving draws nothing. The record says whether those pictures show an earlier version (`oldPictures`), so that an export after a reload still redraws them. A record saved before this has no such note: its pictures count as old when it has changes that were not exported.
 - **A picture shows its screen in live mode with the current test values,** also while the canvas is in static mode: its background and foreground screens, the overlays that are triggered, its widgets. The editor's marks for what it cannot draw are left out.
 - **A picture is of a frame the canvas showed** (`src/live/still-frame.ts`). The loop copies the live state just before its next frame. Each picture is computed from a copy of that copy, with the frame's time and test values, as if that frame had shown its screen. So the screen on the canvas looks the same in its picture, and no counter, timer, `changed()` or blinking goes on, in the picture or in the running dashboard. On other screens refresh limits do not hold back values from an earlier visit.
+- **Only the dashboard's own file has pictures.** Those of a widget file, which SimHub does not write, follow a rename, a copy or a delete in the editor (0026) and are left out when the pictures are redrawn.
 - **Drawn at full size, then scaled down,** which keeps thin lines and large images smooth.
 - **Fonts and images are loaded for the pictures alone** and released after: an edit made meanwhile releases the canvas's.
 - **A picture that cannot be made is dropped,** the opened one too, and one message says which screen has none. The export goes on. This happens when an SVG with a `foreignObject` keeps the browser from reading the canvas (0025). A font that is not in the package is no such case: the picture has the substitute the canvas shows.
@@ -20,4 +21,4 @@
 - Computing them on a fresh state: counters, timers and held values would start over, unlike the canvas.
 - Copying the live state after the frame: counters would be one frame ahead of the canvas.
 - `canvas.toBlob`: the browser runs it when the page is idle, which it hardly is at 60 frames a second.
-- A progress message: Revision Endurance's pictures take well under half a second.
+- A progress message: exporting Revision Endurance after a change took 0.35 to 0.44 s from the click to the finished file, on a busy two-core machine.

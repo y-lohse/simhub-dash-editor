@@ -57,7 +57,7 @@ export function useImagesSource(dashboardPackage: DashboardPackage): DashboardPa
 }
 
 /**
- * Each dashboard file's decoded images, by file name; null only until the first ones are decoded.
+ * Each dashboard file's decoded images, by its `fileIdentity`; null only until the first ones are decoded.
  * An edit decodes the image files it added, and the previous images stay until those are ready.
  */
 export function useDashboardImages(dashboardPackage: DashboardPackage): DashboardImages | null {
