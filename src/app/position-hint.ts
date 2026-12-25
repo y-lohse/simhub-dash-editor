@@ -1,6 +1,7 @@
 import type { Item } from '../model/dashboard';
 import { planMove, writtenItems, type BlockedItem, type MoveBlock } from '../model/move-items';
 import { whyNotResizable, type SizeBlock } from '../model/resize-items';
+import { whyNotRotatable } from '../model/rotate-items';
 import { itemName, itemType } from './item-summary';
 
 export interface PositionMarker {
@@ -9,7 +10,7 @@ export interface PositionMarker {
    * the file does not give.
    */
   readonly glyph: string;
-  /** Why moving or resizing is limited, one sentence per reason. */
+  /** Why moving, resizing or turning is limited, one sentence per reason. */
   readonly hint: readonly string[];
 }
 
@@ -22,8 +23,8 @@ const GLYPHS: readonly (readonly [MoveBlock['cause'] | SizeBlock['cause'], strin
 ];
 
 /**
- * What the outline of the item at `path` says about its position and size, null for nothing. A formula is
- * marked in static mode too, where it does not hold the item.
+ * What the outline of the item at `path` says about its position, size and angle, null for nothing.
+ * A formula is marked in static mode too, where it does not hold the item.
  */
 export function positionMarker(
   items: readonly Item[],
@@ -39,16 +40,28 @@ export function positionMarker(
   );
   const locked = blocked.some(({ block }) => block.cause === 'lock');
   const reasons = [...blocked, ...(locked ? [] : sized)];
-  if (reasons.length === 0) return null;
+  // A lock is said by moving, and what cannot be turned at all has no angle to miss.
+  const turning = whyNotRotatable(items, path, true) === 'formula';
+  if (reasons.length === 0 && !turning) return null;
   return {
-    glyph: GLYPHS.filter(([cause]) => reasons.some(({ block }) => block.cause === cause))
+    glyph: GLYPHS.filter(
+      ([cause]) =>
+        reasons.some(({ block }) => block.cause === cause) || (turning && cause === 'formula'),
+    )
       .map(([, glyph]) => glyph)
       .join(''),
     hint: [
       ...blocked.map((entry) => blockedSentence(entry, path, live)),
       ...(locked ? [] : sized.map((entry) => sizeSentence(entry, path, live))),
+      ...(turning ? [rotationSentence(live)] : []),
     ],
   };
+}
+
+function rotationSentence(live: boolean): string {
+  return live
+    ? 'A formula sets Rotation, so turning cannot change it.'
+    : 'A formula sets Rotation. Turning changes the written value, not the formula.';
 }
 
 function sizeSentence(

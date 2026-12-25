@@ -8,14 +8,12 @@ import {
   type Point,
 } from './dashboard-point';
 import { frameMatrix, type Drawing } from './drawn-items';
-import { handlePlaces } from './handle-places';
+import { HANDLE_SIZE, handlePlaces } from './handle-places';
 import { snapReach } from './snap';
 import { platformOf } from './use-history-keys';
 import type { ItemResize } from './use-item-resize';
 import { useResizeKeys } from './use-resize-keys';
 
-/** A handle's side in CSS pixels, whatever the zoom. */
-const SIZE = 10;
 /** How far the pointer moves before a press on a handle resizes. */
 const DRAG_DISTANCE = 3;
 
@@ -95,7 +93,8 @@ export function ResizeHandles({
           dashboardToPointer(point, placement),
         );
   const shown = pressed !== null && dragging ? pressed.handles : plan && resizeHandles(plan);
-  const places = corners === null || shown === null ? [] : handlePlaces(corners, shown, SIZE);
+  const places =
+    corners === null || shown === null ? [] : handlePlaces(corners, shown, HANDLE_SIZE);
 
   const dashboardPoint = (event: PointerEvent<SVGGElement>) => {
     const area = event.currentTarget.ownerSVGElement?.getBoundingClientRect();
@@ -187,10 +186,10 @@ export function ResizeHandles({
             key={name}
             data-testid="resize-handle"
             data-handle={name}
-            x={at.x - SIZE / 2}
-            y={at.y - SIZE / 2}
-            width={SIZE}
-            height={SIZE}
+            x={at.x - HANDLE_SIZE / 2}
+            y={at.y - HANDLE_SIZE / 2}
+            width={HANDLE_SIZE}
+            height={HANDLE_SIZE}
             transform={`rotate(${String(angle)} ${String(at.x)} ${String(at.y)})`}
             fill="var(--mantine-color-blue-5)"
             stroke="white"

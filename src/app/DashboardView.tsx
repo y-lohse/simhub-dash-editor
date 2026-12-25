@@ -60,6 +60,7 @@ import { useItemActions, type SelectionMemory } from './use-item-actions';
 import { useItemInspection } from './use-item-inspection';
 import { useItemMove } from './use-item-move';
 import { useItemResize } from './use-item-resize';
+import { useItemRotate } from './use-item-rotate';
 import { useItemSelection } from './use-item-selection';
 import { useLockKeys } from './use-lock-keys';
 import { useProblemJump } from './use-problem-jump';
@@ -229,10 +230,12 @@ export function DashboardView({
   const [selectionMemory] = useState<SelectionMemory>(() => new WeakMap());
   const itemMove = useItemMove(dashboardPackage, shown, !drawsStatic, onEdit, selectionMemory);
   const itemResize = useItemResize(dashboardPackage, shown, !drawsStatic, onEdit);
+  const itemRotate = useItemRotate(dashboardPackage, shown, !drawsStatic, onEdit);
   const [snapping, setSnapping] = useSnapSetting();
-  // After `useItemMove` and `useItemResize`, which keep the keys from these while dragging.
   const widgetActions = useWidgetActions({ dashboardPackage, shown, pick: screenPick, onEdit });
   const asksAboutWidget = widgetActions.creating || widgetActions.deleting !== null;
+  // After `useItemMove`, `useItemResize` and `useItemRotate`, which keep the keys from these while
+  // dragging.
   useHistoryKeys(preview || asksAboutWidget, onHistory);
   const itemSelection = useItemSelection(dashboardPackage, shown, screenItems, preview);
   const selectedPaths = itemSelection.selection?.paths ?? [];
@@ -374,7 +377,7 @@ export function DashboardView({
     },
     selection: itemSelection,
     preview,
-    dragging: itemMove.dragging || itemResize.dragging || dragged !== null,
+    dragging: itemMove.dragging || itemResize.dragging || itemRotate.dragging || dragged !== null,
     onEdit,
     memory: selectionMemory,
   });
@@ -641,6 +644,7 @@ export function DashboardView({
                     selection={itemSelection}
                     move={itemMove}
                     resize={itemResize}
+                    rotate={itemRotate}
                     textEdit={textEdit}
                     tool={tool}
                     onPlace={adding.place}
