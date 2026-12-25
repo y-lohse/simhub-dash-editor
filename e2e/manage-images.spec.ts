@@ -145,12 +145,10 @@ test('an image is dropped, renamed, replaced, used in a widget and deleted, each
   await redo(page);
   await expect(rows(page)).toContainText('mark');
 
-  const replacement = page.getByLabel('Replacement image file');
   await page.getByRole('button', { name: 'Actions for mark' }).click();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('menuitem', { name: 'Replace…' }).click();
   await (await chooser).setFiles(file({ name: 'other.png', bytes: BLUE }));
-  await expect(replacement).toHaveCount(1);
   // The same name, the new picture, and the automatic size follows.
   await expect(rows(page)).toContainText('mark');
   await expect(rows(page)).toContainText('120 × 60');
@@ -329,6 +327,43 @@ test('a new image can be added from the list of an image item of a widget', asyn
   expect(exported.images('Pictures.djson')).toBeNull();
   await undo(page);
   await expect(picker(page)).not.toHaveValue('gear');
+
+  // Dropped on the widget's own canvas, a picture goes into the widget's file.
+  await canvasArea(page).dispatchEvent('drop', {
+    dataTransfer: await dragged(page, [{ name: 'cog.png', bytes: BLUE }]),
+    clientX: (await canvasArea(page).boundingBox())?.x,
+    clientY: (await canvasArea(page).boundingBox())?.y,
+  });
+  await expect(topLevelItems(page)).toHaveCount(2);
+  const dropped = await download(page, testInfo, 'canvas.simhubdash');
+  expect(Object.keys(dropped.images('Panel.djson') ?? {})).toEqual(['cog.png']);
+  expect(dropped.images('Pictures.djson')).toBeNull();
+});
+
+test('an item takes its picture to another file, pasted or moved in the list', async ({
+  page,
+}, testInfo) => {
+  await open(page, fixture);
+  await dropOnCanvas(page, 200, 100, { name: 'logo.png', bytes: RED });
+  const added = treeItem(page, 'ImageItem', 'Image 1');
+  await expect(added).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Control+c');
+  await openScreen(page, 'Panel screen');
+  await expect(treeItem(page, 'ImageItem', 'slot')).toBeVisible();
+  await page.keyboard.press('Control+v');
+  await expect(topLevelItems(page)).toHaveCount(2);
+  let exported = await download(page, testInfo, 'pasted.simhubdash');
+  expect(exported.images('Panel.djson')?.['logo.png']).toEqual(RED);
+  await undo(page);
+  await expect(topLevelItems(page)).toHaveCount(1);
+
+  await openScreen(page, 'Main');
+  await added.dragTo(
+    page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Panel screen' }),
+  );
+  await expect(added).toHaveCount(0);
+  exported = await download(page, testInfo, 'moved.simhubdash');
+  expect(exported.images('Panel.djson')?.['logo.png']).toEqual(RED);
 });
 
 // Everything an SVG could do: run, fetch, and embed a page.

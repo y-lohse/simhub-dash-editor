@@ -7,9 +7,10 @@ Every screen covers one topic. Each case is labelled by a grey text item above i
 ## Files
 
 - `to-confirm.djson`: the dashboard, with its `.metadata` sidecar.
-- `to-confirm.djson.ressources`: a zip of two images:
+- `to-confirm.djson.ressources`: a zip of images, among them:
   - `arrow.png`: 64 × 32, opaque, points right, red square top-left.
   - `ring.png`: 32 × 32, green ring on a transparent background.
+  - `marked-png`, `marked-jpg`, `turned-jpg`, `tick.svg` and `tick-viewbox.svg`: the pictures of the "Images" screen, added by the editor's own code (`src/model/images-screen.test.ts`).
 - `_SHFonts/TurretRoad-Regular.ttf`, `_SHFonts/TurretRoad-Medium.ttf`: the bundled font (family `Turret Road`), under the SIL Open Font License in `OFL.txt`. Every label and text uses it.
 
 The JSON is indented for diffs; SimHub reads it like its own compact files. Edit it by hand, keeping each case inside its grid cell.
@@ -28,6 +29,7 @@ The JSON is indented for diffs; SimHub reads it like its own compact files. Edit
 | Arc gauge | a 280 × 140 box without and with `UseEllipse` (the second with a 45° arc over its full circle); `CompleteCircleEnabled` on a half circle with a see-through unfilled colour; a value above and below the range | Where does the circle sit in a wide box? Where does 45° fall on an ellipse? Is the whole circle drawn, showing through the unfilled colour? Does the arc stop at its ends? |
 | Button | a disabled button with an image, a border and a child; two to hold with the pointer (`PressedOpacity` 25, and without the key); one to click once (`ButtonStyle` 1) | Is only the image faded, or the whole button? How does a held button look, with and without `PressedOpacity`? Does `ButtonStyle` 1 stay pressed after a click? |
 | New items | one item of each type exactly as the editor's floating bar adds it, placed by a click: text, rectangle, ellipse, image, gradient, linear gauge, arc gauge, button, widget (`src/model/new-items.test.ts` checks that they are still what the code produces) | Does the dashboard load without errors, and is every type drawn as the editor draws it? The image and the widget have nothing chosen, so SimHub should draw nothing for them (their labels stand alone). Is the text in Segoe UI at size 50? |
+| Images | a PNG, a JPG, a JPG whose EXIF says to turn it, an SVG with `width` and `height`, one with a `viewBox` only, each with `AutoSize`; the first SVG stretched to 240 × 240 | Are all drawn (the descriptor of an SVG is a guess)? Is each grey box the size of its picture? Is the EXIF picture turned? Is the stretched SVG sharp? In the PNG and both JPGs the red square should be at the top left, the white bar at the bottom. |
 
 The editor does not draw skew, blur, text masks, text shadows or ellipse images yet, so its baselines show these items without them. Image filters have no case: their keys are unknown.
 

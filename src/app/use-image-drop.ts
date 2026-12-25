@@ -57,7 +57,9 @@ export function useImageDrop(options: Options): ImageDrop {
     const read = await readPictures(files);
     const { dashboardPackage, screen, items, selected, drawing, base, placement } = latest.current;
     if (read.images.length === 0 || drawing === null || base === null || placement === null) {
-      setNotice(read.messages.join(' ') || null);
+      const undrawn =
+        read.images.length > 0 ? ['The screen is not drawn, so nothing was added to it.'] : [];
+      setNotice([...read.messages, ...undrawn].join(' ') || null);
       return;
     }
     const point = pointerToDashboard(pointer, placement);

@@ -270,7 +270,9 @@ export function withNeededImages(
   before: DashboardPackage,
   after: DashboardPackage,
 ): DashboardPackage {
-  if (before === after) return after;
+  if (before === after || !filesOf(after).some((file) => file.dashboard.Images?.length)) {
+    return after;
+  }
   const old = filesOf(before);
   const files = filesOf(after);
   let next = after;

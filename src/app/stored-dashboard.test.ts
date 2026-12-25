@@ -2,8 +2,9 @@ import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { createDefaultLeaderboardField } from '../formula/leaderboard-field';
 import { double } from '../formula/values';
-import { INVALID_VALUES } from '../model/dashboard';
+import { COPIED_IMAGE, INVALID_VALUES } from '../model/dashboard';
 import { readSimhubdash } from '../model/dashboard-files';
+import { imageCopies } from '../model/edit-images';
 import { writeDashboardFolder } from '../model/export-package';
 import { parseDashboardFiles } from '../model/parse-package';
 import { withoutIds } from '../model/test-fixtures/without-ids';
@@ -73,6 +74,24 @@ describe('a saved dashboard', () => {
     const { files } = toStored(opened().dashboardPackage, false, newTestState());
 
     for (const { bytes } of files) expect(bytes.buffer.byteLength).toBe(bytes.byteLength);
+  });
+
+  it('keeps which images are copies the editor made', () => {
+    const { dashboardPackage } = opened();
+    const logo = { Name: 'logo', Extension: '.png' };
+    const main = {
+      ...dashboardPackage.main,
+      dashboard: {
+        ...dashboardPackage.main.dashboard,
+        Images: [{ ...logo, [COPIED_IMAGE]: { addedList: true, addedZip: false } }],
+      },
+    };
+    const stored = toStored({ ...dashboardPackage, main }, false, newTestState());
+    const restored = fromStored(structuredClone(stored));
+    if (!restored.ok) throw new Error(restored.error);
+    expect(imageCopies(restored.dashboardPackage)).toEqual([
+      { fileName: main.fileName, name: 'logo', addedList: true, addedZip: false },
+    ]);
   });
 
   it('keeps every kind of test value, the cars, the hardware values and the game state', () => {

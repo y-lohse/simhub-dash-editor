@@ -637,6 +637,12 @@ Effects SimHub applies to items. Everything here is **assumed**; "guess" marks w
 ### Background image of an ellipse
 `EllipseItem.EllipseBackgroundImage` occurs in public dashboards (the research above: 113 distinct ellipses, `"None"` on 97, an `Images` name such as `led_white` on 16, all of them in the `flags_leds.djson` widgets of https://github.com/hakanuzunoglu/TWF-Dash at `e0843014fab3e5d8fc391e1774a1997f9024d3c5`). No source says how SimHub draws it (stretched or clipped to the ellipse, over or under `FillColor`), and those widgets have no preview. The editor keeps it, and neither draws nor offers it.
 
+### Keys that name an image
+
+- **Verified** (public dashboards, see "Writing a descriptor" in `package.md`): a `.djson` names an entry of its own `Images` under `Image` (ImageItem, ButtonItem), `PressedImage` (ButtonItem), `GaugeImage` and `BackgroundImage` (LinearGaugeItem), `EllipseBackgroundImage` (EllipseItem), `OnImage` and `OffImage` (ToggleImageItem, ShiftLightItem), `NeedleImage` (DialGaugeItem) and `Background` (a screen). Apart from names and texts that happen to be equal, no other key holds an image's name.
+- So the editor takes a string under any key containing `Image`, and a screen's `Background`, as the name of an image, on unsupported items too (**assumed** for keys not seen), when it counts uses, renames and deletes.
+- Formulas can name an image, as the value of an image property or of a variable. The editor reads the strings they write; a name they put together at run time cannot be seen.
+
 ### Undeclared ImageItem keys
 Since the filter keys are unknown, the editor names every key of an `ImageItem` that the model does not declare, except the ones below. All are **assumed** to leave the drawing alone, from their names and values; `src/renderer/image-item.ts` holds the same list. The sources are public dashboards of the research above.
 
