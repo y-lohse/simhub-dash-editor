@@ -17,6 +17,7 @@ import { useCanvasGestures } from './use-canvas-gestures';
 import type { CanvasView } from './use-canvas-view';
 import type { ItemMove } from './use-item-move';
 import type { ItemResize } from './use-item-resize';
+import type { ItemRotate } from './use-item-rotate';
 import type { SelectionControl } from './use-item-selection';
 import type { TextEdit } from './use-text-edit';
 import type { Tool } from './use-tool';
@@ -29,6 +30,7 @@ interface Props {
   selection: SelectionControl;
   move: ItemMove;
   resize: ItemResize;
+  rotate: ItemRotate;
   textEdit: TextEdit;
   tool: Tool;
   onPlace: (kind: NewItemKind, target: AddTarget, box: Box, drawn: boolean) => void;
@@ -54,6 +56,7 @@ export function ScreenCanvas({
   selection,
   move,
   resize,
+  rotate,
   textEdit,
   tool,
   onPlace,
@@ -175,6 +178,7 @@ export function ScreenCanvas({
           control={selection}
           move={move}
           resize={resize}
+          rotate={rotate}
           live={live}
           snapping={snapping}
           placing={tool.picked !== null}
