@@ -203,6 +203,8 @@ export function withoutOrientation(bytes: Uint8Array): Uint8Array {
  * as it does a bitmap. Null when the bytes are not an SVG.
  */
 export function svgForDrawing(bytes: Uint8Array): string | null {
+  // Every picture of a dashboard comes here: a bitmap is not read as text.
+  if (startsWith(bytes, PNG_SIGNATURE) || startsWith(bytes, [0xff, 0xd8])) return null;
   const text = textOf(bytes);
   const root = svgRoot(text);
   if (root === null) return null;
