@@ -183,7 +183,10 @@ describe('dashboard variables', () => {
     expect(one?.variables.problems).toEqual([]);
     expect(two && values(two)).toEqual({ Double: int32(4) });
     expect(two?.variables.problems).toEqual([
-      variableProblem('Double', 'formula error at 0: Null operand for *'),
+      variableProblem(
+        'Double',
+        'formula error: Null operand for *: a value is empty. Give it a default with isnull().',
+      ),
     ]);
     expect(three && values(three)).toEqual({ Double: int32(8) });
     expect(three?.variables.problems).toEqual([]);
@@ -194,7 +197,10 @@ describe('dashboard variables', () => {
     const [one] = frames(file, [{}]);
     expect(one && values(one)).toEqual({ Double: null });
     expect(one?.variables.problems).toEqual([
-      variableProblem('Double', 'formula error at 0: Null operand for *'),
+      variableProblem(
+        'Double',
+        'formula error: Null operand for *: a value is empty. Give it a default with isnull().',
+      ),
     ]);
   });
 
@@ -206,7 +212,10 @@ describe('dashboard variables', () => {
     const [one] = frames(file, [{}]);
     expect(one && values(one)).toEqual({ Fallback: true });
     expect(one?.variables.problems).toEqual([
-      variableProblem('Fallback', 'variable.nope is read but never defined in Test.djson'),
+      variableProblem(
+        'Fallback',
+        'variable.nope is read but never defined in Test.djson. Add it to the dashboard variables, or check the name.',
+      ),
     ]);
     expect(one && text(one)).toBe('x');
     expect(one?.problems).toEqual([
@@ -215,7 +224,8 @@ describe('dashboard variables', () => {
         screen: 'Main',
         item: 'TextItem "label"',
         property: 'Text',
-        reason: 'variable.nope is read but never defined in Test.djson',
+        reason:
+          'variable.nope is read but never defined in Test.djson. Add it to the dashboard variables, or check the name.',
       },
     ]);
   });
@@ -385,7 +395,10 @@ describe('variables before screen roles', () => {
     const state: LiveState = createLiveState();
     const before = computeVariablesBeforeScreenRoles(file, testValues(), time, state);
     expect(before.problems).toEqual([
-      variableProblem('Early', 'formula error at 0: Null operand for *'),
+      variableProblem(
+        'Early',
+        'formula error: Null operand for *: a value is empty. Give it a default with isnull().',
+      ),
     ]);
     const result = computeScreen(
       file,
@@ -398,8 +411,14 @@ describe('variables before screen roles', () => {
       before,
     );
     expect(result.variables.problems).toEqual([
-      variableProblem('Early', 'formula error at 0: Null operand for *'),
-      variableProblem('Late', 'formula error at 0: Null operand for *'),
+      variableProblem(
+        'Early',
+        'formula error: Null operand for *: a value is empty. Give it a default with isnull().',
+      ),
+      variableProblem(
+        'Late',
+        'formula error: Null operand for *: a value is empty. Give it a default with isnull().',
+      ),
     ]);
   });
 });

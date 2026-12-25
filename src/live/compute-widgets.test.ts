@@ -258,7 +258,7 @@ describe('variables passed to a widget', () => {
         screen: 'Main.djson page 0',
         item: 'WidgetItem "TC"',
         property: 'Variables.Value',
-        reason: 'syntax error at 3: Expected an operand',
+        reason: 'syntax error: Something is missing here. Add a value, an [input] or a function.',
       },
     ]);
     expect(texts(result)).toEqual(['', 'label']);
@@ -468,7 +468,8 @@ describe('problems inside a widget', () => {
         screen: 'Broken.djson page 0',
         item: 'TextItem "bad"',
         property: 'Text',
-        reason: 'variable.nope is read but never defined in Broken.djson',
+        reason:
+          'variable.nope is read but never defined in Broken.djson. Add it to the dashboard variables, or check the name.',
         widget:
           'Main.djson › Main.djson page 0 › WidgetItem "outer" › Outer.djson › Outer.djson page 0 › WidgetItem "inner"',
       },
@@ -477,7 +478,7 @@ describe('problems inside a widget', () => {
       {
         file: 'Broken.djson',
         variable: 'V',
-        reason: 'syntax error at 3: Expected an operand',
+        reason: 'syntax error: Something is missing here. Add a value, an [input] or a function.',
         widget:
           'Main.djson › Main.djson page 0 › WidgetItem "outer" › Outer.djson › Outer.djson page 0 › WidgetItem "inner"',
       },

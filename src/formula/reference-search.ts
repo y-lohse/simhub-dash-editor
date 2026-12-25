@@ -49,6 +49,10 @@ export function searchIndex<T>(
   });
 }
 
+/** Shorter queries are one mistake away from too much to tell anything. */
+const MIN_MISTAKE_IN_NAME = 3;
+const MIN_MISTAKE_IN_PART = 4;
+
 /** Whether one character added, left out, changed or swapped with its neighbour turns `a` into `b`. */
 function withinOneMistake(a: string, b: string): boolean {
   if (Math.abs(a.length - b.length) > 1) return false;
@@ -63,9 +67,25 @@ function withinOneMistake(a: string, b: string): boolean {
   );
 }
 
-/** Shorter queries are one mistake away from too much to tell anything. */
-const MIN_MISTAKE_IN_NAME = 3;
-const MIN_MISTAKE_IN_PART = 4;
+/**
+ * The one of `names` that `name` looks like a typing mistake of: written the same but for case,
+ * spaces or underscores, else one mistake away. A different number is not a mistake.
+ */
+export function nearestName(name: string, names: readonly string[]): string | undefined {
+  const query = fold(name);
+  const last = (text: string) => text.slice(text.lastIndexOf('.') + 1);
+  const letters = (text: string) => text.replace(/\d+/g, '0');
+  const same = names.find((one) => one !== name && fold(one) === query);
+  if (same !== undefined || last(query).length < MIN_MISTAKE_IN_NAME) return same;
+  return names.find((one) => {
+    const other = fold(one);
+    return (
+      last(other).length >= MIN_MISTAKE_IN_NAME &&
+      !(other !== query && letters(other) === letters(query)) &&
+      withinOneMistake(query, other)
+    );
+  });
+}
 
 function mistypedName(name: string, query: string): boolean {
   if (query.length < MIN_MISTAKE_IN_NAME) return false;

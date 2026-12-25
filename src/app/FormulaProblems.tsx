@@ -6,11 +6,12 @@ interface Props {
   problems: readonly BindingProblem[];
   /** Null for a problem no item of the shown screen can be selected for. */
   itemPathOf: (problem: BindingProblem) => string | null;
-  onSelectItem: (path: string) => void;
+  /** Selects the problem's item and opens its formula there. */
+  onSelect: (path: string, problem: BindingProblem) => void;
 }
 
-/** The shown frame's problems; those about an item of the screen select it when clicked. */
-export function FormulaProblems({ problems, itemPathOf, onSelectItem }: Props) {
+/** The shown frame's problems; those about an item of the screen lead to it when clicked. */
+export function FormulaProblems({ problems, itemPathOf, onSelect }: Props) {
   return (
     <ProblemSection label="Formula problems" count={problems.length}>
       {problems.length > 0 && (
@@ -36,7 +37,7 @@ export function FormulaProblems({ problems, itemPathOf, onSelectItem }: Props) {
                     ta="left"
                     style={{ verticalAlign: 'top' }}
                     onClick={() => {
-                      onSelectItem(path);
+                      onSelect(path, problem);
                     }}
                   >
                     {text}

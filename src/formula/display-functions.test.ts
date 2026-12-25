@@ -107,7 +107,7 @@ describe('display and text formula functions', () => {
 
   it.each([
     ["format(1, '0', 'yes')", 'Sign flag'],
-    ["format(1, '0', true, unknown())", 'Wrong argument count'],
+    ["format(1, '0', true, unknown())", 'takes 2 or 3'],
     ["format(secondstotimespan(1), 'mm:ss')", 'Invalid temporal format'],
     ["left('a', 'x', 1)", 'Substring start and length'],
     ["right('a', 1, 2147483648)", 'Substring start and length'],
@@ -123,7 +123,7 @@ describe('display and text formula functions', () => {
     ["toshorttime([duration.value], 'x')", 'Time decimals'],
     ["toshorttime([duration.value], 1, 'x')", 'Time flags'],
     ["toshorttime([duration.value], 1, true, 'x')", 'Time flags'],
-    ['toshorttime([duration.value], 1, true, true, unknown())', 'Wrong argument count'],
+    ['toshorttime([duration.value], 1, true, true, unknown())', 'takes 2 or 3'],
     ['progress(0, 0, 5)', 'Progress endpoints'],
     ['progress(0, 10, 5, 0)', 'Progress steps'],
     ["progress('x', 10, 5)", 'Progress requires finite numbers'],

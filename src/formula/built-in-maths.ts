@@ -8,7 +8,7 @@ export function unaryDouble(math: (x: number) => number): FormulaFunction {
   return function* ({ arg }) {
     const value = toDouble(yield* arg(0));
     return value === undefined
-      ? problem('Argument cannot be converted to Double')
+      ? problem('Argument cannot be converted to Double. Give it a number.')
       : double(math(value));
   };
 }
@@ -16,23 +16,25 @@ export function unaryDouble(math: (x: number) => number): FormulaFunction {
 export function binaryDouble(math: (x: number, y: number) => number): FormulaFunction {
   return function* ({ arg }) {
     const x = toDouble(yield* arg(0));
-    if (x === undefined) return problem('First argument cannot be converted to Double');
+    if (x === undefined)
+      return problem('First argument cannot be converted to Double. Give it a number.');
     const y = toDouble(yield* arg(1));
     return y === undefined
-      ? problem('Second argument cannot be converted to Double')
+      ? problem('Second argument cannot be converted to Double. Give it a number.')
       : double(math(x, y));
   };
 }
 
 export const absolute: FormulaFunction = function* ({ arg }) {
   const value = toDecimal(yield* arg(0));
-  if (!value) return problem('Argument cannot be converted to Decimal');
+  if (!value) return problem('Argument cannot be converted to Decimal. Give it a number.');
   return value.coefficient < 0n ? { ...value, coefficient: -value.coefficient } : value;
 };
 
 export const conditional: FormulaFunction = function* ({ arg }) {
   const condition = toBoolean(yield* arg(0));
-  if (condition === undefined) return problem('Condition cannot be converted to Boolean');
+  if (condition === undefined)
+    return problem('The condition cannot be converted to true or false. Compare it, as in x > 0.');
   return yield* arg(condition ? 1 : 2);
 };
 
@@ -47,7 +49,8 @@ export const membership: FormulaFunction = function* ({ arg, args }) {
 
 export const rounding: FormulaFunction = function* ({ arg }) {
   const value = toDouble(yield* arg(0));
-  if (value === undefined) return problem('First argument cannot be converted to Double');
+  if (value === undefined)
+    return problem('First argument cannot be converted to Double. Give it a number.');
   const digits = toInteger(yield* arg(1), -32768n, 32767n);
   if (digits === undefined) return problem('Rounding digits cannot be converted to Int16');
   if (digits < 0n || digits > 15n) return problem('Rounding digits must be between 0 and 15');
@@ -73,7 +76,7 @@ export function extreme(maximum: boolean): FormulaFunction {
     const a = decimalIfString(left);
     const b = decimalIfString(right);
     if (a === undefined || b === undefined)
-      return problem('Argument cannot be converted to Decimal');
+      return problem('Argument cannot be converted to Decimal. Give it a number.');
     if (a === null) return b;
     if (b === null) return a;
     if (!isNumeric(a)) return problem('First argument must be a number');
@@ -81,7 +84,8 @@ export function extreme(maximum: boolean): FormulaFunction {
     switch (a.kind) {
       case 'decimal': {
         const other = toDecimal(b);
-        if (!other) return problem('Second argument cannot be converted to Decimal');
+        if (!other)
+          return problem('Second argument cannot be converted to Decimal. Give it a number.');
         const { x, y } = alignDecimals(a, other);
         return (maximum ? x >= y : x < y) ? a : other;
       }
@@ -89,7 +93,10 @@ export function extreme(maximum: boolean): FormulaFunction {
       case 'int64': {
         const min = a.kind === 'int32' ? -2147483648n : -9223372036854775808n;
         const other = toInteger(b, min, -min - 1n);
-        if (other === undefined) return problem(`Second argument cannot be converted to ${a.kind}`);
+        if (other === undefined)
+          return problem(
+            `Second argument cannot be converted to ${a.kind}. Give both the same kind.`,
+          );
         const x = BigInt(a.value);
         if (maximum ? x > other : x < other) return a;
         return a.kind === 'int32' ? int32(Number(other)) : int64(other);
@@ -97,7 +104,10 @@ export function extreme(maximum: boolean): FormulaFunction {
       case 'single':
       case 'double': {
         const y = a.kind === 'single' ? toSingle(b) : toDouble(b);
-        if (y === undefined) return problem(`Second argument cannot be converted to ${a.kind}`);
+        if (y === undefined)
+          return problem(
+            `Second argument cannot be converted to ${a.kind}. Give both the same kind.`,
+          );
         const x = a.value;
         const result = Number.isNaN(x) || (maximum ? x > y : x < y) ? x : y;
         return a.kind === 'single' ? single(result) : double(result);

@@ -126,7 +126,8 @@ function standard(value: NumericValue, code: string, precision: number | undefin
       sign + whole + (fraction ? `.${fraction}` : '') + expLetter + exponentText(exponent, true, 3)
     );
   }
-  if (!'CFNP'.includes(upper)) return problem(`Invalid numeric format: ${code}`);
+  if (!'CFNP'.includes(upper))
+    return problem(`Invalid numeric format: ${code}. Use one such as '0.0'.`);
   const places = precision ?? 2;
   const mag = magnitude(value);
   const digits = rounded(mag, places + (upper === 'P' ? 2 : 0));

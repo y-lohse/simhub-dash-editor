@@ -239,7 +239,7 @@ describe('overlay screens', () => {
       screen: 'Pop',
       property: 'OverlayTriggerExpression',
     });
-    expect(problems[0]?.reason).toMatch(/^syntax error .*; the overlay counts as not triggered$/);
+    expect(problems[0]?.reason).toMatch(/^syntax error: .*; the overlay counts as not triggered$/);
     expect(problems.slice(1)).toEqual([
       {
         file: 'Test.djson',

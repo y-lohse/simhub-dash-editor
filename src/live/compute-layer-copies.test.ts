@@ -200,7 +200,7 @@ describe('repeatindex() in a repeated layer', () => {
   it('fails in a layer without extra copies outside every repeated one', () => {
     const result = frame(file('Main.djson', [layer({ Repetitions: 0 }, text('repeatindex()'))]));
     expect(result.problems.map(({ item, reason }) => `${item}: ${reason}`)).toEqual([
-      'TextItem "label": formula error at 0: repeatindex: no repeated layer at depth 0',
+      'TextItem "label": formula error: repeatindex: no repeated layer at depth 0',
     ]);
   });
 
@@ -210,8 +210,8 @@ describe('repeatindex() in a repeated layer', () => {
     );
     expect(textOf(result.screen.Items?.[0])).toBe('written');
     expect(result.problems.map(({ item, reason }) => `${item}: ${reason}`)).toEqual([
-      'TextItem "outside": formula error at 0: repeatindex: no repeated layer at depth 0',
-      'TextItem "label": formula error at 0: repeatindex: no repeated layer at depth 1',
+      'TextItem "outside": formula error: repeatindex: no repeated layer at depth 0',
+      'TextItem "label": formula error: repeatindex: no repeated layer at depth 1',
     ]);
   });
 });
@@ -356,7 +356,8 @@ describe('problems inside a copy', () => {
         screen: 'Main',
         item: 'TextItem "label"',
         property: 'Text',
-        reason: 'variable.nope is read but never defined in Main.djson',
+        reason:
+          'variable.nope is read but never defined in Main.djson. Add it to the dashboard variables, or check the name.',
         copy: 'Layer "rows" copy 1 › Layer "cells" copy 2',
       },
     ]);
@@ -397,7 +398,7 @@ describe('a widget inside a repeated layer', () => {
     const result = frame(main, { widgets: [counting] });
     expect(textOf(result.widgets.get('0.0')?.screen.Items?.[0])).toBe('written');
     expect(result.problems.map((problem) => problem.reason)).toEqual([
-      'formula error at 0: repeatindex: no repeated layer at depth 0',
+      'formula error: repeatindex: no repeated layer at depth 0',
     ]);
   });
 

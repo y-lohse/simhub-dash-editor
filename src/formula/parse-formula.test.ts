@@ -257,31 +257,31 @@ describe('operators', () => {
 
 describe('errors', () => {
   it.each([
-    ["1 + 'hello", 4, 'Unclosed string'],
-    [" 'abc\\", 1, 'Unclosed string'],
-    ['\t1 + [Name', 5, 'Unclosed bracketed name'],
-    ['1 + #2008/01/31', 4, 'Unclosed date'],
-    ['1 + (2', 4, 'Unclosed parenthesis'],
-    [' F(1', 2, 'Unclosed parenthesis'],
-    ['1 +', 3, 'Expected an operand'],
-    ['F(1, )', 5, 'Expected an operand'],
-    ['F(-)', 3, 'Expected an operand'],
-    ['a ? b :', 7, 'Expected an operand'],
-    ['a ? b', 5, 'Expected ":"'],
-    ['1 + @', 4, 'Unexpected character'],
-    ["'🚗' @", 5, 'Unexpected character'],
-    ['1  2', 3, 'after expression'],
-    ['1)', 1, 'after expression'],
-    ['1.', 1, 'Unexpected character'],
-    ['+1', 0, 'Expected an operand'],
-    ['!!a', 1, 'Expected an operand'],
-    ['a ? b : c ? d : f', 10, 'Parenthesize'],
-    ['a ? b ? c : d : f', 6, 'Parenthesize'],
-    [String.raw`1 + 'a\q'`, 6, 'Unknown string escape'],
-    [String.raw`1 + 'a\u12x4'`, 6, 'Expected four hexadecimal digits'],
-    ["1 + 'a\nb'", 6, 'Unescaped control character'],
-    ['e+2', 0, 'signed exponent'],
-    [' \t', 2, 'Expected an operand'],
+    ["1 + 'hello", 4, 'no closing quote'],
+    [" 'abc\\", 1, 'no closing quote'],
+    ['\t1 + [Name', 5, 'no closing “]”'],
+    ['1 + #2008/01/31', 4, 'no closing “#”'],
+    ['1 + (2', 4, 'no matching “)”'],
+    [' F(1', 2, 'no matching “)”'],
+    ['1 +', 3, 'Something is missing'],
+    ['F(1, )', 5, 'cannot stand here'],
+    ['F(-)', 3, 'cannot stand here'],
+    ['a ? b :', 7, 'Something is missing'],
+    ['a ? b', 5, 'Add “:”'],
+    ['1 + @', 4, 'is not used in formulas'],
+    ["'🚗' @", 5, 'is not used in formulas'],
+    ['1  2', 3, 'follows a complete value'],
+    ['1)', 1, 'no matching “(”'],
+    ['1.', 1, 'needs a digit'],
+    ['+1', 0, 'cannot stand here'],
+    ['!!a', 1, 'cannot stand here'],
+    ['a ? b : c ? d : f', 10, 'Put parentheses'],
+    ['a ? b ? c : d : f', 6, 'Put parentheses'],
+    [String.raw`1 + 'a\q'`, 6, 'Unknown escape'],
+    [String.raw`1 + 'a\u12x4'`, 6, 'four hexadecimal digits'],
+    ["1 + 'a\nb'", 6, 'cannot hold a line break'],
+    ['e+2', 0, 'only follow a number'],
+    [' \t', 2, 'Something is missing'],
   ])('reports %j at offset %i', (source, position, message) => {
     const result = parseFormula(source);
     if (!('error' in result)) throw new Error(`Expected a parse error for ${source}`);
@@ -298,7 +298,7 @@ describe('errors', () => {
       position: depth,
     });
     expect(parseFormula(`${opens}1`)).toEqual({
-      error: { message: 'Unclosed parenthesis', position: depth - 1 },
+      error: { message: 'This “(” has no matching “)”. Add one.', position: depth - 1 },
     });
   });
 });

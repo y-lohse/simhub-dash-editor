@@ -21,6 +21,8 @@ interface Props {
   session: FormulaSession;
   /** The variables of the item's file. */
   variables: readonly DashboardVariable[];
+  /** The names a formula of the item's file can read as `[variable.…]`. */
+  variableNames: readonly string[];
   dashboardInputs: readonly InputUse[];
   /** Why the frame could not compute the formula, one reason per line. */
   problems: string;
@@ -34,6 +36,7 @@ export function SelectedFormula({
   shown,
   session,
   variables,
+  variableNames,
   dashboardInputs,
   problems,
   values,
@@ -70,6 +73,8 @@ export function SelectedFormula({
       mode={mode}
       text={binding?.kind === 'Opaque' ? '' : (binding?.props.Formula?.Expression ?? '')}
       locked={locked}
+      variableNames={variableNames}
+      reveal={session.reveal}
       onChange={session.write}
       onRemove={binding === undefined || locked !== null ? null : session.remove}
       onClose={session.close}
