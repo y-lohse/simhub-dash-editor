@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import type { Dashboard, Screen } from '../model/dashboard';
+import type { Dashboard, Screen, WidgetItem } from '../model/dashboard';
 import { isLocked } from '../model/item-lock';
 import type { Box, Point } from '../renderer/geometry';
 import {
@@ -45,7 +45,8 @@ interface Props {
   snapping: boolean;
   /** While an item is being placed, which highlights nothing. */
   placing: boolean;
-  onOpenWidget: (fileName: string, screenIndex: number) => void;
+  /** Opens the widget item as drawn, which shows that screen of its file. */
+  onOpenWidget: (item: WidgetItem, screenIndex: number) => void;
   /** A double-click on the selected item, which may be a text. */
   onEditText: (path: string) => void;
 }
@@ -290,9 +291,9 @@ export function SelectionLayer({
     }
     const item = itemAtPath(screen.Items ?? [], hit);
     if (item?.kind === 'TextItem') onEditText(hit);
-    if (item?.kind !== 'WidgetItem' || item.props.FileName === undefined) return;
+    if (item?.kind !== 'WidgetItem') return;
     const shown = shownWidget(item, hit, assets, new Set([screen]));
-    if (shown.ok) onOpenWidget(item.props.FileName, shown.screenIndex);
+    if (shown.ok) onOpenWidget(item, shown.screenIndex);
   };
 
   const box = drawnBox === null ? null : boxBetween(drawnBox.from, drawnBox.to);

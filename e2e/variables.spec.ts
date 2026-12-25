@@ -155,7 +155,8 @@ test('renames in a widget file and in what is passed to it', async ({ page }) =>
   await tab(page, 'Items');
   await page.getByRole('list', { name: 'Screens of Row.djson' }).getByRole('button').click();
   await tab(page, 'Variables');
-  await expect(value(page, 'Value')).toHaveText('0');
+  // What the item "row" passes, as the first one showing the file.
+  await expect(value(page, 'Value')).toHaveText('12');
   await row(page, 'Value').click();
   await expect(
     settings(page).getByRole('checkbox', { name: 'Use the value passed by the dashboard' }),

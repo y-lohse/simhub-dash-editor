@@ -1,0 +1,54 @@
+{
+  "Version": 2,
+  "BaseHeight": 150,
+  "BaseWidth": 300,
+  "BackgroundColor": "#FF000000",
+  "Variables": {
+    "DashboardVariables": [
+      {
+        "VariableName": "Value",
+        "OverrideWithParentDashboardVariableWhenAvailable": true,
+        "ValueExpression": { "Expression": "0" }
+      }
+    ]
+  },
+  "Screens": [
+    {
+      "Name": "Open",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.WidgetItem, SimHub.Plugins",
+          "Name": "inner",
+          "FileName": "Dial.djson",
+          "InitialScreenIndex": 0, "AutoSize": false,
+          "Left": 50,
+          "Top": 25,
+          "Width": 200,
+          "Height": 100,
+          "Variables": {
+            "DashboardVariables": [
+              {
+                "VariableName": "Value",
+                "ValueExpression": { "Expression": "[variable.Value] - 1" }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Closed",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "cover",
+          "Left": 0,
+          "Top": 0,
+          "Width": 300,
+          "Height": 150,
+          "BackgroundColor": "#FFFF00FF"
+        }
+      ]
+    }
+  ]
+}

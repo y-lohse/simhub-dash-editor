@@ -5,6 +5,7 @@ import {
   MIN_SCALE,
   panBy,
   placementOf,
+  viewOfScreen,
   visiblePart,
   wheelPixels,
   wheelZoomFactor,
@@ -121,6 +122,22 @@ describe('placementOf', () => {
     const zoomed = zoomedOf({ scale: 1, left: 990, top: 100 }, area);
     const small = { width: 300, height: 600 };
     expect(placementOf(zoomed, base, small).left).toBe(299);
+  });
+});
+
+describe('viewOfScreen', () => {
+  it('fits another screen, and brings back the view of one it is to come back to', () => {
+    const race = { scale: 2, centre: { x: 10, y: 20 } };
+    const outer = { scale: 3, centre: { x: 1, y: 2 } };
+    const start = { key: 'race', zoomed: race, kept: new Map() };
+    const inOuter = viewOfScreen(start, 'outer', ['race']);
+    expect(inOuter.zoomed).toBeNull();
+    const inInner = viewOfScreen({ ...inOuter, zoomed: outer }, 'inner', ['race', 'outer']);
+    expect(inInner.zoomed).toBeNull();
+    expect(viewOfScreen(inInner, 'outer', ['race']).zoomed).toEqual(outer);
+    expect(viewOfScreen(inInner, 'race', []).zoomed).toEqual(race);
+    const left = viewOfScreen(inInner, 'pits', []);
+    expect(viewOfScreen(left, 'race', []).zoomed).toBeNull();
   });
 });
 
