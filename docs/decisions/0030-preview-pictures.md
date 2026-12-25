@@ -12,6 +12,7 @@
 - **Drawn at full size, then scaled down,** which keeps thin lines and large images smooth.
 - **Fonts and images are loaded for the pictures alone** and released after: an edit made meanwhile releases the canvas's.
 - **A picture that cannot be made is dropped,** the opened one too, and one message says which screen has none. The export goes on. This happens when an SVG with a `foreignObject` keeps the browser from reading the canvas (0025). A font that is not in the package is no such case: the picture has the substitute the canvas shows.
+- **The dashboard counts as exported just before the download starts,** once the file is made. Drawing takes a moment, so the export no longer ends within the click: marked afterwards, a page left right after the download would still ask about unexported changes the next time.
 - **One export at a time.** A click while one is under way does nothing. An edit made meanwhile is not in the file and counts as not exported.
 
 **Rejected.**
