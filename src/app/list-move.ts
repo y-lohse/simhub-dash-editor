@@ -3,6 +3,7 @@ import { widgetLoop } from '../model/copy-items';
 import { containerOf, itemsWithPaths, SCREEN, itemAtPath } from '../model/containers';
 import { ITEM_ID, type DashboardPackage } from '../model/dashboard';
 import { updateItem } from '../model/edit-dashboard';
+import { itemsForFile } from '../model/edit-images';
 import { moveItems, type ItemPlace } from '../model/edit-structure';
 import { planMove } from '../model/move-items';
 import { keptOnScreen, type DrawnItems } from './item-places';
@@ -66,12 +67,14 @@ export function movedInList(
   if (changesContainer) {
     const kept = keptOnScreen(source, moved, destination, place.container, 'moved');
     notice = kept.notice;
+    // Another file needs the images the items name.
+    const carried = itemsForFile(dashboardPackage, from.fileName, place.fileName, kept.items);
     written = moved.reduce((current, path, i) => {
-      const item = kept.items[i];
+      const item = carried.items[i];
       return item === undefined
         ? current
         : updateItem(current, from.fileName, from.screenIndex, path, () => item);
-    }, dashboardPackage);
+    }, carried.dashboardPackage);
   }
   const after = moveItems(written, from.fileName, from.screenIndex, moved, place);
 

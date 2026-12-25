@@ -1,5 +1,6 @@
 import { strToU8, zipSync } from 'fflate';
 import type { DashboardFile, DashboardPackage, PackageFile } from './dashboard';
+import { withoutUnusedCopies } from './edit-images';
 import { serializeDjson, serializeMetadata } from './export-djson';
 
 /** The files of the dashboard folder, with paths relative to it and `/`-separated. */
@@ -15,7 +16,7 @@ export function writeDashboardFolder(dashboardPackage: DashboardPackage): Packag
 export function writeSimhubdash(dashboardPackage: DashboardPackage): Uint8Array {
   return zipSync(
     Object.fromEntries(
-      writeDashboardFolder(dashboardPackage).map((file) => [
+      writeDashboardFolder(withoutUnusedCopies(dashboardPackage)).map((file) => [
         `${dashboardPackage.folderName}\\${file.path.replaceAll('/', '\\')}`,
         file.bytes,
       ]),
@@ -24,7 +25,9 @@ export function writeSimhubdash(dashboardPackage: DashboardPackage): Uint8Array 
 }
 
 function dashboardFiles(file: DashboardFile): PackageFile[] {
-  const files = [{ path: file.fileName, bytes: strToU8(serializeDjson(file.dashboard)) }];
+  const files: PackageFile[] = [
+    { path: file.fileName, bytes: strToU8(serializeDjson(file.dashboard)) },
+  ];
   if (file.metadata !== null) {
     files.push({
       path: `${file.fileName}.metadata`,
@@ -32,10 +35,20 @@ function dashboardFiles(file: DashboardFile): PackageFile[] {
     });
   }
   if (file.images !== null) {
-    files.push({
-      path: `${file.fileName}.ressources`,
-      bytes: zipSync(Object.fromEntries(file.images.map((image) => [image.path, image.bytes]))),
-    });
+    files.push({ path: `${file.fileName}.ressources`, bytes: ressources(file.images) });
   }
   return files;
+}
+
+// One zip for each list of images: the versions the undo history keeps share their lists, and what
+// is saved of each would otherwise hold every picture again.
+const zipped = new WeakMap<readonly PackageFile[], Uint8Array>();
+
+function ressources(images: readonly PackageFile[]): Uint8Array {
+  let bytes = zipped.get(images);
+  if (bytes === undefined) {
+    bytes = zipSync(Object.fromEntries(images.map((image) => [image.path, image.bytes]))).slice();
+    zipped.set(images, bytes);
+  }
+  return bytes;
 }

@@ -22,6 +22,7 @@ import { WidgetFilesContext } from './widget-context';
 import { evaluateMaths } from './maths';
 import type { Setting } from './setting-table';
 import { useSettingEdit, type OnEdit, type SettingEdit } from './use-setting-edit';
+import type { Edit } from './open-document';
 import { WeightField } from './WeightField';
 
 /** What a field shows: of one setting, or of all those of a set together. */
@@ -158,9 +159,9 @@ function Field({ item, location, settings, label, shortLabel, onEdit, extra, act
     );
   }
   const shown = fieldValue(item, settings);
-  const once = (value: SettingValue) => {
+  const once = (value: SettingValue, prepare?: Edit) => {
     edit.start();
-    edit.write(value);
+    edit.write(value, prepare);
   };
 
   return (
@@ -237,7 +238,7 @@ function Control({
   shown: FieldValue;
   edit: SettingEdit;
   /** A change that is a step of its own. */
-  onChoose: (value: SettingValue) => void;
+  onChoose: (value: SettingValue, prepare?: Edit) => void;
 }) {
   const { value, untouched } = shown;
   const widgets = useContext(WidgetFilesContext);
@@ -310,9 +311,9 @@ function Control({
           fileName={holder}
           text={field.text}
           placeholder={missing}
-          onChoose={(name) => {
+          onChoose={(name, prepare) => {
             if (name === null) edit.reset();
-            else onChoose(name);
+            else onChoose(name, prepare);
           }}
         />
       );
