@@ -216,15 +216,15 @@ function ScreenRow({
             }}
           />
         ) : (
-          <Box style={{ flex: 1, minWidth: 0 }}>
+          // The marks go under the name when the line has no room for both.
+          <Group gap={6} style={{ flex: 1, minWidth: 0, rowGap: 0 }}>
             <UnstyledButton
               ref={button}
               fz="sm"
               py={2}
-              w="100%"
               aria-pressed={isShown}
               aria-description={marks?.description}
-              style={{ display: 'block', overflowWrap: 'anywhere' }}
+              style={{ flex: '1 1 4em', minWidth: 0, overflowWrap: 'anywhere' }}
               onClick={onSelect}
               onDoubleClick={() => {
                 setRenaming(true);
@@ -241,7 +241,6 @@ function ScreenRow({
                 size="xs"
                 c="dimmed"
                 lh={1.2}
-                pb={2}
                 aria-hidden
                 title={marks.description}
                 onClick={onSelect}
@@ -249,7 +248,7 @@ function ScreenRow({
                 {marks.text}
               </Text>
             )}
-          </Box>
+          </Group>
         )}
         {isAuto && (
           <Badge size="xs" variant="light" title="The screen Auto screen choice shows">

@@ -131,7 +131,12 @@ export function useScreenSettings({
       if (of === undefined || !live || identity === undefined) return;
       const value = (key: ScreenFormulaKey): ScreenFormulaValue | null => {
         const found = screenFormulaResult(state, of, index, key);
-        return found === null ? null : { shown: shownResult(found), held: found.value === true };
+        return found === null
+          ? null // A screen formula sets no property, so only its result is shown.
+          : {
+              shown: shownResult({ ...found, value: undefined }),
+              held: found.value === true,
+            };
       };
       const status = {
         enabled: value('ScreenEnabledExpression'),
