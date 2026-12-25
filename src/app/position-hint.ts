@@ -45,7 +45,7 @@ export function positionMarker(
       .map(([, glyph]) => glyph)
       .join(''),
     hint: [
-      ...blocked.map((entry) => sentence(entry, path, live)),
+      ...blocked.map((entry) => blockedSentence(entry, path, live)),
       ...(locked ? [] : sized.map((entry) => sizeSentence(entry, path, live))),
     ],
   };
@@ -77,7 +77,12 @@ function sizeSentence(
   }
 }
 
-function sentence({ item, block, path: at }: BlockedItem, path: string, live: boolean): string {
+/** Why `block` limits moving, said of the item at `path`: one in it is named. */
+export function blockedSentence(
+  { item, block, path: at }: BlockedItem,
+  path: string,
+  live: boolean,
+): string {
   const subject = at === path ? '' : `In it, ${named(item)}: `;
   const keys = block.keys.join(' and ');
   switch (block.cause) {
@@ -94,7 +99,8 @@ function sentence({ item, block, path: at }: BlockedItem, path: string, live: bo
   }
 }
 
-function named(item: Item): string {
+/** How a sentence names an item. */
+export function named(item: Item): string {
   const name = itemName(item);
   return name === undefined || name === '' ? `(unnamed ${itemType(item)})` : `“${name}”`;
 }

@@ -245,7 +245,8 @@ function sum(children: readonly (Box | null)[], size: (box: Box) => number): num
   return children.reduce((total, box) => (box === null ? total : total + size(box)), 0);
 }
 
-function groupPadding(group: GroupProps<string>): Sides {
+/** `GroupPadding`, its omitted sides 0. */
+export function groupPadding(group: GroupProps<string>): Sides {
   const padding = group.GroupPadding ?? {};
   return {
     left: effective(padding, PADDING_STYLE_DEFAULTS, 'PaddingLeft'),
