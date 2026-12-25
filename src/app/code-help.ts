@@ -3,6 +3,7 @@
 import {
   acceptCompletion,
   autocompletion,
+  closeCompletion,
   completionStatus,
   pickedCompletion,
   snippet,
@@ -30,6 +31,7 @@ import {
 } from '@codemirror/view';
 import { enclosingCall } from '../formula/cursor-context';
 import { formulaTokens, nameAt, type FormulaName } from './formula-tokens';
+import { colourOffer, INSERT_COLOUR } from './insert-colour';
 import { findReferenceItem, type Insertion, type ReferenceItem } from './reference-items';
 import { expectedArgument, type Suggest, type Suggestion } from './suggestions';
 
@@ -74,6 +76,10 @@ export interface Help {
   readonly suggest: Suggest;
   /** Full names of the inputs the dashboard reads. */
   readonly used: ReadonlySet<string>;
+  /** Whether the formula gives a colour. */
+  readonly colourSetting: boolean;
+  /** Picks a colour to write over `from` to `to`. */
+  readonly insertColour: (view: EditorView, from: number, to: number) => void;
 }
 
 export interface Hovered {
@@ -90,19 +96,41 @@ function accept({ insertion, from, to, cursor }: Suggestion) {
 
 function suggestions(help: () => Help): Extension {
   const source = (context: CompletionContext): CompletionResult | null => {
-    const { suggest, used } = help();
-    const found = suggest(context.state.doc.toString(), context.pos, context.explicit, used);
-    if (found === null) return null;
+    const { suggest, used, colourSetting, insertColour } = help();
+    const written = context.state.doc.toString();
+    const found = suggest(written, context.pos, context.explicit, used);
+    const offer = colourOffer(
+      written,
+      context.pos,
+      context.state.selection.main.to,
+      context.explicit,
+      colourSetting,
+    );
+    const range = found ?? offer;
+    if (range === null) return null;
+    const names: Completion[] = (found?.options ?? []).map((option) => ({
+      label: option.label,
+      detail: option.detail,
+      apply: accept(option),
+    }));
+    const colours: Completion[] =
+      offer === null
+        ? []
+        : [
+            {
+              label: INSERT_COLOUR,
+              apply: (view: EditorView) => {
+                closeCompletion(view);
+                insertColour(view, offer.from, offer.to);
+              },
+            },
+          ];
     return {
-      from: found.from,
-      to: found.to,
-      // The order is the reference search's.
+      from: range.from,
+      to: range.to,
+      // The order is the reference search's, the colour first where one belongs.
       filter: false,
-      options: found.options.map((option) => ({
-        label: option.label,
-        detail: option.detail,
-        apply: accept(option),
-      })),
+      options: offer?.expected ? [...colours, ...names] : [...names, ...colours],
       // At once, so that Enter never meets a list that is behind the text.
       update: (_current, _from, _to, next) => source(next),
     };
