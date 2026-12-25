@@ -524,14 +524,18 @@ test.describe('on a Retina screen', () => {
       void dialog.dismiss();
     });
     await open(page, fixture);
-    await dropOnCanvas(page, 200, 100, {
+    await dropOnCanvas(page, 400, 240, {
       name: 'hostile.svg',
       bytes: new TextEncoder().encode(hostile),
     });
-    // 4 units wide, drawn 200 wide: the edge at 2 units is at 200, and stays an edge. A foreign
-    // object keeps the browser from reading the canvas back, so the screen is looked at.
+    // 4 units wide, drawn 200 wide: the edge at 2 units is at 400, and stays an edge when zoomed.
+    // A foreign object keeps the browser from reading the canvas back, so the screen is looked at.
     await expect(selected(page)).toHaveCount(1);
     await page.keyboard.press('Escape');
+    for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Zoom in' }).click();
+    await expect
+      .poll(async () => parseInt((await page.getByLabel('Zoom level').textContent()) ?? ''))
+      .toBeGreaterThan(700);
     const colour = async (x: number, y: number) => {
       const [left, top] = await at(page, x, y);
       const shot = await page.screenshot({ clip: { x: left, y: top, width: 1, height: 1 } });
@@ -543,8 +547,9 @@ test.describe('on a Retina screen', () => {
         return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)].join();
       })()`);
     };
-    await expect.poll(() => colour(197, 80)).toBe('0,255,0');
-    await expect.poll(() => colour(203, 80)).toBe('0,0,0');
+    // Within one pixel of the 200 × 100 a bitmap would have, which would be blurred here.
+    await expect.poll(() => colour(399.7, 220)).toBe('0,255,0');
+    await expect.poll(() => colour(400.3, 220)).toBe('0,0,0');
 
     // The list's thumbnail loads it too.
     await showImages(page);
