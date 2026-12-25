@@ -2,6 +2,7 @@ import {
   referenceEntries,
   referenceGroups,
   type CallEntry,
+  type FormatTarget,
   type ReferenceEntry,
 } from '../formula/function-reference';
 import { normaliseInputName } from '../formula/inputs';
@@ -64,6 +65,19 @@ export function itemSummary(item: ReferenceItem): string {
     case 'variable':
       return 'Dashboard variable';
   }
+}
+
+/** The format codes for one kind of value, all of them for null. */
+export function formatCodeItems(
+  items: readonly ReferenceItem[],
+  of: FormatTarget | null,
+): ReferenceItem[] {
+  return items.filter(
+    (item) =>
+      item.kind === 'entry' &&
+      item.entry.form === 'format code' &&
+      (of === null || item.entry.formats.includes(of)),
+  );
 }
 
 function searchable(item: ReferenceItem): Searchable {

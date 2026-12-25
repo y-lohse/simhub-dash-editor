@@ -1,8 +1,13 @@
 import { useCallback, useState } from 'react';
 import { itemAtPath } from '../model/containers';
-import { ITEM_ID, type Binding } from '../model/dashboard';
+import { ITEM_ID, type Binding, type Item } from '../model/dashboard';
 import { updateItem } from '../model/edit-dashboard';
-import { formulaBinding, withFormula, withoutFormula } from '../model/edit-formula';
+import {
+  formulaBinding,
+  withFormatString,
+  withFormula,
+  withoutFormula,
+} from '../model/edit-formula';
 import { SETTINGS } from './setting-table';
 import { startingFormula } from './formula-target';
 import type { Gesture } from './history';
@@ -35,6 +40,8 @@ export interface FormulaSession {
   readonly reveal: Session['reveal'];
   /** `gesture` for a change that is an undo step apart from the session's other changes. */
   readonly write: (text: string, gesture?: Gesture) => void;
+  /** The formula's format code, in the undo step of `gesture`: the code field's own. */
+  readonly writeFormat: (code: string, gesture: Gesture) => void;
   readonly remove: () => void;
   readonly close: () => void;
 }
@@ -55,8 +62,8 @@ export function useFormulaSession(inspected: InspectedItem | null, onEdit: OnEdi
     }
   }
 
-  const change = useCallback(
-    (property: string, text: string | null, gesture: Gesture) => {
+  const edit = useCallback(
+    (update: (item: Item) => Item, gesture: Gesture) => {
       if (inspected === null) return;
       const { fileName, screenIndex, path, ids } = inspected.location;
       onEdit((current) => {
@@ -64,12 +71,29 @@ export function useFormulaSession(inspected: InspectedItem | null, onEdit: OnEdi
         const items = file?.dashboard.Screens?.[screenIndex]?.Items ?? [];
         // The place may hold another item by the time the edit applies.
         if (itemAtPath(items, path)?.[ITEM_ID] !== ids.at(-1)) return current;
-        return updateItem(current, fileName, screenIndex, path, (item) =>
-          text === null ? withoutFormula(item, property) : withFormula(item, property, text),
-        );
+        return updateItem(current, fileName, screenIndex, path, update);
       }, gesture);
     },
     [inspected, onEdit],
+  );
+
+  const change = useCallback(
+    (property: string, text: string | null, gesture: Gesture) => {
+      edit(
+        (item) =>
+          text === null ? withoutFormula(item, property) : withFormula(item, property, text),
+        gesture,
+      );
+    },
+    [edit],
+  );
+
+  const property = session?.property ?? null;
+  const writeFormat = useCallback(
+    (code: string, gesture: Gesture) => {
+      if (property !== null) edit((item) => withFormatString(item, property, code), gesture);
+    },
+    [property, edit],
   );
 
   const open = useCallback(
@@ -114,5 +138,5 @@ export function useFormulaSession(inspected: InspectedItem | null, onEdit: OnEdi
   }, []);
 
   const reveal = session?.reveal ?? null;
-  return { property: session?.property ?? null, reveal, binding, open, write, remove, close };
+  return { property, reveal, binding, open, write, writeFormat, remove, close };
 }

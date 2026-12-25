@@ -3,6 +3,7 @@ import { lazy, memo, Suspense, useCallback, useId, useMemo, useRef, useState } f
 import type { DashboardVariable } from '../model/dashboard';
 import type { InputUse } from '../model/input-finder';
 import type { CodeEditorHandle } from './CodeEditor';
+import { FormatCodeField, type FormatField } from './FormatCodeField';
 import { formulaInputs } from './formula-inputs';
 import { FormulaResult } from './FormulaResult';
 import type { Gesture } from './history';
@@ -58,6 +59,8 @@ interface Props {
   /** The test values, the same as in the Test values tab. */
   values: SetValues;
   onValuesChange: (values: SetValues) => void;
+  /** For a formula whose result is formatted by a code. */
+  format?: FormatField | null;
 }
 
 /** One formula, with its result and the test values of the inputs it reads. */
@@ -80,6 +83,7 @@ export const FormulaEditor = memo(function FormulaEditor({
   notComputed,
   values,
   onValuesChange,
+  format = null,
 }: Props) {
   const [height, setHeight] = useState(240);
   const drag = useRef<{ startY: number; startHeight: number } | null>(null);
@@ -88,10 +92,13 @@ export const FormulaEditor = memo(function FormulaEditor({
   // A failure marked in the text is not said again beside it.
   const failure = locked === null ? (result?.failure ?? null) : null;
   const placed = failure !== null && textareaText(failure.source) === textareaText(text);
+  // Nor is a problem said under the format code.
+  const formatted = format === null ? undefined : result?.format;
+  const said = [placed ? failure.reason : null, formatted?.reason];
   const beside =
-    result !== null && placed
-      ? { ...result, problems: result.problems.filter((problem) => problem !== failure.reason) }
-      : result;
+    result === null
+      ? null
+      : { ...result, problems: result.problems.filter((problem) => !said.includes(problem)) };
   const [tab, setTab] = useState<string | null>('result');
   const reference = useReferenceView();
   const items = useMemo(() => referenceItems(variables), [variables]);
@@ -122,6 +129,16 @@ export const FormulaEditor = memo(function FormulaEditor({
     },
     [items, show],
   );
+  const { showCodes } = reference;
+  const resultType = result?.type;
+  const showFormatCodes = () => {
+    setTab('reference');
+    showCodes(
+      resultType === 'number' || resultType === 'duration' || resultType === 'date'
+        ? resultType
+        : null,
+    );
+  };
   // While a formula is open, F1 asks about its names and never opens the browser's help.
   useKeyDown((event) => {
     if (event.key === 'F1') event.preventDefault();
@@ -237,6 +254,15 @@ export const FormulaEditor = memo(function FormulaEditor({
             borderLeft: border,
           }}
         >
+          {/* Also beside the text: its problem does not move the line being typed. */}
+          {format !== null && (
+            <FormatCodeField
+              key={formulaKey}
+              field={format}
+              problem={formatted?.problem ?? null}
+              onShowCodes={showFormatCodes}
+            />
+          )}
           <Tabs.List style={{ flexShrink: 0 }}>
             <Tabs.Tab value="result" fz="xs" py={6}>
               Result now

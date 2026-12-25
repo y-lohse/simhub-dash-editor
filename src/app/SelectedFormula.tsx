@@ -1,8 +1,9 @@
-import { useCallback } from 'react';
-import { isColourSetting } from './formula-target';
+import { useCallback, useMemo } from 'react';
 import type { DashboardVariable } from '../model/dashboard';
 import type { InputUse } from '../model/input-finder';
+import type { FormatField } from './FormatCodeField';
 import { FormulaEditor } from './FormulaEditor';
+import { isColourSetting, takesFormat } from './formula-target';
 import type { ShownInspection } from './item-inspection';
 import { itemType } from './item-summary';
 import { SETTINGS } from './setting-table';
@@ -43,7 +44,23 @@ export function SelectedFormula({
   values,
   onTestStateChange,
 }: Props) {
-  const { property, binding } = session;
+  const { property, binding, writeFormat } = session;
+  const item = inspected.item;
+  const code = binding?.kind === 'Formula' ? (binding.props.FormatString ?? '') : '';
+  const mode = inspected.bindings.find((one) => one.property === property)?.mode ?? 'formula';
+  const locked =
+    mode === 'JavaScript (unsupported)'
+      ? JAVASCRIPT_FORMULA
+      : mode === 'unknown'
+        ? UNKNOWN_FORMULA
+        : null;
+  const formatted = property !== null && takesFormat(item, property);
+  const formatState = locked !== null ? 'locked' : binding === undefined ? 'missing' : 'editable';
+  const format = useMemo(
+    (): FormatField | null =>
+      formatted ? { code, state: formatState, onChange: writeFormat } : null,
+    [formatted, code, formatState, writeFormat],
+  );
   const onValuesChange = useCallback(
     (setValues: SetValues) => {
       onTestStateChange({ setValues });
@@ -51,7 +68,7 @@ export function SelectedFormula({
     [onTestStateChange],
   );
   if (property === null) return null;
-  const { item, bindings } = inspected;
+  const { bindings } = inspected;
   const index = bindings.findIndex((one) => one.property === property);
   const setting = SETTINGS.find((one) => one.key === property);
   const settingName =
@@ -61,13 +78,6 @@ export function SelectedFormula({
         ? setting.label
         : `${setting.set} ${setting.label.toLowerCase()}`;
   const name = item.props['Name'];
-  const mode = bindings[index]?.mode ?? 'formula';
-  const locked =
-    mode === 'JavaScript (unsupported)'
-      ? JAVASCRIPT_FORMULA
-      : mode === 'unknown'
-        ? UNKNOWN_FORMULA
-        : null;
   return (
     <FormulaEditor
       // Not a `key` here: the reference's search stays for the next formula.
@@ -93,6 +103,7 @@ export function SelectedFormula({
       }
       values={values}
       onValuesChange={onValuesChange}
+      format={format}
     />
   );
 }

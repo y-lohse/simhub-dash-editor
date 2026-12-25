@@ -143,7 +143,8 @@ interface Token {
   text: string;
 }
 
-function sections(pattern: string): Token[][] {
+/** The `;` sections of a custom pattern; text in quotes or after `\` has an empty `symbol`. */
+export function writtenSections(pattern: string): Token[][] {
   const result: Token[][] = [];
   let section: Token[] = [];
   for (const [text] of pattern.matchAll(/"[^"]*"?|'[^']*'?|\\[\s\S]?|[Ee][+-]?0+|[\s\S]/g)) {
@@ -247,7 +248,7 @@ export function formatNumber(value: NumericValue, pattern: string) {
   if (code && Number(precision) <= 99)
     return standard(value, code, precision ? Number(precision) : undefined);
   const mag = magnitude(value);
-  const [positive = [], negative, zero] = sections(pattern);
+  const [positive = [], negative, zero] = writtenSections(pattern);
   if (mag.digits === 0n) return customSection(mag, zero?.length ? zero : positive).text;
   const minus = isNegative(value);
   const useNegative = minus && Boolean(negative?.length);

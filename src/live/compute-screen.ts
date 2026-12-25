@@ -929,6 +929,8 @@ function applyBinding(
             },
           );
     state.result = 'value' in result ? result.value : undefined;
+    state.format =
+      type === 'string' && binding.kind === 'Formula' ? binding.props.FormatString : undefined;
     const written: unknown = Reflect.get(owner, property);
     if (state.written !== written) state.last = undefined;
     state.written = written;

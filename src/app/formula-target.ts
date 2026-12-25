@@ -4,8 +4,10 @@ import {
   ITEM_TARGETS,
   MARGIN_STYLE_TARGETS,
   PADDING_STYLE_TARGETS,
+  type TargetType,
 } from '../live/bindable-properties';
 import type { Item } from '../model/dashboard';
+import { formulaBinding } from '../model/edit-formula';
 import { settingState, type SettingKey } from '../model/item-settings';
 
 const SUB_TARGETS = new Map([
@@ -15,10 +17,9 @@ const SUB_TARGETS = new Map([
   ['ChildsMargin', MARGIN_STYLE_TARGETS],
 ]);
 
-/** What SimHub takes a formula on `property` of an item of this kind to give. */
-function targetType(kind: Item['kind'], property: string) {
+function targetType(kind: Item['kind'], key: string): TargetType | undefined {
   if (kind === 'Opaque') return undefined;
-  const [first = '', second] = property.split('.');
+  const [first = '', second] = key.split('.');
   return second === undefined ? ITEM_TARGETS[kind].get(first) : SUB_TARGETS.get(first)?.get(second);
 }
 
@@ -26,6 +27,12 @@ function targetType(kind: Item['kind'], property: string) {
 export function isBindable(kind: Item['kind'], key: SettingKey): boolean {
   const type = targetType(kind, key);
   return type !== undefined && type !== 'unbindable';
+}
+
+/** Whether a formula of `property` gives a text, the only result SimHub applies a format to. */
+export function takesFormat(item: Item, property: string): boolean {
+  const binding = formulaBinding(item, property);
+  return targetType(item.kind, property) === 'string' && (binding?.kind ?? 'Formula') === 'Formula';
 }
 
 export function isColourSetting(kind: Item['kind'], property: string): boolean {
