@@ -638,6 +638,27 @@ describe('copy numbers', () => {
     });
   });
 
+  it('does not count a plain layer, which has no copies of its own', async () => {
+    const inner = layer('inner', {}, rect('c', [10, 10, 30, 10], { Height: 'repeatindex() * 4' }));
+    const { item } = await convert({ items: [rows('1', inner)] }, '0.0.1');
+    expect(passed(item)).toEqual([['RepeatIndex', 'repeatindex()']]);
+  });
+
+  it('has nothing to say of a layer repeated by a formula when none is around it', async () => {
+    const alone = {
+      ...layer(
+        'l',
+        { RepeatTopOffset: 20 },
+        rect('c', [10, 10, 30, 10], { Width: 'repeatindex() * 9' }),
+      ),
+      Bindings: bind({ Repetitions: '[N]' }),
+    };
+    const { plan, item, pictures, now } = await convert({ items: [alone, area] }, '0', '1');
+    expect(plan.formulas).toEqual([]);
+    expect(passed(item)).toEqual([]);
+    expectSame(pictures, now.pictures);
+  });
+
   it('says when the layer meant is not known', async () => {
     const cells = {
       ...layer('cells', {}, rect('c', [10, 10, 30, 10], { Height: 'repeatindex()' })),
@@ -835,4 +856,20 @@ it('passes on what a widget received, declared or not, and its own size', () => 
     ['Given', '[variable.Given]'],
     ['DashboardWidth', 'dashboardwidth()'],
   ]);
+});
+
+it('lists a stored value that is set both in the widget and outside', async () => {
+  const { plan, item } = await convert(
+    {
+      items: [
+        rect('outside', [100, 0, 10, 10], { Width: "setvalue('both', 1)" }),
+        rect('sets', [0, 0, 10, 10], { Width: "setvalue('both', 2)" }),
+        rect('reads', [0, 0, 10, 10], { Width: "getvalue('both', 3)" }),
+      ],
+    },
+    '1',
+    '2',
+  );
+  expect(plan.formulas.map(({ place }) => place)).toEqual(['“reads” › Width']);
+  expect(passed(item)).toEqual([]);
 });
