@@ -1,5 +1,5 @@
 // Grouping items, putting them in a layer and ungrouping, without moving anything on screen:
-// docs/decisions/0018-grouping-items.md.
+// docs/decisions/0019-grouping-items.md.
 import { parseColor } from '../model/color';
 import { splitByLock, type Added } from '../model/copy-items';
 import { childItems, containerOf, isGroup, itemAtPath, SCREEN } from '../model/containers';
