@@ -35,8 +35,7 @@ async function openFull(page: Page) {
 }
 
 const guides = (page: Page) => page.getByRole('button', { name: /guide at/ });
-const guide = (page: Page, name: string) =>
-  page.getByRole('button', { name: `${name}`, exact: true });
+const guide = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const ruler = (page: Page, side: 'top' | 'left') =>
   page.getByRole('button', {
     name: side === 'top' ? 'Add a horizontal guide' : 'Add a vertical guide',

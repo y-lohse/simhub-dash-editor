@@ -125,8 +125,9 @@ describe('saved guides', () => {
 
   it('are none in a record from before there were guides', () => {
     const dashboard = opened(['a']);
-    const { guides: _, ...old } = toStored(dashboard, false, newTestState(), guided(dashboard));
-    const restored = fromStored(structuredClone(old));
+    const old = structuredClone(toStored(dashboard, false, newTestState(), guided(dashboard)));
+    Reflect.deleteProperty(old, 'guides');
+    const restored = fromStored(old);
     expect(restored.ok && restored.guides).toEqual({});
   });
 
