@@ -1,6 +1,6 @@
 // How SimHub applies bindings in one frame: docs/format/simhub-item-model.md, "Bindings".
 import type { FormulaValue } from '../formula/values';
-import { isContainer, type Group } from '../model/containers';
+import { childItems, isContainer, type Group } from '../model/containers';
 import {
   ADDED_BINDING,
   ITEM_ID,
@@ -60,6 +60,7 @@ import {
   type LiveState,
   type WidgetState,
 } from './live-state';
+import { childOnWay, isOnWay, wayTo, type Way } from './opened-widget';
 import { refreshDue, refreshed, type RefreshSource } from './refresh-limits';
 import { reuse } from './reuse-computed';
 import { chooseWidgetScreen, screenLabel, type GameState } from './screen-choice';
@@ -168,6 +169,8 @@ interface Frame {
    * they computed last.
    */
   readonly frozen: boolean;
+  /** The way from this screen to the widget opened on its own canvas; null when none leads on. */
+  readonly way: Way | null;
 }
 
 /** Where a binding sits, for its problems and its state key. */
@@ -190,6 +193,8 @@ interface Site {
  * `computeVariablesBeforeScreenRoles` result when the caller computed it to choose the screen;
  * without it, that step runs here first.
  * `gameState` chooses the screens of the widgets that follow screen roles.
+ * `way` leads to the widget opened on its own canvas, whose results go to its `opening` instead of
+ * the screen's.
  */
 export function computeScreen(
   file: DashboardFile,
@@ -200,6 +205,7 @@ export function computeScreen(
   state: LiveState,
   gameState: GameState,
   beforeScreenRoles?: LiveVariables,
+  way: Way | null = null,
 ): LiveScreen {
   const index = file.dashboard.Screens?.indexOf(screen) ?? -1;
   if (index < 0) throw new Error(`The screen is not one of ${file.fileName}'s screens`);
@@ -223,12 +229,26 @@ export function computeScreen(
   const shared = newShared(widgetFiles, gameState);
   addVariableProblems(shared, [...before.problems, ...after.problems], null);
   const names = { active: name, root: name };
-  const computed = computeRootScreen(file, screen, index, names, testValues, time, state, shared);
+  const computed = computeRootScreen(
+    file,
+    screen,
+    index,
+    names,
+    testValues,
+    time,
+    state,
+    shared,
+    way,
+  );
+  return liveScreen(computed, after.values, shared);
+}
+
+function liveScreen(screen: Screen, values: LiveVariables['values'], shared: Shared): LiveScreen {
   return {
-    screen: computed,
+    screen,
     problems: [...shared.problems.values()],
     variables: {
-      values: after.values,
+      values,
       problems: [...shared.variableProblems.values()],
       widgets: shared.widgetVariables,
     },
@@ -281,6 +301,7 @@ export function computeLayerScreen(
     time,
     state,
     shared,
+    null,
   );
   return {
     screenIndex,
@@ -314,6 +335,7 @@ function computeRootScreen(
   time: FrameTime,
   state: LiveState,
   shared: Shared,
+  way: Way | null,
 ): Screen {
   return computeScreenItems(screen, {
     formulas: {
@@ -334,6 +356,7 @@ function computeRootScreen(
     copyKey: '',
     extraCopy: false,
     frozen: false,
+    way,
   });
 }
 
@@ -371,12 +394,14 @@ function addVariableProblems(
 
 /**
  * Computes the widget a computed `WidgetItem` shows: the variables it passes, in the parent's
- * frame, then the widget file's frame on the screen it selects, with the instance's own state.
+ * frame, then the widget file's frame on the screen it selects, with the instance's own state. An
+ * item on the way to the opened widget shows the file and screen held open.
  */
 function computeWidget(props: WidgetItem['props'], written: WidgetItem['props'], site: Site): void {
   const { frame } = site;
+  const way = frame.way?.step.path === site.path ? frame.way : null;
   const passed = computePassedVariables(props.Variables, site);
-  const file = widgetFileNamed(frame.shared.widgetFiles, props.FileName);
+  const file = way?.step.file ?? widgetFileNamed(frame.shared.widgetFiles, props.FileName);
   const screens = file?.dashboard.Screens ?? [];
   // The renderer reports a missing widget file or screen.
   if (file === undefined || screens.length === 0) return;
@@ -410,7 +435,9 @@ function computeWidget(props: WidgetItem['props'], written: WidgetItem['props'],
   // With roles and activation the screen is chosen after the first variable step, which then
   // reads the screen shown last (docs/format/simhub-item-model.md, "Widgets in a frame").
   let index = fixed ?? selected;
-  const last = activated ? widget.state.rootScreenName : (screens[index]?.Name ?? null);
+  const last = activated
+    ? widget.state.rootScreenName
+    : (screens[way?.step.screenIndex ?? index]?.Name ?? null);
   const formulas: FormulaFrame = {
     file,
     testValues,
@@ -438,30 +465,50 @@ function computeWidget(props: WidgetItem['props'], written: WidgetItem['props'],
       );
     }
   }
+  if (way !== null) {
+    way.opening.pages.push(index);
+    index = way.step.screenIndex ?? index;
+  }
   const screen = screens[index];
-  // The renderer reports the cycle.
-  if (screen === undefined || frame.shown.has(screen)) return;
+  // The renderer reports the cycle. The way to the opened widget has an end, a cycle or not.
+  if (screen === undefined || (way === null && frame.shown.has(screen))) return;
   const names = { active: screen.Name ?? null, root };
   widget.state.rootScreenName = names.active;
   if (before !== null) {
     const after = computeVariables({ ...formulas, screenNames: names }, false);
     widget.variableProblems = [...before.problems, ...after.problems];
   }
-  addVariableProblems(frame.shared, widget.variableProblems, instance);
-  frame.shared.widgetVariables.set(path, { label, values: variableValues(file, widget.state) });
+  const opened = way !== null && way.rest.length === 0;
+  const { gameState, widgetFiles } = frame.shared;
+  const shared = opened ? newShared(widgetFiles, gameState) : frame.shared;
+  addVariableProblems(shared, widget.variableProblems, opened ? null : instance);
+  const values = variableValues(file, widget.state);
+  if (!opened) shared.widgetVariables.set(path, { label, values });
   const computed = computeScreenItems(screen, {
     formulas: { ...formulas, screenNames: names },
     screenLabel: screenLabel(screen, index),
     keyPrefix: screenKey(file.fileName, screenIdentity(screen, index)),
-    shared: frame.shared,
-    instance,
+    shared,
+    instance: opened ? null : instance,
     shown: new Set([...frame.shown, screen]),
     copies: [],
     copyKey: '',
     extraCopy: false,
     frozen: frame.frozen,
+    way: way === null ? null : wayTo(way.rest, way.opening),
   });
-  frame.shared.widgets.set(path, { screenIndex: index, screen: computed });
+  if (!opened) {
+    shared.widgets.set(path, { screenIndex: index, screen: computed });
+    return;
+  }
+  const { opening } = way;
+  opening.opened = {
+    live: liveScreen(computed, values, shared),
+    screenIndex: index,
+    pages: opening.pages,
+    hidden: opening.hidden,
+    state: widget.state,
+  };
 }
 
 /** The screen a widget with `FreezePageChanges` keeps, chosen again when the user edits the choice. */
@@ -549,7 +596,16 @@ function computeNewItem(item: Item, site: Site): Item {
     (values.get('Visible') ?? item.props.Visible) === false ||
     (item.kind === 'Layer' && extraCopies(withValues(item.props, values)) < 0);
   if (hidden) {
-    return withProps(item, withValues(item.props, values));
+    const { way } = site.frame;
+    if (way === null || !isOnWay(way, site.path)) {
+      return withProps(item, withValues(item.props, values));
+    }
+    way.opening.hidden = true;
+    if (isContainer(item)) {
+      const extra = item.kind === 'Layer' ? extraCopies(withValues(item.props, values)) : 0;
+      computeOnWay(childItems(item), way, frameOfCopy(site, 1, extra), site.path);
+      return withProps(item, withValues(item.props, values));
+    }
   }
   for (const [property, binding] of Object.entries(bindings)) {
     if (!first.includes(property)) {
@@ -616,17 +672,7 @@ function computeLayer(props: Layer['props'], site: Site): Layer['props'] {
   let original = children;
   for (let copy = 1; copy <= extra + 1; copy++) {
     const copyPath = copy === 1 ? path : `${path}@${String(copy)}`;
-    const copyFrame: Frame = {
-      ...frame,
-      ...(extra === 0
-        ? {}
-        : {
-            formulas: { ...frame.formulas, repeatIndices: [...frame.formulas.repeatIndices, copy] },
-            copies: [...frame.copies, `${site.item} copy ${String(copy)}`],
-            copyKey: copy === 1 ? frame.copyKey : copyKey(site.key, copy),
-          }),
-      extraCopy: frame.extraCopy || copy > 1,
-    };
+    const copyFrame = frameOfCopy(site, copy, extra);
     const computed = children.map((child, i) =>
       computeItem(child, `${copyPath}.${String(i)}`, copyFrame),
     );
@@ -634,6 +680,25 @@ function computeLayer(props: Layer['props'], site: Site): Layer['props'] {
     else frame.shared.layerCopies.set(`${frame.instance?.pathPrefix ?? ''}${copyPath}`, computed);
   }
   return sameList(children, original) ? props : { ...props, Childrens: original };
+}
+
+/** The frame of the items in copy `copy` of the layer at `site`, which has `extra` extra copies. */
+function frameOfCopy({ frame, item, key }: Site, copy: number, extra: number): Frame {
+  if (extra <= 0) return frame;
+  return {
+    ...frame,
+    formulas: { ...frame.formulas, repeatIndices: [...frame.formulas.repeatIndices, copy] },
+    copies: [...frame.copies, `${item} copy ${String(copy)}`],
+    copyKey: copy === 1 ? frame.copyKey : copyKey(key, copy),
+    extraCopy: frame.extraCopy || copy > 1,
+  };
+}
+
+/** Computes what leads to the opened widget in a hidden container, and nothing else in it. */
+function computeOnWay(children: readonly Item[], way: Way, frame: Frame, path: string): void {
+  const index = childOnWay(way, path);
+  const child = children[index];
+  if (child !== undefined) computeItem(child, `${path}.${String(index)}`, frame);
 }
 
 /** This frame's values of the variables a `WidgetItem` passes, computed in the parent's frame. */
