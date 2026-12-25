@@ -90,14 +90,14 @@ export function useGuideDrag(
     setDrag({ pointerId: event.pointerId, guide, pressed, offset, at: pressed });
   };
   const onPointerMove = (event: PointerEvent<HTMLElement>) => {
-    if (drag?.pointerId !== event.pointerId) return;
+    // Esc or the loss of the pointer may have ended it since the last render, here and below.
+    if (drag?.pointerId !== event.pointerId || draggingRef.current === null) return;
     event.stopPropagation();
     // The release went to another window.
     if ((event.buttons & 1) === 0) end();
     else setDrag({ ...drag, at: pointIn(event) });
   };
   const onPointerUp = (event: PointerEvent<HTMLElement>) => {
-    // Esc may have ended it since the last render.
     if (drag?.pointerId !== event.pointerId || draggingRef.current === null) return;
     event.stopPropagation();
     end();
