@@ -5,13 +5,16 @@ import { parse, type FontNames } from 'opentype.js';
  * Which name is used: docs/format/package.md ("Fonts").
  */
 export function readFontFamily(bytes: Uint8Array): string | null {
-  let names: FontNames;
   try {
     // A copy, so the buffer holds exactly these bytes (a view's `.buffer` can be larger).
-    names = parse(new Uint8Array(bytes).buffer).names;
+    return familyOf(parse(new Uint8Array(bytes).buffer).names);
   } catch {
     return null;
   }
+}
+
+/** The typographic family of a name table, else its family; null when it has neither. */
+export function familyOf(names: FontNames): string | null {
   for (const records of namePlatforms(names)) {
     for (const nameId of ['preferredFamily', 'fontFamily']) {
       const family = localizedName(records, nameId);
@@ -31,77 +34,100 @@ function localizedName(records: FontNames['windows'], nameId: string): string | 
   return name === '' ? undefined : name;
 }
 
+/** Words of a name, and what they say of the font. */
+interface Term {
+  readonly pattern: RegExp;
+  readonly value: number;
+}
+
 const REGULAR = /(?:[ ._-]+|^)(?:book|normal|regular|roman|upright)$/i;
-const STYLE = [
-  /^(?:italic|ital|ita|cursive|kursiv)$/i,
-  /^(?:oblique|inclined|backslanted|backslant|slanted)$/i,
+/** The values are not used: a file says itself whether it is italic. */
+const STYLE: readonly Term[] = [
+  { pattern: /^(?:italic|ital|ita|cursive|kursiv)$/i, value: 0 },
+  { pattern: /^(?:oblique|inclined|backslanted|backslant|slanted)$/i, value: 0 },
 ];
-const STRETCH = [
-  /^(?:(?:extra|ext)[ ._-]*compressed|ultra[ ._-]*(?:compressed|condensed|cond))$/i,
-  /^(?:compressed|(?:extra|ext)[ ._-]*(?:condensed|cond))$/i,
-  /^(?:narrow|compact|semi[ ._-]*(?:condensed|cond))$/i,
-  /^(?:wide|semi[ ._-]*(?:expanded|extended))$/i,
-  /^(?:extra|ext)[ ._-]*(?:expanded|extended)$/i,
-  /^ultra[ ._-]*(?:expanded|extended)$/i,
-  /^(?:condensed|cond)$/i,
-  /^(?:expanded|extended)$/i,
+/** The values are OS/2 width classes. */
+const STRETCH: readonly Term[] = [
+  {
+    pattern: /^(?:(?:extra|ext)[ ._-]*compressed|ultra[ ._-]*(?:compressed|condensed|cond))$/i,
+    value: 1,
+  },
+  { pattern: /^(?:compressed|(?:extra|ext)[ ._-]*(?:condensed|cond))$/i, value: 2 },
+  { pattern: /^(?:narrow|compact|semi[ ._-]*(?:condensed|cond))$/i, value: 4 },
+  { pattern: /^(?:wide|semi[ ._-]*(?:expanded|extended))$/i, value: 6 },
+  { pattern: /^(?:extra|ext)[ ._-]*(?:expanded|extended)$/i, value: 8 },
+  { pattern: /^ultra[ ._-]*(?:expanded|extended)$/i, value: 9 },
+  { pattern: /^(?:condensed|cond)$/i, value: 3 },
+  { pattern: /^(?:expanded|extended)$/i, value: 7 },
 ];
-const WEIGHT = [
-  /^(?:extra|ext|ultra)[ ._-]*thin$/i,
-  /^(?:extra|ext|ultra)[ ._-]*light$/i,
-  /^semi[ ._-]*light$/i,
-  /^(?:semi|demi)[ ._-]*bold$/i,
-  /^(?:extra|ext|ultra)[ ._-]*bold$/i,
-  /^(?:extra|ext|ultra)[ ._-]*black$/i,
-  /^bold$/i,
-  /^thin$/i,
-  /^light$/i,
-  /^medium$/i,
-  /^(?:black|heavy|nord)$/i,
-  /^demi$/i,
-  /^ultra$/i,
+const WEIGHT: readonly Term[] = [
+  { pattern: /^(?:extra|ext|ultra)[ ._-]*thin$/i, value: 100 },
+  { pattern: /^(?:extra|ext|ultra)[ ._-]*light$/i, value: 200 },
+  { pattern: /^semi[ ._-]*light$/i, value: 350 },
+  { pattern: /^(?:semi|demi)[ ._-]*bold$/i, value: 600 },
+  { pattern: /^(?:extra|ext|ultra)[ ._-]*bold$/i, value: 800 },
+  { pattern: /^(?:extra|ext|ultra)[ ._-]*black$/i, value: 950 },
+  { pattern: /^bold$/i, value: 700 },
+  { pattern: /^thin$/i, value: 100 },
+  { pattern: /^light$/i, value: 300 },
+  { pattern: /^medium$/i, value: 500 },
+  { pattern: /^(?:black|heavy|nord)$/i, value: 900 },
+  { pattern: /^demi$/i, value: 600 },
+  { pattern: /^ultra$/i, value: 800 },
 ];
 
-/** A distinct WWS alias for a legacy family, if one is needed (docs/format/package.md). */
-export function deriveWwsFamily(names: FontNames): string | null {
+export interface WwsFamily {
+  readonly family: string;
+  /** The OS/2 width class and the weight its names say; null when they say none. */
+  readonly widthClass: number | null;
+  readonly weight: number | null;
+}
+
+/**
+ * The weight-stretch-style family SimHub puts a font in, when that is not the family in its name
+ * table (docs/format/package.md).
+ */
+export function deriveWwsFamily(names: FontNames): WwsFamily | null {
   const platforms = namePlatforms(names);
-  if (
-    platforms.some(
-      (records) => localizedName(records, 'preferredFamily') || localizedName(records, 'wwsFamily'),
-    )
-  ) {
-    return null;
-  }
+  if (platforms.some((records) => localizedName(records, 'wwsFamily'))) return null;
+  const typographic = platforms.some((records) => localizedName(records, 'preferredFamily'));
   for (const records of platforms) {
-    const family = localizedName(records, 'fontFamily')?.trim();
+    const read = (nameId: string) => localizedName(records, nameId)?.trim();
+    const family = read(typographic ? 'preferredFamily' : 'fontFamily');
     if (!family) continue;
-    const subfamily = localizedName(records, 'fontSubfamily')?.trim().replace(REGULAR, '') ?? '';
+    const face = (typographic ? read('preferredSubfamily') : undefined) ?? read('fontSubfamily');
+    const subfamily = face?.replace(REGULAR, '') ?? '';
     const combined =
       subfamily && !family.toLowerCase().includes(subfamily.toLowerCase())
         ? `${family} ${subfamily}`
         : family;
     const tokens = combined.match(/[^ ._-]+[ ._-]*/g) ?? [];
-    for (const patterns of [STYLE, STRETCH, WEIGHT]) {
-      patterns.some((pattern) => stripNameToken(tokens, pattern));
-    }
+    stripTerm(tokens, STYLE);
+    const widthClass = stripTerm(tokens, STRETCH);
+    const weight = stripTerm(tokens, WEIGHT);
     const derived = tokens.join('').replace(/[ ._-]+$/, '');
-    return derived && derived.toLowerCase() !== family.toLowerCase() ? derived : null;
+    return derived && derived.toLowerCase() !== family.toLowerCase()
+      ? { family: derived, widthClass, weight }
+      : null;
   }
   return null;
 }
 
-function stripNameToken(tokens: string[], pattern: RegExp): boolean {
-  for (let i = tokens.length - 1; i >= 0; i--) {
-    const token = tokens[i]?.replace(/[ ._-]+$/, '') ?? '';
-    const previous = tokens[i - 1];
-    if (previous !== undefined && pattern.test(previous + token)) {
-      tokens.splice(i - 1, 2);
-      return true;
-    }
-    if (pattern.test(token)) {
-      tokens.splice(i, 1);
-      return true;
+/** Takes the first of `terms` that is there out of `tokens`, and gives its value. */
+function stripTerm(tokens: string[], terms: readonly Term[]): number | null {
+  for (const { pattern, value } of terms) {
+    for (let i = tokens.length - 1; i >= 0; i--) {
+      const token = tokens[i]?.replace(/[ ._-]+$/, '') ?? '';
+      const previous = tokens[i - 1];
+      if (previous !== undefined && pattern.test(previous + token)) {
+        tokens.splice(i - 1, 2);
+        return value;
+      }
+      if (pattern.test(token)) {
+        tokens.splice(i, 1);
+        return value;
+      }
     }
   }
-  return false;
+  return null;
 }

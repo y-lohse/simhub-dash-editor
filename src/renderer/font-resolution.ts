@@ -1,7 +1,8 @@
 import { childItems } from '../model/containers';
 import type { DashboardPackage, Item, TextItemProps } from '../model/dashboard';
 import { effective, TEXT_ITEM_DEFAULTS } from '../model/defaults';
-import type { LoadedFonts, WeightRange } from './font-faces';
+import type { WeightRange } from '../model/font-info';
+import type { LoadedFonts } from './font-faces';
 
 /** Draws text whose `Font` is not one of the dashboard's loaded fonts; always a warning. */
 export const FALLBACK_FONT_FAMILY = 'sans-serif';
