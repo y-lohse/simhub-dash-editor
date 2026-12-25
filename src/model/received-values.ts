@@ -1,8 +1,8 @@
 // The values a `WidgetItem` passes and what its widget takes of them: docs/format/simhub-item-model.md,
 // "Values a widget receives".
 import type { DashboardFile, DashboardVariable, DashboardVariables, WidgetItem } from './dashboard';
+import { newDashboardVariable } from './edit-variables';
 import { readsVariable } from './rename-variable';
-import { asNewVariable } from './variable-identity';
 
 /** What a problem or an open formula calls the passed value `name`, as it does a bound property. */
 export function passedProperty(name: string): string {
@@ -123,16 +123,7 @@ export function withPassedValue(item: WidgetItem, name: string, expression: stri
   const index = indexOfName(passed, name);
   const current = passed[index];
   if (current === undefined) {
-    return withPassed(item, [
-      ...passed,
-      asNewVariable({
-        VariableName: name,
-        EvaluateOnlyOnce: false,
-        OverrideWithParentDashboardVariableWhenAvailable: true,
-        ValueExpression: { Expression: expression },
-        EvaluateBeforeScreenRoles: false,
-      }),
-    ]);
+    return withPassed(item, [...passed, newDashboardVariable(name, expression)]);
   }
   if (current.ValueExpression?.Expression === expression) return item;
   const ValueExpression = { ...current.ValueExpression, Expression: expression };

@@ -185,7 +185,9 @@ function isDashboard(value: unknown): value is Dashboard {
 }
 
 /** An object with a text `Expression` is a formula wherever a dashboard holds one. */
-function isFormula(object: Record<string, unknown>): object is Record<string, unknown> & Formula {
+export function isFormula(
+  object: Record<string, unknown>,
+): object is Record<string, unknown> & Formula {
   return typeof object['Expression'] === 'string';
 }
 
