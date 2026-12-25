@@ -2,7 +2,7 @@ import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { createDefaultLeaderboardField } from '../formula/leaderboard-field';
 import { double } from '../formula/values';
-import { COPIED_IMAGE, INVALID_VALUES } from '../model/dashboard';
+import { COPIED_IMAGE, INVALID_VALUES, type DashboardPackage } from '../model/dashboard';
 import { readSimhubdash } from '../model/dashboard-files';
 import { imageCopies } from '../model/edit-images';
 import { writeDashboardFolder } from '../model/export-package';
@@ -74,6 +74,28 @@ describe('a saved dashboard', () => {
     const { files } = toStored(opened().dashboardPackage, false, newTestState());
 
     for (const { bytes } of files) expect(bytes.buffer.byteLength).toBe(bytes.byteLength);
+  });
+
+  it('holds the zipped images of the last save only, and zips a list it has once', () => {
+    const { dashboardPackage } = opened();
+    const withImages = (name: string) => ({
+      ...dashboardPackage,
+      main: { ...dashboardPackage.main, images: [{ path: name, bytes: new Uint8Array([1]) }] },
+    });
+    const zipOf = (saved: DashboardPackage) =>
+      toStored(saved, false, newTestState()).files.find(
+        ({ path }) => path === `${saved.main.fileName}.ressources`,
+      )?.bytes;
+    const first = withImages('a.png');
+    const zip = zipOf(first);
+    // An edit that leaves the images, as an undo step of the history is.
+    const renamed = { ...first, main: { ...first.main, dashboard: { ...first.main.dashboard } } };
+    expect(zipOf(renamed)).toBe(zip);
+    zipOf(withImages('b.png'));
+    // Nothing kept the first list's zip while another version was saved.
+    const again = zipOf(first);
+    expect(again).toEqual(zip);
+    expect(again).not.toBe(zip);
   });
 
   it('keeps which images are copies the editor made', () => {

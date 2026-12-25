@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { strFromU8, unzipSync } from 'fflate';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { jpgHeaders, png } from '../src/model/test-fixtures/pictures';
-import { at, expectNoConsoleErrors, itemIn, open, selected } from './canvas';
+import { at, corners, expectNoConsoleErrors, itemIn, open, selected } from './canvas';
 import { items, topLevelItems, treeItem } from './editor';
 
 // An 800 × 480 screen with the widget "panel" (560–760 × 280–440) of "Panel.djson", whose one
@@ -364,6 +364,135 @@ test('an item takes its picture to another file, pasted or moved in the list', a
   await expect(added).toHaveCount(0);
   exported = await download(page, testInfo, 'moved.simhubdash');
   expect(exported.images('Panel.djson')?.['logo.png']).toEqual(RED);
+});
+
+const screenSettings = (page: Page) => page.getByRole('region', { name: 'Screen settings' });
+const background = (page: Page) =>
+  screenSettings(page).getByRole('combobox', { name: 'Image', exact: true });
+
+async function chooseBackground(page: Page, name: string) {
+  await background(page).click();
+  await page.getByRole('option', { name, exact: true }).click();
+}
+
+test('a picture added from a screen’s settings is its background, in one undo step', async ({
+  page,
+}, testInfo) => {
+  await open(page, fixture);
+  await openScreen(page, 'Main');
+  await background(page).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('option', { name: 'Add image…' }).click();
+  await (await chooser).setFiles(file({ name: 'sky.png', bytes: RED }));
+  await expect(background(page)).toHaveValue('sky');
+  await expectPixel(page, 400, 240, 'ff0000');
+
+  await showImages(page);
+  await expect(rows(page)).toContainText('1 use');
+  await undo(page);
+  await expect(rows(page)).toHaveCount(0);
+  await expectPixel(page, 400, 240, '000000');
+  await redo(page);
+  await expectPixel(page, 400, 240, 'ff0000');
+
+  // What is done in the list reaches the screen too.
+  await act(page, 'sky', 'Rename');
+  await page.getByRole('textbox', { name: 'Image name' }).fill('night');
+  await page.getByRole('textbox', { name: 'Image name' }).press('Enter');
+  await expect(background(page)).toHaveValue('night');
+  await expectPixel(page, 400, 240, 'ff0000');
+  await page.getByRole('button', { name: 'Actions for night' }).click();
+  const replacement = page.waitForEvent('filechooser');
+  await page.getByRole('menuitem', { name: 'Replace…' }).click();
+  await (await replacement).setFiles(file({ name: 'other.png', bytes: BLUE }));
+  await expectPixel(page, 400, 240, '0000ff');
+
+  await act(page, 'night', 'Delete');
+  const question = page.getByRole('dialog', { name: 'Delete “night”?' });
+  await expect(question.getByRole('list', { name: 'Uses' }).getByRole('listitem')).toHaveText([
+    'Pictures.djson › Main › Background',
+  ]);
+  await question.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(rows(page)).toHaveCount(0);
+  await expectPixel(page, 400, 240, '000000');
+  const exported = await download(page, testInfo, 'no-background.simhubdash');
+  expect(exported.djson('Pictures.djson')).not.toContain('"Background":');
+});
+
+/** A dashboard whose two files hold different pictures under one name. */
+function twoLogos(): Buffer {
+  const holding = (path: string, bytes: Uint8Array) => {
+    const djson = readFileSync(`${fixture}/${path}`, 'utf8').replace(
+      '"Images":[]',
+      '"Images":[{"Name":"logo","Extension":".png","Width":80,"Height":40}]',
+    );
+    return {
+      [`Pictures/${path}`]: strToU8(djson),
+      [`Pictures/${path}.ressources`]: zipSync({ 'logo.png': bytes }),
+    };
+  };
+  return Buffer.from(
+    zipSync({ ...holding('Pictures.djson', RED), ...holding('Panel.djson', BLUE) }),
+  );
+}
+
+test('a screen takes another file’s picture under a free name, in one undo step', async ({
+  page,
+}, testInfo) => {
+  await page.goto('/');
+  await page
+    .getByLabel('Open a .simhubdash file')
+    .setInputFiles({ name: 'two.simhubdash', mimeType: '', buffer: twoLogos() });
+  await openScreen(page, 'Main');
+  await chooseBackground(page, 'logo — Panel.djson');
+  await expect(background(page)).toHaveValue('logo 2');
+  await expectPixel(page, 400, 240, '0000ff');
+  let exported = await download(page, testInfo, 'picked.simhubdash');
+  expect(exported.images('Pictures.djson')?.['logo 2.png']).toEqual(BLUE);
+
+  await undo(page);
+  await expectPixel(page, 400, 240, '000000');
+  exported = await download(page, testInfo, 'undone.simhubdash');
+  expect(Object.keys(exported.images('Pictures.djson') ?? {})).toEqual(['logo.png']);
+  await redo(page);
+  await expectPixel(page, 400, 240, '0000ff');
+
+  // The copy goes from the export once no screen shows it.
+  await chooseBackground(page, 'No image');
+  await expectPixel(page, 400, 240, '000000');
+  exported = await download(page, testInfo, 'unused.simhubdash');
+  expect(Object.keys(exported.images('Pictures.djson') ?? {})).toEqual(['logo.png']);
+});
+
+// An 800 × 480 screen with the group "turned", 320 × 220 at (80, 220) and rotated by 30°.
+const rotating = fileURLToPath(new URL('./fixtures/Rotating', import.meta.url));
+
+test('a picture dropped into a rotated group the user is in lands at the pointer', async ({
+  page,
+}) => {
+  await open(page, rotating);
+  await treeItem(page, 'GroupItem', 'turned').click();
+  await page.keyboard.press('ArrowRight');
+  await treeItem(page, 'RectangleItem', 'needle').click();
+  await expect(selected(page)).toHaveCount(1);
+  await dropOnCanvas(page, 200, 370, { name: 'mark.png', bytes: png(40, 20) });
+
+  const added = treeItem(page, 'ImageItem', 'Image 1');
+  await expect(added).toHaveAttribute('aria-selected', 'true');
+  // In the group: one level below it, as "needle" is.
+  await expect(added).toHaveAttribute('data-level', '2');
+  await expect(selected(page)).toHaveCount(1);
+  await expectPixel(page, 200, 370, 'ff0000');
+  const [x, y] = await at(page, 200, 370);
+  const area = await canvasArea(page).boundingBox();
+  if (area === null) throw new Error('Not laid out');
+  const outline = await corners(page);
+  const centre = (axis: 0 | 1) => outline.reduce((sum, corner) => sum + corner[axis], 0) / 4;
+  expect(Math.abs(area.x + centre(0) - x)).toBeLessThan(2);
+  expect(Math.abs(area.y + centre(1) - y)).toBeLessThan(2);
+  // It turns with the group.
+  const [[x0, y0], [x1, y1]] = [outline[0] ?? [0, 0], outline[1] ?? [0, 0]];
+  expect((Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI).toBeCloseTo(30, 0);
 });
 
 // Everything an SVG could do: run, fetch, and embed a page.

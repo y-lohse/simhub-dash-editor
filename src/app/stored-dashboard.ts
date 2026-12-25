@@ -2,7 +2,7 @@
 import type { DashboardPackage } from '../model/dashboard';
 import { readDashboardFolder, type PackageFile } from '../model/dashboard-files';
 import { imageCopies, withImageCopies, type ImageCopy } from '../model/edit-images';
-import { writeDashboardFolder } from '../model/export-package';
+import { writeDashboardFolder, zipImages } from '../model/export-package';
 import { parseDashboardFiles } from '../model/parse-package';
 import type { TestState } from './test-state';
 
@@ -29,18 +29,24 @@ export type RestoreResult =
     }
   | { ok: false; error: string };
 
-// Packages are never changed in place, so a change of test values alone writes no dashboard.
-const written = new WeakMap<DashboardPackage, readonly PackageFile[]>();
+// What the last save wrote, and only that: kept for each version of the undo history, it would hold
+// a zip of the pictures for every change of them. Packages are never changed in place, so a change
+// of test values alone writes no dashboard, and an edit that leaves a file's images zips nothing.
+let latest: {
+  readonly dashboardPackage: DashboardPackage;
+  readonly files: readonly PackageFile[];
+  readonly zips: ReadonlyMap<readonly PackageFile[], Uint8Array>;
+} | null = null;
 
 function filesOf(dashboardPackage: DashboardPackage): readonly PackageFile[] {
-  let files = written.get(dashboardPackage);
-  if (files === undefined) {
-    files = writeDashboardFolder(dashboardPackage).map(({ path, bytes }) => ({
-      path,
-      bytes: wholeBuffer(bytes),
-    }));
-    written.set(dashboardPackage, files);
-  }
+  if (latest?.dashboardPackage === dashboardPackage) return latest.files;
+  const zips = new Map<readonly PackageFile[], Uint8Array>();
+  const files = writeDashboardFolder(dashboardPackage, (images) => {
+    const bytes = latest?.zips.get(images) ?? zipImages(images);
+    zips.set(images, bytes);
+    return bytes;
+  }).map(({ path, bytes }) => ({ path, bytes: wholeBuffer(bytes) }));
+  latest = { dashboardPackage, files, zips };
   return files;
 }
 

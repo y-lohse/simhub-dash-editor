@@ -3,10 +3,21 @@ import type { DashboardFile, DashboardPackage, PackageFile } from './dashboard';
 import { withoutUnusedCopies } from './edit-images';
 import { serializeDjson, serializeMetadata } from './export-djson';
 
-/** The files of the dashboard folder, with paths relative to it and `/`-separated. */
-export function writeDashboardFolder(dashboardPackage: DashboardPackage): PackageFile[] {
+/** Makes the `.ressources` of a file from its images. */
+export type ZipImages = (images: readonly PackageFile[]) => Uint8Array;
+
+/**
+ * The files of the dashboard folder, with paths relative to it and `/`-separated. `zip` lets a
+ * caller that writes version after version keep what it zipped last.
+ */
+export function writeDashboardFolder(
+  dashboardPackage: DashboardPackage,
+  zip: ZipImages = zipImages,
+): PackageFile[] {
   return [
-    ...[dashboardPackage.main, ...dashboardPackage.widgets].flatMap(dashboardFiles),
+    ...[dashboardPackage.main, ...dashboardPackage.widgets].flatMap((file) =>
+      dashboardFiles(file, zip),
+    ),
     ...dashboardPackage.fonts.map(({ path, bytes }) => ({ path, bytes })),
     ...dashboardPackage.otherFiles,
   ];
@@ -24,7 +35,7 @@ export function writeSimhubdash(dashboardPackage: DashboardPackage): Uint8Array 
   );
 }
 
-function dashboardFiles(file: DashboardFile): PackageFile[] {
+function dashboardFiles(file: DashboardFile, zip: ZipImages): PackageFile[] {
   const files: PackageFile[] = [
     { path: file.fileName, bytes: strToU8(serializeDjson(file.dashboard)) },
   ];
@@ -35,20 +46,11 @@ function dashboardFiles(file: DashboardFile): PackageFile[] {
     });
   }
   if (file.images !== null) {
-    files.push({ path: `${file.fileName}.ressources`, bytes: ressources(file.images) });
+    files.push({ path: `${file.fileName}.ressources`, bytes: zip(file.images) });
   }
   return files;
 }
 
-// One zip for each list of images: the versions the undo history keeps share their lists, and what
-// is saved of each would otherwise hold every picture again.
-const zipped = new WeakMap<readonly PackageFile[], Uint8Array>();
-
-function ressources(images: readonly PackageFile[]): Uint8Array {
-  let bytes = zipped.get(images);
-  if (bytes === undefined) {
-    bytes = zipSync(Object.fromEntries(images.map((image) => [image.path, image.bytes]))).slice();
-    zipped.set(images, bytes);
-  }
-  return bytes;
+export function zipImages(images: readonly PackageFile[]): Uint8Array {
+  return zipSync(Object.fromEntries(images.map((image) => [image.path, image.bytes])));
 }
