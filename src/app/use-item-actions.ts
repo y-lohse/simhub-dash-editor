@@ -4,6 +4,7 @@ import { deleteItems, duplicateItems, inFileOrder, splitByLock } from '../model/
 import type { DashboardPackage, Item } from '../model/dashboard';
 import { canOrder, orderItems, type Order } from '../model/order-items';
 import { pasted, type Clipboard } from './clipboard';
+import { withFilesRenamed } from './clipboard-files';
 import {
   CONTAINER_DESCRIPTIONS,
   grouped,
@@ -82,7 +83,11 @@ export function useItemActions({
   onEdit,
   memory,
 }: Options): ItemActions {
-  const [clipboard, setClipboard] = useState<Clipboard | null>(null);
+  const [clipboard, setClipboard] = useState<{
+    readonly copied: Clipboard;
+    /** The version of the dashboard it was copied from. */
+    readonly source: DashboardPackage;
+  } | null>(null);
   // Shown until the next action, edit or undo.
   const [notice, setNotice] = useState<{
     screenKey: string;
@@ -116,14 +121,18 @@ export function useItemActions({
   };
 
   const copy = (screen: DrawnItems, copied: readonly string[]) => {
-    setClipboard({ ...screen, paths: inFileOrder(copied) });
+    setClipboard({
+      copied: { ...screen, paths: inFileOrder(copied) },
+      source: dashboardPackage,
+    });
   };
   const run = (action: ItemAction) => {
     const screen = drawn();
     tell(null);
     if (action === 'paste') {
       if (clipboard === null) return;
-      const result = pasted(dashboardPackage, clipboard, screen, currentContainer(paths));
+      const copied = withFilesRenamed(clipboard.copied, clipboard.source, dashboardPackage);
+      const result = pasted(dashboardPackage, copied, screen, currentContainer(paths));
       if ('refusal' in result) {
         tell(result.refusal);
         return;

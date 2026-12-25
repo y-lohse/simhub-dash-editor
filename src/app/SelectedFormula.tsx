@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import type { DashboardVariable } from '../model/dashboard';
 import type { InputUse } from '../model/input-finder';
+import { passedName } from '../model/received-values';
 import { FormulaEditor } from './FormulaEditor';
 import type { ShownInspection } from './item-inspection';
 import { itemType } from './item-summary';
@@ -53,9 +54,12 @@ export function SelectedFormula({
   const { item, bindings } = inspected;
   const index = bindings.findIndex((one) => one.property === property);
   const setting = SETTINGS.find((one) => one.key === property);
+  const passed = passedName(property);
   const settingName =
     setting === undefined
-      ? property
+      ? passed === null
+        ? property
+        : `Received value ${passed}`
       : setting.set === null
         ? setting.label
         : `${setting.set} ${setting.label.toLowerCase()}`;

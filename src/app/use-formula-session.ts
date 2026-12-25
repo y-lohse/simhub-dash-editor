@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { itemAtPath } from '../model/containers';
 import { ITEM_ID, type Binding } from '../model/dashboard';
 import { updateItem } from '../model/edit-dashboard';
-import { formulaBinding, withFormula, withoutFormula } from '../model/edit-formula';
+import { itemFormula, withItemFormula, withoutItemFormula } from '../model/item-formulas';
 import { SETTINGS } from './setting-table';
 import { startingFormula } from './formula-target';
 import type { Gesture } from './history';
@@ -43,7 +43,7 @@ export function useFormulaSession(inspected: InspectedItem | null, onEdit: OnEdi
   const binding =
     session === null || inspected === null
       ? undefined
-      : formulaBinding(inspected.item, session.property);
+      : itemFormula(inspected.item, session.property);
 
   // Another item, screen or selection, or an undo that took the formula away.
   if (session !== null) {
@@ -64,7 +64,9 @@ export function useFormulaSession(inspected: InspectedItem | null, onEdit: OnEdi
         // The place may hold another item by the time the edit applies.
         if (itemAtPath(items, path)?.[ITEM_ID] !== ids.at(-1)) return current;
         return updateItem(current, fileName, screenIndex, path, (item) =>
-          text === null ? withoutFormula(item, property) : withFormula(item, property, text),
+          text === null
+            ? withoutItemFormula(item, property)
+            : withItemFormula(item, property, text),
         );
       }, gesture);
     },
@@ -80,7 +82,7 @@ export function useFormulaSession(inspected: InspectedItem | null, onEdit: OnEdi
         return;
       }
       const gesture: Gesture = Symbol();
-      const added = formulaBinding(inspected.item, property) === undefined;
+      const added = itemFormula(inspected.item, property) === undefined;
       const setting = SETTINGS.find((one) => one.key === property);
       const start =
         added && setting !== undefined ? startingFormula(inspected.item, setting.key) : '';

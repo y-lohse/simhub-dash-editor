@@ -1,5 +1,6 @@
 import type { ScreenChoice, ScreenProblem } from '../live/screen-choice';
-import type { DashboardPackage, Screen } from '../model/dashboard';
+import type { DashboardFile, DashboardPackage } from '../model/dashboard';
+import { fileIdentity, fileWithIdentity } from '../model/file-identity';
 import { indexOfScreen, screenIdentity } from '../model/screen-identity';
 
 /** A screen of one of the open package's files. */
@@ -44,39 +45,56 @@ export function sameScreen(a: ScreenRef | null, b: ScreenRef | null): boolean {
 /** A screen by its identity, with the place it was last seen at. */
 export interface HeldScreen extends ScreenRef {
   readonly identity: string;
+  /** The file, whatever its name, as `fileIdentity` gives it. */
+  readonly file: string;
 }
 
 export function holdScreen(dashboardPackage: DashboardPackage, screen: ScreenRef): HeldScreen {
-  const screens = screensOf(dashboardPackage, screen.fileName);
-  return { ...screen, identity: screenIdentity(screens[screen.screenIndex], screen.screenIndex) };
+  const file = fileNamed(dashboardPackage, screen.fileName);
+  const found = file?.dashboard.Screens?.[screen.screenIndex];
+  return {
+    fileName: screen.fileName,
+    screenIndex: screen.screenIndex,
+    identity: screenIdentity(found, screen.screenIndex),
+    file: file === undefined ? '' : fileIdentity(file),
+  };
 }
 
 /**
  * Where the held screen is in this version of the dashboard, `held` itself when it is still there.
- * One that is gone gives the screen now nearest its place.
+ * One that is gone gives the screen now nearest its place. It follows its file when that is renamed.
  */
 export function heldPlace(dashboardPackage: DashboardPackage, held: HeldScreen): HeldScreen {
-  const screens = screensOf(dashboardPackage, held.fileName);
+  const file = fileWithIdentity(dashboardPackage, held.file);
+  const fileName = file?.fileName ?? held.fileName;
+  const screens = file?.dashboard.Screens ?? [];
   const found = indexOfScreen(screens, held.identity);
-  if (found === held.screenIndex) return held;
   const screenIndex =
     found >= 0 ? found : Math.max(Math.min(held.screenIndex, screens.length - 1), 0);
-  const next = holdScreen(dashboardPackage, { fileName: held.fileName, screenIndex });
-  return next.screenIndex === held.screenIndex && next.identity === held.identity ? held : next;
+  const next = holdScreen(dashboardPackage, { fileName, screenIndex });
+  return next.fileName === held.fileName &&
+    next.screenIndex === held.screenIndex &&
+    next.identity === held.identity
+    ? held
+    : next;
 }
 
 /** The place in `to` of the screen at `screen` in `from`; null when `to` does not have it. */
 export function placeIn(
   to: DashboardPackage,
   from: DashboardPackage,
-  { fileName, screenIndex }: ScreenRef,
+  screen: ScreenRef,
 ): ScreenRef | null {
-  const { identity } = holdScreen(from, { fileName, screenIndex });
-  const found = indexOfScreen(screensOf(to, fileName), identity);
-  return found < 0 ? null : { fileName, screenIndex: found };
+  const held = holdScreen(from, screen);
+  const file = fileWithIdentity(to, held.file);
+  if (file === undefined) return null;
+  const found = indexOfScreen(file.dashboard.Screens ?? [], held.identity);
+  return found < 0 ? null : { fileName: file.fileName, screenIndex: found };
 }
 
-function screensOf({ main, widgets }: DashboardPackage, fileName: string): Screen[] {
-  const file = [main, ...widgets].find((candidate) => candidate.fileName === fileName);
-  return file?.dashboard.Screens ?? [];
+function fileNamed(
+  { main, widgets }: DashboardPackage,
+  fileName: string,
+): DashboardFile | undefined {
+  return [main, ...widgets].find((candidate) => candidate.fileName === fileName);
 }

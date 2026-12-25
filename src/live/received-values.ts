@@ -1,53 +1,38 @@
 // What the live state holds of the values a `WidgetItem` passes and of its widget's own ones.
-import type { DashboardFile, DashboardVariable } from '../model/dashboard';
+import type { DashboardFile, WidgetItem } from '../model/dashboard';
+import { passedBy, passedValue } from '../model/received-values';
 import { variableIdentity } from '../model/variable-identity';
 import { computedValue } from './dashboard-variables';
-import {
-  itemKey,
-  passedKey,
-  screenKey,
-  widgetKey,
-  type BindingResult,
-  type ItemLocation,
-} from './item-inspection';
-import type { LiveState } from './live-state';
+import { itemKey, passedKey, screenKey, widgetKey, type ItemLocation } from './item-inspection';
+import type { LiveState, VariableState } from './live-state';
 
 const keyAt = ({ fileName, screen, path, ids }: ItemLocation) =>
   itemKey(ids.at(-1), screenKey(fileName, screen), path, '');
 
-/** The last computation of the passed `variable`, at `index` of the item's; null when it had none. */
-export function passedResult(
+/**
+ * The last computation of the value the item passes under the name; undefined when it had none. One
+ * that failed keeps the value it had.
+ */
+export function passedState(
   state: LiveState,
   location: ItemLocation,
-  variable: DashboardVariable | undefined,
-  index: number,
-): BindingResult | null {
+  item: WidgetItem,
+  name: string,
+): Pick<VariableState, 'value' | 'problems' | 'failure' | 'failed'> | undefined {
+  const variable = passedValue(item, name);
+  const index = variable === undefined ? -1 : passedBy(item).indexOf(variable);
   const key = passedKey(keyAt(location), variableIdentity(variable, index));
   const current = state.variables.get(key);
-  if (current?.computed !== true) return null;
-  const { value, problems, failure, failed } = current;
-  // A formula that failed leaves the value it had, which starts as null.
-  const kept = typeof value === 'object' ? undefined : value;
-  return {
-    ...(failed === true ? { value: kept } : { result: value }),
-    problems,
-    ...(failure && { failure }),
-  };
+  return current?.computed === true ? current : undefined;
 }
 
-/** The value of the variable at `index` of the widget `file` in the item's own copy of it. */
+/** As `computedValue`, for a variable of the widget `file` in the item's own copy of it. */
 export function widgetValue(
   state: LiveState,
   location: ItemLocation,
   file: DashboardFile,
   index: number,
-): BindingResult | null {
+): ReturnType<typeof computedValue> {
   const widget = state.widgets.get(widgetKey(keyAt(location), file));
-  const current = widget && computedValue(widget.state, file, index);
-  if (current === undefined) return null;
-  const { value, failure } = current;
-  return {
-    ...(failure === undefined ? { result: value } : {}),
-    problems: failure === undefined ? [] : [failure.reason],
-  };
+  return widget && computedValue(widget.state, file, index);
 }

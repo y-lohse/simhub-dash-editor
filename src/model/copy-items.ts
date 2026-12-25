@@ -129,7 +129,7 @@ function shownByFile({ dashboard }: DashboardFile): string[] {
 }
 
 /** The widget files the items show, at any depth. */
-function shownWidgets(items: readonly Item[]): string[] {
+export function shownWidgets(items: readonly Item[]): string[] {
   return items.flatMap((item) =>
     everyProps(item).flatMap((props) => {
       const type = member(props, '$type');

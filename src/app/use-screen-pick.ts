@@ -67,6 +67,13 @@ export function useScreenPick(dashboardPackage: DashboardPackage) {
     back: (level: number, shows: Followed) => {
       setPick(backTo(pick, level, shows));
     },
+    /** Leaves the canvases that the edit making `after` takes away; undo opens them again. */
+    leaveFor: (after: DashboardPackage) => {
+      const next = keptPick(after, pick);
+      if (next === pick) return;
+      steps.set(after, { before: dashboardPackage, shownBefore: pick, shownAfter: next });
+      setPick(next);
+    },
     /** Shows `screen`, chosen while `from` is shown, with the edit that makes `after`. */
     showAfter: (after: DashboardPackage, screen: ScreenRef, from: ScreenRef, auto: boolean) => {
       const next = { ...pickScreen(after, pick, from, screen), auto };

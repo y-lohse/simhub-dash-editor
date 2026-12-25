@@ -52,14 +52,7 @@ import {
   type ScreenNames,
   type TestValues,
 } from './live-formula';
-import {
-  bindingKey,
-  copyKey,
-  itemKey,
-  passedKey,
-  screenKey,
-  widgetKey,
-} from './item-inspection';
+import { bindingKey, copyKey, itemKey, passedKey, screenKey, widgetKey } from './item-inspection';
 import {
   bindingState,
   variableState,

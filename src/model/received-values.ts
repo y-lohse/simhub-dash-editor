@@ -25,7 +25,8 @@ function sameName(a: string | undefined, b: string | undefined): boolean {
   return (a ?? '').toLowerCase() === (b ?? '').toLowerCase();
 }
 
-function passedBy(item: WidgetItem): readonly DashboardVariable[] {
+/** All that the item passes, in its order. */
+export function passedBy(item: WidgetItem): readonly DashboardVariable[] {
   return item.props.Variables?.DashboardVariables ?? [];
 }
 
@@ -52,17 +53,20 @@ function firstOfName(
 /** A variable of the widget that takes its value from the dashboard, or a passed one it reads. */
 export interface ReceivedValue {
   readonly name: string;
-  /** What the item passes; undefined when it leaves the widget's own value. */
-  readonly passed: DashboardVariable | undefined;
+  /** What the item passes; null when it leaves the widget's own value. */
+  readonly passed: PassedValue | null;
   /** The place in the widget file's list; null when the widget reads it without declaring it. */
   readonly declaredAt: number | null;
 }
 
-/** A passed value with no effect. */
-export interface UnusedValue {
+export interface PassedValue {
   /** Its place among what the item passes. */
   readonly index: number;
   readonly variable: DashboardVariable;
+}
+
+/** A passed value with no effect. */
+export interface UnusedValue extends PassedValue {
   readonly why: 'repeated' | 'not taken' | 'not read';
 }
 
@@ -76,18 +80,19 @@ export interface ReceivedValues {
 export function receivedValues(item: WidgetItem, file: DashboardFile | undefined): ReceivedValues {
   const passed = passedBy(item);
   const declared = file?.dashboard.Variables?.DashboardVariables ?? [];
-  const received: ReceivedValue[] = declared.flatMap((variable, declaredAt) =>
-    variable.OverrideWithParentDashboardVariableWhenAvailable === true &&
-    firstOfName(declared, variable, declaredAt)
-      ? [
-          {
-            name: variable.VariableName ?? '',
-            passed: passedValue(item, variable.VariableName ?? ''),
-            declaredAt,
-          },
-        ]
-      : [],
-  );
+  const received: ReceivedValue[] = [];
+  declared.forEach((own, declaredAt) => {
+    if (own.OverrideWithParentDashboardVariableWhenAvailable !== true) return;
+    if (!firstOfName(declared, own, declaredAt)) return;
+    const name = own.VariableName ?? '';
+    const index = indexOfName(passed, name);
+    const variable = passed[index];
+    received.push({
+      name,
+      passed: variable === undefined ? null : { index, variable },
+      declaredAt,
+    });
+  });
   const unused: UnusedValue[] = [];
   passed.forEach((variable, index) => {
     const name = variable.VariableName ?? '';
@@ -98,7 +103,7 @@ export function receivedValues(item: WidgetItem, file: DashboardFile | undefined
         unused.push({ index, variable, why: 'not taken' });
       }
     } else if (file === undefined || readsVariable(file, name)) {
-      received.push({ name, passed: variable, declaredAt: null });
+      received.push({ name, passed: { index, variable }, declaredAt: null });
     } else unused.push({ index, variable, why: 'not read' });
   });
   return { received, unused };
@@ -113,11 +118,7 @@ type Created = DashboardVariables & { [CREATED]?: true };
  * The item passing `expression` under the name, in the value it already passes or in a new one
  * behind the others; the item itself when nothing changes.
  */
-export function withPassedValue(
-  item: WidgetItem,
-  name: string,
-  expression: string,
-): WidgetItem {
+export function withPassedValue(item: WidgetItem, name: string, expression: string): WidgetItem {
   const passed = passedBy(item);
   const index = indexOfName(passed, name);
   const current = passed[index];

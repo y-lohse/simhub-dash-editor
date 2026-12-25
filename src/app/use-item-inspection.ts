@@ -3,8 +3,10 @@ import { itemKey, screenKey, type ItemLocation } from '../live/item-inspection';
 import type { LiveState } from '../live/live-state';
 import { itemAtPath } from '../model/containers';
 import { ITEM_ID, type Item } from '../model/dashboard';
+import { countingValues, passedProperty } from '../model/received-values';
 import { itemBindings, type ItemBinding } from './item-bindings';
 import { inspectItem, sameInspection, type ShownInspection } from './item-inspection';
+import { variableMode } from './variable-mode';
 
 export interface InspectedItem {
   /** The item, whatever its place. */
@@ -53,6 +55,7 @@ export function useItemInspection(
     const inspection = inspectItem(
       state,
       source.location,
+      source.item,
       source.bindings.map((binding) => binding.property),
     );
     setShown((previous) =>
@@ -90,8 +93,18 @@ export function inspectedItem(
     key: itemKey(item[ITEM_ID], screenKey(fileName, screen), path, ''),
     location,
     item,
-    bindings: itemBindings(item),
+    bindings: [...itemBindings(item), ...passedBindings(item)],
   };
+}
+
+/** The values a widget item passes, which are formulas of it like those of its settings. */
+function passedBindings(item: Item): ItemBinding[] {
+  if (item.kind !== 'WidgetItem') return [];
+  return countingValues(item).map((variable) => ({
+    property: passedProperty(variable.VariableName ?? ''),
+    mode: variableMode(variable),
+    formula: variable.ValueExpression?.Expression ?? null,
+  }));
 }
 
 /** The same while an edit leaves what is inspected: the item and its bound properties. */
