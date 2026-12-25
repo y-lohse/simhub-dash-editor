@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { formulaBinding } from '../model/edit-formula';
+import { itemFormula } from '../model/item-formulas';
 import type { FormulaSession } from './use-formula-session';
 import type { InspectedItem } from './use-item-inspection';
 
@@ -23,7 +23,7 @@ export function useProblemJump(
     if (jump.path !== selectedPath) setJump(null);
     else if (inspected?.location.path === jump.path) {
       setJump(null);
-      if (formulaBinding(inspected.item, jump.property) !== undefined) {
+      if (itemFormula(inspected.item, jump.property) !== undefined) {
         session.open(jump.property, jump.position);
       }
     }

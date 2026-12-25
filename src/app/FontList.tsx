@@ -237,7 +237,7 @@ export function FontSample({
       c={family === null ? 'dimmed' : undefined}
       ff={family === null ? undefined : `"${family}"`}
     >
-      {failed ? <Text span size="xs">{`No preview`}</Text> : text}
+      {failed ? 'No preview' : text}
     </Text>
   );
 }

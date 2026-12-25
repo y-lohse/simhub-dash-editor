@@ -2,12 +2,8 @@ import { useCallback, useState } from 'react';
 import { itemAtPath } from '../model/containers';
 import { ITEM_ID, type Binding, type Item } from '../model/dashboard';
 import { updateItem } from '../model/edit-dashboard';
-import {
-  formulaBinding,
-  withFormatString,
-  withFormula,
-  withoutFormula,
-} from '../model/edit-formula';
+import { withFormatString } from '../model/edit-formula';
+import { itemFormula, withItemFormula, withoutItemFormula } from '../model/item-formulas';
 import { SETTINGS } from './setting-table';
 import { startingFormula } from './formula-target';
 import type { Gesture } from './history';
@@ -38,7 +34,8 @@ export interface FormulaSession {
    */
   readonly open: (property: string, position?: number) => void;
   readonly reveal: Session['reveal'];
-  readonly write: (text: string) => void;
+  /** `gesture` for a change that is an undo step apart from the session's other changes. */
+  readonly write: (text: string, gesture?: Gesture) => void;
   /** The formula's format code, in the undo step of `gesture`: the code field's own. */
   readonly writeFormat: (code: string, gesture: Gesture) => void;
   readonly remove: () => void;
@@ -50,7 +47,7 @@ export function useFormulaSession(inspected: InspectedItem | null, onEdit: OnEdi
   const binding =
     session === null || inspected === null
       ? undefined
-      : formulaBinding(inspected.item, session.property);
+      : itemFormula(inspected.item, session.property);
 
   // Another item, screen or selection, or an undo that took the formula away.
   if (session !== null) {
@@ -80,7 +77,9 @@ export function useFormulaSession(inspected: InspectedItem | null, onEdit: OnEdi
     (property: string, text: string | null, gesture: Gesture) => {
       edit(
         (item) =>
-          text === null ? withoutFormula(item, property) : withFormula(item, property, text),
+          text === null
+            ? withoutItemFormula(item, property)
+            : withItemFormula(item, property, text),
         gesture,
       );
     },
@@ -104,7 +103,7 @@ export function useFormulaSession(inspected: InspectedItem | null, onEdit: OnEdi
         return;
       }
       const gesture: Gesture = Symbol();
-      const added = formulaBinding(inspected.item, property) === undefined;
+      const added = itemFormula(inspected.item, property) === undefined;
       const setting = SETTINGS.find((one) => one.key === property);
       const start =
         added && setting !== undefined ? startingFormula(inspected.item, setting.key) : '';
@@ -116,11 +115,11 @@ export function useFormulaSession(inspected: InspectedItem | null, onEdit: OnEdi
   );
 
   const write = useCallback(
-    (text: string) => {
+    (text: string, gesture?: Gesture) => {
       if (session === null) return;
       // A formula added and emptied again leaves nothing behind.
       const empty = session.added && text === '';
-      change(session.property, empty ? null : text, session.gesture);
+      change(session.property, empty ? null : text, gesture ?? session.gesture);
       setSession({ ...session, bound: !empty });
     },
     [session, change],

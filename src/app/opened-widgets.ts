@@ -9,6 +9,7 @@ import {
   type ItemId,
   type WidgetItem,
 } from '../model/dashboard';
+import { fileWithIdentity } from '../model/file-identity';
 import { widgetFileNamed } from '../model/widget-files';
 import { canShow, wayToWidget } from '../model/widget-uses';
 import { heldPlace, holdScreen, type HeldScreen, type ScreenRef } from './shown-screen';
@@ -83,7 +84,7 @@ export function livePick(
 export function keptPick(dashboardPackage: DashboardPackage, pick: ScreenPick): ScreenPick {
   const above: CanvasAbove[] = [];
   for (const [index, canvas] of pick.above.entries()) {
-    const next = (pick.above[index + 1] ?? pick).held.fileName;
+    const next = (pick.above[index + 1] ?? pick).held.file;
     const kept = keptAbove(dashboardPackage, canvas, next);
     if (kept === null) {
       return { held: heldPlace(dashboardPackage, canvas.held), auto: canvas.auto, above };
@@ -98,13 +99,16 @@ export function keptPick(dashboardPackage: DashboardPackage, pick: ScreenPick): 
 function keptAbove(
   dashboardPackage: DashboardPackage,
   canvas: CanvasAbove,
-  shows: string,
+  /** The identity of the file opened from it. */
+  openedFile: string,
 ): CanvasAbove | null {
   const { held, opened } = canvas;
-  if ((fileNamed(dashboardPackage, shows)?.dashboard.Screens ?? []).length === 0) return null;
+  const file = fileWithIdentity(dashboardPackage, openedFile);
+  if (file === undefined || (file.dashboard.Screens ?? []).length === 0) return null;
+  const shows = file.fileName;
   const now = heldPlace(dashboardPackage, held);
   if (opened === null) return now === held ? canvas : { ...canvas, held: now };
-  const { fileName } = held;
+  const { fileName } = now;
   const screens = fileNamed(dashboardPackage, fileName)?.dashboard.Screens ?? [];
   const there = itemAtPath(screens[now.screenIndex]?.Items ?? [], opened.path);
   if (there?.[ITEM_ID] === opened.id) {

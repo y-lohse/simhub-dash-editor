@@ -5,6 +5,7 @@ import type { LiveState } from '../live/live-state';
 import { overlayShowing, screenFormulaResult } from '../live/screen-choice';
 import type { DashboardFile, DashboardPackage, Screen } from '../model/dashboard';
 import { updateFile } from '../model/edit-dashboard';
+import { fileIdentity, fileWithIdentity } from '../model/file-identity';
 import { indexOfScreen, screenIdentity } from '../model/screen-identity';
 import {
   setAllowOverlays,
@@ -70,13 +71,14 @@ export interface ScreenSettingsActions {
     readonly restore: () => void;
   };
   readonly openFormula: (key: ScreenFormulaKey) => void;
-  readonly write: (text: string) => void;
+  readonly write: (text: string, gesture?: Gesture) => void;
   readonly removeFormula: () => void;
   readonly closeFormula: () => void;
 }
 
 interface Opened {
-  readonly fileName: string;
+  /** The file, as `fileIdentity` gives it, so that the settings stay when it is renamed. */
+  readonly file: string;
   readonly identity: string;
   readonly formula: {
     readonly key: ScreenFormulaKey;
@@ -110,8 +112,7 @@ export function useScreenSettings({
     setSeenPicks(itemPicks);
     setOpened(null);
   }
-  const files = [dashboardPackage.main, ...dashboardPackage.widgets];
-  const file = files.find((candidate) => candidate.fileName === opened?.fileName);
+  const file = opened === null ? undefined : fileWithIdentity(dashboardPackage, opened.file);
   const screens = file?.dashboard.Screens ?? [];
   const screenIndex = opened === null ? -1 : indexOfScreen(screens, opened.identity);
   // A deleted screen's settings come back with undo.
@@ -166,11 +167,15 @@ export function useScreenSettings({
       const of = [dashboardPackage.main, ...dashboardPackage.widgets].find(
         (candidate) => candidate.fileName === fileName,
       );
-      const next = screenIdentity(of?.dashboard.Screens?.[index], index);
+      if (of === undefined) return;
+      const next = {
+        file: fileIdentity(of),
+        identity: screenIdentity(of.dashboard.Screens?.[index], index),
+      };
       setOpened((previous) =>
-        previous?.fileName === fileName && previous.identity === next
+        previous?.file === next.file && previous.identity === next.identity
           ? previous
-          : { fileName, identity: next, formula: null },
+          : { ...next, formula: null },
       );
     },
     [dashboardPackage],
@@ -203,6 +208,7 @@ export function useScreenSettings({
 
   const actions = useScreenSettingsActions({
     dashboardPackage,
+    fileName: file?.fileName ?? '',
     opened,
     setOpened,
     setNotice,
@@ -224,12 +230,15 @@ export function useScreenSettings({
 
 function useScreenSettingsActions({
   dashboardPackage,
+  fileName,
   opened,
   setOpened,
   setNotice,
   onEdit,
 }: {
   dashboardPackage: DashboardPackage;
+  /** What the opened screen's file is called now. */
+  fileName: string;
   opened: Opened | null;
   setOpened: (update: (previous: Opened | null) => Opened | null) => void;
   setNotice: (notice: { version: DashboardPackage; text: string } | null) => void;
@@ -241,7 +250,6 @@ function useScreenSettingsActions({
   });
   // The same object until something it acts on changes, for the memoised panel.
   return useMemo((): ScreenSettingsActions => {
-    const fileName = opened?.fileName ?? '';
     const identity = opened?.identity ?? '';
     const indexIn = (current: DashboardPackage) => {
       const file = [current.main, ...current.widgets].find((one) => one.fileName === fileName);
@@ -257,14 +265,14 @@ function useScreenSettingsActions({
         return index < 0 ? current : change(current, index);
       }, gesture);
     };
-    const writeFormula = (text: string) => {
+    const writeFormula = (text: string, gesture?: Gesture) => {
       const formula = opened?.formula;
       if (formula === null || formula === undefined) return;
       // A formula added and emptied again leaves nothing behind.
       const value = formula.added && text === '' ? null : text;
       edit((current, index) => {
         return setScreenExpression(current, fileName, index, formula.key, value);
-      }, formula.gesture);
+      }, gesture ?? formula.gesture);
     };
 
     return {
@@ -342,7 +350,7 @@ function useScreenSettingsActions({
         setOpened((previous) => (previous === null ? previous : { ...previous, formula: null }));
       },
     };
-  }, [dashboardPackage, opened, setOpened, setNotice, onEdit]);
+  }, [dashboardPackage, fileName, opened, setOpened, setNotice, onEdit]);
 }
 
 /** The screens that no longer use the screen whose kind changed. */

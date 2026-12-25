@@ -54,7 +54,7 @@ function play({ main }: DashboardPackage, state: LiveState, nowMs: number): Live
 function inspect(dashboardPackage: DashboardPackage, path: string, state: LiveState) {
   const inspected = inspectedItem(FILE, 0, '0', path, itemsOf(dashboardPackage));
   if (inspected === null) throw new Error('The test inspects an item that is not there');
-  const inspection = inspectItem(state, inspected.location, ['Text']);
+  const inspection = inspectItem(state, inspected.location, inspected.item, ['Text']);
   return { key: inspected.key, result: inspection.results[0]?.result, refresh: inspection.refresh };
 }
 

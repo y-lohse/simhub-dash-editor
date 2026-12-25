@@ -12,6 +12,7 @@ import {
   setVariableFlag,
   type VariableFlag,
 } from '../model/edit-variables';
+import { fileIdentity } from '../model/file-identity';
 import { renameVariable } from '../model/rename-variable';
 import { indexOfVariable, variableIdentity } from '../model/variable-identity';
 import type { Gesture } from './history';
@@ -50,13 +51,14 @@ export interface VariableActions {
   readonly move: (identity: string, to: number) => void;
   readonly setFlag: (identity: string, flag: VariableFlag, on: boolean) => void;
   /** Writes the selected variable's formula. */
-  readonly write: (text: string) => void;
+  readonly write: (text: string, gesture?: Gesture) => void;
   readonly openFormula: () => void;
   readonly closeFormula: () => void;
 }
 
 interface Selection {
-  readonly fileName: string;
+  /** The file, as `fileIdentity` gives it. */
+  readonly file: string;
   readonly identity: string;
   /** Every change typed in one opening of the formula is one undo step. */
   readonly gesture: Gesture;
@@ -103,7 +105,10 @@ export function useVariables({
   const fileName = file?.fileName ?? '';
   const variables = file?.dashboard.Variables?.DashboardVariables ?? NONE;
   const [selection, setSelection] = useState<Selection | null>(null);
-  if (selection !== null && (itemsSelected || selection.fileName !== fileName)) setSelection(null);
+  const identityOfFile = file === undefined ? '' : fileIdentity(file);
+  if (selection !== null && (itemsSelected || selection.file !== identityOfFile)) {
+    setSelection(null);
+  }
   // Shown until the next action, edit or undo.
   const [notice, setNotice] = useState<{ version: DashboardPackage; text: string } | null>(null);
 
@@ -155,7 +160,7 @@ export function useVariables({
     (identity: string, rename: boolean) => {
       clearItems();
       setSelection((previous) => ({
-        fileName,
+        file: identityOfFile,
         identity,
         gesture: Symbol(),
         formulaOpen: true,
@@ -164,7 +169,7 @@ export function useVariables({
       }));
       onSelected();
     },
-    [clearItems, fileName, onSelected],
+    [clearItems, identityOfFile, onSelected],
   );
 
   const actions = useMemo(
@@ -199,10 +204,13 @@ export function useVariables({
       setFlag: (identity, flag, on) => {
         commit(setVariableFlag(dashboardPackage, fileName, identity, flag, on));
       },
-      write: (text) => {
+      write: (text, gesture) => {
         if (selection === null) return;
-        const { identity, gesture } = selection;
-        onEdit((latest) => setVariableExpression(latest, fileName, identity, text), gesture);
+        const { identity } = selection;
+        onEdit(
+          (latest) => setVariableExpression(latest, fileName, identity, text),
+          gesture ?? selection.gesture,
+        );
       },
       openFormula: () => {
         setSelection((previous) =>
@@ -242,7 +250,7 @@ export function useVariables({
     const name = (variable.VariableName ?? '').toLowerCase();
     const problems =
       groups
-        ?.find((group) => group.key === '' && group.title === selection.fileName)
+        ?.find((group) => group.key === '' && group.title === fileName)
         ?.variables.find((each) => each.name.toLowerCase() === name)?.problems ?? [];
     const computed = sampled.results[selection.identity];
     const result =
@@ -252,9 +260,9 @@ export function useVariables({
           ? computed
           : // A formula that failed leaves the value it had.
             { ...computed, result: null, type: null, value: computed.result, problems };
-    const { fileName: of, identity, formulaOpen, focusFormula, focusName } = selection;
+    const { identity, formulaOpen, focusFormula, focusName } = selection;
     return {
-      fileName: of,
+      fileName,
       identity,
       index,
       variable,
@@ -265,7 +273,7 @@ export function useVariables({
       focusFormula,
       focusName,
     };
-  }, [selection, variables, groups, sampled]);
+  }, [selection, fileName, variables, groups, sampled]);
 
   return {
     fileName,

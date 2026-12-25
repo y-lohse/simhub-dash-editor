@@ -2,6 +2,7 @@ import { Stack, Text, Title } from '@mantine/core';
 import { memo, useId, type ReactNode } from 'react';
 import type { DashboardFile } from '../model/dashboard';
 import { dashboardSetting } from '../model/dashboard-settings';
+import { widgetName } from '../model/edit-widgets';
 import {
   DASHBOARD_SIZE_RULE,
   dashboardNameProblem,
@@ -14,10 +15,15 @@ import { FieldRow } from './FieldRow';
 import { useDashboardEdit } from './use-dashboard-edit';
 import type { OnEdit } from './use-setting-edit';
 
+const nothing = () => undefined;
+
 interface Props {
   file: DashboardFile;
-  /** A widget file, shown while one of its screens is. */
-  widget: boolean;
+  /** For a widget file, whose name is its file's; null for the dashboard. */
+  widget: {
+    readonly nameProblem: (name: string) => string | null;
+    readonly onRename: (name: string) => void;
+  } | null;
   /** Whether the shown screen paints over the dashboard's background colour. */
   covered: boolean;
   onEdit: OnEdit;
@@ -35,6 +41,7 @@ function Panel({ file, widget, covered, onEdit }: Props) {
   const height = useDashboardEdit(fileName, 'Height', onEdit);
   const background = useDashboardEdit(fileName, 'BackgroundColor', onEdit);
   const colour = dashboardSetting(file, 'BackgroundColor');
+  const nameProblem = widget?.nameProblem ?? dashboardNameProblem;
 
   const size = (label: 'Width' | 'Height', edit: typeof width) => (
     <Row label={label}>
@@ -60,7 +67,7 @@ function Panel({ file, widget, covered, onEdit }: Props) {
     <Stack gap={6} aria-label="Dashboard settings" component="section">
       <div>
         <Title order={2} fz="md">
-          {widget ? 'Widget' : 'Dashboard'}
+          {widget === null ? 'Dashboard' : 'Widget'}
         </Title>
         <Text size="xs" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
           {fileName}
@@ -71,14 +78,16 @@ function Panel({ file, widget, covered, onEdit }: Props) {
           <DraftField
             id={id}
             label="Name"
-            text={dashboardSetting(file, 'Title')}
-            refusal={(typed) => dashboardNameProblem(typed) ?? ''}
-            parse={(typed) => (dashboardNameProblem(typed) === null ? typed : undefined)}
+            text={widget === null ? dashboardSetting(file, 'Title') : widgetName(fileName)}
+            refusal={(typed) => nameProblem(typed) ?? ''}
+            parse={(typed) => (nameProblem(typed) === null ? typed : undefined)}
             onStart={name.start}
             onAccept={(value) => {
-              name.write(String(value));
+              if (widget === null) name.write(String(value));
+              else widget.onRename(String(value));
             }}
-            onCancel={name.restore}
+            // Renaming a widget is a step of its own, for undo.
+            onCancel={widget === null ? name.restore : nothing}
             input={{ placeholder: 'Not set' }}
           />
         )}

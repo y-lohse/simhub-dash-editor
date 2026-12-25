@@ -1,5 +1,6 @@
 // The Properties tab's screen settings, and the way between them and the dashboard's.
 import type { DashboardPackage } from '../model/dashboard';
+import { fileIdentity } from '../model/file-identity';
 import { screenIdentity } from '../model/screen-identity';
 import { screenLabel } from './ScreenList';
 import { ScreenSettingsPanel, SettingsSwitch } from './ScreenSettingsPanel';
@@ -55,7 +56,7 @@ export function ScreenSettingsSection({
       />
       <ScreenSettingsPanel
         // What was typed for one screen is not kept for another.
-        key={`${file.fileName}/${identity}`}
+        key={`${fileIdentity(file)}/${identity}`}
         inspected={inspected}
         isMain={file === main}
         roles={rolesApply.has(file.fileName)}

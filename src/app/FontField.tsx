@@ -21,8 +21,9 @@ interface Props {
 const ADD = 'Add font…';
 
 /**
- * The dashboard's fonts, each drawn in itself, a new one, and any other name typed in: written when picked, on
- * Enter and on leaving the field. Under it, why text with this name is not drawn in that font.
+ * The dashboard's fonts, each drawn in itself, a new one, and any other name typed in: written when
+ * picked, on Enter and on leaving the field. Under it, why text with this name is not drawn in that
+ * font.
  */
 export function FontField({ id, label, text, onStart, onAccept, onCancel, input }: Props) {
   const fonts = useContext(FontsContext);

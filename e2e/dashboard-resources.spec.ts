@@ -57,7 +57,8 @@ const mountHooks = `(async () => {
     if (seen.images !== null && loadedImages === null) seen.wentMissing = true;
     if (seen.families !== null && loadedFonts === null) seen.wentMissing = true;
     if (loadedFonts !== null) seen.families = [...loadedFonts.families.values()];
-    if (loadedImages !== null) seen.images = loadedImages.get('Test.djson').images;
+    // The dashboard has one file.
+    if (loadedImages !== null) seen.images = [...loadedImages.values()][0].images;
     React.useEffect(() => {
       for (const { bitmap } of seen.images?.values() ?? []) {
         if (closed.has(bitmap)) seen.drewClosed = true;

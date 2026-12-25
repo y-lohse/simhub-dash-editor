@@ -62,6 +62,7 @@ export function SelectedScreenFormula({
       variableNames={variableNames}
       reveal={null}
       autoFocus
+      colourSetting={false}
       onChange={actions.write}
       onRemove={text === '' || locked !== null ? null : actions.removeFormula}
       onClose={actions.closeFormula}

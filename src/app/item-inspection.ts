@@ -10,6 +10,9 @@ import {
   type RefreshStatus,
 } from '../live/item-inspection';
 import type { LiveState } from '../live/live-state';
+import { passedState } from '../live/received-values';
+import type { Item, WidgetItem } from '../model/dashboard';
+import { passedName } from '../model/received-values';
 import { formatVariableValue } from './variable-display';
 
 /** A binding's last computation as the inspector shows it; null when it never computed. */
@@ -43,19 +46,41 @@ export interface ShownInspection {
   readonly refresh: string;
 }
 
-/** The item's bindings of `properties` and its refresh limit, as the live state holds them. */
+/**
+ * The item's formulas of `properties`, bound to a setting or passed to its widget, and its refresh
+ * limit, as the live state holds them.
+ */
 export function inspectItem(
   state: LiveState,
   location: ItemLocation,
+  item: Item,
   properties: readonly string[],
 ): ShownInspection {
   return {
     results: properties.map((property) => {
+      const name = item.kind === 'WidgetItem' ? passedName(property) : null;
+      if (item.kind === 'WidgetItem' && name !== null) {
+        return passedResult(state, location, item, name);
+      }
       const found = bindingResult(state, location, property);
       return found === null ? null : shownResult(found);
     }),
     refresh: refreshText(refreshStatus(state, location)),
   };
+}
+
+function passedResult(
+  state: LiveState,
+  location: ItemLocation,
+  item: WidgetItem,
+  name: string,
+): ShownResult | null {
+  const found = passedState(state, location, item, name);
+  if (found === undefined) return null;
+  const { value: result, problems, failure, failed } = found;
+  const shown = shownResult({ result, problems, ...(failure && { failure }) });
+  // A formula that failed leaves the value it had.
+  return failed === true ? { ...shown, result: null, type: null, value: shown.result } : shown;
 }
 
 export function shownResult(found: BindingResult): ShownResult {

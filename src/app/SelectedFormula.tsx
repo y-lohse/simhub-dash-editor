@@ -1,9 +1,10 @@
 import { useCallback, useMemo } from 'react';
 import type { DashboardVariable } from '../model/dashboard';
 import type { InputUse } from '../model/input-finder';
+import { passedName } from '../model/received-values';
 import type { FormatField } from './FormatCodeField';
 import { FormulaEditor } from './FormulaEditor';
-import { takesFormat } from './formula-target';
+import { isColourSetting, takesFormat } from './formula-target';
 import type { ShownInspection } from './item-inspection';
 import { itemType } from './item-summary';
 import { SETTINGS } from './setting-table';
@@ -71,9 +72,12 @@ export function SelectedFormula({
   const { bindings } = inspected;
   const index = bindings.findIndex((one) => one.property === property);
   const setting = SETTINGS.find((one) => one.key === property);
+  const passed = passedName(property);
   const settingName =
     setting === undefined
-      ? property
+      ? passed === null
+        ? property
+        : `Received value ${passed}`
       : setting.set === null
         ? setting.label
         : `${setting.set} ${setting.label.toLowerCase()}`;
@@ -91,6 +95,7 @@ export function SelectedFormula({
       variableNames={variableNames}
       reveal={session.reveal}
       autoFocus
+      colourSetting={isColourSetting(item.kind, property)}
       onChange={session.write}
       onRemove={binding === undefined || locked !== null ? null : session.remove}
       onClose={session.close}

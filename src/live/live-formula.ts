@@ -12,6 +12,7 @@ import type { FormulaNode } from '../formula/syntax';
 import type { FormulaValue } from '../formula/values';
 import type { DashboardFile, DashboardVariable } from '../model/dashboard';
 import { variableIdentity } from '../model/variable-identity';
+import { ownKey } from './item-inspection';
 import type { LiveState } from './live-state';
 
 export interface TestValues {
@@ -140,7 +141,7 @@ export function variableKey(
   variable: DashboardVariable | undefined,
   index: number,
 ): string {
-  return `${file.fileName}/${variableIdentity(variable, index)}`;
+  return ownKey(file.fileName, variableIdentity(variable, index));
 }
 
 /** The current value of the file's first variable named `name` (lowercase); undefined if none. */
