@@ -36,6 +36,20 @@ describe('shownResult', () => {
     expect(shownResult({ result: 'x', problems: [] }).on).toBeNull();
   });
 
+  it('shows the text a format code writes, also when it reads like the result', () => {
+    const shown = shownResult({ result: int32(84), value: '84', problems: [], format: '0' });
+    expect(shown.value).toBe('"84"');
+    expect(shown.format).toEqual({ problem: null, reason: null });
+  });
+
+  it('names the listed problem that a code it cannot apply already says', () => {
+    const problem = 'FormatString "q": Invalid TimeSpan format: q';
+    const result = { kind: 'timespan', ticks: 1n } as const;
+    expect(shownResult({ result, value: 'kept', problems: [problem], format: 'q' }).format).toEqual(
+      { problem: 'Not a valid format code for a duration.', reason: problem },
+    );
+  });
+
   it('shows a failed formula as its problems and the value kept', () => {
     expect(shownResult({ value: '84', problems: ['formula error at 0: Null operand'] })).toEqual({
       result: null,

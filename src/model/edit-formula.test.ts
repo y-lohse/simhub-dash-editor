@@ -1,7 +1,7 @@
 import { strToU8 } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { serializeDjson } from './export-djson';
-import { formulaBinding, withFormula, withoutFormula } from './edit-formula';
+import { formulaBinding, withFormatString, withFormula, withoutFormula } from './edit-formula';
 import { parseDjson } from './parse-djson';
 import type { Dashboard, Item } from './dashboard';
 
@@ -69,6 +69,52 @@ describe('adding and removing a formula', () => {
       BorderStyle: { Bindings: { BorderTop: binding('2.0') } },
     });
     expect(written(dashboard, added)).toBe(written(expected.dashboard, expected.item));
+  });
+});
+
+describe('the format code of a formula', () => {
+  const text = (FormatString?: unknown) => ({
+    Bindings: {
+      Text: {
+        Formula: { Expression: '1' },
+        ...(FormatString === undefined ? {} : { FormatString }),
+        Mode: 2,
+      },
+    },
+  });
+  const expectWritten = (keys: Record<string, unknown>, dashboard: Dashboard, item: Item) => {
+    const expected = parsed(keys);
+    expect(written(dashboard, item)).toBe(written(expected.dashboard, expected.item));
+  };
+
+  it('changes in place and goes with its key when emptied', () => {
+    const { dashboard, item } = parsed(text('0'));
+    expectWritten(text('0.0'), dashboard, withFormatString(item, 'Text', '0.0'));
+    expectWritten(text(), dashboard, withFormatString(item, 'Text', ''));
+  });
+
+  it('is added after the other keys', () => {
+    const { dashboard, item } = parsed(text());
+    expectWritten(
+      { Bindings: { Text: { Formula: { Expression: '1' }, Mode: 2, FormatString: '0' } } },
+      dashboard,
+      withFormatString(item, 'Text', '0'),
+    );
+  });
+
+  it.each([
+    ['an empty code the file has', text(''), ''],
+    ['the code it has', text('0'), '0'],
+    ['no formula', { Text: 'a' }, '0'],
+  ])('leaves the item as it is with %s', (_, keys, code) => {
+    const { item } = parsed(keys);
+    expect(withFormatString(item, 'Text', code)).toBe(item);
+  });
+
+  it('writes back a wrongly typed code of the file once a typed one is emptied', () => {
+    const { dashboard, item } = parsed(text(5));
+    const emptied = withFormatString(withFormatString(item, 'Text', '0'), 'Text', '');
+    expectWritten(text(5), dashboard, emptied);
   });
 });
 

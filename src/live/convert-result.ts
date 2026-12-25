@@ -16,6 +16,11 @@ export type Conversion = { value: LiveValue } | { reason: string };
 const INT32_MIN = -2147483648n;
 const INT32_MAX = 2147483647n;
 
+/** How the problem list words a `FormatString` that could not be applied. */
+export function formatFailure(formatString: string, reason: string): string {
+  return `FormatString "${formatString}": ${reason}`;
+}
+
 export function convertResult(
   value: FormulaValue,
   type: PropertyType,
@@ -27,7 +32,7 @@ export function convertResult(
     const text = formatValue(value, formatString);
     return typeof text === 'string'
       ? { value: text }
-      : { reason: `FormatString "${formatString}": ${text.reason}` };
+      : { reason: formatFailure(formatString, text.reason) };
   }
   if (value === null) return { reason: `the result is null, which is not a ${type}` };
   switch (type) {

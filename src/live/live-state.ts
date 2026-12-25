@@ -18,6 +18,8 @@ export interface BindingState {
   written?: unknown;
   /** Its formula's result in its last computation; undefined when the formula failed. */
   result?: FormulaValue;
+  /** The `FormatString` its last computation applied: a text property's only. */
+  format?: string;
   /** What its last computation reported, listed again while its item is not recomputed. */
   problems: readonly string[];
   /** Why its formula failed in its last computation, and the expression that did. */
