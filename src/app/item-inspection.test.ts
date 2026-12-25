@@ -16,7 +16,7 @@ describe('shownResult', () => {
     expect(shownResult({ result: double(0.5), value: 0.5, problems: [] }).value).toBeNull();
   });
 
-  it('shows the value too when formatting, converting or a colour ramp changed it', () => {
+  it('shows the value too when formatting, converting or a colour scale changed it', () => {
     expect(shownResult({ result: double(84), value: '84.0', problems: [] }).value).toBe('"84.0"');
     expect(shownResult({ result: 'Red', value: '#FFFF0000', problems: [] }).value).toBe(
       '"#FFFF0000"',

@@ -17,7 +17,7 @@ function mode(mode: JsonValue | undefined, interpreter: JsonValue): BindingMode 
   if (interpreter === 1) return 'JavaScript (unsupported)';
   if (interpreter !== 0) return 'unknown';
   if (mode === 2) return 'formula';
-  return mode === 4 ? 'colour ramp' : 'unknown';
+  return mode === 4 ? 'colour scale' : 'unknown';
 }
 
 function member(value: JsonValue | undefined, key: string): JsonValue | undefined {

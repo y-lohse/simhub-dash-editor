@@ -38,6 +38,8 @@ export interface FormulaSession {
   readonly write: (text: string, gesture?: Gesture) => void;
   /** The formula's format code, in the undo step of `gesture`: the code field's own. */
   readonly writeFormat: (code: string, gesture: Gesture) => void;
+  /** Another change of the item of the open formula, in the undo step of `gesture`. */
+  readonly rewrite: (update: (item: Item, property: string) => Item, gesture: Gesture) => void;
   readonly remove: () => void;
   readonly close: () => void;
 }
@@ -94,6 +96,14 @@ export function useFormulaSession(inspected: InspectedItem | null, onEdit: OnEdi
     [property, edit],
   );
 
+  const rewrite = useCallback(
+    (update: (item: Item, property: string) => Item, gesture: Gesture) => {
+      if (property !== null) edit((item) => update(item, property), gesture);
+    },
+    [property, edit],
+  );
+
+  const scaled = binding?.kind === 'ColorGradient';
   const open = useCallback(
     (property: string, position?: number) => {
       if (inspected === null) return;
@@ -117,12 +127,12 @@ export function useFormulaSession(inspected: InspectedItem | null, onEdit: OnEdi
   const write = useCallback(
     (text: string, gesture?: Gesture) => {
       if (session === null) return;
-      // A formula added and emptied again leaves nothing behind.
-      const empty = session.added && text === '';
+      // A formula added and emptied again leaves nothing behind; a colour scale has more to lose.
+      const empty = session.added && text === '' && !scaled;
       change(session.property, empty ? null : text, gesture ?? session.gesture);
       setSession({ ...session, bound: !empty });
     },
-    [session, change],
+    [session, scaled, change],
   );
 
   const remove = useCallback(() => {
@@ -136,5 +146,5 @@ export function useFormulaSession(inspected: InspectedItem | null, onEdit: OnEdi
   }, []);
 
   const reveal = session?.reveal ?? null;
-  return { property, reveal, binding, open, write, writeFormat, remove, close };
+  return { property, reveal, binding, open, write, writeFormat, rewrite, remove, close };
 }
