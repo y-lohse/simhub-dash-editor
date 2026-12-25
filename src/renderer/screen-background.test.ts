@@ -65,7 +65,8 @@ describe("a screen's background image", () => {
         {
           kind: 'RectangleItem',
           props: {
-            $type: 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins',
+            $type:
+              'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins',
             Visible: true,
             Left: 0,
             Top: 0,

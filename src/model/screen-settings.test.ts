@@ -35,11 +35,15 @@ function packageOf(screens: JsonObject[], rest: JsonObject = {}): DashboardPacka
   };
 }
 
+const isWritten = (value: unknown): value is { Screens: Screen[] } =>
+  typeof value === 'object' && value !== null && 'Screens' in value;
+
 /** The screens as written, without the identities import gives them. */
 function screensOf(dashboardPackage: DashboardPackage): Screen[] {
   const text = serializeDjson(dashboardPackage.main.dashboard).replace(/^\uFEFF/, '');
-  const written: { Screens?: Screen[] } = JSON.parse(text) as { Screens?: Screen[] };
-  return written.Screens ?? [];
+  const parsed: unknown = JSON.parse(text);
+  if (!isWritten(parsed)) throw new Error('No screens');
+  return parsed.Screens;
 }
 
 const written = (dashboardPackage: DashboardPackage) =>
@@ -133,10 +137,11 @@ describe('setAttachedLayer', () => {
     expect(written(none)).toBe(written(before));
   });
 
-  it.each([
+  const unusable: [string, JsonObject[], number][] = [
     ['missing', [{ IsForegroundLayer: true }, { ScreenId: 'a' }], 0],
     ['repeated', [{ ScreenId: 'a' }, { ScreenId: 'a', IsForegroundLayer: true }], 1],
-  ])('gives a layer screen with a %s id a new one', (_, screens, layerIndex) => {
+  ];
+  it.each(unusable)('gives a layer screen with a %s id a new one', (_, screens, layerIndex) => {
     const before = packageOf([...screens, { ScreenId: 'c' }]);
     const after = setAttachedLayer(before, FILE, 2, 'foreground', layerIndex, 'new');
     expect(screensOf(after)[layerIndex]?.ScreenId).toBe('new');

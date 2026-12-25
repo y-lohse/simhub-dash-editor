@@ -69,14 +69,17 @@ export function setScreenKind(
     });
     const { ScreenId } = screen;
     // A repeated id names the first screen that has it.
-    if (ScreenId !== undefined && screens.findIndex((s) => s.ScreenId === ScreenId) === screenIndex) {
+    if (
+      ScreenId !== undefined &&
+      screens.findIndex((s) => s.ScreenId === ScreenId) === screenIndex
+    ) {
       for (const layer of ['background', 'foreground'] as const) {
         if (screen[KIND_FLAGS[layer]] !== true || kind === layer) continue;
         const key = LAYER_ID_KEYS[layer];
         for (const [index, other] of next.entries()) {
           if (other[key] !== ScreenId) continue;
           const kept = { ...other };
-          delete kept[key];
+          Reflect.deleteProperty(kept, key);
           next[index] = kept;
           detached.push({ screenIndex: index, layer });
         }
@@ -99,7 +102,9 @@ export function setScreenRole(
     const screens = file.dashboard.Screens ?? [];
     const screen = screens[screenIndex];
     if (screen === undefined || (screen[role] ?? false) === on) return file;
-    return withScreenMetadata(withScreens(file, screens.with(screenIndex, { ...screen, [role]: on })));
+    return withScreenMetadata(
+      withScreens(file, screens.with(screenIndex, { ...screen, [role]: on })),
+    );
   });
 }
 
@@ -170,7 +175,7 @@ export function setScreenExpression(
     if (text === null) {
       if (formula === undefined) return screen;
       const kept = { ...screen };
-      delete kept[key];
+      Reflect.deleteProperty(kept, key);
       return kept;
     }
     return (formula?.Expression ?? '') === text
@@ -216,7 +221,7 @@ export function setAttachedLayer(
     if (layerIndex === null) {
       if (screen[key] === undefined) return file;
       const kept = { ...screen };
-      delete kept[key];
+      Reflect.deleteProperty(kept, key);
       screens[screenIndex] = kept;
       return withScreens(file, screens);
     }

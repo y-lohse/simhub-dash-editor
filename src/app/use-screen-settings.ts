@@ -1,0 +1,344 @@
+// Whose settings the Properties tab shows when a screen was picked in the list, what the user
+// changes there and what the live frame says about that screen.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { LiveState } from '../live/live-state';
+import { overlayShowing, screenFormulaResult } from '../live/screen-choice';
+import type { DashboardFile, DashboardPackage, Screen } from '../model/dashboard';
+import { updateFile } from '../model/edit-dashboard';
+import { indexOfScreen, screenIdentity } from '../model/screen-identity';
+import {
+  setAllowOverlays,
+  setAttachedLayer,
+  setScreenBackgroundColor,
+  setScreenBackgroundImage,
+  setScreenExpression,
+  setScreenKind,
+  setScreenLimit,
+  setScreenRole,
+  type LayerKind,
+  type ScreenFormulaKey,
+  type ScreenKind,
+  type ScreenLimitKey,
+  type ScreenRole,
+} from '../model/screen-settings';
+import type { Gesture } from './history';
+import { shownResult, type ShownResult } from './item-inspection';
+import { screenLabel } from './ScreenList';
+import type { ScreenRef } from './shown-screen';
+import { isTextField } from './text-field';
+import { useKeyDown } from './use-key-down';
+import type { OnEdit } from './use-setting-edit';
+
+/** A screen formula's last computation; `held` says whether it was above zero. */
+export interface ScreenFormulaValue {
+  readonly shown: ShownResult;
+  readonly held: boolean;
+}
+
+/** What the last sampled frame says about the screen. */
+export interface ScreenStatus {
+  readonly enabled: ScreenFormulaValue | null;
+  readonly trigger: ScreenFormulaValue | null;
+  /** For an overlay of the main file. */
+  readonly showing: boolean;
+}
+
+export interface InspectedScreen {
+  readonly file: DashboardFile;
+  readonly screenIndex: number;
+  readonly screen: Screen;
+  readonly identity: string;
+  /** The formula the editor has open. */
+  readonly formula: ScreenFormulaKey | null;
+  /** Null until a frame was sampled, or when the file's formulas are not being computed. */
+  readonly status: ScreenStatus | null;
+}
+
+export interface ScreenSettingsActions {
+  readonly setKind: (kind: ScreenKind) => void;
+  readonly setRole: (role: ScreenRole, on: boolean) => void;
+  readonly setAllowOverlays: (on: boolean) => void;
+  readonly setLayer: (layer: LayerKind, screenIndex: number | null) => void;
+  readonly setImage: (name: string | null) => void;
+  readonly setLimit: (key: ScreenLimitKey, value: number) => void;
+  /** As `DashboardEdit`: the changes from `start` on are one undo step. */
+  readonly colour: {
+    readonly start: () => void;
+    readonly write: (color: string) => void;
+    readonly restore: () => void;
+  };
+  readonly openFormula: (key: ScreenFormulaKey) => void;
+  readonly write: (text: string) => void;
+  readonly removeFormula: () => void;
+  readonly closeFormula: () => void;
+}
+
+interface Opened {
+  readonly fileName: string;
+  readonly identity: string;
+  readonly formula: {
+    readonly key: ScreenFormulaKey;
+    /** Every change typed in one opening of the formula is one undo step. */
+    readonly gesture: Gesture;
+    /** The screen had no such key when it opened. */
+    readonly added: boolean;
+  } | null;
+}
+
+interface Options {
+  dashboardPackage: DashboardPackage;
+  /** The file of the screen on the canvas. */
+  shownFileName: string;
+  /** Whether items are selected, which leaves the screen. */
+  itemsSelected: boolean;
+  preview: boolean;
+  onEdit: OnEdit;
+}
+
+export function useScreenSettings({
+  dashboardPackage,
+  shownFileName,
+  itemsSelected,
+  preview,
+  onEdit,
+}: Options) {
+  const [opened, setOpened] = useState<Opened | null>(null);
+  if (opened !== null && itemsSelected) setOpened(null);
+  const files = [dashboardPackage.main, ...dashboardPackage.widgets];
+  const file = files.find((candidate) => candidate.fileName === opened?.fileName);
+  const screens = file?.dashboard.Screens ?? [];
+  const screenIndex = opened === null ? -1 : indexOfScreen(screens, opened.identity);
+  // A deleted screen's settings come back with undo.
+  const screen = screens[screenIndex];
+  // Shown until the next action, edit or undo.
+  const [notice, setNotice] = useState<{ version: DashboardPackage; text: string } | null>(null);
+
+  // A widget file's formulas are computed only while it is on the canvas.
+  const computed =
+    file !== undefined &&
+    (file === dashboardPackage.main || file.fileName === shownFileName) &&
+    screen !== undefined;
+  // Read by the live loop's sample, so that an edit doesn't restart it.
+  const current = useRef({ file, screenIndex, computed });
+  useEffect(() => {
+    current.current = { file, screenIndex, computed };
+  }, [file, screenIndex, computed]);
+  const [sampled, setSampled] = useState<{ identity: string; status: ScreenStatus } | null>(null);
+  const identity = opened?.identity;
+  const sample = useCallback(
+    (state: LiveState) => {
+      const { file: of, screenIndex: index, computed: live } = current.current;
+      if (of === undefined || !live || identity === undefined) return;
+      const value = (key: ScreenFormulaKey): ScreenFormulaValue | null => {
+        const found = screenFormulaResult(state, of, index, key);
+        return found === null ? null : { shown: shownResult(found), held: found.value === true };
+      };
+      const status = {
+        enabled: value('ScreenEnabledExpression'),
+        trigger: value('OverlayTriggerExpression'),
+        showing: overlayShowing(state, of, index),
+      };
+      setSampled((previous) =>
+        previous !== null && JSON.stringify(previous) === JSON.stringify({ identity, status })
+          ? previous
+          : { identity, status },
+      );
+    },
+    [identity],
+  );
+
+  const close = useCallback(() => {
+    setOpened(null);
+  }, []);
+  const open = useCallback(
+    ({ fileName, screenIndex: index }: ScreenRef) => {
+      const of = [dashboardPackage.main, ...dashboardPackage.widgets].find(
+        (candidate) => candidate.fileName === fileName,
+      );
+      const next = screenIdentity(of?.dashboard.Screens?.[index], index);
+      setOpened((previous) =>
+        previous?.fileName === fileName && previous.identity === next
+          ? previous
+          : { fileName, identity: next, formula: null },
+      );
+    },
+    [dashboardPackage],
+  );
+
+  useKeyDown(
+    (event) => {
+      if (screen === undefined || preview || event.key !== 'Escape') return;
+      if (event.defaultPrevented || isTextField(event.target)) return;
+      // Its own Esc closes it.
+      if (document.querySelector('[role="menu"], [role="dialog"]') !== null) return;
+      setOpened(null);
+    },
+    { capture: true },
+  );
+
+  const inspected = useMemo((): InspectedScreen | null => {
+    if (opened === null || file === undefined || screen === undefined) return null;
+    return {
+      file,
+      screenIndex,
+      screen,
+      identity: opened.identity,
+      formula: opened.formula?.key ?? null,
+      status: computed && sampled?.identity === opened.identity ? sampled.status : null,
+    };
+  }, [opened, file, screenIndex, screen, computed, sampled]);
+
+  const actions = useScreenSettingsActions({
+    dashboardPackage,
+    opened,
+    setOpened,
+    setNotice,
+    onEdit,
+  });
+
+  return {
+    inspected,
+    actions,
+    open,
+    close,
+    sample,
+    notice: notice?.version === dashboardPackage && !preview ? notice.text : null,
+    dismiss: useCallback(() => {
+      setNotice(null);
+    }, []),
+  };
+}
+
+function useScreenSettingsActions({
+  dashboardPackage,
+  opened,
+  setOpened,
+  setNotice,
+  onEdit,
+}: {
+  dashboardPackage: DashboardPackage;
+  opened: Opened | null;
+  setOpened: (update: (previous: Opened | null) => Opened | null) => void;
+  setNotice: (notice: { version: DashboardPackage; text: string } | null) => void;
+  onEdit: OnEdit;
+}): ScreenSettingsActions {
+  const colour = useRef<{ gesture: Gesture; before: DashboardFile | null }>({
+    gesture: Symbol(),
+    before: null,
+  });
+  const fileName = opened?.fileName ?? '';
+  const identity = opened?.identity ?? '';
+  const indexIn = (current: DashboardPackage) => {
+    const file = [current.main, ...current.widgets].find((one) => one.fileName === fileName);
+    return indexOfScreen(file?.dashboard.Screens ?? [], identity);
+  };
+  /** An edit of the screen, wherever it is by the time the edit applies. */
+  const edit = (
+    change: (current: DashboardPackage, index: number) => DashboardPackage,
+    gesture?: Gesture,
+  ) => {
+    onEdit((current) => {
+      const index = indexIn(current);
+      return index < 0 ? current : change(current, index);
+    }, gesture);
+  };
+  const writeFormula = (text: string) => {
+    const formula = opened?.formula;
+    if (formula === null || formula === undefined) return;
+    // A formula added and emptied again leaves nothing behind.
+    const value = formula.added && text === '' ? null : text;
+    edit((current, index) => {
+      return setScreenExpression(current, fileName, index, formula.key, value);
+    }, formula.gesture);
+  };
+
+  return {
+    setKind: (kind) => {
+      const index = indexIn(dashboardPackage);
+      if (index < 0) return;
+      const change = setScreenKind(dashboardPackage, fileName, index, kind);
+      const after = change.dashboardPackage;
+      // Worked out once, so that the notice names the version the edit makes.
+      onEdit((current) => (current === dashboardPackage ? after : current));
+      const text = detachedNotice(change, fileName, index);
+      setNotice(text === null ? null : { version: after, text });
+    },
+    setRole: (role, on) => {
+      edit((current, index) => setScreenRole(current, fileName, index, role, on));
+    },
+    setAllowOverlays: (on) => {
+      edit((current, index) => setAllowOverlays(current, fileName, index, on));
+    },
+    setLayer: (layer, screenIndex) => {
+      const newId = crypto.randomUUID();
+      edit((current, index) =>
+        setAttachedLayer(current, fileName, index, layer, screenIndex, newId),
+      );
+    },
+    setImage: (name) => {
+      edit((current, index) => setScreenBackgroundImage(current, fileName, index, name));
+    },
+    setLimit: (key, value) => {
+      edit((current, index) => setScreenLimit(current, fileName, index, key, value));
+    },
+    colour: {
+      start: () => {
+        colour.current = { gesture: Symbol(), before: null };
+      },
+      write: (color) => {
+        const started = colour.current;
+        edit((current, index) => {
+          const next = setScreenBackgroundColor(current, fileName, index, color);
+          if (next !== current) {
+            started.before ??=
+              [current.main, ...current.widgets].find((file) => file.fileName === fileName) ?? null;
+          }
+          return next;
+        }, started.gesture);
+      },
+      restore: () => {
+        const started = colour.current;
+        onEdit(
+          (current) => updateFile(current, fileName, (file) => started.before ?? file),
+          started.gesture,
+        );
+      },
+    },
+    openFormula: (key) => {
+      const file = [dashboardPackage.main, ...dashboardPackage.widgets].find(
+        (one) => one.fileName === fileName,
+      );
+      const added = file?.dashboard.Screens?.[indexIn(dashboardPackage)]?.[key] === undefined;
+      setOpened((previous) =>
+        previous === null || previous.formula?.key === key
+          ? previous
+          : { ...previous, formula: { key, gesture: Symbol(), added } },
+      );
+    },
+    write: writeFormula,
+    removeFormula: () => {
+      writeFormula('');
+      setOpened((previous) => (previous === null ? previous : { ...previous, formula: null }));
+    },
+    closeFormula: () => {
+      setOpened((previous) => (previous === null ? previous : { ...previous, formula: null }));
+    },
+  };
+}
+
+/** The screens that no longer use the screen whose kind changed. */
+function detachedNotice(
+  { dashboardPackage, detached }: ReturnType<typeof setScreenKind>,
+  fileName: string,
+  screenIndex: number,
+): string | null {
+  if (detached.length === 0) return null;
+  const file = [dashboardPackage.main, ...dashboardPackage.widgets].find(
+    (one) => one.fileName === fileName,
+  );
+  const name = (index: number) => screenLabel(file?.dashboard.Screens?.[index]?.Name, index);
+  const users = detached.map(
+    ({ screenIndex: user, layer }) => `${name(user)} (as its ${layer} screen)`,
+  );
+  return `“${name(screenIndex)}” is no longer used by ${users.join(', ')}. Undo brings that back.`;
+}
