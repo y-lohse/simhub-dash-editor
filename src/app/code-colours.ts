@@ -39,7 +39,8 @@ function whileTyping(
   return [...others, kept].sort((a, b) => a.from - b.from);
 }
 
-function coloursField(colourSetting: boolean) {
+/** The colours that have a swatch. */
+export function coloursField(colourSetting: boolean) {
   const read = (state: EditorState) => colourLiterals(state.doc.toString(), colourSetting);
   return StateField.define<Colours>({
     create: (state) => ({ literals: read(state), typing: false }),
