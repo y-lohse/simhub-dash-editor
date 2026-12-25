@@ -7,18 +7,33 @@ interface Props {
   label: string;
   /** Why an empty name is refused; null when it is allowed. */
   emptyRefusal: string | null;
+  /** Why another name is refused, where some are; null when it is allowed. */
+  problem?: (name: string) => string | null;
   onAccept: (name: string) => void;
   /** The field is done, after `onAccept` if it accepted; `byKey` says a key closed it. */
   onClose: (byKey: boolean) => void;
 }
 
 /** A name being edited in place: Enter or leaving the field accepts it, Esc cancels. */
-export function RenameField({ name, label, emptyRefusal, onAccept, onClose }: Props) {
+export function RenameField({
+  name,
+  label,
+  emptyRefusal,
+  problem = () => null,
+  onAccept,
+  onClose,
+}: Props) {
   const [draft, setDraft] = useState(name);
   const [refused, setRefused] = useState(false);
   // Closing by key moves the focus, which makes the field blur once more.
   const closed = useRef(false);
-  const acceptable = emptyRefusal === null || draft === name || draft.trim() !== '';
+  const refusal =
+    draft === name
+      ? null
+      : draft.trim() === '' && emptyRefusal !== null
+        ? emptyRefusal
+        : problem(draft);
+  const acceptable = refusal === null;
   const close = (byKey: boolean) => {
     closed.current = true;
     onClose(byKey);
@@ -31,7 +46,7 @@ export function RenameField({ name, label, emptyRefusal, onAccept, onClose }: Pr
       autoFocus
       aria-label={label}
       value={draft}
-      error={refused && !acceptable ? emptyRefusal : null}
+      error={refused ? refusal : null}
       onChange={(event) => {
         setDraft(event.currentTarget.value);
       }}

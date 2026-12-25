@@ -53,7 +53,7 @@ export interface NewDashboard {
  */
 export function newDashboard(options: NewDashboard): DashboardPackage {
   const { name } = options;
-  const metadata = newMetadata(options);
+  const metadata = newMetadata(name, options);
   const read = readDashboardFolder([
     {
       path: `${name}/${name}.djson`,
@@ -70,7 +70,10 @@ export function newDashboard(options: NewDashboard): DashboardPackage {
 }
 
 // The sidecar's form; the copy inside the .djson leaves out the nulls.
-function newMetadata({ name, width, height }: NewDashboard): JsonObject {
+export function newMetadata(
+  name: string,
+  { width, height }: { width: number; height: number },
+): JsonObject {
   return {
     SettingsBuilder: { Settings: [], IsEditMode: false, Prefix: null },
     ScreenCount: 1,

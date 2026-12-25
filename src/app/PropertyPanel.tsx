@@ -4,18 +4,21 @@ import type { BindingProblem } from '../live/compute-screen';
 import { sameComputed } from '../live/reuse-computed';
 import { setActions, type ButtonAction } from '../model/button-item';
 import type { Item } from '../model/dashboard';
+import { updateItem } from '../model/edit-dashboard';
 import { settingDefault, settingState } from '../model/item-settings';
+import { passedName, withoutPassedValue } from '../model/received-values';
 import { typeName } from '../renderer/item-properties';
 import { FormulaButton } from './FormulaButton';
 import { FormulaCard } from './FormulaCard';
 import { isBindable } from './formula-target';
 import type { ShownInspection } from './item-inspection';
-import { PassedValues } from './PassedValues';
 import { itemProblems } from './problem-item';
+import { ReceivedValues } from './ReceivedValues';
 import { SettingField } from './SettingField';
 import { SECTIONS, SETTINGS, type Setting } from './setting-table';
 import { UnsupportedField, UnsupportedNotice } from './UnsupportedField';
 import type { InspectedItem } from './use-item-inspection';
+import type { ShownReceivedValues } from './use-received-values';
 import type { OnEdit } from './use-setting-edit';
 
 const TYPE_NAMES: Record<Exclude<Item['kind'], 'Opaque'>, string> = {
@@ -37,6 +40,8 @@ interface Props {
   /** The selected item when there is only one. */
   inspected: InspectedItem | null;
   shown: ShownInspection | null;
+  /** What a widget item gives its widget; null for another item. */
+  received: ShownReceivedValues | null;
   /** The shown frame's problems. */
   problems: readonly BindingProblem[];
   /** In live mode a setting with a formula shows the formula; in static mode it can be edited. */
@@ -57,6 +62,7 @@ export const PropertyPanel = memo(
     a.selectedCount === b.selectedCount &&
     a.inspected === b.inspected &&
     a.shown === b.shown &&
+    a.received === b.received &&
     a.live === b.live &&
     a.onEdit === b.onEdit &&
     a.openFormula === b.openFormula &&
@@ -68,6 +74,7 @@ function Panel({
   selectedCount,
   inspected,
   shown,
+  received,
   problems,
   live,
   onEdit,
@@ -281,15 +288,37 @@ function Panel({
             </Title>
           )}
           {fields(section)}
-          {id === 'own' && item.kind === 'WidgetItem' && (
-            <PassedValues variables={item.props.Variables} />
+          {id === 'own' && received !== null && (
+            <ReceivedValues
+              values={received}
+              resultOf={(property) =>
+                shown?.results[bindings.findIndex((one) => one.property === property)] ?? null
+              }
+              problemsOf={(property) =>
+                ownProblems
+                  .filter((problem) => problem.property === property)
+                  .map((problem) => problem.reason)
+              }
+              openFormula={openFormula}
+              onOpenFormula={onOpenFormula}
+              onRemove={(index) => {
+                const { fileName, screenIndex, path } = location;
+                onEdit((current) =>
+                  updateItem(current, fileName, screenIndex, path, (edited) =>
+                    edited.kind === 'WidgetItem' ? withoutPassedValue(edited, index) : edited,
+                  ),
+                );
+              }}
+            />
           )}
         </Stack>,
       );
     }
   }
 
-  const others = bindings.filter((binding) => !offered.has(binding.property));
+  const others = bindings.filter(
+    ({ property }) => !offered.has(property) && passedName(property) === null,
+  );
   return (
     // Keyed by the item, so that nothing typed for one is kept for another.
     <Stack key={inspected.key} gap="md" aria-label="Inspected item">
