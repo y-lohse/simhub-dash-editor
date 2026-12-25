@@ -72,6 +72,8 @@ test("Revision Endurance's Main in static mode matches its render baseline", asy
   const canvas = page.getByRole('img', { name: 'Screen preview' });
   await expect(canvas).toHaveAttribute('width', '1024');
   await expect(canvas).toHaveAttribute('height', '768');
+  // The floating bar lies over the canvas, and is no part of the render.
+  await page.addStyleTag({ content: '[aria-label="Add an item"] { visibility: hidden; }' });
   await expect(canvas).toHaveScreenshot('Revision Endurance - 00 Main.png', {
     scale: 'css',
     threshold: 0.01,

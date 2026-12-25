@@ -27,11 +27,15 @@ export function WidgetFileField({
         {...choice}
         // The file's spelling of the name may differ in case.
         value={shown?.fileName ?? choice.value}
-        options={files.map(({ fileName, cycle }) => ({
-          value: fileName,
-          label: fileName,
-          disabled: cycle !== null,
-        }))}
+        options={
+          files.length === 0
+            ? [{ value: '', label: 'This dashboard has no widget files', disabled: true }]
+            : files.map(({ fileName, cycle }) => ({
+                value: fileName,
+                label: fileName,
+                disabled: cycle !== null,
+              }))
+        }
         onChoose={(chosen) => {
           edit.start();
           edit.change((item) =>
