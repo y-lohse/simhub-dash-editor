@@ -19,6 +19,7 @@ import { ContainerButtons } from './ContainerButtons';
 import { DashboardSettingsPanel } from './DashboardSettingsPanel';
 import { FontsContext } from './font-context';
 import { ImagesContext } from './images-context';
+import { ImagesTab } from './ImagesTab';
 import { FormulaProblems } from './FormulaProblems';
 import { SelectedFormula } from './SelectedFormula';
 import { SelectedVariableFormula } from './SelectedVariableFormula';
@@ -55,6 +56,7 @@ import { useCanvasView } from './use-canvas-view';
 import { useDashboardFonts, useDashboardImages, useImagesSource } from './use-dashboard-resources';
 import { useFormulaSession } from './use-formula-session';
 import { useHistoryKeys } from './use-history-keys';
+import { useImageDrop } from './use-image-drop';
 import { useItemActions, type SelectionMemory } from './use-item-actions';
 import { useItemInspection } from './use-item-inspection';
 import { useItemMove } from './use-item-move';
@@ -431,6 +433,19 @@ export function DashboardView({
     },
     disabled: preview,
   });
+  const imageDrop = useImageDrop({
+    dashboardPackage,
+    screen: shown,
+    items: screenItems,
+    selected: selectedPaths,
+    drawing,
+    base: drawnFile === undefined ? null : baseSize(drawnFile.dashboard),
+    placement: canvasView.placement,
+    preview,
+    select: itemSelection.select,
+    onEdit,
+    onPlaced: showProperties,
+  });
   const itemDrop = (screen: ScreenRef) => {
     if (dragged === null) return null;
     // Items already directly on their screen are where dropping on it would put them.
@@ -477,6 +492,7 @@ export function DashboardView({
           <LeftPanel
             collapsed={leftCollapsed}
             onCollapsedChange={setLeftCollapsed}
+            images={<ImagesTab dashboardPackage={dashboardPackage} onEdit={onEdit} />}
             variables={
               <VariableList
                 fileName={dashboardVariables.fileName}
@@ -608,6 +624,7 @@ export function DashboardView({
           <ItemMenu {...menuOf('canvas')}>
             <section
               aria-label="Canvas"
+              onDrop={imageDrop.onDrop}
               onPointerDown={({ target }) => {
                 // A notice is dismissed without leaving the screen's settings.
                 if (target instanceof Element && target.closest('[role="alert"]') === null) {
@@ -672,6 +689,7 @@ export function DashboardView({
                   }
                 />
                 <ItemNotice text={adding.notice} onClose={adding.dismiss} />
+                <ItemNotice text={imageDrop.notice} onClose={imageDrop.dismiss} />
                 {!preview && <AddBar picked={tool.picked} onPick={tool.pick} />}
               </Stack>
             </section>

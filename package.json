@@ -29,6 +29,7 @@
     "@mantine/core": "^9.9.1",
     "@mantine/dates": "^9.9.1",
     "@mantine/hooks": "^9.9.1",
+    "@noble/hashes": "^2.5.1",
     "dayjs": "^1.11.23",
     "fflate": "^0.8.4",
     "idb-keyval": "^6.3.0",

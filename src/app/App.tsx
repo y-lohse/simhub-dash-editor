@@ -193,7 +193,8 @@ export function App() {
       }}
       onDrop={(event) => {
         setDragging(false);
-        if (!hasFiles(event)) return;
+        // Images dropped on the canvas or their list are taken there.
+        if (!hasFiles(event) || event.defaultPrevented) return;
         event.preventDefault();
         if (!restoring) open(droppedFiles(event.dataTransfer));
       }}

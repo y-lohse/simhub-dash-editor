@@ -5,6 +5,23 @@ export interface PickedFile {
 }
 
 /**
+ * The files of a drop that is to add images, which it takes from whatever else listens: null for a
+ * drop without files, and for one with a dashboard file or folder, which opens wherever it lands.
+ */
+export function droppedImages(event: {
+  dataTransfer: DataTransfer;
+  preventDefault: () => void;
+}): File[] | null {
+  const files = [...event.dataTransfer.files];
+  const dashboard =
+    files.some(({ name }) => /\.(simhubdash|djson)$/i.test(name)) ||
+    [...event.dataTransfer.items].some((item) => item.webkitGetAsEntry()?.isDirectory === true);
+  if (files.length === 0 || dashboard) return null;
+  event.preventDefault();
+  return files;
+}
+
+/**
  * The files of a drop, folders walked recursively. Must be called synchronously in the drop
  * handler: the browser empties the DataTransfer once the handler returns.
  */
