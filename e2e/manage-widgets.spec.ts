@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
-import { canvas, exported, expectNoConsoleErrors, frame, itemIn, keys, open } from './canvas';
+import { canvas, exported, expectNoConsoleErrors, frame, itemIn, keys } from './canvas';
 import { items, treeItem } from './editor';
 
 // The dashboard of widget-canvas.spec.ts: Dial.djson is shown by "left", passed 1 and drawn green, by
@@ -26,6 +26,12 @@ const received = (page: Page) => page.getByRole('group', { name: 'Values receive
 const line = (page: Page, name: string) => received(page).getByRole('group', { name, exact: true });
 const editor = (page: Page) => page.getByRole('region', { name: 'Formula editor' });
 const formula = (page: Page) => page.getByRole('textbox', { name: 'Formula text' });
+
+async function open(page: Page) {
+  await page.goto('/');
+  await page.getByLabel('Open a dashboard folder').setInputFiles(fixture);
+  await expect(treeItem(page, 'WidgetItem', 'left')).toBeVisible({ timeout: 30_000 });
+}
 
 async function undo(page: Page) {
   await page.evaluate('document.activeElement.blur()');
@@ -115,6 +121,8 @@ test('a new widget with a bound text, placed twice with two values, and undone',
   await page.getByRole('button', { name: 'New dashboard' }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox', { name: 'Name' }).fill('Mine');
+  await dialog.getByRole('textbox', { name: 'Width' }).fill('800');
+  await dialog.getByRole('textbox', { name: 'Height' }).fill('480');
   await dialog.getByRole('button', { name: 'Create' }).click();
   await expect(files(page)).toHaveText(['Mine.djson (main)']);
 
@@ -155,10 +163,7 @@ test('a new widget with a bound text, placed twice with two values, and undone',
   for (const [index, left] of [20, 300].entries()) {
     await draw(page, 800, 'Widget', [left, 20, left + 200, 120]);
     const file = page.getByLabel('Inspected item').getByRole('combobox', { name: 'Widget file' });
-    if ((await file.inputValue()) !== 'Tag.djson') {
-      await file.click();
-      await page.getByRole('option', { name: 'Tag.djson' }).click();
-    }
+    await file.selectOption({ label: 'Tag.djson' });
     await expect(line(page, 'Label')).toContainText('the widget’s own value');
     await expect(line(page, 'Label').getByLabel('Result')).toHaveText('"own"');
     await received(page)
@@ -181,7 +186,7 @@ test('a new widget with a bound text, placed twice with two values, and undone',
 });
 
 test('values received: set, shown as unused, taken away, and undone', async ({ page }) => {
-  await open(page, fixture);
+  await open(page);
   await expectColour(page, 800, 70, 70, GREEN);
   await treeItem(page, 'WidgetItem', 'left').click();
   await expect(line(page, 'Value').getByLabel('Result')).toHaveText('1');
@@ -207,13 +212,15 @@ test('values received: set, shown as unused, taken away, and undone', async ({ p
   );
 
   // Another file reads neither.
-  await page.getByLabel('Inspected item').getByRole('combobox', { name: 'Widget file' }).click();
-  await page.getByRole('option', { name: 'Outer.djson' }).click();
+  await page
+    .getByLabel('Inspected item')
+    .getByRole('combobox', { name: 'Widget file' })
+    .selectOption({ label: 'Outer.djson' });
   await expect(received(page).getByText('Unused')).not.toHaveCount(0);
 });
 
 test('renames the opened widget, which stays open with its values', async ({ page }) => {
-  await open(page, fixture);
+  await open(page);
   await expectColour(page, 800, 70, 70, GREEN);
   await heading(page, 'Dial.djson').click();
   await expect(path(page)).toHaveText(/^Widgets›left/);
@@ -250,7 +257,7 @@ test('renames the opened widget, which stays open with its values', async ({ pag
 });
 
 test('duplicates a widget, opens the copy, and undoes it', async ({ page }) => {
-  await open(page, fixture);
+  await open(page);
   await action(page, 'Dial.djson', 'Duplicate');
   await expect(path(page)).toHaveText(/^Widgets›Dial 2\.djson/);
   await expectColour(page, 200, 50, 50, RED);
@@ -261,7 +268,7 @@ test('duplicates a widget, opens the copy, and undoes it', async ({ page }) => {
 });
 
 test('asks before deleting a widget in use, and undo brings all of it back', async ({ page }) => {
-  await open(page, fixture);
+  await open(page);
   await expectColour(page, 800, 70, 70, GREEN);
   await heading(page, 'Dial.djson').click();
   await expect(path(page)).toHaveText(/^Widgets›left/);
@@ -299,7 +306,7 @@ test('asks before deleting a widget in use, and undo brings all of it back', asy
 });
 
 test('a copied widget item cannot be pasted into its own renamed widget', async ({ page }) => {
-  await open(page, fixture);
+  await open(page);
   await expectColour(page, 800, 70, 70, GREEN);
   await treeItem(page, 'WidgetItem', 'left').click();
   await keys(page, 'Control+c');
@@ -317,7 +324,7 @@ test('a copied widget item cannot be pasted into its own renamed widget', async 
 
 test('manages widgets by keyboard in a narrow window', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 700 });
-  await open(page, fixture);
+  await open(page);
   const button = nav(page).getByRole('button', { name: 'Actions for Dial.djson' });
   await expect(button).toBeInViewport({ ratio: 1 });
   await button.focus();

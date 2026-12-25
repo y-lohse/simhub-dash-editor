@@ -38,6 +38,7 @@ export function ReceivedValues({
   const formulaButton = (name: string, has: boolean) => (
     <FormulaButton
       name={`received value ${name}`}
+      verbatim
       has={has}
       open={openFormula === passedProperty(name)}
       onClick={() => {

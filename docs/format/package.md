@@ -58,6 +58,16 @@ What the editor writes for a dashboard made from nothing (`src/model/new-dashboa
 - **No pictures.** Without `<name>.djson.png` SimHub lists the dashboard with an empty box (**assumed**, OpenDash's notes, "The gallery thumbnail": `LoadPreview` returns nothing; seen there on SimHub 9.12.6). Dash Studio writes the pictures when it saves.
 - **The name** names the folder and the file, so the editor refuses what Windows cannot take ([Naming files](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file)): `< > : " / \ | ? *`, control characters, a trailing dot or space, and the device names (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`, also with an extension). It also refuses a leading `._` (import leaves such files out) and more than 80 characters, to stay within Windows' path length.
 
+## Widget files
+
+What the editor writes when widget files are created, renamed, duplicated and deleted (`src/model/edit-widgets.ts`). Editor policy unless marked; why: `docs/decisions/0026-managing-widgets.md`.
+
+- **A new widget** is a `.djson` with the keys of a new dashboard, without `Metadata.Title` and without a `.metadata` file. **Verified** (`fixtures/revision-endurance/`) that widgets lack both.
+- **Files that belong to it** are those whose name starts with `<name>.djson.`: `.metadata`, `.ressources`, `.carclasses`, `.png`, `.NN.png` and any other ("File layout"). They are renamed, copied and deleted with it.
+- **Renaming** writes the new name in the `FileName` of every `WidgetItem` naming the file, compared without regard to case.
+- **A duplicate** is named `<name> 2`, or the next number that is free. Its dashboard `Id`, its screens' `ScreenId` and its items' `Sid`, `Id` and `WidgetUniqueInstanceId` are new; its screens use each other as layers as the original's do. **Assumed** that SimHub wants these unique, as for copied items ("Names and ids on items" in `simhub-item-model.md`).
+- **A missing file**: the items naming a deleted widget keep `FileName`.
+
 ## Dashboard settings
 
 | Setting | `.djson` | `.djson.metadata` |

@@ -274,6 +274,13 @@ How the live computation treats a widget opened on its own canvas (editor policy
 ### Choosing a widget's file and screen
 How the editor writes these (editor policy). The widget files offered are the package's `.djson` files other than the main one, `FileName` written as the file's name with its extension, as SimHub writes it (`fixtures/revision-endurance/`: `"FileName": "Setting.djson"`). The screens offered are all of that file's `Screens` by `Name`, `InitialScreenIndex` written as the screen's place in that list (**assumed** for layer screens: whether `GetAvailableScreenAtIndex` counts them is not known). A file that would make the item's file contain itself, directly or through the widgets of any of its screens, cannot be chosen (editor policy; SimHub's own behaviour with such a cycle is not known). Choosing a file that has no screen at the written index writes 0 in the same edit.
 
+### Values a widget receives
+What the editor writes in `WidgetItem.Variables` (`src/model/received-values.ts`; editor policy).
+
+- **A changed value** gets a new `Expression`; its other keys, its place and the spelling of its name stay. With a name passed twice, the first is changed, the one that counts ("Widgets in a frame").
+- **A new one** goes behind the others, with the keys and values of a new dashboard variable ("Editing dashboard variables") and the name as the widget writes it. **Verified** (`fixtures/revision-endurance/`) that passed variables have these keys.
+- **A removed one** is taken out of the list. A list that the file had stays, empty.
+
 ### Widget keys the editor leaves alone
 All four are kept as written and offered nowhere.
 
