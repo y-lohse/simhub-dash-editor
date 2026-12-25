@@ -6,13 +6,14 @@ import { ITEM_ID, type DashboardPackage, type DashboardVariable } from '../model
 import { renameItem, renameScreen } from '../model/edit-dashboard';
 import { parseColor } from '../model/color';
 import { screenIdentity } from '../model/screen-identity';
-import { findDashboardInputs } from '../model/input-finder';
+import { findDashboardInputs, readableVariables } from '../model/input-finder';
 import { setItemLocks } from '../model/item-lock';
 import { fontWarnings } from '../renderer/font-resolution';
 import { browserScreenAssets } from '../renderer/browser-screen-assets';
-import { itemOutlines } from '../renderer/item-outlines';
+import { outlinesAndExtents } from '../renderer/item-outlines';
 import { baseSize } from '../renderer/render-screen';
 import { AddBar } from './AddBar';
+import { ContainerButtons } from './ContainerButtons';
 import { DashboardSettingsPanel } from './DashboardSettingsPanel';
 import { FontsContext } from './font-context';
 import { ImagesContext } from './images-context';
@@ -54,6 +55,7 @@ import { useItemMove } from './use-item-move';
 import { useItemResize } from './use-item-resize';
 import { useItemSelection } from './use-item-selection';
 import { useLockKeys } from './use-lock-keys';
+import { useProblemJump } from './use-problem-jump';
 import { useLiveScreen } from './use-live-screen';
 import { useScreenActions } from './use-screen-actions';
 import { useScreenPick } from './use-screen-pick';
@@ -258,6 +260,11 @@ export function DashboardView({
     };
   }, [sampleItem, sampleVariables]);
   const formula = useFormulaSession(inspection.inspected, onEdit);
+  const jumpToProblem = useProblemJump(selectedPath, inspection.inspected, formula);
+  const variableNames = useMemo(
+    () => readableVariables(dashboardPackage, shownFileName),
+    [dashboardPackage, shownFileName],
+  );
   const textEdit = useTextEdit({
     screen: shown,
     items: screenItems,
@@ -331,10 +338,11 @@ export function DashboardView({
       return {
         screen: { fileName: shown.fileName, screenIndex: shown.screenIndex },
         items: screenItems,
-        outlines:
-          base === null || drawing === null
-            ? []
-            : itemOutlines(base, drawing.screen, drawing.assets),
+        base: base ?? { width: 0, height: 0 },
+        current: source === dashboardPackage && drawing !== null,
+        ...(base === null || drawing === null
+          ? { outlines: [], extents: new Map() }
+          : outlinesAndExtents(base, drawing.screen, drawing.assets)),
       };
     },
     selection: itemSelection,
@@ -470,6 +478,7 @@ export function DashboardView({
               >
                 Items on {screenLabel(selectedScreen?.Name, shown.screenIndex)}
               </Title>
+              <ContainerButtons onWrap={itemActions.wrap} />
               <ItemMenu {...menuOf('list')}>
                 <Box px="xs" pb="xs" style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
                   <ItemTree
@@ -573,6 +582,7 @@ export function DashboardView({
                 shown={inspection.shown}
                 session={formula}
                 variables={selectedFile?.dashboard.Variables?.DashboardVariables ?? NO_VARIABLES}
+                variableNames={variableNames}
                 dashboardInputs={inputs}
                 problems={itemProblems(formulaProblems, inspection.inspected.item)
                   .filter((problem) => problem.property === formula.property)
@@ -587,6 +597,7 @@ export function DashboardView({
                 selected={selectedVariable}
                 actions={dashboardVariables.actions}
                 dashboardInputs={inputs}
+                variableNames={variableNames}
                 values={setValues}
                 onTestStateChange={onTestStateChange}
               />
@@ -609,8 +620,9 @@ export function DashboardView({
                 itemPathOf={(problem) =>
                   layerProblems.includes(problem) ? null : problemItemPath(screenItems, problem)
                 }
-                onSelectItem={(path) => {
+                onSelect={(path, { property, position }) => {
                   itemSelection.select([path]);
+                  jumpToProblem({ path, property, position });
                   setTab('properties');
                   setRightCollapsed(false);
                 }}

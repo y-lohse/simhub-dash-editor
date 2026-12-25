@@ -1,4 +1,4 @@
-// Where an added item goes: docs/decisions/0018-adding-items.md.
+// Where an added item goes: docs/decisions/0020-adding-items.md.
 import { containerOf, itemAtPath, SCREEN } from '../model/containers';
 import type { Item } from '../model/dashboard';
 import { isLocked } from '../model/item-lock';

@@ -1,7 +1,7 @@
 // The formula text, in CodeMirror: docs/decisions/0012-code-editor.md.
 import { defaultKeymap, history, historyKeymap, indentLess, insertTab } from '@codemirror/commands';
 import { indentUnit } from '@codemirror/language';
-import { Annotation, EditorState, type Range } from '@codemirror/state';
+import { EditorState, type Range } from '@codemirror/state';
 import {
   Decoration,
   drawSelection,
@@ -23,6 +23,15 @@ import {
 } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { formulaHelp, writeInsertion, type Help, type Hovered } from './code-help';
+import {
+  formulaProblems,
+  fromOutside,
+  markTitle,
+  setProblemContext,
+  shownMarks,
+} from './code-problems';
+import { editorOffset, placeAt, type ComputingFailure } from './editor-problems';
+import type { ListedMark } from './MarkList';
 import { formulaTokens, matchingParentheses, nameAt, type FormulaName } from './formula-tokens';
 import { applyChanges, textareaText, type TextChange } from './line-endings';
 import { ReferenceDetails } from './ReferenceEntry';
@@ -33,6 +42,8 @@ import type { SetValues } from './test-values';
 export interface CodeEditorHandle {
   /** Writes at the cursor or over the selection, as one step of the text's undo. */
   readonly insert: (insertion: Insertion) => void;
+  /** Selects a marked place and takes the focus. */
+  readonly select: (mark: ListedMark) => void;
 }
 
 interface Props {
@@ -50,11 +61,30 @@ interface Props {
   /** Full names of the inputs the dashboard reads. */
   used: ReadonlySet<string>;
   values: SetValues;
+  /** The names the formula can read as `[variable.…]`. */
+  variableNames: readonly string[];
+  failure: ComputingFailure | null;
+  /** A place of `value` to select; each new object asks again. */
+  reveal: { readonly position: number } | null;
+  /** What is marked, each time that changes. */
+  onMarks: (marks: readonly ListedMark[]) => void;
+  /** The id of where the marks are written out. */
+  describedBy: string;
   ref: Ref<CodeEditorHandle>;
 }
 
-/** A replacement of the whole text from outside, which is not one of the user's changes. */
-const fromOutside = Annotation.define<boolean>();
+function listedMarks(state: EditorState): ListedMark[] {
+  return shownMarks(state).map((mark): ListedMark => {
+    const { from, to, severity, message } = mark;
+    const line = state.doc.lines > 1 ? `, line ${String(state.doc.lineAt(from).number)}` : '';
+    return { from, to, severity, text: `${markTitle(mark)}${line}: ${message}` };
+  });
+}
+
+function select(view: EditorView, { from, to }: { from: number; to: number }): void {
+  view.dispatch({ selection: { anchor: from, head: to }, scrollIntoView: true });
+  view.focus();
+}
 
 function decorations(view: EditorView): DecorationSet {
   const source = view.state.doc.toString();
@@ -151,6 +181,11 @@ export function CodeEditor({
   items,
   used,
   values,
+  variableNames,
+  failure,
+  reveal,
+  onMarks,
+  describedBy,
   ref,
 }: Props) {
   const parent = useRef<HTMLDivElement>(null);
@@ -164,13 +199,16 @@ export function CodeEditor({
   useEffect(() => {
     changed.current = onChange;
     lookedUp.current = onLookUp;
-  }, [onChange, onLookUp]);
+    report.current = onMarks;
+  }, [onChange, onLookUp, onMarks]);
   const suggest = useMemo(() => suggester(items), [items]);
   const help = useRef<Help>({ items, suggest, used });
   useLayoutEffect(() => {
     help.current = { items, suggest, used };
   }, [items, suggest, used]);
   const [hovered, setHovered] = useState<Hovered | null>(null);
+  const marked = useRef('[]');
+  const report = useRef(onMarks);
   // The entry is rendered after the tooltip was placed, which its size decides.
   useLayoutEffect(() => {
     if (hovered !== null && view.current !== null) repositionTooltips(view.current);
@@ -185,6 +223,9 @@ export function CodeEditor({
         writeInsertion(editor, insertion, from, to, null, []);
         editor.focus();
       },
+      select: (mark) => {
+        if (view.current !== null) select(view.current, mark);
+      },
     }),
     [],
   );
@@ -192,6 +233,14 @@ export function CodeEditor({
   useLayoutEffect(() => {
     if (parent.current === null) return;
     const listener = EditorView.updateListener.of((update) => {
+      if (!readOnly) {
+        const next = listedMarks(update.state);
+        const written = JSON.stringify(next);
+        if (written !== marked.current) {
+          marked.current = written;
+          report.current(next);
+        }
+      }
       if (!update.docChanged || update.transactions.some((one) => one.annotation(fromOutside))) {
         return;
       }
@@ -221,6 +270,7 @@ export function CodeEditor({
           history(),
           // Nothing helps to write what cannot be written.
           readOnly ? [] : formulaHelp(host, () => help.current, setHovered),
+          readOnly ? [] : formulaProblems,
           drawSelection(),
           EditorView.domEventHandlers({
             mousedown: (event, editor) => {
@@ -259,6 +309,7 @@ export function CodeEditor({
           EditorState.readOnly.of(readOnly),
           EditorView.contentAttributes.of({
             'aria-label': label,
+            'aria-describedby': describedBy,
             'aria-readonly': String(readOnly),
             spellcheck: 'false',
           }),
@@ -276,7 +327,7 @@ export function CodeEditor({
       host.remove();
       view.current = null;
     };
-  }, [readOnly, label]);
+  }, [readOnly, label, describedBy]);
 
   useLayoutEffect(() => {
     const editor = view.current;
@@ -287,6 +338,22 @@ export function CodeEditor({
       annotations: fromOutside.of(true),
     });
   }, [value]);
+
+  // After the text is in: a failure belongs to one text.
+  useLayoutEffect(() => {
+    if (readOnly) return;
+    view.current?.dispatch({
+      effects: setProblemContext.of({ variables: variableNames, failure }),
+    });
+  }, [readOnly, variableNames, failure]);
+
+  useLayoutEffect(() => {
+    const editor = view.current;
+    if (editor === null || reveal === null) return;
+    const at = editorOffset(held.current.text, reveal.position);
+    const shown = readOnly ? [] : shownMarks(editor.state);
+    select(editor, placeAt(shown, at));
+  }, [readOnly, reveal]);
 
   return (
     <>

@@ -19,14 +19,20 @@ interface Session {
   readonly added: boolean;
   /** The item has the formula, so losing it ends the session. */
   readonly bound: boolean;
+  /** The place of the formula last asked for. */
+  readonly reveal: { readonly position: number } | null;
 }
 
 export interface FormulaSession {
   /** The property whose formula is open, null when the editor is closed. */
   readonly property: string | null;
   readonly binding: Binding | undefined;
-  /** Opens the formula of a property of the inspected item; a setting without one gets one. */
-  readonly open: (property: string) => void;
+  /**
+   * Opens the formula of a property of the inspected item, at `position` of its text when given; a
+   * setting without one gets one.
+   */
+  readonly open: (property: string, position?: number) => void;
+  readonly reveal: Session['reveal'];
   readonly write: (text: string) => void;
   readonly remove: () => void;
   readonly close: () => void;
@@ -66,16 +72,21 @@ export function useFormulaSession(inspected: InspectedItem | null, onEdit: OnEdi
   );
 
   const open = useCallback(
-    (property: string) => {
+    (property: string, position?: number) => {
       if (inspected === null) return;
-      if (session?.key === inspected.key && session.property === property) return;
+      const reveal = position === undefined ? null : { position };
+      if (session?.key === inspected.key && session.property === property) {
+        if (reveal !== null) setSession({ ...session, reveal });
+        return;
+      }
       const gesture: Gesture = Symbol();
       const added = formulaBinding(inspected.item, property) === undefined;
       const setting = SETTINGS.find((one) => one.key === property);
       const start =
         added && setting !== undefined ? startingFormula(inspected.item, setting.key) : '';
       if (start !== '') change(property, start, gesture);
-      setSession({ key: inspected.key, property, gesture, added, bound: !added || start !== '' });
+      const bound = !added || start !== '';
+      setSession({ key: inspected.key, property, gesture, added, bound, reveal });
     },
     [inspected, session, change],
   );
@@ -101,5 +112,6 @@ export function useFormulaSession(inspected: InspectedItem | null, onEdit: OnEdi
     setSession(null);
   }, []);
 
-  return { property: session?.property ?? null, binding, open, write, remove, close };
+  const reveal = session?.reveal ?? null;
+  return { property: session?.property ?? null, reveal, binding, open, write, remove, close };
 }

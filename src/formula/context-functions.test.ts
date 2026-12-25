@@ -201,7 +201,7 @@ describe('hardware and system functions', () => {
 
   it('still evaluates action arguments', () => {
     expect(evaluate('triggeraction(unknown())')).toEqual({
-      error: { position: 14, reason: 'Unknown function: unknown' },
+      error: { position: 14, reason: 'Unknown function: unknown. Find it in the Reference tab.' },
     });
   });
 });
