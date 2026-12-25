@@ -3,10 +3,9 @@ import { computeDashboardFrame, type LiveLayers } from '../live/compute-frame';
 import type { TestValues } from '../live/compute-screen';
 import type { GameState } from '../live/screen-choice';
 import type { DashboardPackage } from '../model/dashboard';
-import { copyLiveState, createLiveState, type LiveState } from '../live/live-state';
+import { createLiveState, type LiveState } from '../live/live-state';
 import type { OpenedWidget } from '../live/opened-widget';
-import type { LiveMoment } from '../live/still-frame';
-import { screenIdentity } from '../model/screen-identity';
+import { computeFrameAndMoment, type LiveMoment } from '../live/still-frame';
 import type { LivePick } from './opened-widgets';
 import { createFrameThrottle, nextShownFrame, nextShownLayers, type ShownFrame } from './live-loop';
 import { nextAutoChoice, sameScreen, type AutoChoice, type ScreenRef } from './shown-screen';
@@ -121,10 +120,7 @@ export function useLiveScreen(
       const pickedFile = [main, ...widgets].find(
         (file) => file.fileName === picked?.screen.fileName,
       );
-      const before = awaited.length > 0 ? copyLiveState(state) : null;
-      const testValues = valuesAt(new Date());
-      const time = { nowMs, random: Math.random };
-      const computed = computeDashboardFrame(
+      const args: Parameters<typeof computeDashboardFrame> = [
         main,
         widgets,
         game,
@@ -135,19 +131,13 @@ export function useLiveScreen(
               screenIndex: picked.screen.screenIndex,
               opened: picked.opened,
             },
-        testValues,
-        time,
+        valuesAt(new Date()),
+        { nowMs, random: Math.random },
         state,
-      );
-      if (before !== null) {
-        const { shown: on } = computed;
-        const shownScreen =
-          on?.file === main
-            ? screenIdentity(main.dashboard.Screens?.[on.screenIndex], on.screenIndex)
-            : null;
-        const moment = { state: before, shown: shownScreen, gameState: game, testValues, time };
-        for (const resolve of awaited.splice(0)) resolve(moment);
-      }
+      ];
+      const taken = awaited.length === 0 ? null : computeFrameAndMoment(...args);
+      const computed = taken === null ? computeDashboardFrame(...args) : taken.frame;
+      if (taken !== null) for (const resolve of awaited.splice(0)) resolve(taken.moment);
       const nextChoice = nextAutoChoice(lastChoice, computed.choice);
       if (nextChoice !== lastChoice) {
         lastChoice = nextChoice;

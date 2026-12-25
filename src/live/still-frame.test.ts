@@ -9,10 +9,9 @@ import type {
   Screen,
   TextItem,
 } from '../model/dashboard';
-import { screenIdentity } from '../model/screen-identity';
 import { computeDashboardFrame, type DashboardFrame } from './compute-frame';
-import { copyLiveState, createLiveState } from './live-state';
-import { computeStill, type LiveMoment } from './still-frame';
+import { createLiveState } from './live-state';
+import { computeFrameAndMoment, computeStill } from './still-frame';
 
 const MODELS = 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models';
 
@@ -56,7 +55,7 @@ const file = (
 /** Everything that would go on if a frame were computed on the running dashboard's state. */
 const memories = [
   showing('[variable.N]'),
-  showing("setvalue('n', isnull(getvalue('n'), 0) + 1)"),
+  showing("setvalue('n', getvalue('n', 0) + 1)"),
   showing('changed(500, [Rpms])'),
   showing('loopingtimer(10000)'),
   showing('[Rpms]', { RenderingSkip: 2 }),
@@ -105,8 +104,8 @@ const texts = (items: readonly Item[] | undefined) =>
 /** Plays the dashboard, then takes the moment of a last frame. */
 function play({ main, widgets } = dashboard) {
   const state = createLiveState();
-  const frame = (nowMs: number, rpms: number, screenIndex: number | null = null) =>
-    computeDashboardFrame(
+  const args = (nowMs: number, rpms: number, screenIndex: number | null = null) =>
+    [
       main,
       widgets,
       'driving',
@@ -114,18 +113,13 @@ function play({ main, widgets } = dashboard) {
       testValues(rpms),
       { nowMs, random: () => 0 },
       state,
-    );
-  const take = (nowMs: number, rpms: number, screenIndex = 0) => {
-    const moment: LiveMoment = {
-      state: copyLiveState(state),
-      shown: screenIdentity(main.dashboard.Screens?.[screenIndex], screenIndex),
-      gameState: 'driving',
-      testValues: testValues(rpms),
-      time: { nowMs, random: () => 0 },
-    };
-    return { moment, canvas: frame(nowMs, rpms, screenIndex) };
+    ] as const;
+  const frame = (...of: Parameters<typeof args>) => computeDashboardFrame(...args(...of));
+  const take = (...of: Parameters<typeof args>) => {
+    const { frame: canvas, moment } = computeFrameAndMoment(...args(...of));
+    return { canvas, moment };
   };
-  return { state, frame, take };
+  return { frame, take };
 }
 
 describe('computeStill', () => {
@@ -134,9 +128,17 @@ describe('computeStill', () => {
     for (let i = 0; i < 7; i += 1) frame(i * 16, 100 + i);
     const { moment, canvas } = take(112, 107);
 
-    expect(texts(canvas.live?.screen.Items)).toEqual(
-      expect.arrayContaining(['8', 'True', '112', '107']),
-    );
+    // The background screen counts the stored value too. Refresh limits keep the last two texts from
+    // the frame before.
+    expect(texts(canvas.live?.screen.Items)).toEqual([
+      '8',
+      '15',
+      'True',
+      '112',
+      '106',
+      '106',
+      null,
+    ]);
     expect(drawn(computeStill(dashboard, 0, moment))).toEqual(drawn(canvas));
     expect(drawn(computeStill(dashboard, 0, moment))).toEqual(drawn(canvas));
   });

@@ -1,7 +1,7 @@
 // One screen as a frame the canvas showed would have shown it: docs/decisions/0030-preview-pictures.md.
-import type { DashboardPackage } from '../model/dashboard';
+import type { DashboardFile, DashboardPackage } from '../model/dashboard';
 import { screenIdentity } from '../model/screen-identity';
-import { computeDashboardFrame, type DashboardFrame } from './compute-frame';
+import { computeDashboardFrame, type DashboardFrame, type ScreenPick } from './compute-frame';
 import type { FrameTime, TestValues } from './live-formula';
 import { copyLiveState, type LiveState } from './live-state';
 import type { GameState } from './screen-choice';
@@ -15,6 +15,26 @@ export interface LiveMoment {
   readonly gameState: GameState;
   readonly testValues: TestValues;
   readonly time: FrameTime;
+}
+
+/** `computeDashboardFrame`, also giving the moment of the frame. */
+export function computeFrameAndMoment(
+  main: DashboardFile,
+  widgetFiles: readonly DashboardFile[],
+  gameState: GameState,
+  pick: ScreenPick | null,
+  testValues: TestValues,
+  time: FrameTime,
+  state: LiveState,
+): { frame: DashboardFrame; moment: LiveMoment } {
+  const before = copyLiveState(state);
+  const frame = computeDashboardFrame(main, widgetFiles, gameState, pick, testValues, time, state);
+  const { shown: on } = frame;
+  const shown =
+    on?.file === main
+      ? screenIdentity(main.dashboard.Screens?.[on.screenIndex], on.screenIndex)
+      : null;
+  return { frame, moment: { state: before, shown, gameState, testValues, time } };
 }
 
 /** The frame of `moment`, had it shown the main file's screen `screenIndex`. */
