@@ -53,10 +53,14 @@ function floatingMath(op: Arithmetic, a: number, b: number): number {
 
 export function arithmetic(op: Arithmetic, left: FormulaValue, right: FormulaValue): ComputedValue {
   if (op === '+' && typeof left === 'string') return left + conversionText(right);
-  if (left === null || right === null) return problem(`Null operand for ${op}`);
+  if (left === null || right === null)
+    return problem(`Null operand for ${op}: a value is empty. Give it a default with isnull().`);
   const a = numericOperand(left);
   const b = numericOperand(right);
-  if (!a || !b) return problem(`Invalid operands for ${op}: expected numbers or numeric text`);
+  if (!a || !b)
+    return problem(
+      `“${op}” needs numbers or text that reads as a number. Replace the other value.`,
+    );
   if (a.kind === 'decimal' || b.kind === 'decimal') {
     if (a.kind === 'single' || b.kind === 'single' || a.kind === 'double' || b.kind === 'double') {
       return problem(`Cannot mix Decimal with floating-point operands for ${op}`);
@@ -64,7 +68,8 @@ export function arithmetic(op: Arithmetic, left: FormulaValue, right: FormulaVal
     const x = toDecimal(a);
     const y = toDecimal(b);
     if (!x || !y) throw new Error('Decimal promotion requires integers or decimals');
-    if ((op === '/' || op === '%') && y.coefficient === 0n) return problem('Division by zero');
+    if ((op === '/' || op === '%') && y.coefficient === 0n)
+      return problem('Division by zero. Test the divisor first with if().');
     if (op === '/') return divideDecimal(x, y) ?? problem('Decimal overflow');
     if (op === '*')
       return (
@@ -84,7 +89,7 @@ export function arithmetic(op: Arithmetic, left: FormulaValue, right: FormulaVal
   const x = BigInt(a.value);
   const y = BigInt(b.value);
   const wide = a.kind === 'int64' || b.kind === 'int64';
-  if (op === '%' && y === 0n) return problem('Division by zero');
+  if (op === '%' && y === 0n) return problem('Division by zero. Test the divisor first with if().');
   if (op === '%' && y === -1n && x === (wide ? -9223372036854775808n : -2147483648n)) {
     return problem('Integer division overflow');
   }
@@ -156,12 +161,16 @@ function order(a: NonNull, b: NonNull, target: Kind): number | undefined {
 }
 
 export function comparison(op: Comparison, a: FormulaValue, b: FormulaValue): ComputedValue {
-  if (a === null || b === null) return problem('Null operand in comparison');
+  if (a === null || b === null)
+    return problem(
+      'Null operand in comparison: a value is empty. Give it a default with isnull().',
+    );
   const left = kind(a);
   const right = kind(b);
   const target = precedence.find((type) => type === left || type === right) ?? left;
   const result = order(a, b, target);
-  if (result === undefined) return problem(`Cannot compare ${left} and ${right} as ${target}`);
+  if (result === undefined)
+    return problem(`Cannot compare ${left} and ${right} as ${target}. Compare values of one kind.`);
   switch (op) {
     case '=':
       return result === 0;

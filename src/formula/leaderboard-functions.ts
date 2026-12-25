@@ -1,3 +1,4 @@
+import { unknownDriverField } from './formula-messages';
 import { toBoolean, toInteger } from './conversions';
 import { formatValue } from './format-value';
 import type { FormulaFunction } from './function-table';
@@ -145,7 +146,7 @@ const bestLap = (car: LeaderboardCar) => car.bestLapTime;
 
 export const driverField: FormulaFunction = function* ({ name, arg, context }) {
   const read = driverReaders.get(name.slice('driver'.length));
-  if (!read) return problem(`Unknown driver field: ${name}`);
+  if (!read) return problem(unknownDriverField(name));
   const position = intArgument(yield* arg(0));
   if (position === undefined) return problem(`${name} position must convert to Int32`);
   const field = context.field;
@@ -155,7 +156,7 @@ export const driverField: FormulaFunction = function* ({ name, arg, context }) {
 
 export const driverSector: FormulaFunction = function* ({ name, arg, context }) {
   const series = sectorSeries.get(name.slice('driversector'.length));
-  if (!series) return problem(`Unknown driver sector field: ${name}`);
+  if (!series) return problem(unknownDriverField(name));
   const position = intArgument(yield* arg(0));
   if (position === undefined) return problem(`${name} position must convert to Int32`);
   const sector = intArgument(yield* arg(1));

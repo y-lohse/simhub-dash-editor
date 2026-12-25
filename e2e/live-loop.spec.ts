@@ -141,7 +141,7 @@ test('a broken formula is listed with its location', async ({ page }) => {
   const problems = page.getByRole('region', { name: 'Formula problems' });
   await expect(problems.getByRole('heading')).toHaveText('Formula problems (1)');
   await expect(problems.getByRole('listitem')).toHaveText([
-    /^Live\.djson › Broken › RectangleItem "broken box" › Width: syntax error at \d+: .+/,
+    /^Live\.djson › Broken › RectangleItem "broken box" › Width: syntax error: .+/,
   ]);
 
   await page

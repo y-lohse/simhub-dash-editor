@@ -143,6 +143,11 @@ function problem(property: string, reason: string, item = 'TextItem "label"'): B
   return { file: 'Test.djson', screen: 'Main', item, property, reason };
 }
 
+/** A problem of a formula that failed at `position`. */
+function failed(property: string, reason: string, position = 0): BindingProblem {
+  return { ...problem(property, `formula error: ${reason}`), position };
+}
+
 describe('conversion to the property type', () => {
   it('writes a number into text as default text without a FormatString', () => {
     const file = dashboardFile([text({ Bindings: { Text: formula('[Speed]') } })]);
@@ -222,7 +227,7 @@ describe('conversion to the property type', () => {
     expect(props.Top).toBe(7.25);
     expect(props.Width).toBe(1);
     expect(result.problems).toEqual([
-      problem('Opacity', 'formula error at 0: Unknown function: int'),
+      failed('Opacity', 'Unknown function: int. Find it in the Reference tab.'),
     ]);
   });
 
@@ -294,7 +299,10 @@ describe('conversion to the property type', () => {
   it('fails on an infinite number', () => {
     const file = dashboardFile([text({ Bindings: { Width: formula('1.0 / 0') } })]);
     expect(frame(file).problems).toEqual([
-      problem('Width', 'formula error at 0: Result is infinite or NaN'),
+      failed(
+        'Width',
+        'The result is infinite or not a number. Check for a division by zero with if().',
+      ),
     ]);
   });
 });
@@ -445,7 +453,7 @@ describe('order and hidden items', () => {
     expect(hidden.problems).toEqual([]);
     expect(propsAt(hidden.items, 0)).toMatchObject({ Visible: false, Text: 'literal' });
     expect(frame(file, { inputs: { Show: true } }).problems).toEqual([
-      problem('Text', 'formula error at 0: Unknown function: unknown'),
+      failed('Text', 'Unknown function: unknown. Find it in the Reference tab.'),
     ]);
   });
 
@@ -498,7 +506,11 @@ describe('failures', () => {
   it('keeps the written value on the first frame and the last value on later ones', () => {
     const file = dashboardFile([text({ Bindings: { Text: formula('[Speed] * 2') } })]);
     const state = createLiveState();
-    const failing = { problems: [problem('Text', 'formula error at 0: Null operand for *')] };
+    const failing = {
+      problems: [
+        failed('Text', 'Null operand for *: a value is empty. Give it a default with isnull().'),
+      ],
+    };
     expect(frame(file, { state })).toMatchObject(failing);
     expect(propsAt(frame(file, { state }).items, 0).Text).toBe('literal');
     expect(propsAt(frame(file, { state, inputs: { Speed: int32(5) } }).items, 0).Text).toBe('10');
@@ -522,8 +534,8 @@ describe('failures', () => {
       text({ Bindings: { TextColor: formula('unknown()') } }),
     ]);
     expect(frame(file).problems).toEqual([
-      problem('Text', 'formula error at 0: Unknown function: unknown'),
-      problem('TextColor', 'formula error at 0: Unknown function: unknown'),
+      failed('Text', 'Unknown function: unknown. Find it in the Reference tab.'),
+      failed('TextColor', 'Unknown function: unknown. Find it in the Reference tab.'),
     ]);
   });
 
@@ -537,7 +549,7 @@ describe('failures', () => {
     if (!('error' in parsed)) throw new Error('Expected a syntax error');
     const { position, message } = parsed.error;
     expect(frame(file).problems).toEqual([
-      problem('Text', `syntax error at ${String(position)}: ${message}`),
+      { ...problem('Text', `syntax error: ${message}`), position },
       problem('Left', 'the binding has no formula'),
     ]);
   });
@@ -835,8 +847,8 @@ describe('formula context', () => {
     expect(props.Text).toBe('5000');
     expect(props.UseMonospacedText).toBe(true);
     expect(frame(file).problems.map((p) => p.reason)).toEqual([
-      'formula error at 0: getrpmtickvalue requires dashboard.minimumShownRpm',
-      'formula error at 0: Invalid invariant DateTime literal',
+      'formula error: getrpmtickvalue requires dashboard.minimumShownRpm',
+      'formula error: Invalid invariant DateTime literal. Write it as #12/31/2026 14:30:00#.',
     ]);
   });
 });
