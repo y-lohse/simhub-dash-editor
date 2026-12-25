@@ -4,6 +4,7 @@ import { readDashboardFolder, type PackageFile } from '../model/dashboard-files'
 import { imageCopies, withImageCopies, type ImageCopy } from '../model/edit-images';
 import { writeDashboardFolder, zipImages } from '../model/export-package';
 import { parseDashboardFiles } from '../model/parse-package';
+import { fromStoredGuides, toStoredGuides, type Guides, type StoredGuides } from './guides';
 import type { TestState } from './test-state';
 
 const VERSION = 1;
@@ -17,6 +18,8 @@ export interface StoredDashboard {
   readonly testState: TestState;
   /** Missing from records saved before the editor copied images. */
   readonly imageCopies?: readonly ImageCopy[];
+  /** Missing from records saved before there were guides. */
+  readonly guides?: readonly StoredGuides[];
 }
 
 export type RestoreResult =
@@ -26,6 +29,7 @@ export type RestoreResult =
       warnings: string[];
       unexported: boolean;
       testState: TestState;
+      guides: Guides;
     }
   | { ok: false; error: string };
 
@@ -67,6 +71,7 @@ export function toStored(
   dashboardPackage: DashboardPackage,
   unexported: boolean,
   testState: TestState,
+  guides: Guides,
 ): StoredDashboard {
   return {
     version: VERSION,
@@ -75,6 +80,7 @@ export function toStored(
     unexported,
     testState,
     imageCopies: imageCopies(dashboardPackage),
+    guides: toStoredGuides(dashboardPackage, guides),
   };
 }
 
@@ -96,6 +102,7 @@ export function fromStored(record: unknown): RestoreResult {
     warnings: [...read.warnings, ...parsed.warnings],
     unexported: record.unexported,
     testState: record.testState,
+    guides: fromStoredGuides(parsed.dashboardPackage, record.guides ?? []),
   };
 }
 

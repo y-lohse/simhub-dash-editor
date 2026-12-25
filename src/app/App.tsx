@@ -13,16 +13,18 @@ import { droppedFiles, type PickedFile } from './dropped-files';
 import { countFormulaErrors } from '../model/formula-errors';
 import { newDashboard } from '../model/new-dashboard';
 import { ExportWarning } from './ExportWarning';
-import type { History } from './history';
+import type { Gesture, History } from './history';
 import { loadPickedFiles, type LoadResult } from './load-dashboard';
 import {
   changeDocument,
   changeTestState,
   createdDocument,
   editDocument,
+  editGuides,
   hasUnexportedChanges,
   markExported,
   newDocument,
+  type GuideEdit,
   type OpenDocument,
 } from './open-document';
 import { NewDashboardDialog, type NewDashboardValues } from './NewDashboardDialog';
@@ -126,20 +128,28 @@ export function App() {
     [openedId, creating, next, warned],
   );
 
+  const changeGuides = useCallback(
+    (edit: GuideEdit, gesture?: Gesture) => {
+      if (openedId === undefined) return;
+      setOpened((document) => editGuides(document, openedId, edit, gesture));
+    },
+    [openedId],
+  );
+
   const replace = () => {
     setOpened(next);
     setNext(null);
   };
   const exportOpened = (thenReplace: boolean) => {
     if (opened === null) return;
-    const { present } = opened.history;
-    downloadSimhubdash(present);
-    setOpened((document) => markExported(document, opened.id, present));
+    const { dashboardPackage } = opened.history.present;
+    downloadSimhubdash(dashboardPackage);
+    setOpened((document) => markExported(document, opened.id, dashboardPackage));
     if (thenReplace) replace();
   };
   const requestExport = (thenReplace: boolean) => {
     if (opened === null) return;
-    const errors = countFormulaErrors(opened.history.present);
+    const errors = countFormulaErrors(opened.history.present.dashboardPackage);
     if (errors > 0) setWarned({ errors, thenReplace });
     else exportOpened(thenReplace);
   };
@@ -245,7 +255,9 @@ export function App() {
         <>
           <DashboardView
             key={opened.id}
-            dashboardPackage={opened.history.present}
+            dashboardPackage={opened.history.present.dashboardPackage}
+            guides={opened.history.present.guides}
+            onEditGuides={changeGuides}
             warnings={opened.warnings}
             testState={opened.testState}
             onTestStateChange={(change) => {

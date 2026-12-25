@@ -27,7 +27,12 @@ export interface SnapLine {
   readonly to: number;
 }
 
-export type SnapTargets = Readonly<Record<Axis, readonly SnapLine[]>>;
+export interface SnapTarget extends SnapLine {
+  /** Whether the user placed it: it then wins at the same distance. */
+  readonly guide: boolean;
+}
+
+export type SnapTargets = Readonly<Record<Axis, readonly SnapTarget[]>>;
 
 /** Below this, two positions are the same one, give or take rounding errors. */
 export const SAME_PLACE = 1e-6;
@@ -39,48 +44,84 @@ export function linesOf({ left, top, width, height }: Box, axis: Axis): number[]
 }
 
 /** The lines of one box, each as long as the box. */
-function edges(box: Box, axis: Axis): SnapLine[] {
+function edges(box: Box, axis: Axis): SnapTarget[] {
   const [from, length] = axis === 'x' ? [box.top, box.height] : [box.left, box.width];
-  return linesOf(box, axis).map((at) => ({ axis, at, from, to: from + length }));
+  return linesOf(box, axis).map((at) => ({ axis, at, from, to: from + length, guide: false }));
 }
 
-/** The edges and centres of the screen and of the boxes. */
-export function targetsOf(screen: Size, boxes: readonly Box[]): SnapTargets {
+/** The guides, and the edges and centres of the screen and of the boxes. */
+export function targetsOf(
+  screen: Size,
+  boxes: readonly Box[],
+  guides: readonly Pick<SnapLine, 'axis' | 'at'>[] = [],
+): SnapTargets {
   const all = [{ left: 0, top: 0, ...screen }, ...boxes];
-  return {
-    x: all.flatMap((box) => edges(box, 'x')),
-    y: all.flatMap((box) => edges(box, 'y')),
-  };
+  const targets = (axis: Axis) => [
+    ...all.flatMap((box) => edges(box, axis)),
+    ...guides
+      .filter((guide) => guide.axis === axis)
+      // Drawn along its whole length already: a line shown for it adds none.
+      .map(({ at }) => ({ axis, at, from: Infinity, to: -Infinity, guide: true })),
+  ];
+  return { x: targets('x'), y: targets('y') };
+}
+
+/** A way to a target. */
+export interface Nearest {
+  /** How far to go for the moving position to be on it. */
+  readonly by: number;
+  readonly at: number;
+  readonly guide: boolean;
+}
+
+/** Which of two ways is taken: the shorter one; one to a guide when both are as long. */
+export function compareWays(
+  a: { readonly length: number; readonly guide: boolean },
+  b: { readonly length: number; readonly guide: boolean },
+): number {
+  const longer = a.length - b.length;
+  return Math.abs(longer) > SAME_PLACE ? longer : Number(b.guide) - Number(a.guide);
 }
 
 /**
- * How far to go for one of the `moving` positions to be on a target; null when none is within
- * `reach`. The nearest wins; at the same distance the target further left or up, and then the way
- * left or up.
+ * The way for one of the `moving` positions to be on a target; null when none is within `reach`.
+ * The nearest wins; at the same distance a guide, then the target further left or up, and then the
+ * way left or up.
  */
-export function nearest(
-  targets: readonly SnapLine[],
+export function nearestTarget(
+  targets: readonly SnapTarget[],
   moving: readonly number[],
   reach: number,
-): number | null {
-  let best: { by: number; at: number } | null = null;
-  for (const { at } of targets) {
+): Nearest | null {
+  let best: Nearest | null = null;
+  for (const { at, guide } of targets) {
     for (const position of moving) {
       const by = at - position;
-      const distance = Math.abs(by);
-      if (distance > reach + SAME_PLACE) continue;
-      const closer = best === null ? -1 : distance - Math.abs(best.by);
+      const length = Math.abs(by);
+      if (length > reach + SAME_PLACE) continue;
+      const order =
+        best === null
+          ? -1
+          : compareWays({ length, guide }, { length: Math.abs(best.by), guide: best.guide });
       if (
         best === null ||
-        closer < -SAME_PLACE ||
-        (closer <= SAME_PLACE &&
-          (at < best.at - SAME_PLACE || (at <= best.at + SAME_PLACE && by < best.by)))
+        order < 0 ||
+        (order === 0 && (at < best.at - SAME_PLACE || (at <= best.at + SAME_PLACE && by < best.by)))
       ) {
-        best = { by, at };
+        best = { by, at, guide };
       }
     }
   }
-  return best?.by ?? null;
+  return best;
+}
+
+/** How far `nearestTarget` goes. */
+export function nearest(
+  targets: readonly SnapTarget[],
+  moving: readonly number[],
+  reach: number,
+): number | null {
+  return nearestTarget(targets, moving, reach)?.by ?? null;
 }
 
 /**

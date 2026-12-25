@@ -1,0 +1,35 @@
+/* The place where a guide is grabbed, wider than the line in it. */
+.guide {
+  position: absolute;
+  pointer-events: auto;
+  outline: none;
+}
+
+.line {
+  position: absolute;
+  background: var(--mantine-color-teal-5);
+  /* Seen on a teal background too. */
+  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 45%);
+}
+
+/* The focus is what selects a guide. */
+.guide:focus .line,
+.guide:hover .line {
+  background: var(--mantine-color-orange-5);
+}
+
+.guide:focus .line {
+  box-shadow: 0 0 0 1px var(--mantine-color-orange-5);
+}
+
+.ruler {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: auto;
+  background: var(--mantine-color-dark-7);
+}
+
+.ruler:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: -2px;
+}

@@ -210,14 +210,14 @@ export function useItemMove(
 
 /** What moving the plan's items snaps with; with `leaving`, they are not targets themselves. */
 function moveSnap(
-  { outlines, base }: Drawing,
+  { outlines, base, guides }: Drawing,
   { movers }: MovePlan,
   leaving: boolean,
 ): MoveSnap | null {
   const paths = movers.map(({ path }) => path);
   const box = commonOutline(outlines, paths);
   if (box === null || base === null) return null;
-  return { box, targets: snapTargets(outlines, base, leaving ? paths : []) };
+  return { box, targets: snapTargets(outlines, base, leaving ? paths : [], guides) };
 }
 
 /** The top-left corner of the positions written, in the container's coordinates. */

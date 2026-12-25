@@ -11,16 +11,22 @@ import {
 } from '../renderer/item-outlines';
 import { baseSize, shownWidget, type ScreenAssets } from '../renderer/render-screen';
 import { dashboardToPointer, pointerToDashboard, type Placement } from './dashboard-point';
+import { GuideLines } from './GuideLines';
 import { ImagePlaceholders } from './ImagePlaceholders';
 import { childHolding, clickTarget, currentContainer, samePaths, toggled } from './item-selection';
 import { containerMatrix } from './move-direction';
 import { positionMarker } from './position-hint';
 import { ResizeHandles } from './ResizeHandles';
 import { RotateZones } from './RotateZones';
+import { Rulers } from './Rulers';
 import { snapReach } from './snap';
+import { commonOutline } from './snap-targets';
 import { SnapLines } from './SnapLines';
 import { PositionMarkers } from './PositionMarkers';
 import { itemAtPath } from './problem-item';
+import type { Area } from './use-canvas-view';
+import { useGuideDrag } from './use-guide-drag';
+import type { GuideControl } from './use-guides';
 import { platformOf } from './use-history-keys';
 import type { ItemMove } from './use-item-move';
 import type { ItemResize } from './use-item-resize';
@@ -36,6 +42,8 @@ interface Props {
   screen: Screen;
   assets: ScreenAssets<ImageBitmap | HTMLCanvasElement>;
   placement: Placement;
+  area: Area;
+  guides: GuideControl;
   /** Whether a press pans the canvas instead of selecting. */
   panning: boolean;
   control: SelectionControl;
@@ -78,6 +86,8 @@ export function SelectionLayer({
   screen,
   assets,
   placement,
+  area,
+  guides,
   panning,
   control: { selection, select },
   move,
@@ -116,9 +126,18 @@ export function SelectionLayer({
   const lastDragged = useRef(false);
   useMoveKeys(move, paths, outlines, items);
   const drawing = useMemo(
-    () => ({ items: screen.Items ?? [], outlines, images: assets.images, base }),
-    [screen, outlines, assets, base],
+    () => ({
+      items: screen.Items ?? [],
+      outlines,
+      images: assets.images,
+      base,
+      guides: guides.guides,
+    }),
+    [screen, outlines, assets, base, guides.guides],
   );
+  const guideDrag = useGuideDrag(guides, placement, area, panning, () => {
+    select([]);
+  });
   const { dragging, finish, to: moveTo } = move;
   useEffect(() => finish, [finish]);
   const { scale } = placement;
@@ -172,8 +191,8 @@ export function SelectionLayer({
   const itemUnder = (at: Point) => itemAtPoint(pickable, pointerToDashboard(at, placement));
   const targetOf = (hit: string, deep: boolean) => (deep ? hit : clickTarget(container, hit));
 
-  /** Whether a handle or a corner is being dragged. */
-  const handled = resize.dragging || rotate.dragging;
+  /** Whether a handle, a corner or a guide is being dragged. */
+  const handled = resize.dragging || rotate.dragging || guideDrag.dragged !== null;
   const hovered =
     pointer === null || placing || panning || dragging || handled || drawnBox !== null
       ? null
@@ -368,6 +387,16 @@ export function SelectionLayer({
         marked={marked}
         pointer={placing || dragging || handled ? null : (pointer?.at ?? null)}
       />
+      {/* Before the corners and the handles, which win where they meet. */}
+      {guides.visible && (
+        <GuideLines
+          control={guides}
+          drag={guideDrag}
+          placement={placement}
+          area={area}
+          panning={panning}
+        />
+      )}
       {/* Before the handles, which win where the two meet. */}
       <RotateZones
         drawing={drawing}
@@ -390,6 +419,15 @@ export function SelectionLayer({
         panning={panning}
         snapping={snapping}
       />
+      {guides.visible && (
+        <Rulers
+          control={guides}
+          drag={guideDrag}
+          placement={placement}
+          area={area}
+          selected={commonOutline(outlines, paths)}
+        />
+      )}
     </div>
   );
 }
