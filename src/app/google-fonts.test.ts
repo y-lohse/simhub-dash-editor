@@ -128,6 +128,8 @@ describe('what goes over the network', () => {
       new TextEncoder().encode('<html>'),
       new Uint8Array(recorded('turret-road.woff2')),
       file.slice(0, 200),
+      // A readable font, but not in the form Windows takes.
+      Uint8Array.from(file, (byte, i) => 'true'.codePointAt(i) ?? byte),
       new Uint8Array(),
     ]) {
       answer(() => new Response(bytes));
