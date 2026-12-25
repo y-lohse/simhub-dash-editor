@@ -80,7 +80,7 @@ test('lists what the renderer could not draw', async ({ page }) => {
   await expect(
     page.getByRole('list', { name: 'Rendering warnings' }).getByRole('listitem'),
   ).toHaveText([
-    'The screen\'s background image "track-map" (Background) is not drawn yet.',
+    'The screen\'s background image "track-map" (Background) is not loaded (see the dashboard\'s warnings); it is not drawn.',
     'TextItem "label" has a text shadow (ShadowDepth, ShadowBlur), which is not drawn yet.',
   ]);
 });

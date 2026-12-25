@@ -4,6 +4,7 @@ import type { DashboardFile } from '../model/dashboard';
 import { screenIdentity } from '../model/screen-identity';
 import { ItemMenu, type ItemMenuEntry } from './ItemMenu';
 import { RenameField } from './RenameField';
+import { screenMarks } from './screen-marks';
 import type { ScreenRef } from './shown-screen';
 import { useScreenDrag, type DropLine } from './use-screen-drag';
 import { ITEM_DRAG } from './use-tree-drag';
@@ -11,6 +12,8 @@ import { ITEM_DRAG } from './use-tree-drag';
 interface Props {
   file: DashboardFile;
   isMain: boolean;
+  /** Whether roles and screen formulas have an effect in the file. */
+  roles: boolean;
   /** The screen on the canvas. */
   shown: ScreenRef;
   /** The main file's screen the automatic choice picks; null for a widget file or none. */
@@ -34,6 +37,7 @@ const LAST_SCREEN = 'The last screen of a file cannot be deleted.';
 export function ScreenList({
   file,
   isMain,
+  roles,
   shown,
   autoScreenIndex,
   onSelect,
@@ -81,6 +85,7 @@ export function ScreenList({
               label={screenLabel(screen.Name, screenIndex)}
               isShown={shown.fileName === file.fileName && shown.screenIndex === screenIndex}
               isAuto={autoScreenIndex === screenIndex}
+              marks={screenMarks(screen, roles)}
               onSelect={() => {
                 onSelect({ fileName: file.fileName, screenIndex });
               }}
@@ -118,6 +123,7 @@ interface RowProps {
   label: string;
   isShown: boolean;
   isAuto: boolean;
+  marks: ReturnType<typeof screenMarks>;
   onSelect: () => void;
   onRename: (name: string) => void;
   onItemDrop: (() => void) | null;
@@ -132,6 +138,7 @@ function ScreenRow({
   label,
   isShown,
   isAuto,
+  marks,
   onSelect,
   onRename,
   onItemDrop,
@@ -209,22 +216,39 @@ function ScreenRow({
             }}
           />
         ) : (
-          <UnstyledButton
-            ref={button}
-            fz="sm"
-            py={2}
-            aria-pressed={isShown}
-            style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}
-            onClick={onSelect}
-            onDoubleClick={() => {
-              setRenaming(true);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'F2') setRenaming(true);
-            }}
-          >
-            {label}
-          </UnstyledButton>
+          // The marks go under the name when the line has no room for both.
+          <Group gap={6} style={{ flex: 1, minWidth: 0, rowGap: 0 }}>
+            <UnstyledButton
+              ref={button}
+              fz="sm"
+              py={2}
+              aria-pressed={isShown}
+              aria-description={marks?.description}
+              style={{ flex: '1 1 4em', minWidth: 0, overflowWrap: 'anywhere' }}
+              onClick={onSelect}
+              onDoubleClick={() => {
+                setRenaming(true);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'F2') setRenaming(true);
+              }}
+            >
+              {label}
+            </UnstyledButton>
+            {marks !== null && (
+              // The button's description says it to a screen reader.
+              <Text
+                size="xs"
+                c="dimmed"
+                lh={1.2}
+                aria-hidden
+                title={marks.description}
+                onClick={onSelect}
+              >
+                {marks.text}
+              </Text>
+            )}
+          </Group>
         )}
         {isAuto && (
           <Badge size="xs" variant="light" title="The screen Auto screen choice shows">

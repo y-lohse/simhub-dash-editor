@@ -1,0 +1,35 @@
+{
+  "Version": 2,
+  "BaseHeight": 100,
+  "BaseWidth": 200,
+  "BackgroundColor": "#FF000000",
+  "Variables": {
+    "DashboardVariables": [
+      {
+        "VariableName": "Value",
+        "OverrideWithParentDashboardVariableWhenAvailable": true,
+        "ValueExpression": { "Expression": "0" }
+      }
+    ]
+  },
+  "Screens": [
+    {
+      "Name": "Lit",
+      "InGameScreen": true,
+      "IdleScreen": true,
+      "ScreenEnabledExpression": { "Expression": "[variable.Value] = 2" },
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "bulb",
+          "Left": 50,
+          "Top": 25,
+          "Width": 100,
+          "Height": 50,
+          "Visible": true,
+          "BackgroundColor": "#FFFFFF00"
+        }
+      ]
+    }
+  ]
+}

@@ -228,6 +228,16 @@ How the live computation (`chooseLayerScreens` in `src/live/layer-screens.ts`, `
 - **Not drawn** (editor limits): a static render (without the live computation, such as the screen baselines and `npm run render`) draws the screen alone, with its own background and without its layer screens.
 - **Static mode** (editor policy) draws the values the file writes, with no formula and no blinking. The background and foreground layer screens the screen names are drawn too, also one whose `ScreenEnabledExpression` would switch it off; overlays are not, as their trigger is a formula.
 
+## Screen settings
+What the editor writes for one screen's settings (`src/model/screen-settings.ts`). Editor policy unless marked; how they act is under "Screen choice" and "Overlay and layer screens".
+
+- **Kind.** A kind is written as all three flags, `IsForegroundLayer`, `IsOverlayLayer` and `IsBackgroundLayer`, one true for a layer screen and none for a normal one (**verified** that SimHub writes all three on a normal screen, `package.md`, "A new dashboard"; **assumed** that one of them alone is true for a layer screen: Dash Studio's dialogs are per kind, [#1744][sh-1744], [#1476][sh-1476]). No other key changes. A file with several true is left as it is until a kind is chosen.
+- **A layer screen that stops being one** is removed from the `BackgroundLayerScreenId` or `ForegroundLayerScreenId` of the screens using it as that layer (decision 0021).
+- **Choosing a layer screen** writes its `ScreenId`, and none removes the key, as public dashboards omit it. A chosen screen without a `ScreenId`, or with one an earlier screen has, gets a new one in the same edit, as the id would name no screen or the earlier one.
+- **Roles** write one flag each, and the role lists of the metadata follow ("Changing the screens"). A value equal to what a missing key means is not added.
+- **Durations** (`OverlayMinDuration`, `OverlayMaxDuration`) are kept and not offered: Dash Studio's overlay dialog has no field for them ([#1476][sh-1476]).
+- **Widget files.** Their overlay, background and foreground screens are not drawn. Roles and screen formulas are offered only when some `WidgetItem` showing the file applies them ("Widgets in a frame").
+
 ## Changing the screens
 What the editor writes when screens are added, duplicated, deleted and reordered (`src/model/edit-screens.ts`). Editor policy unless marked.
 
@@ -402,6 +412,11 @@ Not included because no source records it: `LinearGaugeItem.Value`, `Minimum`, `
 - `ImageItem.AutoSize` is written on all 117 corpus ImageItems (the `.djson` files of every corpus folder, `_Backups` excluded), so its default is unknown; without it the editor stretches the image and warns.
 - **Assumed**: the dashboard's `BackgroundColor` is painted first and the screen's `BackgroundColor` over it. Every dashboard and screen in the corpus uses `#FF000000`, so the order cannot be seen.
 - `Screen.Background` holds an image name. **Assumed** to be a background image of the screen: it is set on 11 corpus screens (`UC-10` screens 2–5, `IC-7` screens 4–10); all 7 `IC-7` values and 1 of the 4 `UC-10` values (`classic1280x480`) are the `Name` of an `Images` descriptor of the same `.djson`.
+- **Assumed** (preview): the image covers the whole screen. `IC-7`'s images are 859 or 860 × 480 on a 1280 × 720 screen, and its preview `IC-7.djson.05.png` shows `iqc71bg` filling the picture, not at its own size.
+- **Assumed** (guess): the image is stretched to the screen, ignoring its aspect ratio. The corpus images have the screen's ratio within 1 %, so it cannot tell this from fitting or cropping. Case: the `Screen background image` screen of `fixtures/to-confirm/`.
+- **Assumed** (guess): it is painted over the screen's `BackgroundColor`, which shows through its transparent pixels, and under the items; a layer screen's, or one under a background layer, is not painted ("Overlay and layer screens", "Backgrounds").
+- **Assumed**: a screen's background takes no formula. No corpus screen has a `Bindings` map and no source shows one, so the editor offers none.
+- **Assumed** (by analogy with items): an empty or missing `Background`, or `None`, is no image. The editor removes the key for none.
 
 ## Background and BorderStyle
 

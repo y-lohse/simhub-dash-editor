@@ -1,0 +1,100 @@
+{
+  "Version": 2,
+  "Id": "6f0c1a52-6c33-4d5e-9b1a-1d3b9f0e0197",
+  "BaseHeight": 480,
+  "BaseWidth": 800,
+  "BackgroundColor": "#FF000000",
+  "Screens": [
+    {
+      "Name": "Race",
+      "InGameScreen": true,
+      "IdleScreen": false,
+      "PitScreen": true,
+      "ScreenId": "00000000-0000-4000-8000-000000001971",
+      "AllowOverlays": true,
+      "IsForegroundLayer": false,
+      "IsOverlayLayer": false,
+      "OverlayTriggerExpression": { "Expression": "" },
+      "ScreenEnabledExpression": { "Expression": "" },
+      "OverlayMaxDuration": 0,
+      "OverlayMinDuration": 0,
+      "IsBackgroundLayer": false,
+      "BackgroundColor": "#00FFFFFF",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "race box",
+          "Left": 200,
+          "Top": 120,
+          "Width": 400,
+          "Height": 240,
+          "Visible": true,
+          "BackgroundColor": "#FFFF0000"
+        }
+      ]
+    },
+    {
+      "Name": "Practice",
+      "InGameScreen": true,
+      "IdleScreen": true,
+      "PitScreen": false,
+      "ScreenId": "00000000-0000-4000-8000-000000001972",
+      "AllowOverlays": true,
+      "BackgroundColor": "#00FFFFFF",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "practice box",
+          "Left": 200,
+          "Top": 120,
+          "Width": 400,
+          "Height": 240,
+          "Visible": true,
+          "BackgroundColor": "#FF00FF00"
+        }
+      ]
+    },
+    {
+      "Name": "Frame",
+      "ScreenId": "00000000-0000-4000-8000-000000001973",
+      "BackgroundColor": "#00FFFFFF",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "bar",
+          "Left": 0,
+          "Top": 0,
+          "Width": 800,
+          "Height": 100,
+          "Visible": true,
+          "BackgroundColor": "#FF0000FF"
+        }
+      ]
+    },
+    {
+      "Name": "Pit warning",
+      "ScreenId": "00000000-0000-4000-8000-000000001974",
+      "BackgroundColor": "#00FFFFFF",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "warning box",
+          "Left": 300,
+          "Top": 180,
+          "Width": 200,
+          "Height": 120,
+          "Visible": true,
+          "BackgroundColor": "#FFFFFF00"
+        }
+      ]
+    }
+  ],
+  "Images": [],
+  "Metadata": {
+    "ScreenCount": 4,
+    "InGameScreensIndexs": [0, 1],
+    "IdleScreensIndexs": [1],
+    "PitScreensIndexs": [0],
+    "MainPreviewIndex": 0
+  }
+}
