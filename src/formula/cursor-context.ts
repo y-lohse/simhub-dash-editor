@@ -2,7 +2,7 @@
 // not parse, can be helped with.
 import { readToken } from './lexer';
 
-interface Lexeme {
+export interface Lexeme {
   readonly kind: 'word' | 'number' | 'text' | 'date' | 'name' | 'symbol';
   readonly from: number;
   readonly to: number;
@@ -63,7 +63,7 @@ function lexemeAt(source: string, from: number): Lexeme {
   return { kind, from, to: token.end, closed: true };
 }
 
-function lexemes(source: string): Lexeme[] {
+export function lexemes(source: string): Lexeme[] {
   const found: Lexeme[] = [];
   let at = matchAt(space, source, 0).length;
   while (at < source.length) {
