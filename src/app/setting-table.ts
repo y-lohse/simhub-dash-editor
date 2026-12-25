@@ -95,6 +95,8 @@ const number = (min = -Infinity, max = Infinity) =>
 const whole = (min: number) => ({ control: 'number', min, max: Infinity, integer: true }) as const;
 
 const position = { set: null, section: 'position', kinds: DRAWABLE } as const;
+// Also of an item of an unknown type.
+const box = { ...position, kinds: [...DRAWABLE, 'Opaque'] } as const;
 const borderWidth = { set: 'Border width', section: 'border', kinds: DRAWABLE } as const;
 const radius = { set: 'Corner radius', section: 'border', kinds: DRAWABLE } as const;
 const blinking = { set: null, section: 'blinking', kinds: MODELLED } as const;
@@ -142,17 +144,17 @@ const numbered = (...labels: string[]) => labels.map((label, value) => ({ value,
 
 export const SETTINGS: readonly Setting[] = [
   { key: 'Name', label: 'Name', set: null, section: 'name', kinds: ALL, control: 'text' },
-  { key: 'Left', label: 'Left', ...position, ...number() },
-  { key: 'Top', label: 'Top', ...position, ...number() },
-  { key: 'Width', label: 'Width', ...position, ...number(0) },
-  { key: 'Height', label: 'Height', ...position, ...number(0) },
+  { key: 'Left', label: 'Left', ...box, ...number() },
+  { key: 'Top', label: 'Top', ...box, ...number() },
+  { key: 'Width', label: 'Width', ...box, ...number(0) },
+  { key: 'Height', label: 'Height', ...box, ...number(0) },
   { key: 'Rotation', label: 'Rotation', ...position, ...number() },
   {
     key: 'Visible',
     label: 'Visible',
     set: null,
     section: 'appearance',
-    kinds: MODELLED,
+    kinds: ALL,
     control: 'switch',
   },
   {

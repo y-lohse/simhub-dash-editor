@@ -22,7 +22,7 @@ describe('the settings table', () => {
     ]);
   });
 
-  it('offers an item of an unknown type only its name', () => {
-    expect(offered('Opaque')).toEqual(['Name']);
+  it('offers an item of an unknown type its name, box and visibility', () => {
+    expect(offered('Opaque')).toEqual(['Name', 'Left', 'Top', 'Width', 'Height', 'Visible']);
   });
 });

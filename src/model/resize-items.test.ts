@@ -480,7 +480,7 @@ describe('blocked values', () => {
     expect(handlesOf([left], ['0.0'])).toEqual(['e', 'se', 's']);
   });
 
-  it('gives no handles to a widget with automatic size or an unsupported item', () => {
+  it('gives no handles to a widget with automatic size, and all to an unsupported item', () => {
     const widget = (AutoSize: boolean): Item => ({
       kind: 'WidgetItem',
       props: {
@@ -504,8 +504,8 @@ describe('blocked values', () => {
     };
     expect(handlesOf([widget(true)])).toEqual([]);
     expect(handlesOf([widget(false)])).toEqual(all);
-    expect(handlesOf([dial])).toEqual([]);
-    expect(handlesOf([free, dial], ['0', '1'])).toEqual([]);
+    expect(handlesOf([dial])).toEqual(all);
+    expect(handlesOf([free, widget(true)], ['0', '1'])).toEqual([]);
   });
 
   it('blocks several items for one of them', () => {
