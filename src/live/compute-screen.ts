@@ -25,7 +25,7 @@ import {
 import type { Box } from '../model/geometry';
 import { layoutGroupChildren } from '../model/group-layout';
 import { indexOfScreen, screenIdentity } from '../model/screen-identity';
-import { beforeRenames } from '../model/variable-identity';
+import { beforeRenames, variableIdentity } from '../model/variable-identity';
 import { widgetFileNamed } from '../model/widget-files';
 import {
   BORDER_STYLE_TARGETS,
@@ -52,7 +52,14 @@ import {
   type ScreenNames,
   type TestValues,
 } from './live-formula';
-import { bindingKey, copyKey, itemKey, screenKey } from './item-inspection';
+import {
+  bindingKey,
+  copyKey,
+  itemKey,
+  passedKey,
+  screenKey,
+  widgetKey,
+} from './item-inspection';
 import {
   bindingState,
   variableState,
@@ -407,7 +414,7 @@ function computeWidget(props: WidgetItem['props'], written: WidgetItem['props'],
   const screens = file?.dashboard.Screens ?? [];
   // The renderer reports a missing widget file or screen.
   if (file === undefined || screens.length === 0) return;
-  const widget = widgetState(frame.formulas.state, `${site.key}/${file.fileName.toLowerCase()}`);
+  const widget = widgetState(frame.formulas.state, widgetKey(site.key, file));
   const wanted = props.InitialScreenIndex ?? 0;
   const selected = Number.isFinite(wanted)
     ? Math.min(Math.max(Math.trunc(wanted), 0), screens.length - 1)
@@ -712,18 +719,30 @@ function computePassedVariables(
   (variables?.DashboardVariables ?? []).forEach((variable, index) => {
     const name = variable.VariableName ?? '';
     const property = `Variables.${name}`;
-    const key = `${site.key}/Variables/${String(index)}`;
-    const current = variableState(site.frame.formulas.state, key);
+    const current = variableState(
+      site.frame.formulas.state,
+      passedKey(site.key, variableIdentity(variable, index)),
+    );
     if (!site.frame.frozen) {
       const problems: string[] = [];
       if (!keepsOnlyValue(variable, current)) {
         current.computed = true;
         current.formula = beforeRenames(variable.ValueExpression);
-        const result = computeVariable(variable, site.frame.formulas, current.memory, (reason) => {
-          problems.push(reason);
-        });
+        current.failure = undefined;
+        const result = computeVariable(
+          variable,
+          site.frame.formulas,
+          current.memory,
+          (reason) => {
+            problems.push(reason);
+          },
+          (failure) => {
+            current.failure = { ...failure, source: variable.ValueExpression?.Expression ?? '' };
+          },
+        );
         if ('value' in result) current.value = result.value;
         else problems.push(result.reason);
+        current.failed = !('value' in result);
       }
       current.problems = problems;
     }

@@ -11,6 +11,7 @@ import type {
   PackageFile,
 } from './dashboard';
 import type { DashboardFiles, DjsonFiles } from './dashboard-files';
+import { asNewFile } from './file-identity';
 import { readFontFamily } from './font-family';
 import { parseDjson, parseMetadata, type JsonFileErrorKind } from './parse-djson';
 
@@ -115,7 +116,8 @@ function parseDashboardFile(files: DjsonFiles): DashboardFileResult {
     ...imageWarnings(fileName, dashboard, images ?? [], files.ressources !== undefined),
   );
 
-  return { ok: true, file: { fileName, dashboard, metadata, images }, warnings, keptFiles };
+  const file = asNewFile({ fileName, dashboard, metadata, images });
+  return { ok: true, file, warnings, keptFiles };
 }
 
 function allFilesOf(files: DjsonFiles): PackageFile[] {

@@ -1,5 +1,6 @@
 import type { FormulaValue } from '../formula/values';
-import type { ItemId } from '../model/dashboard';
+import type { DashboardFile, ItemId } from '../model/dashboard';
+import { fileIdentity } from '../model/file-identity';
 import type { LiveValue } from './convert-result';
 import type { BindingState, LiveState } from './live-state';
 
@@ -16,9 +17,27 @@ export interface ItemLocation {
   readonly ids: readonly (ItemId | undefined)[];
 }
 
-/** `identity` as `screenIdentity` names the screen, so that its state goes where it goes. */
+/**
+ * `identity` as `screenIdentity` names the screen, so that its state goes where it goes, also when
+ * the file is renamed.
+ */
 export function screenKey(fileName: string, identity: string): string {
-  return `${fileName}/${identity}`;
+  return ownKey(fileName, identity);
+}
+
+/** Only a place needs the file's name: an identity (`#4`) is of one thing in all files. */
+export function ownKey(fileName: string, identity: string): string {
+  return identity.startsWith('#') ? `/${identity}` : `${fileName}/${identity}`;
+}
+
+/** The state of a variable the item whose key is `item` passes, named by its identity. */
+export function passedKey(item: string, identity: string): string {
+  return `${item}/Variables/${identity}`;
+}
+
+/** The state of the widget the item whose key is `item` shows. */
+export function widgetKey(item: string, file: DashboardFile): string {
+  return `${item}/${fileIdentity(file)}`;
 }
 
 /**

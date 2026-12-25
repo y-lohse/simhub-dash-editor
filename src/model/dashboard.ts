@@ -403,7 +403,12 @@ export interface FontFile extends PackageFile {
   family: string | null;
 }
 
+/** Symbol key of a file's identity. */
+export const FILE_IDENTITY = Symbol('fileIdentity');
+
 export interface DashboardFile {
+  /** As `ITEM_ID`, for a file, which keeps it when it is renamed. */
+  readonly [FILE_IDENTITY]?: number;
   /** e.g. `Setting.djson`; sidecars are named after it. */
   fileName: string;
   dashboard: Dashboard;
