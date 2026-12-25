@@ -6,7 +6,7 @@ export interface DeletedWidget {
   readonly fileName: string;
   /** How many items name it. */
   readonly uses: number;
-  /** How many other items get their widget from a formula. */
+  /** How many items, of all widgets, get their file from a formula. */
   readonly byFormula: number;
 }
 

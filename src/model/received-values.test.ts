@@ -100,6 +100,10 @@ describe('setting and taking away a passed value', () => {
       DashboardVariables: [{ ...passed[0], ValueExpression: { Expression: '9' } }, passed[1]],
     });
     expect(JSON.stringify(changed).replace('"9"', '"1"')).toBe(JSON.stringify(item(passed)));
+    const odd = { VariableName: 'A', ValueExpression: { Odd: 2, Expression: '1' } };
+    expect(withPassedValue(item([odd]), 'A', '9').props.Variables?.DashboardVariables).toEqual([
+      { VariableName: 'A', ValueExpression: { Odd: 2, Expression: '9' } },
+    ]);
   });
 
   it('adds one behind the others', () => {

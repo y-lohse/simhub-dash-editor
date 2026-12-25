@@ -37,6 +37,7 @@ function open(...items: object[]): DashboardPackage {
         DashboardVariables: [
           {
             VariableName: 'Value',
+            EvaluateOnlyOnce: true,
             OverrideWithParentDashboardVariableWhenAvailable: true,
             ValueExpression: { Expression: '7' },
           },
@@ -130,6 +131,10 @@ describe('the live values of a widget item', () => {
 
     play(start);
     expect(has(start, 0)).toEqual([int32(1), int32(4)]);
+
+    // Computed once before, and again now that the passed value is gone.
+    play(own);
+    expect(has(own, 0)?.[0]).toEqual(int32(7));
   });
 
   it('keep the last value of a formula that fails, and say what failed', () => {

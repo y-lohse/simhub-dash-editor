@@ -127,6 +127,8 @@ describe('a new widget', () => {
     const gauge = dashboardPackage.widgets.find(({ fileName }) => fileName === 'Gauge.djson');
     expect(gauge?.dashboard).toMatchObject({ BaseWidth: 300, BaseHeight: 150 });
     expect(gauge?.dashboard.Id).toBe(options.dashboardId);
+    expect(gauge?.dashboard.Metadata).toMatchObject({ Width: 300, Height: 150 });
+    expect(gauge?.dashboard.Metadata).not.toHaveProperty('Title');
     expect(withoutIds(dashboardPackage)).toEqual(withoutIds(added));
   });
 

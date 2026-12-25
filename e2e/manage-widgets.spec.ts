@@ -205,6 +205,9 @@ test('values received: set, shown as unused, taken away, and undone', async ({ p
   await expect(line(page, 'Value')).toContainText('the widget’s own value');
   await expect(line(page, 'Value').getByLabel('Result')).toHaveText('0');
   await expectColour(page, 800, 70, 70, RED);
+  // Opening the formula of a value not set is no step.
+  await received(page).getByRole('button', { name: 'Add formula to received value Value' }).click();
+  await expect(formula(page)).toBeFocused();
   await undo(page);
   await expectColour(page, 800, 70, 70, GREEN);
   expect(itemIn(await exported(page, 'Widgets.djson'), 'left')).toEqual(
@@ -254,6 +257,21 @@ test('renames the opened widget, which stays open with its values', async ({ pag
   await undo(page);
   await expect(heading(page, 'Dial.djson')).toBeVisible();
   await expectColour(page, 800, 350, 70, BLUE);
+});
+
+test('renames the opened widget in its settings', async ({ page }) => {
+  await open(page);
+  await heading(page, 'Spare.djson').click();
+  const settings = page.getByRole('region', { name: 'Dashboard settings' });
+  const name = settings.getByRole('textbox', { name: 'Name' });
+  await expect(name).toHaveValue('Spare');
+  await name.fill('Extra');
+  await name.press('Enter');
+  await expect(heading(page, 'Extra.djson')).toBeVisible();
+  await expect(name).toHaveValue('Extra');
+  await undo(page);
+  await expect(heading(page, 'Spare.djson')).toBeVisible();
+  await expect(name).toHaveValue('Spare');
 });
 
 test('duplicates a widget, opens the copy, and undoes it', async ({ page }) => {
