@@ -2,6 +2,7 @@
 import { insertCopies, widgetLoop, type Added } from '../model/copy-items';
 import { childItems, itemAtPath, SCREEN } from '../model/containers';
 import type { DashboardPackage } from '../model/dashboard';
+import { itemsForFile } from '../model/edit-images';
 import { keptOnScreen, type DrawnItems } from './item-places';
 
 /**
@@ -38,6 +39,17 @@ export function pasted(
   const holder = container === SCREEN ? undefined : itemAtPath(items, container);
   const placed = keptOnScreen(clipboard, clipboard.paths, destination, container, 'pasted');
   const index = holder === undefined ? items.length : childItems(holder).length;
-  const added = insertCopies(dashboardPackage, { ...screen, container, index }, placed.items);
+  // Another file needs the images the items name.
+  const carried = itemsForFile(
+    dashboardPackage,
+    clipboard.screen.fileName,
+    screen.fileName,
+    placed.items,
+  );
+  const added = insertCopies(
+    carried.dashboardPackage,
+    { ...screen, container, index },
+    carried.items,
+  );
   return { ...added, notice: placed.notice };
 }

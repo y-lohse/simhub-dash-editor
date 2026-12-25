@@ -1,39 +1,69 @@
-import { Group, Image, Select, Text } from '@mantine/core';
-import { useCallback, useContext, useState } from 'react';
+import { Group, Select, Text } from '@mantine/core';
+import { useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isLibraryImage } from '../model/button-item';
-import type { DashboardFile } from '../model/dashboard';
+import { addImages, imageInFile, listImages, type DashboardImage } from '../model/edit-images';
 import { ImagesContext } from './images-context';
+import { ImageThumbnail } from './ImageThumbnail';
+import type { Edit } from './open-document';
+import { readPictures } from './read-pictures';
 
 interface Props {
   id: string;
   label: string;
-  /** The dashboard file of the item: each has its own images. */
+  /** The dashboard file of the item: it gets a copy of an image it does not hold yet. */
   fileName: string;
   /** The image's name; empty when there is none. */
   text: string;
-  /** Null takes the image away. */
-  onChoose: (name: string | null) => void;
+  /**
+   * Null takes the image away. `prepare` puts the image into the file, and belongs to the same
+   * undo step as the choice.
+   */
+  onChoose: (name: string | null, prepare?: Edit) => void;
   placeholder: string;
 }
 
 const NONE = 'none';
-const option = (name: string) => `image:${name}`;
+const ADD = 'add';
+const MISSING = 'missing';
+const PREFIX = 'image:';
 
-/** One of the dashboard's images, each shown with a thumbnail. */
+/** One of the dashboard's images, each shown with a thumbnail, or a new one. */
 export function ImageField({ id, label, fileName, text, onChoose, placeholder }: Props) {
   const source = useContext(ImagesContext);
-  const file =
-    source === null
-      ? undefined
-      : [source.main, ...source.widgets].find((candidate) => candidate.fileName === fileName);
+  // Picking a file takes a while, in which the images may change.
+  const latest = useRef(source);
+  useLayoutEffect(() => {
+    latest.current = source;
+  }, [source]);
+  const input = useRef<HTMLInputElement>(null);
   const [opened, setOpened] = useState(false);
-  const names = (file?.dashboard.Images ?? []).flatMap(({ Name }) =>
-    Name === undefined ? [] : [Name],
-  );
+  const [messages, setMessages] = useState<readonly string[]>([]);
+  const images = useMemo(() => (source === null ? [] : listImages(source)), [source]);
   // SimHub writes "None" for no image.
-  const chosen = text === '' || (text === 'None' && !names.includes(text)) ? null : text;
-  const missing = chosen !== null && !names.includes(chosen);
+  const chosen =
+    text === '' || (text === 'None' && !images.some(({ name }) => name === text)) ? null : text;
+  const own = images.findIndex((image) => image.name === chosen && image.files.includes(fileName));
+  const missing = chosen !== null && own < 0;
   const fromSimHub = missing && isLibraryImage(chosen);
+  const labelOf = (image: DashboardImage) =>
+    image.ambiguous ? `${image.name} — ${image.fileName}` : image.name;
+  const thumbnail = (image: DashboardImage) => (
+    <ImageThumbnail bytes={image.bytes} extension={image.extension} width={28} height={20} />
+  );
+  const shown = images[own];
+  const imageOf = (value: string) =>
+    value.startsWith(PREFIX) ? images[Number(value.slice(PREFIX.length))] : undefined;
+
+  const add = async (files: readonly File[]) => {
+    const read = await readPictures(files);
+    setMessages(read.messages);
+    const current = latest.current;
+    if (current === null || read.images.length === 0) return;
+    const [name] = addImages(current, fileName, read.images).names;
+    if (name === undefined) return;
+    onChoose(name, (edited) => addImages(edited, fileName, read.images).dashboardPackage);
+  };
+
   return (
     <>
       <Select
@@ -44,29 +74,38 @@ export function ImageField({ id, label, fileName, text, onChoose, placeholder }:
         placeholder={placeholder}
         data={[
           { value: NONE, label: 'No image' },
-          ...(names.length === 0
+          ...(images.length === 0
             ? [{ value: 'empty', label: 'This dashboard has no images', disabled: true }]
             : []),
-          ...[...names, ...(missing ? [chosen] : [])].map((name) => ({
-            value: option(name),
-            label: name,
+          ...images.map((image, index) => ({
+            value: `${PREFIX}${String(index)}`,
+            label: labelOf(image),
           })),
+          ...(missing ? [{ value: MISSING, label: chosen }] : []),
+          { value: ADD, label: 'Add image…' },
         ]}
-        value={chosen === null ? (text === '' ? null : NONE) : option(chosen)}
-        leftSection={
-          file === undefined || chosen === null || missing ? null : (
-            <Thumbnail file={file} name={chosen} />
-          )
+        value={
+          chosen === null
+            ? text === ''
+              ? null
+              : NONE
+            : missing
+              ? MISSING
+              : `${PREFIX}${String(own)}`
         }
-        leftSectionWidth={chosen === null || missing ? undefined : 36}
-        renderOption={({ option: { label: name } }) => (
-          <Group gap="xs" wrap="nowrap">
-            {file !== undefined && names.includes(name) && <Thumbnail file={file} name={name} />}
-            <Text size="xs" style={{ overflowWrap: 'anywhere' }}>
-              {name}
-            </Text>
-          </Group>
-        )}
+        leftSection={shown === undefined ? null : thumbnail(shown)}
+        leftSectionWidth={shown === undefined ? undefined : 36}
+        renderOption={({ option }) => {
+          const image = imageOf(option.value);
+          return (
+            <Group gap="xs" wrap="nowrap">
+              {image !== undefined && thumbnail(image)}
+              <Text size="xs" style={{ overflowWrap: 'anywhere' }}>
+                {option.label}
+              </Text>
+            </Group>
+          );
+        }}
         dropdownOpened={opened}
         onDropdownOpen={() => {
           setOpened(true);
@@ -75,8 +114,20 @@ export function ImageField({ id, label, fileName, text, onChoose, placeholder }:
           setOpened(false);
         }}
         onChange={(value) => {
-          if (value === null) return;
-          onChoose(value === NONE ? null : value.slice(option('').length));
+          if (value === null || value === MISSING) return;
+          setMessages([]);
+          if (value === ADD) {
+            input.current?.click();
+            return;
+          }
+          if (value === NONE) {
+            onChoose(null);
+            return;
+          }
+          const image = imageOf(value);
+          if (source === null || image === undefined) return;
+          const { name } = imageInFile(source, fileName, image);
+          onChoose(name, (current) => imageInFile(current, fileName, image).dashboardPackage);
         }}
         onKeyDown={(event) => {
           if (event.key !== 'Escape' || !opened) return;
@@ -86,6 +137,24 @@ export function ImageField({ id, label, fileName, text, onChoose, placeholder }:
           setOpened(false);
         }}
       />
+      <input
+        ref={input}
+        type="file"
+        accept=".png,.jpg,.jpeg,.svg"
+        aria-label={`Add a file to ${label.toLowerCase()}`}
+        hidden
+        onChange={(event) => {
+          const files = [...(event.currentTarget.files ?? [])];
+          // Reset so that choosing the same file again still fires a change.
+          event.currentTarget.value = '';
+          void add(files);
+        }}
+      />
+      {messages.map((message) => (
+        <Text key={message} size="xs" c="yellow" role="alert" style={{ overflowWrap: 'anywhere' }}>
+          {message}
+        </Text>
+      ))}
       {fromSimHub && (
         <Text size="xs" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
           This image comes with SimHub and is not in the dashboard, so it cannot be shown here.
@@ -97,28 +166,5 @@ export function ImageField({ id, label, fileName, text, onChoose, placeholder }:
         </Text>
       )}
     </>
-  );
-}
-
-/** A small picture of one of the file's images; empty when the file does not hold it. */
-function Thumbnail({ file, name }: { file: DashboardFile; name: string }) {
-  const extension = file.dashboard.Images?.find(({ Name }) => Name === name)?.Extension ?? '';
-  const bytes = file.images?.find(({ path }) => path === `${name}${extension}`)?.bytes;
-  // A ref's cleanup releases the address with the element.
-  const show = useCallback(
-    (element: HTMLImageElement | null) => {
-      if (element === null || bytes === undefined) return undefined;
-      // Without its type an SVG is not shown.
-      const type = extension.toLowerCase() === '.svg' ? 'image/svg+xml' : '';
-      const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type }));
-      element.src = url;
-      return () => {
-        URL.revokeObjectURL(url);
-      };
-    },
-    [bytes, extension],
-  );
-  return (
-    <Image ref={show} alt="" w={28} h={20} fit="contain" bg="gray.6" style={{ flexShrink: 0 }} />
   );
 }
