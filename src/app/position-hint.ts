@@ -7,7 +7,7 @@ import { itemName, itemType } from './item-summary';
 export interface PositionMarker {
   /**
    * ⊘ for a lock, ƒ for a formula, ▣ for a group, ▢ for a widget that sizes itself, ! for a position
-   * the file does not give.
+   * or size the file does not give.
    */
   readonly glyph: string;
   /** Why moving, resizing or turning is limited, one sentence per reason. */
@@ -20,6 +20,7 @@ const GLYPHS: readonly (readonly [MoveBlock['cause'] | SizeBlock['cause'], strin
   ['group', '▣'],
   ['widget', '▢'],
   ['position', '!'],
+  ['size', '!'],
 ];
 
 /**
@@ -32,10 +33,10 @@ export function positionMarker(
   live: boolean,
 ): PositionMarker | null {
   const { blocked } = planMove(items, [path], true);
-  // A lock is said once, and an unsupported item has no handles to miss.
+  // A lock is said once, and so is a position the file does not give.
   const sized = writtenItems(items, [path]).flatMap(({ item, path: at }) =>
     whyNotResizable(items, at, true)
-      .filter(({ cause }) => cause !== 'unsupported')
+      .filter(({ cause }) => cause !== 'position')
       .map((block) => ({ item, block, path: at })),
   );
   const locked = blocked.some(({ block }) => block.cause === 'lock');
@@ -85,8 +86,10 @@ function sizeSentence(
     }
     case 'widget':
       return `${subject}The widget sizes itself, so it cannot be resized.`;
-    case 'unsupported':
-      return `${subject}The editor cannot resize this type of item.`;
+    case 'position':
+      return `${subject}The file gives no Left and Top numbers, so it cannot be resized.`;
+    case 'size':
+      return `${subject}The file gives no number for ${block.keys.join(' and ')}, so resizing cannot change ${block.keys.length > 1 ? 'them' : 'it'}.`;
   }
 }
 

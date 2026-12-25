@@ -216,12 +216,12 @@ test('several items scale within their outline, and a layer its contents', async
   await page.mouse.up();
   expect(await boxOf(page, 'row', 'Selection.djson')).toEqual([40, 300, 300, 30]);
   expect(await boxOf(page, 'mark', 'Selection.djson')).toEqual([380, 300, 60, 30]);
-  // The widget that sizes itself and the item of an unsupported type have none.
+  // The widget that sizes itself has none, the item of an unsupported type all.
   await click(page, 730, 410);
   await expect(handles(page)).toHaveCount(0);
   await click(page, 360, 410);
   await expect(selected(page)).toHaveAttribute('data-path', '6');
-  await expect(handles(page)).toHaveCount(0);
+  await expect(handles(page)).toHaveCount(8);
 });
 
 test('Revision Endurance: "stint" has horizontal handles in static mode only', async ({ page }) => {
