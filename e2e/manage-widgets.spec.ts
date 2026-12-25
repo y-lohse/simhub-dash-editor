@@ -363,7 +363,10 @@ test('a widget screen’s settings follow a rename and close with a delete', asy
   expect(await exported(page, 'Round.djson')).toContain('#FF123456');
 
   // Nothing in the list is wider than it.
-  const overflow = await nav(page).evaluate((list) => list.scrollWidth - list.clientWidth);
+  const overflow = await page.evaluate<number>(`(() => {
+    const list = document.querySelector('nav[aria-label="Screens"]');
+    return list.scrollWidth - list.clientWidth;
+  })()`);
   expect(overflow).toBe(0);
 
   await action(page, 'Round.djson', 'Delete');
