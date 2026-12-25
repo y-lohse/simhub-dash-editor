@@ -5,6 +5,7 @@ import type { DashboardPackage, Item } from '../model/dashboard';
 import type { Gesture } from './history';
 import { samePaths } from './item-selection';
 import type { ScreenRef } from './shown-screen';
+import { useKeyDown } from './use-key-down';
 import type { OnEdit } from './use-setting-edit';
 
 /** Key presses closer together than this are one undo step (docs/decisions/0010). */
@@ -113,21 +114,18 @@ export function useEditSession<Data, Input>(
   }, [dashboardPackage, finish]);
 
   // While dragging, keys would change what is dragged: undo, the mode, the selection. Listens from
-  // the start, ahead of the other shortcuts, so that it is there as soon as a drag is.
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
+  // the start, ahead of the other shortcuts, and stays ahead when another file is edited.
+  useKeyDown(
+    (event) => {
       if (drag.current === null || modifiers.includes(event.key)) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       if (event.key !== 'Escape') return;
       write(drag.current, rest);
       finish();
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown, true);
-    };
-  }, [write, finish, rest, modifiers]);
+    },
+    { capture: true },
+  );
 
   const start = useCallback(
     (paths: readonly string[], data: Data) => {

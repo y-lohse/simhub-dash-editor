@@ -1,5 +1,5 @@
 // The widget opened on its own canvas, computed as part of the dashboard:
-// docs/decisions/0021-widgets-on-their-own-canvas.md.
+// docs/decisions/0023-widgets-on-their-own-canvas.md.
 import type { DashboardFile } from '../model/dashboard';
 import type { LiveScreen } from './compute-screen';
 import type { LiveState } from './live-state';

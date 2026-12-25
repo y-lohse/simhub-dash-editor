@@ -11,6 +11,11 @@
         "ValueExpression": { "Expression": "0" }
       },
       {
+        "VariableName": "Frames",
+        "OverrideWithParentDashboardVariableWhenAvailable": true,
+        "ValueExpression": { "Expression": "0" }
+      },
+      {
         "VariableName": "Count",
         "ValueExpression": { "Expression": "isnull([variable.Count], 0) + 1" }
       }
@@ -57,7 +62,7 @@
           "TextColor": "#00FFFFFF",
           "FontSize": 10,
           "Bindings": {
-            "Text": { "Mode": 2, "Formula": { "Expression": "[variable.Count]" } }
+            "Text": { "Mode": 2, "Formula": { "Expression": "'behind ' + ([variable.Frames] - [variable.Count])" } }
           }
         }
       ]

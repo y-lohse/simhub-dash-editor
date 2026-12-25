@@ -1,4 +1,4 @@
-# 0021 — Widgets on their own canvas
+# 0023 — Widgets on their own canvas
 
 **Context.** A widget is edited with the values that the copy clicked on gets (#199). A widget file is shown by many items, each with its own passed values, variables, timers and screen (decision 0007), and one widget can hold another. Opening, editing and leaving must restart none of it.
 

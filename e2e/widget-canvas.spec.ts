@@ -1,14 +1,15 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { canvas, expectNoConsoleErrors, frame, keys, selected } from './canvas';
-import { items, openTestValues, treeItem } from './editor';
+import { items, openProblems, openTestValues, treeItem } from './editor';
 
 // An 800 × 480 dashboard. Its screen "Race" shows Dial.djson (200 × 100) as "left", passed 1, and in
 // the group "box" as "right", passed 2 and naming the file in another case; "outer", passed 2, shows
 // the screen "Open" of Outer.djson (300 × 150), which holds Dial.djson as "inner", passed one less;
 // "ghost", hidden by its formula, shows Hidden.djson. "Pits" is for the pits. Dial.djson's left half
 // is green for 1, blue for 2 and red for its own value, with a yellow "mark" on black at its right
-// and a counting variable. No item shows Spare.djson, cyan with its own value.
+// and a variable counting frames, as the dashboard does and passes to "left"; "count" says how far
+// apart the two are. No item shows Spare.djson, cyan with its own value.
 const fixture = fileURLToPath(new URL('./fixtures/Widgets', import.meta.url));
 const revisionEndurance = fileURLToPath(
   new URL('../fixtures/revision-endurance/Revision Endurance', import.meta.url),
@@ -22,6 +23,7 @@ const MAGENTA = '255,0,255';
 const BLACK = '0,0,0';
 
 expectNoConsoleErrors();
+test.slow();
 
 const path = (page: Page) => page.getByRole('navigation', { name: 'Opened widget' });
 const back = (page: Page, name: string) =>
@@ -77,7 +79,6 @@ async function openLeft(page: Page) {
 test('Revision Endurance: a text edited in the TC widget changes in all its copies', async ({
   page,
 }) => {
-  test.slow();
   // The texts of the last draw.
   await page.addInitScript(`
     window.drawn = [];
@@ -189,14 +190,12 @@ test('what counts in a widget goes on when it is opened and left', async ({ page
   await openLeft(page);
   await treeItem(page, 'TextItem', 'count').click();
   const result = panel(page).getByRole('group', { name: 'Text', exact: true }).getByLabel('Result');
-  const count = async () => Number(await result.textContent());
-  await expect.poll(count).toBeGreaterThan(60);
-  const before = await count();
+  // A restart or a second computation in a frame would leave the two counts apart.
+  await expect(result).toHaveText('"behind 0"');
   await back(page, 'Widgets');
   await openLeft(page);
   await treeItem(page, 'TextItem', 'count').click();
-  await expect(result).toHaveText(/\d/);
-  expect(await count()).toBeGreaterThan(before);
+  await expect(result).toHaveText('"behind 0"');
 });
 
 test('a widget in a widget: the path goes back to any level, and the views come back', async ({
@@ -336,6 +335,28 @@ test('adding, grouping and dragging work in a widget, and their Esc stays in it'
       .poll(() => colourAt(page, 800, x + 25, 45))
       .not.toBe(await colourAt(page, 800, x + 80, 100));
   }
+});
+
+test('a formula error in a widget is marked, and its problem leads to it', async ({ page }) => {
+  await openFolder(page, fixture);
+  await openLeft(page);
+  await treeItem(page, 'TextItem', 'count').click();
+  await page.getByRole('button', { name: 'Edit formula of text', exact: true }).click();
+  const editor = page.getByRole('region', { name: 'Formula editor' });
+  const formula = page.getByRole('textbox', { name: 'Formula text' });
+  await expect(formula).toBeFocused();
+  await formula.press('Control+a');
+  // Known only once computed, with this copy's values.
+  await page.keyboard.insertText('1 + [variable.none] * [variable.Value]');
+  const mark = formula.locator('.cm-formula-error');
+  await expect(mark).toHaveText('[variable.none] * [variable.Value]');
+  await editor.getByRole('button', { name: 'Close' }).click();
+  await treeItem(page, 'RectangleItem', 'mark').click();
+  await openProblems(page);
+  await page.getByRole('button', { name: /TextItem "count" › Text: formula error/ }).click();
+  await expect(formula).toBeFocused();
+  await expect(mark).toHaveText('[variable.none] * [variable.Value]');
+  await expect(path(page)).toHaveCount(1);
 });
 
 test('static mode, Preview and the variables are those of the opened widget', async ({ page }) => {

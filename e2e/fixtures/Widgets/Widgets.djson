@@ -3,6 +3,14 @@
   "BaseHeight": 480,
   "BaseWidth": 800,
   "BackgroundColor": "#FF000000",
+  "Variables": {
+    "DashboardVariables": [
+      {
+        "VariableName": "Frames",
+        "ValueExpression": { "Expression": "isnull([variable.Frames], 0) + 1" }
+      }
+    ]
+  },
   "Screens": [
     {
       "Name": "Race",
@@ -20,7 +28,8 @@
           "Height": 100,
           "Variables": {
             "DashboardVariables": [
-              { "VariableName": "Value", "ValueExpression": { "Expression": "1" } }
+              { "VariableName": "Value", "ValueExpression": { "Expression": "1" } },
+              { "VariableName": "Frames", "ValueExpression": { "Expression": "[variable.Frames]" } }
             ]
           }
         },
