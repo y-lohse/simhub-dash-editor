@@ -1,6 +1,7 @@
-import { ActionIcon, ColorPicker, ColorSwatch, Popover } from '@mantine/core';
+import { ActionIcon, ColorSwatch, Popover } from '@mantine/core';
 import { useState, type KeyboardEvent } from 'react';
-import { fromPickerColor, pickerColor } from './picker-color';
+import { ColourPicker } from './ColourPicker';
+import { pickerColor } from './picker-color';
 
 interface Props {
   label: string;
@@ -49,17 +50,7 @@ export function ColourPickerButton({ label, color, onStart, onPick, onCancel }: 
         </ActionIcon>
       </Popover.Target>
       <Popover.Dropdown p="xs" onKeyDown={onKeyDown}>
-        <ColorPicker
-          format="hexa"
-          saturationLabel="Saturation and brightness"
-          hueLabel="Hue"
-          alphaLabel="Opacity"
-          value={picked}
-          onChange={(value) => {
-            const next = fromPickerColor(value);
-            if (next !== undefined) onPick(next);
-          }}
-        />
+        <ColourPicker color={color} onPick={onPick} />
       </Popover.Dropdown>
     </Popover>
   );

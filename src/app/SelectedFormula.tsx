@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { isColourSetting } from './formula-target';
 import type { DashboardVariable } from '../model/dashboard';
 import type { InputUse } from '../model/input-finder';
 import { FormulaEditor } from './FormulaEditor';
@@ -80,6 +81,7 @@ export function SelectedFormula({
       variableNames={variableNames}
       reveal={session.reveal}
       autoFocus
+      colourSetting={isColourSetting(item.kind, property)}
       onChange={session.write}
       onRemove={binding === undefined || locked !== null ? null : session.remove}
       onClose={session.close}

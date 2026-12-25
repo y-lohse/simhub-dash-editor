@@ -15,13 +15,21 @@ const SUB_TARGETS = new Map([
   ['ChildsMargin', MARGIN_STYLE_TARGETS],
 ]);
 
+/** What SimHub takes a formula on `property` of an item of this kind to give. */
+function targetType(kind: Item['kind'], property: string) {
+  if (kind === 'Opaque') return undefined;
+  const [first = '', second] = property.split('.');
+  return second === undefined ? ITEM_TARGETS[kind].get(first) : SUB_TARGETS.get(first)?.get(second);
+}
+
 /** Whether SimHub binds the setting on an item of this kind. */
 export function isBindable(kind: Item['kind'], key: SettingKey): boolean {
-  if (kind === 'Opaque') return false;
-  const [first = '', second] = key.split('.');
-  const type =
-    second === undefined ? ITEM_TARGETS[kind].get(first) : SUB_TARGETS.get(first)?.get(second);
+  const type = targetType(kind, key);
   return type !== undefined && type !== 'unbindable';
+}
+
+export function isColourSetting(kind: Item['kind'], property: string): boolean {
+  return targetType(kind, property) === 'Color';
 }
 
 /** What a new formula starts with: the written value; empty when the file has none. */

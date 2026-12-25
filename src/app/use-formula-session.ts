@@ -33,7 +33,8 @@ export interface FormulaSession {
    */
   readonly open: (property: string, position?: number) => void;
   readonly reveal: Session['reveal'];
-  readonly write: (text: string) => void;
+  /** `gesture` for a change that is an undo step apart from the session's other changes. */
+  readonly write: (text: string, gesture?: Gesture) => void;
   readonly remove: () => void;
   readonly close: () => void;
 }
@@ -92,11 +93,11 @@ export function useFormulaSession(inspected: InspectedItem | null, onEdit: OnEdi
   );
 
   const write = useCallback(
-    (text: string) => {
+    (text: string, gesture?: Gesture) => {
       if (session === null) return;
       // A formula added and emptied again leaves nothing behind.
       const empty = session.added && text === '';
-      change(session.property, empty ? null : text, session.gesture);
+      change(session.property, empty ? null : text, gesture ?? session.gesture);
       setSession({ ...session, bound: !empty });
     },
     [session, change],
