@@ -155,6 +155,13 @@ How the live computation (`src/live/refresh-limits.ts`, applied in `computeScree
 
 The keys of the types marked M3 or later are **assumed**, from the public dashboards described under "Effects".
 
+## New items
+The keys and starting values the editor writes for an item it adds are one table, `NEW_ITEMS` in `src/model/new-items.ts`, which marks each value's source: `corpus`, `public` (public dashboards, as cited under the item's type here), `docs` (a fact recorded here) or `ours` (the editor's choice). Besides the table each item has its box, `Visible` true, `BlinkPhasisInverted` false, `Name`, `RenderingSkip` 0 and `MinimumRefreshIntervalMS` 0, and a widget a new `WidgetUniqueInstanceId`.
+
+- **Assumed**: SimHub reads each of these without any other key. The screen `New items` of `fixtures/to-confirm/` checks it.
+- **Assumed**: a new text's `FontSize` is 50 (Dash Studio, "Defaults of omitted keys"). `Segoe UI` is a Windows font public dashboards use ([package.md](package.md), "Fonts"); which font Dash Studio gives a new text is not recorded. A rectangle's 2 px border is what Dash Studio gives a new one ("Seen in SimHub", RectangleItem).
+- **Assumed**: SimHub reads a `WidgetItem` without `FileName` and an `ImageItem` without `Image` as having none. Corpus image items have an empty or no `Image` ("Drawing"); no widget without a file has been seen.
+
 ## Dashboard-level
 - **Screens**: name, roles (InGame/Idle/Pit), `ScreenEnabledExpression`, layer flags (`IsOverlayLayer`, `IsBackgroundLayer`, `IsForegroundLayer`) with `AllowOverlays`, the layer screens attached to it (`BackgroundLayerScreenId`, `ForegroundLayerScreenId`), `OverlayTriggerExpression`, `OverlayMinDuration`, `OverlayMaxDuration`, background colour. Navigation via NextScreen/PreviousScreen actions. How the editor picks the shown screen: "Screen choice" below; the layer screens drawn with it: "Overlay and layer screens".
 - **Dashboard variables**: named NCalc values `[variable.X]`, evaluated in order each frame; self-reference reads last frame's value (stateful); `EvaluateBeforeScreenRoles`, `EvaluateOnlyOnce`. How the editor computes them: "Dashboard variables" below.
@@ -255,7 +262,7 @@ How the live computation (`computeScreen` in `src/live/compute-screen.ts`) compu
 - **Not computed** (editor limits): the widget's layer screens, and the keys under "Widget keys the editor leaves alone". A widget in a repeated layer is computed once, for the original, the only copy that draws it ("Repeated layers in a frame").
 
 ### Opening a widget
-How the live computation treats a widget opened on its own canvas (editor policy; SimHub has no such view of a running dashboard). Why: `docs/decisions/0019-widgets-on-their-own-canvas.md`.
+How the live computation treats a widget opened on its own canvas (editor policy; SimHub has no such view of a running dashboard). Why: `docs/decisions/0021-widgets-on-their-own-canvas.md`.
 
 - **Same computation.** The dashboard is computed as without it, with the screen the item is on as its shown screen. The opened widget keeps its passed variables, own variables, memory, blinking and refresh limits.
 - **Names.** `activescreenname()` answers the screen on the widget's canvas, also one picked by hand, and `rootdashboardscreenname()` the dashboard's screen, as in "Widgets in a frame".

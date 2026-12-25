@@ -290,6 +290,54 @@ test('undo that takes the opened widget away goes back to where it was', async (
   expect(copy).not.toBe('0');
 });
 
+test('adding, grouping and dragging work in a widget, and their Esc stays in it', async ({
+  page,
+}) => {
+  await openFolder(page, fixture);
+  await openLeft(page);
+  await expectColour(page, 200, 50, 50, GREEN);
+  const rectangle = page
+    .getByRole('group', { name: 'Add an item' })
+    .getByRole('button', { name: 'Rectangle', exact: true });
+  await keys(page, 'r');
+  await expect(rectangle).toHaveAttribute('aria-pressed', 'true');
+  await keys(page, 'Escape');
+  await expect(rectangle).toHaveAttribute('aria-pressed', 'false');
+  await expect(path(page)).toHaveCount(1);
+
+  await keys(page, 'r');
+  await expect(page.getByTestId('add-layer')).toBeVisible();
+  await page.mouse.move(...(await at(page, 200, 5, 5)));
+  await page.mouse.down();
+  await page.mouse.move(...(await at(page, 200, 45, 45)), { steps: 4 });
+  await page.mouse.up();
+  await expect(selected(page)).toHaveAttribute('data-path', '3');
+  await keys(page, 'Control+g');
+  await expect(items(page).getByRole('treeitem', { name: /^GroupItem/ })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+
+  const corner = await selected(page).getAttribute('points');
+  await page.mouse.move(...(await at(page, 200, 25, 25)));
+  await page.mouse.down();
+  await page.mouse.move(...(await at(page, 200, 60, 60)), { steps: 4 });
+  await expect(selected(page)).not.toHaveAttribute('points', corner ?? '');
+  await keys(page, 'Escape');
+  await expect(selected(page)).toHaveAttribute('points', corner ?? '');
+  await page.mouse.up();
+  await expect(path(page)).toHaveCount(1);
+
+  await back(page, 'Widgets');
+  await expect(treeItem(page, 'WidgetItem', 'left')).toHaveAttribute('aria-selected', 'true');
+  // The new rectangle covers the corner of each copy.
+  for (const x of [20, 300]) {
+    await expect
+      .poll(() => colourAt(page, 800, x + 25, 45))
+      .not.toBe(await colourAt(page, 800, x + 80, 100));
+  }
+});
+
 test('static mode, Preview and the variables are those of the opened widget', async ({ page }) => {
   await openFolder(page, fixture);
   await openLeft(page);

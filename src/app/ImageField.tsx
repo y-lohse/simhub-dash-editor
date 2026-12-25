@@ -44,6 +44,9 @@ export function ImageField({ id, label, fileName, text, onChoose, placeholder }:
         placeholder={placeholder}
         data={[
           { value: NONE, label: 'No image' },
+          ...(names.length === 0
+            ? [{ value: 'empty', label: 'This dashboard has no images', disabled: true }]
+            : []),
           ...[...names, ...(missing ? [chosen] : [])].map((name) => ({
             value: option(name),
             label: name,
