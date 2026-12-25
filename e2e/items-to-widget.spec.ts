@@ -65,6 +65,12 @@ async function askFor(page: Page, item: string) {
 
 test('the gear block of Revision Endurance looks the same, live and static', async ({ page }) => {
   await openAt100(page, revision, 1024);
+  // The owner's file has it locked, and a locked item stays where it is.
+  const gear = treeItem(page, 'GroupItem', 'Gear');
+  await row(page, 'Gear').click();
+  await expect(gear).toHaveAttribute('aria-selected', 'true');
+  await keys(page, 'ControlOrMeta+Shift+l');
+  await expect(gear.getByRole('button', { name: /^Lock Gear/ })).toHaveCount(1);
   const original = await exported(page, 'Revision Endurance.djson');
   await remember(page);
   await askFor(page, 'Gear');
@@ -100,15 +106,15 @@ test('the gear block of Revision Endurance looks the same, live and static', asy
   expect(await exported(page, 'Revision Endurance.djson')).toBe(main);
 });
 
-test('a repeated layer keeps every row, by keyboard alone', async ({ page }) => {
+test('a repeated layer keeps every row, with the menu opened by keyboard', async ({ page }) => {
   await openAt100(page, board, 800);
   await remember(page);
   await row(page, 'rows').click();
   await expect(treeItem(page, 'Layer', 'rows')).toHaveAttribute('aria-selected', 'true');
-  await items(page).getByRole('button', { name: 'Layer', exact: true }).focus();
   await keys(page, 'Shift+F10');
   await expect(menu(page).locator(':focus')).toHaveCount(1);
-  await keys(page, 'End');
+  // From the first entry to the last.
+  await keys(page, 'ArrowDown', 'ArrowUp');
   await expect(entry(page)).toBeFocused();
   await keys(page, 'Enter');
   await expect(name(page)).toBeFocused();

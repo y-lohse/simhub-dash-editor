@@ -793,3 +793,46 @@ it('refuses a name that is taken, or that items ask for', () => {
   expect(problem('test')).toContain('is the dashboard itself');
   expect(problem('Fine')).toBeNull();
 });
+
+it('passes on what a widget received, declared or not, and its own size', () => {
+  const dashboardPackage = open({
+    items: [widget('w', 'Other.djson', passes(variable('Given', '4'), variable('Own', '5')))],
+    widgets: {
+      'Other.djson': {
+        BaseWidth: 50,
+        BaseHeight: 40,
+        ...passes(variable('Own', '1')),
+        Screens: [
+          {
+            Items: [
+              rect('r', [0, 0, 5, 9], {
+                Width: '[variable.given]+[variable.own]+dashboardwidth()',
+              }),
+            ],
+          },
+        ],
+      },
+    },
+  });
+  const inner = dashboardPackage.widgets[0];
+  const [item] = inner === undefined ? [] : itemsOf(inner);
+  if (item === undefined) throw new Error('No item');
+  const { dashboardPackage: after } = selectionToWidget(
+    dashboardPackage,
+    {
+      screen: { fileName: 'Other.djson', screenIndex: 0 },
+      moved: [{ path: '0', item }],
+      box: { left: 0, top: 0, width: 5, height: 9 },
+      placedAsBefore: false,
+    },
+    'New',
+  );
+  expect(after.main).toBe(dashboardPackage.main);
+  const other = after.widgets.find(({ fileName }) => fileName === 'Other.djson');
+  const [made] = other === undefined ? [] : itemsOf(other);
+  expect(made?.kind === 'WidgetItem' ? passed(made) : null).toEqual([
+    ['Own', '[variable.Own]'],
+    ['Given', '[variable.Given]'],
+    ['DashboardWidth', 'dashboardwidth()'],
+  ]);
+});
