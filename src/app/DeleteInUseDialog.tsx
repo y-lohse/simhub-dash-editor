@@ -1,21 +1,24 @@
 import { Button, Group, List, Modal, ScrollArea, Stack, Text } from '@mantine/core';
-import type { DashboardImage } from '../model/edit-images';
+import type { ReactNode } from 'react';
+import type { NameRef } from '../model/names-in-files';
 
 interface Props {
-  /** The image in use that is to be deleted; null while there is no question. */
-  image: DashboardImage | null;
+  /** What is used and to be deleted; null while there is no question. */
+  used: { readonly name: string; readonly uses: readonly NameRef[] } | null;
+  /** What becomes of the settings that name it. */
+  children: ReactNode;
   onCancel: () => void;
   onDelete: () => void;
 }
 
-/** Asks before an image that is used goes. */
-export function DeleteImageDialog({ image, onCancel, onDelete }: Props) {
-  const formulas = image?.uses.some((use) => use.formula) === true;
+/** Asks before an image or a font that is used goes. */
+export function DeleteInUseDialog({ used, children, onCancel, onDelete }: Props) {
+  const formulas = used?.uses.some((use) => use.formula) === true;
   return (
     <Modal
-      opened={image !== null}
+      opened={used !== null}
       onClose={onCancel}
-      title={`Delete “${image?.name ?? ''}”?`}
+      title={`Delete “${used?.name ?? ''}”?`}
       closeButtonProps={{ 'aria-label': 'Close' }}
       centered
       size="lg"
@@ -24,7 +27,7 @@ export function DeleteImageDialog({ image, onCancel, onDelete }: Props) {
         <Text>It is used here:</Text>
         <ScrollArea.Autosize mah="40vh">
           <List size="sm" aria-label="Uses">
-            {image?.uses.map((use, index) => (
+            {used?.uses.map((use, index) => (
               <List.Item key={index} style={{ overflowWrap: 'anywhere' }}>
                 {use.place}
               </List.Item>
@@ -32,7 +35,7 @@ export function DeleteImageDialog({ image, onCancel, onDelete }: Props) {
           </List>
         </ScrollArea.Autosize>
         <Text>
-          The settings that show it will have no image.
+          {children}
           {formulas && ' Formulas that write its name stay as they are.'}
         </Text>
         <Group justify="flex-end" gap="sm">

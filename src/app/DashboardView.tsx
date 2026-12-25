@@ -20,7 +20,7 @@ import { ArrangeButtons } from './ArrangeButtons';
 import { ContainerButtons } from './ContainerButtons';
 import { DashboardSettingsPanel } from './DashboardSettingsPanel';
 import { DeleteWidgetDialog } from './DeleteWidgetDialog';
-import { FontsContext } from './font-context';
+import { FontFilesContext, FontsContext } from './font-context';
 import { ImagesContext } from './images-context';
 import { ImagesTab } from './ImagesTab';
 import { FormulaProblems } from './FormulaProblems';
@@ -898,19 +898,21 @@ export function DashboardView({
                 {screenSettings.inspected === null && (
                   <ImagesContext value={imagesSource}>
                     <FontsContext value={fonts}>
-                      <WidgetFilesContext value={widgets}>
-                        <PropertyPanel
-                          selectedCount={selectedPaths.length}
-                          inspected={inspection.inspected}
-                          shown={inspection.shown}
-                          received={received}
-                          problems={live?.problems ?? []}
-                          live={!drawsStatic}
-                          onEdit={onEdit}
-                          openFormula={formula.property}
-                          onOpenFormula={formula.open}
-                        />
-                      </WidgetFilesContext>
+                      <FontFilesContext value={dashboardPackage.fonts}>
+                        <WidgetFilesContext value={widgets}>
+                          <PropertyPanel
+                            selectedCount={selectedPaths.length}
+                            inspected={inspection.inspected}
+                            shown={inspection.shown}
+                            received={received}
+                            problems={live?.problems ?? []}
+                            live={!drawsStatic}
+                            onEdit={onEdit}
+                            openFormula={formula.property}
+                            onOpenFormula={formula.open}
+                          />
+                        </WidgetFilesContext>
+                      </FontFilesContext>
                     </FontsContext>
                   </ImagesContext>
                 )}

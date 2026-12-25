@@ -11,7 +11,8 @@ Every screen covers one topic. Each case is labelled by a grey text item above i
   - `arrow.png`: 64 × 32, opaque, points right, red square top-left.
   - `ring.png`: 32 × 32, green ring on a transparent background.
   - `marked-png`, `marked-jpg`, `turned-jpg`, `tick.svg` and `tick-viewbox.svg`: the pictures of the "Images" screen, added by the editor's own code (`src/model/images-screen.test.ts`).
-- `_SHFonts/TurretRoad-Regular.ttf`, `_SHFonts/TurretRoad-Medium.ttf`: the bundled font (family `Turret Road`), under the SIL Open Font License in `OFL.txt`. Every label and text uses it.
+- `_SHFonts/TurretRoad-Regular.ttf`, `_SHFonts/TurretRoad-Medium.ttf`: the bundled font (family `Turret Road`), under the SIL Open Font License in `OFL.txt`. Every label uses it.
+- `_SHFonts/Oxanium-VariableFont_wght.ttf` (a variable font, 200 to 800) and `_SHFonts/StintUltraCondensed-Regular.ttf`: the fonts of the "Google fonts" screen, as the editor packs them, with their licences in `Oxanium OFL.txt` and `Stint Ultra Condensed OFL.txt`.
 
 The JSON is indented for diffs; SimHub reads it like its own compact files. Edit it by hand, keeping each case inside its grid cell.
 
@@ -31,6 +32,7 @@ The JSON is indented for diffs; SimHub reads it like its own compact files. Edit
 | New items | one item of each type exactly as the editor's floating bar adds it, placed by a click: text, rectangle, ellipse, image, gradient, linear gauge, arc gauge, button, widget (`src/model/new-items.test.ts` checks that they are still what the code produces) | Does the dashboard load without errors, and is every type drawn as the editor draws it? The image and the widget have nothing chosen, so SimHub should draw nothing for them (their labels stand alone). Is the text in Segoe UI at size 50? |
 | Screen background image | a square transparent image as a 16:9 screen's `Background`, over an opaque `BackgroundColor` | Is it stretched to the screen, fitted, cropped, tiled or shown at its own size? Is the colour seen through it? |
 | Images | a PNG, a JPG, a JPG whose EXIF says to turn it, an SVG with `width` and `height`, one with a `viewBox` only, each with `AutoSize`; the first SVG stretched to 240 × 240 | Are all drawn (the descriptor of an SVG is a guess)? Is each grey box the size of its picture? Is the EXIF picture turned? Is the stretched SVG sharp? In the PNG and both JPGs the red square should be at the top left, the white bar at the bottom. |
+| Google fonts | a variable font without `FontWeight`, with `ExtraLight` and with `Bold`; a font whose family is "Stint Ultra Condensed", named `Stint` and by its full name; `Stint` in `Bold`, which the font does not have | Are the three weights of the first row different, and is the first one Regular rather than hair-thin? Are both names of the second row drawn in the narrow slab font? Is the last one thickened? |
 
 The editor does not draw skew, blur, text masks, text shadows or ellipse images yet, so its baselines show these items without them. Image filters have no case: their keys are unknown.
 
