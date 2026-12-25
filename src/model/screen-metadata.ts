@@ -16,17 +16,25 @@ export function withScreenMetadata(file: DashboardFile): DashboardFile {
   };
 }
 
+/** The screen that the dashboard's own picture shows. */
+export function mainPreviewIndex(screens: readonly Screen[]): number {
+  return having(screens, 'InGameScreen')[0] ?? having(screens, 'IdleScreen')[0] ?? 0;
+}
+
+function having(
+  screens: readonly Screen[],
+  role: 'InGameScreen' | 'IdleScreen' | 'PitScreen',
+): number[] {
+  return screens.flatMap((screen, index) => (screen[role] === true ? [index] : []));
+}
+
 function updated(metadata: DashboardMetadata, screens: readonly Screen[]): DashboardMetadata {
-  const having = (role: 'InGameScreen' | 'IdleScreen' | 'PitScreen') =>
-    screens.flatMap((screen, index) => (screen[role] === true ? [index] : []));
-  const inGame = having('InGameScreen');
-  const idle = having('IdleScreen');
   const values = {
     ScreenCount: screens.length,
-    InGameScreensIndexs: inGame,
-    IdleScreensIndexs: idle,
-    PitScreensIndexs: having('PitScreen'),
-    MainPreviewIndex: inGame[0] ?? idle[0] ?? 0,
+    InGameScreensIndexs: having(screens, 'InGameScreen'),
+    IdleScreensIndexs: having(screens, 'IdleScreen'),
+    PitScreensIndexs: having(screens, 'PitScreen'),
+    MainPreviewIndex: mainPreviewIndex(screens),
   };
   return {
     ...metadata,

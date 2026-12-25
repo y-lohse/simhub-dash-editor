@@ -8,7 +8,6 @@ import {
   type DragEvent,
 } from 'react';
 import { DashboardView } from './DashboardView';
-import { downloadSimhubdash } from './download-simhubdash';
 import { droppedFiles, type PickedFile } from './dropped-files';
 import { countFormulaErrors } from '../model/formula-errors';
 import { newDashboard } from '../model/new-dashboard';
@@ -28,6 +27,7 @@ import {
 import { NewDashboardDialog, type NewDashboardValues } from './NewDashboardDialog';
 import { OpenDashboard } from './OpenDashboard';
 import { ReplaceDialog } from './ReplaceDialog';
+import { useExport } from './use-export';
 import { useSaving } from './use-saving';
 
 export function App() {
@@ -49,9 +49,12 @@ export function App() {
   // An export held back by formulas with errors, and whether it was to open another dashboard.
   const [warned, setWarned] = useState<{ errors: number; thenReplace: boolean } | null>(null);
   const latest = useRef(opened);
+  const latestNext = useRef(next);
   useLayoutEffect(() => {
     latest.current = opened;
-  }, [opened]);
+    latestNext.current = next;
+  }, [opened, next]);
+  const { takeMoment, run: runExport, notice, dismiss } = useExport();
 
   const onRestored = useCallback((document: OpenDocument | null, reason: string | null) => {
     setRestoring(false);
@@ -132,10 +135,12 @@ export function App() {
   };
   const exportOpened = (thenReplace: boolean) => {
     if (opened === null) return;
-    const { present } = opened.history;
-    downloadSimhubdash(present);
-    setOpened((document) => markExported(document, opened.id, present));
-    if (thenReplace) replace();
+    void runExport(opened).then((done) => {
+      if (!done) return;
+      setOpened((document) => markExported(document, opened.id, opened.history.present));
+      // Unless the question was answered otherwise meanwhile.
+      if (thenReplace && latestNext.current === next) replace();
+    });
   };
   const requestExport = (thenReplace: boolean) => {
     if (opened === null) return;
@@ -255,6 +260,7 @@ export function App() {
             onExport={() => {
               requestExport(false);
             }}
+            takeMomentRef={takeMoment}
             onEdit={(edit, gesture) => {
               setOpened((document) => editDocument(document, opened.id, edit, gesture));
             }}
@@ -294,6 +300,18 @@ export function App() {
           >
             {loading && <Alert variant="filled">Loading…</Alert>}
             {errorAlert}
+            {notice !== null && (
+              <Alert
+                color="yellow"
+                variant="filled"
+                autoContrast
+                withCloseButton
+                closeButtonLabel="Dismiss"
+                onClose={dismiss}
+              >
+                {notice}
+              </Alert>
+            )}
           </Stack>
           {dragging && (
             <Box

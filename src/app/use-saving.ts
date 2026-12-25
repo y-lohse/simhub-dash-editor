@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { readSaved, writeSaved } from './browser-store';
-import { hasUnexportedChanges, restoredDocument, type OpenDocument } from './open-document';
+import {
+  hasUnexportedChanges,
+  picturesAreCurrent,
+  restoredDocument,
+  type OpenDocument,
+} from './open-document';
 import { createSaver, failureReason, type SaveStatus } from './saver';
 import { fromStored, toStored, type RestoreResult } from './stored-dashboard';
 
@@ -48,7 +53,12 @@ export function useSaving(
     saver.change(
       () =>
         writeSaved(
-          toStored(opened.history.present, hasUnexportedChanges(opened), opened.testState),
+          toStored(
+            opened.history.present,
+            hasUnexportedChanges(opened),
+            !picturesAreCurrent(opened),
+            opened.testState,
+          ),
         ),
       now,
     );

@@ -79,6 +79,8 @@ export interface ScreenAssets<Bitmap> {
   createSurface: (width: number, height: number) => { ctx: ScreenContext<Bitmap>; bitmap: Bitmap };
   /** The button being held, by `pressedKey`; none in a still picture. */
   pressed?: string;
+  /** Whether what cannot be drawn is marked; only the preview pictures leave the marks out. */
+  placeholders?: boolean;
 }
 
 export interface WidgetScreen {
@@ -387,6 +389,10 @@ function drawItemWithOpacity<Bitmap extends Size>(
   ctx.restore();
 }
 
+function placeholderFor<Bitmap>({ placeholders }: ScreenAssets<Bitmap>): typeof drawPlaceholder {
+  return placeholders === false ? () => undefined : drawPlaceholder;
+}
+
 function drawItem<Bitmap extends Size>(
   ctx: ScreenContext<Bitmap>,
   base: Size,
@@ -397,11 +403,12 @@ function drawItem<Bitmap extends Size>(
   warnings: string[],
 ): void {
   const label = itemLabel(item);
+  const mark = placeholderFor(assets);
   switch (item.kind) {
     case 'ImageItem':
       drawItemBox(ctx, box, item.props, label, warnings, () => {
         const image = shownImage(item.props, assets.images);
-        drawImageContent(ctx, base, box, item.props, image, label, warnings);
+        drawImageContent(ctx, base, box, item.props, image, mark, label, warnings);
       });
       return;
     case 'GroupItem':
@@ -410,7 +417,7 @@ function drawItem<Bitmap extends Size>(
     case 'ButtonItem':
       drawGroup(ctx, base, item, path, box, assets, warnings, () => {
         const look = buttonLook(item, path, assets.pressed);
-        drawButtonImage(ctx, base, box, item.props, look, assets.images, label, warnings);
+        drawButtonImage(ctx, base, box, item.props, look, assets.images, mark, label, warnings);
       });
       return;
     case 'TextItem':
@@ -441,12 +448,12 @@ function drawItem<Bitmap extends Size>(
         const error = drawGradientContent(ctx, box, item.props.Color);
         if (error !== null) {
           warnings.push(`${label} has an unsupported Color: ${error}.`);
-          drawPlaceholder(ctx, base, box, item.kind);
+          mark(ctx, base, box, item.kind);
         }
       });
       return;
     case 'Opaque':
-      drawPlaceholder(ctx, base, box, typeName(item));
+      mark(ctx, base, box, typeName(item));
       return;
     default:
       // Fails to compile when the model gains a kind this switch does not draw.
@@ -471,7 +478,7 @@ function drawWidget<Bitmap extends Size>(
     warnings.push(`${label}: ${shown.reason}; a placeholder is drawn.`);
     drawItemWithOpacity(ctx, written, item.props, opacity, assets, (target) => {
       drawItemBox(target, written, item.props, label, warnings, () => {
-        drawPlaceholder(target, parentBase, written, item.kind);
+        placeholderFor(assets)(target, parentBase, written, item.kind);
       });
     });
     return;

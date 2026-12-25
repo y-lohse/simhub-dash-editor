@@ -4,10 +4,13 @@ import { startHistory, undone } from './history';
 import {
   changeDocument,
   changeTestState,
+  createdDocument,
   editDocument,
   hasUnexportedChanges,
   markExported,
   newDocument,
+  picturesAreCurrent,
+  restoredDocument,
   type OpenDocument,
 } from './open-document';
 
@@ -48,6 +51,35 @@ describe('hasUnexportedChanges', () => {
   it('ignores the export and test values of a dashboard that is no longer open', () => {
     expect(markExported(edited, 2, edited.history.present)).toBe(edited);
     expect(changeTestState(edited, 2, { gameState: 'idle' })).toBe(edited);
+  });
+});
+
+describe('picturesAreCurrent', () => {
+  const edited = editDocument(document, 3, change) ?? document;
+
+  it('is true as opened, whatever is tested, and after undoing back to that', () => {
+    expect(picturesAreCurrent(document)).toBe(true);
+    const tested = changeTestState(document, 3, { gameState: 'idle' }) ?? edited;
+    expect(picturesAreCurrent(tested)).toBe(true);
+    expect(picturesAreCurrent(edited)).toBe(false);
+    expect(picturesAreCurrent(changeDocument(edited, 3, undone) ?? edited)).toBe(true);
+  });
+
+  it('stays false once the change is exported, as the files keep their pictures', () => {
+    const exported = markExported(edited, 3, edited.history.present) ?? document;
+    expect(hasUnexportedChanges(exported)).toBe(false);
+    expect(picturesAreCurrent(exported)).toBe(false);
+  });
+
+  it('is false for a dashboard made here, and as saved for a restored one', () => {
+    expect(picturesAreCurrent(createdDocument(1, dashboardPackage))).toBe(false);
+    const { testState } = document;
+    const restored = { ok: true as const, dashboardPackage, warnings: [], unexported: false };
+    const withOld = restoredDocument({ ...restored, oldPictures: true, testState });
+    expect(hasUnexportedChanges(withOld)).toBe(false);
+    expect(picturesAreCurrent(withOld)).toBe(false);
+    const withOwn = restoredDocument({ ...restored, oldPictures: false, testState });
+    expect(picturesAreCurrent(withOwn)).toBe(true);
   });
 });
 

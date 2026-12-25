@@ -17,6 +17,11 @@ export interface StoredDashboard {
   readonly testState: TestState;
   /** Missing from records saved before the editor copied images. */
   readonly imageCopies?: readonly ImageCopy[];
+  /**
+   * Whether the preview pictures show an earlier version. Missing from records saved before export
+   * drew them.
+   */
+  readonly oldPictures?: boolean;
 }
 
 export type RestoreResult =
@@ -25,6 +30,7 @@ export type RestoreResult =
       dashboardPackage: DashboardPackage;
       warnings: string[];
       unexported: boolean;
+      oldPictures: boolean;
       testState: TestState;
     }
   | { ok: false; error: string };
@@ -66,6 +72,7 @@ function wholeBuffer(bytes: Uint8Array): Uint8Array {
 export function toStored(
   dashboardPackage: DashboardPackage,
   unexported: boolean,
+  oldPictures: boolean,
   testState: TestState,
 ): StoredDashboard {
   return {
@@ -75,6 +82,7 @@ export function toStored(
     unexported,
     testState,
     imageCopies: imageCopies(dashboardPackage),
+    oldPictures,
   };
 }
 
@@ -95,6 +103,7 @@ export function fromStored(record: unknown): RestoreResult {
     dashboardPackage: withImageCopies(parsed.dashboardPackage, record.imageCopies ?? []),
     warnings: [...read.warnings, ...parsed.warnings],
     unexported: record.unexported,
+    oldPictures: record.oldPictures ?? record.unexported,
     testState: record.testState,
   };
 }
