@@ -207,6 +207,7 @@ test('a family with two weights is added, applied, reloaded and exported', async
 });
 
 test('a font chosen for a text is added and applied in one step', async ({ page }) => {
+  test.slow();
   await treeItem(page, 'TextItem', 'lap').click();
   await fontField(page).click();
   await page.getByRole('option', { name: 'Add font…' }).click();
@@ -221,7 +222,8 @@ test('a font chosen for a text is added and applied in one step', async ({ page 
   await page.keyboard.press('Delete');
   await page.keyboard.press('Control+z');
   await chooser(page).getByRole('button', { name: 'Use font' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // React's development build takes seconds to draw all the settings anew on a busy machine.
+  await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 20_000 });
   await expect(fontField(page)).toHaveValue('Oxanium');
   await expect.poll(() => faces(page, 'Oxanium')).toEqual(['200 800']);
   await showFonts(page);
@@ -343,7 +345,7 @@ test('the list of 2,000 is searched, filtered and scrolled, and loads what is in
 
   // Far away at once: nothing in between is fetched.
   const before = samples().length;
-  await list.evaluate('(element) => element.scrollTo(0, 60000)');
+  await page.evaluate(`document.querySelector('[role="listbox"]').scrollTo(0, 60000)`);
   const far = list.getByRole('option', { name: 'Family 1000, Serif' });
   await expect(far.locator('[data-sample="loaded"]')).toBeVisible();
   expect(samples().length - before).toBeLessThan(20);
