@@ -42,12 +42,11 @@ const boxColour = (page: Page) =>
 /** The strip's colour as painted at `share` of its width. */
 const stripColour = (page: Page, share: number) =>
   strip(page).evaluate((element, at) => {
-    const bands = [
-      ...(element as unknown as { style: { backgroundImage: string } }).style.backgroundImage
-        // Chromium writes each colour as rgb() or rgba() with its two places.
-        .matchAll(/(rgba?\([^)]*\)) ([\d.]+)% ([\d.]+)%/g),
-    ];
-    return bands.find(([, , from, to]) => at >= Number(from) && at < Number(to))?.[1];
+    const { backgroundImage } = (element as unknown as { style: { backgroundImage: string } })
+      .style;
+    // Chromium writes a band as two stops of one colour, each rgb() or rgba().
+    const stops = [...backgroundImage.matchAll(/(rgba?\([^)]*\)) ([\d.]+)%/g)];
+    return stops.find(([, , place]) => Number(place) >= at)?.[1];
   }, share * 100);
 
 /** Undo from outside any field. */
@@ -334,15 +333,18 @@ test('offered for colours only, those of a border included', async ({ page }) =>
   await expect(formula(page)).toBeFocused();
   await expect(choice(page)).toHaveCount(0);
 
+  await panel(page).getByRole('button', { name: 'Border', exact: true }).click();
   await panel(page)
     .getByRole('button', { name: 'Add formula to border colour', exact: true })
     .click();
   await expect(formula(page)).toBeFocused();
   await expect(asColour(page)).toBeChecked();
+  // No colour written, so no formula yet to read through a scale.
+  await expect(asScale(page)).toBeDisabled();
+  await formula(page).pressSequentially('85');
   await choice(page).getByText('Colour scale').click();
-  await expect(field(page, 'Start value')).toHaveValue('0');
-  expect(await bindings(page)).toContain('"BorderColor"');
-  expect(await exported(page)).toMatch(/"BorderStyle":\{.*"Mode":4/);
+  await expect(field(page, 'End value')).toHaveValue('100');
+  expect(await exported(page)).toMatch(/"BorderStyle":\{"Bindings":\{"BorderColor":\{.*"Mode":4\}/);
 });
 
 const SCALE_KEYS =
