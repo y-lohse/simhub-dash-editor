@@ -1,0 +1,66 @@
+{
+  "Version": 2,
+  "BaseHeight": 100,
+  "BaseWidth": 200,
+  "BackgroundColor": "#FF000000",
+  "Variables": {
+    "DashboardVariables": [
+      {
+        "VariableName": "Value",
+        "OverrideWithParentDashboardVariableWhenAvailable": true,
+        "ValueExpression": { "Expression": "0" }
+      },
+      {
+        "VariableName": "Count",
+        "ValueExpression": { "Expression": "isnull([variable.Count], 0) + 1" }
+      }
+    ]
+  },
+  "Screens": [
+    {
+      "Name": "Dial",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "fill",
+          "Left": 0,
+          "Top": 0,
+          "Width": 100,
+          "Height": 100,
+          "BackgroundColor": "#FF808080",
+          "Bindings": {
+            "BackgroundColor": {
+              "Mode": 2,
+              "Formula": {
+                "Expression": "if([variable.Value] = 1, '#FF00FF00', if([variable.Value] = 2, '#FF0000FF', '#FFFF0000'))"
+              }
+            }
+          }
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "mark",
+          "Left": 120,
+          "Top": 20,
+          "Width": 60,
+          "Height": 60,
+          "BackgroundColor": "#FFFFFF00"
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins",
+          "Name": "count",
+          "Left": 120,
+          "Top": 82,
+          "Width": 60,
+          "Height": 16,
+          "Text": "",
+          "TextColor": "#00FFFFFF",
+          "FontSize": 10,
+          "Bindings": {
+            "Text": { "Mode": 2, "Formula": { "Expression": "[variable.Count]" } }
+          }
+        }
+      ]
+    }
+  ]
+}

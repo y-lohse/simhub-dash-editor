@@ -1,0 +1,87 @@
+{
+  "Version": 2,
+  "BaseHeight": 480,
+  "BaseWidth": 800,
+  "BackgroundColor": "#FF000000",
+  "Screens": [
+    {
+      "Name": "Race",
+      "InGameScreen": true,
+      "IdleScreen": true,
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.WidgetItem, SimHub.Plugins",
+          "Name": "left",
+          "FileName": "Dial.djson",
+          "InitialScreenIndex": 0, "AutoSize": false,
+          "Left": 20,
+          "Top": 20,
+          "Width": 200,
+          "Height": 100,
+          "Variables": {
+            "DashboardVariables": [
+              { "VariableName": "Value", "ValueExpression": { "Expression": "1" } }
+            ]
+          }
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GroupItem, SimHub.Plugins",
+          "Name": "box",
+          "Left": 300,
+          "Top": 20,
+          "Width": 200,
+          "Height": 100,
+          "Childrens": [
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.WidgetItem, SimHub.Plugins",
+              "Name": "right",
+              "FileName": "DIAL.djson",
+              "InitialScreenIndex": 0, "AutoSize": false,
+              "Left": 0,
+              "Top": 0,
+              "Width": 200,
+              "Height": 100,
+              "Variables": {
+                "DashboardVariables": [
+                  { "VariableName": "Value", "ValueExpression": { "Expression": "2" } }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.WidgetItem, SimHub.Plugins",
+          "Name": "outer",
+          "FileName": "Outer.djson",
+          "InitialScreenIndex": 0, "AutoSize": false,
+          "Left": 20,
+          "Top": 200,
+          "Width": 300,
+          "Height": 150,
+          "Variables": {
+            "DashboardVariables": [
+              { "VariableName": "Value", "ValueExpression": { "Expression": "2" } }
+            ]
+          }
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.WidgetItem, SimHub.Plugins",
+          "Name": "ghost",
+          "FileName": "Hidden.djson",
+          "InitialScreenIndex": 0, "AutoSize": false,
+          "Left": 600,
+          "Top": 20,
+          "Width": 100,
+          "Height": 100,
+          "Bindings": { "Visible": { "Mode": 2, "Formula": { "Expression": "0" } } },
+          "Variables": {
+            "DashboardVariables": [
+              { "VariableName": "Value", "ValueExpression": { "Expression": "1" } }
+            ]
+          }
+        }
+      ]
+    },
+    { "Name": "Pits", "InGameScreen": false, "PitScreen": true, "Items": [] }
+  ]
+}

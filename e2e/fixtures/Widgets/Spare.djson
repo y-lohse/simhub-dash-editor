@@ -1,0 +1,37 @@
+{
+  "Version": 2,
+  "BaseHeight": 100,
+  "BaseWidth": 100,
+  "BackgroundColor": "#FF000000",
+  "Variables": {
+    "DashboardVariables": [
+      {
+        "VariableName": "Value",
+        "OverrideWithParentDashboardVariableWhenAvailable": true,
+        "ValueExpression": { "Expression": "7" }
+      }
+    ]
+  },
+  "Screens": [
+    {
+      "Name": "Lonely",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "own",
+          "Left": 0,
+          "Top": 0,
+          "Width": 100,
+          "Height": 100,
+          "BackgroundColor": "#FFFF0000",
+          "Bindings": {
+            "BackgroundColor": {
+              "Mode": 2,
+              "Formula": { "Expression": "if([variable.Value] = 7, '#FF00FFFF', '#FFFF0000')" }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -64,7 +64,7 @@ export function livePick(
   still: boolean,
 ): LivePick | null {
   const from = firstComputed(pick);
-  const [root = pick, ...others] = [...pick.above.slice(from), pick];
+  const [root, ...others] = [...pick.above.slice(from), pick];
   if (others.length === 0 && root.auto && !still) return null;
   const opened = pick.above.slice(from).flatMap(({ opened: item }, index): OpenedStep[] => {
     const next = others[index];
@@ -143,10 +143,7 @@ export function openItem(
   return {
     held: holdScreen(dashboardPackage, { fileName: file.fileName, screenIndex }),
     auto: true,
-    above: [
-      ...pick.above,
-      { held: holdScreen(dashboardPackage, from), auto: pick.auto, opened },
-    ],
+    above: [...pick.above, { held: holdScreen(dashboardPackage, from), auto: pick.auto, opened }],
   };
 }
 
@@ -186,10 +183,11 @@ export function pickScreen(
 
 /** Lets the canvas follow by itself again. A widget file without an item leaves for the dashboard. */
 export function followed(pick: ScreenPick): ScreenPick {
-  const [dashboard, ...others] = pick.above;
-  if (pick.above.at(-1)?.opened !== null || dashboard === undefined) return { ...pick, auto: true };
-  void others;
-  return { held: dashboard.held, auto: true, above: [] };
+  const [dashboard] = pick.above;
+  const alone = pick.above.at(-1)?.opened === null;
+  return alone && dashboard !== undefined
+    ? { held: dashboard.held, auto: true, above: [] }
+    : { ...pick, auto: true };
 }
 
 /**

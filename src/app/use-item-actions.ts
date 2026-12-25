@@ -14,6 +14,7 @@ import { hasOwnKeys, isTextField } from './text-field';
 import { platformOf } from './use-history-keys';
 import type { SelectionControl } from './use-item-selection';
 import { useKeyDown } from './use-key-down';
+import { usePointerPressed } from './use-pointer-pressed';
 import type { OnEdit } from './use-setting-edit';
 
 /**
@@ -164,25 +165,7 @@ export function useItemActions({
   };
 
   // Also a box being drawn or the canvas panned: no key may change what is under the pointer.
-  const pressed = useRef(false);
-  useEffect(() => {
-    const press = (event: PointerEvent) => {
-      if (event.button === 0) pressed.current = true;
-    };
-    const release = () => {
-      pressed.current = false;
-    };
-    window.addEventListener('pointerdown', press, true);
-    for (const type of ['pointerup', 'pointercancel', 'contextmenu', 'blur']) {
-      window.addEventListener(type, release, true);
-    }
-    return () => {
-      window.removeEventListener('pointerdown', press, true);
-      for (const type of ['pointerup', 'pointercancel', 'contextmenu', 'blur']) {
-        window.removeEventListener(type, release, true);
-      }
-    };
-  }, []);
+  const pressed = usePointerPressed();
 
   useKeyDown(
     (event) => {

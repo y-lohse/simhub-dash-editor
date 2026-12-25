@@ -225,6 +225,8 @@ export function useVariables({
       if (event.defaultPrevented || isTextField(event.target)) return;
       // Its own Esc closes it.
       if (document.querySelector('[role="menu"], [role="dialog"]') !== null) return;
+      // As for the items: the key does one thing.
+      event.preventDefault();
       setSelection(null);
     },
     { capture: true },

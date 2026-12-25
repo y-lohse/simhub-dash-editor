@@ -67,10 +67,7 @@ function firstUse({ fileName, dashboard }: DashboardFile, target: string): Widge
 }
 
 /** How many items name the widget file, in all files, also inside an item of an unknown type. */
-export function countWidgetUses(
-  { main, widgets }: DashboardPackage,
-  fileName: string,
-): number {
+export function countWidgetUses({ main, widgets }: DashboardPackage, fileName: string): number {
   const inRaw = (value: JsonValue): number => {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) return 0;
     const { $type: type, FileName: shown, Childrens: children } = value;

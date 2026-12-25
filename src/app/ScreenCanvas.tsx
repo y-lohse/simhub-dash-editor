@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { itemAtPath } from '../model/containers';
-import type { Dashboard, Screen } from '../model/dashboard';
+import type { Dashboard, Screen, WidgetItem } from '../model/dashboard';
 import { updateScreenItem } from '../model/edit-dashboard';
 import { withSetting } from '../model/item-settings';
 import { drawScreen } from '../renderer/draw-screen';
@@ -29,8 +29,8 @@ interface Props {
   live: boolean;
   /** Whether drags snap. */
   snapping: boolean;
-  /** Shows a screen of the widget file of that name, in any case. */
-  onOpenWidget: (fileName: string, screenIndex: number) => void;
+  /** Opens the widget item as drawn, which shows that screen of its file. */
+  onOpenWidget: (item: WidgetItem, screenIndex: number) => void;
   /** What the renderer could not draw, after each draw; empty once unmounted. Must be stable. */
   onWarnings: (warnings: readonly string[]) => void;
 }
