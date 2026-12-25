@@ -31,10 +31,17 @@ export function LeftPanel({ collapsed, onCollapsedChange, variables, images, chi
         onChange={setTab}
         style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}
       >
+        {/* Small, so that the three fit on one line at the panel's usual width. */}
         <Tabs.List style={{ flexShrink: 0 }}>
-          <Tabs.Tab value="items">Items</Tabs.Tab>
-          <Tabs.Tab value="variables">Variables</Tabs.Tab>
-          <Tabs.Tab value="images">Images &amp; fonts</Tabs.Tab>
+          <Tabs.Tab value="items" px={8} fz="xs">
+            Items
+          </Tabs.Tab>
+          <Tabs.Tab value="variables" px={8} fz="xs">
+            Variables
+          </Tabs.Tab>
+          <Tabs.Tab value="images" px={8} fz="xs">
+            Images &amp; fonts
+          </Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="items" style={{ flex: 1, minHeight: 0 }}>
           <Box style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>{children}</Box>
