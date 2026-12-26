@@ -41,7 +41,7 @@ export interface GuideControl {
   readonly remove: (guide: Guide) => void;
   readonly typed: TypedGuide | null;
   readonly type: (typed: TypedGuide | null) => void;
-  /** The guide to give the focus to, which selects it; another object each time. */
+  /** The guide to give the focus to, for the keyboard; another object each time. */
   readonly focused: { readonly id: number } | null;
   readonly focus: (guide: Guide) => void;
   /** Set while a guide is dragged, to what puts it back. */

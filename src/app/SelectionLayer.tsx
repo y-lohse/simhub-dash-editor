@@ -135,8 +135,22 @@ export function SelectionLayer({
     }),
     [screen, outlines, assets, base, guides.guides],
   );
-  const guideDrag = useGuideDrag(guides, placement, area, panning, () => {
-    select([]);
+  const itemUnder = (at: Point) => itemAtPoint(pickable, pointerToDashboard(at, placement));
+  const targetOf = (hit: string, deep: boolean) => (deep ? hit : clickTarget(container, hit));
+  const clickOn = (
+    hit: string | null,
+    { shiftKey, metaKey, ctrlKey }: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean },
+  ) => {
+    if (hit === null) {
+      if (!shiftKey) select([]);
+      return;
+    }
+    const target = targetOf(hit, metaKey || ctrlKey);
+    select(shiftKey ? toggled(paths, target) : [target]);
+  };
+  const guideDrag = useGuideDrag(guides, placement, area, panning, (click) => {
+    lastDragged.current = false;
+    clickOn(itemUnder(click.at), click);
   });
   const { dragging, finish, to: moveTo } = move;
   useEffect(() => finish, [finish]);
@@ -187,9 +201,6 @@ export function SelectionLayer({
       window.removeEventListener('keyup', onKey);
     };
   }, [inside]);
-
-  const itemUnder = (at: Point) => itemAtPoint(pickable, pointerToDashboard(at, placement));
-  const targetOf = (hit: string, deep: boolean) => (deep ? hit : clickTarget(container, hit));
 
   /** Whether a handle, a corner or a guide is being dragged. */
   const handled = resize.dragging || rotate.dragging || guideDrag.dragged !== null;
@@ -267,17 +278,6 @@ export function SelectionLayer({
     if (pressed?.pointerId !== event.pointerId) return;
     endPress();
     if (!pressed.dragged) clickOn(pressed.hit, event);
-  };
-  const clickOn = (
-    hit: string | null,
-    { shiftKey, metaKey, ctrlKey }: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean },
-  ) => {
-    if (hit === null) {
-      if (!shiftKey) select([]);
-      return;
-    }
-    const target = targetOf(hit, metaKey || ctrlKey);
-    select(shiftKey ? toggled(paths, target) : [target]);
   };
   const endPress = () => {
     press.current = null;
@@ -359,6 +359,7 @@ export function SelectionLayer({
           placement={placement}
           area={area}
           panning={panning}
+          covers={(at) => itemUnder(at) !== null}
         />
       )}
       <svg
