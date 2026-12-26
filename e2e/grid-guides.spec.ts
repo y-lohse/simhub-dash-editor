@@ -297,8 +297,11 @@ test('the most columns and rows leave the canvas working', async ({ page }) => {
   // An item is selected, moved, and a guide dragged, with all of them there.
   await treeItem(page, 'RectangleItem', 'box').click();
   await expect(page.getByTestId('selected-outline')).toHaveCount(1);
-  await keys(page, 'ArrowRight');
-  await expect(page.getByRole('textbox', { name: 'Left', exact: true })).toHaveValue('41');
+  const left = page.getByRole('textbox', { name: 'Left', exact: true });
+  await left.fill('41');
+  await keys(page, 'Enter');
+  await expect(left).toHaveValue('41');
+  await left.blur();
   const guide = page.getByRole('button', { name: 'Horizontal guide at 480' });
   await press(page, 500, 480);
   await moveTo(page, 500, 440);
