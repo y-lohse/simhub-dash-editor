@@ -5,6 +5,7 @@ import type { Box, Size } from '../model/geometry';
 import { positionsSetByLayout } from '../model/group-layout';
 import { transformedBounds, unionBox } from '../renderer/geometry';
 import { itemsTouching, type ItemOutline } from '../renderer/item-outlines';
+import type { Guide } from './guides';
 import { targetsOf, type SnapTargets } from './snap';
 
 /** The upright box around the outline, in dashboard pixels. */
@@ -13,13 +14,15 @@ function surrounding({ box, matrix }: ItemOutline): Box {
 }
 
 /**
- * The lines of the screen and of every visible item, without those at `excluded`, what they hold
- * and their copies in repeated layers. A layer is not drawn itself: its items are the targets.
+ * The guides, and the lines of the screen and of every visible item, without those at `excluded`,
+ * what they hold and their copies in repeated layers. A layer is not drawn itself: its items are the
+ * targets.
  */
 export function snapTargets(
   outlines: readonly ItemOutline[],
   screen: Size,
   excluded: readonly string[],
+  guides: readonly Guide[],
 ): SnapTargets {
   const area = { left: 0, top: 0, ...screen };
   const visible = outlines.filter(
@@ -30,7 +33,7 @@ export function snapTargets(
       // Not cut off altogether by the screen or a group.
       itemsTouching([outline], area).length > 0,
   );
-  return targetsOf(screen, visible.map(surrounding));
+  return targetsOf(screen, visible.map(surrounding), guides);
 }
 
 /** The upright box around the outlines of the items at `paths`, as they are selected. */

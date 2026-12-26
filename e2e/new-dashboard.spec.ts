@@ -131,6 +131,8 @@ test('a new dashboard: create, reload, change its settings, export, undo', async
   expect([...untouched.keys()]).toEqual([
     'Écran d’été\\Écran d’été.djson',
     'Écran d’été\\Écran d’été.djson.metadata',
+    'Écran d’été\\Écran d’été.djson.png',
+    'Écran d’été\\Écran d’été.djson.00.png',
   ]);
 
   await set(page, 'Width', '1024');

@@ -1,0 +1,115 @@
+import { useEffect, useRef } from 'react';
+import { dashboardToPointer, type Placement } from './dashboard-point';
+import type { Guide } from './guides';
+import classes from './Guides.module.css';
+import { crispLine } from './ruler-marks';
+import type { Area } from './use-canvas-view';
+import { pointIn, type GuideDrag } from './use-guide-drag';
+import { GUIDE_ATTRIBUTE, type GuideControl } from './use-guides';
+
+/** How far from a guide a press still grabs it, in CSS pixels. */
+const GRAB = 3;
+
+/** The guides across the whole canvas area. A press next to one goes to what lies under it. */
+export function GuideLines({
+  control: { guides, typed, type, focused },
+  drag: { dragged, removing, handlers },
+  placement,
+  area,
+  panning,
+}: {
+  control: GuideControl;
+  drag: GuideDrag;
+  placement: Placement;
+  area: Area;
+  panning: boolean;
+}) {
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (focused === null) return;
+    const guide = root.current?.querySelector(`[${GUIDE_ATTRIBUTE}="${String(focused.id)}"]`);
+    if (guide instanceof HTMLElement) guide.focus({ preventScroll: true });
+  }, [focused]);
+
+  const changing = dragged?.guide ?? typed?.guide;
+  const isNew = changing !== undefined && !guides.some(({ id }) => id === changing.id);
+  const shown = [
+    ...guides.map((guide) => (guide.id === changing?.id ? changing : guide)),
+    ...(isNew ? [changing] : []),
+  ];
+  return (
+    <div
+      ref={root}
+      style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
+      {...handlers}
+      onDoubleClick={(event) => {
+        event.stopPropagation();
+        const { target } = event;
+        const id = target instanceof Element ? target.getAttribute(GUIDE_ATTRIBUTE) : null;
+        const guide = guides.find((candidate) => String(candidate.id) === id);
+        const at = pointIn(event);
+        if (guide !== undefined) type({ guide, along: guide.axis === 'x' ? at.y : at.x });
+      }}
+    >
+      {shown.map((guide) => (
+        <GuideLine
+          key={guide.id}
+          guide={guide}
+          placement={placement}
+          area={area}
+          panning={panning}
+          hidden={removing && guide === changing}
+        />
+      ))}
+    </div>
+  );
+}
+
+function GuideLine({
+  guide: { id, axis, at },
+  placement,
+  area,
+  panning,
+  hidden,
+}: {
+  guide: Guide;
+  placement: Placement;
+  area: Area;
+  panning: boolean;
+  /** Not taken away: it holds the pointer of the drag. */
+  hidden: boolean;
+}) {
+  const vertical = axis === 'x';
+  const position = dashboardToPointer({ x: at, y: at }, placement)[axis];
+  const { start, width } = crispLine(position, area.devicePixelRatio);
+  const length = vertical ? area.height : area.width;
+  // Out of view it cannot be grabbed, nor reached with Tab.
+  const inView = position >= 0 && position <= (vertical ? area.width : area.height);
+  return (
+    <div
+      role="button"
+      tabIndex={inView ? 0 : -1}
+      className={classes['guide']}
+      aria-label={`${vertical ? 'Vertical' : 'Horizontal'} guide at ${String(at)}`}
+      {...{ [GUIDE_ATTRIBUTE]: id }}
+      style={{
+        ...(vertical
+          ? { left: start - GRAB, top: 0, width: width + 2 * GRAB, height: length }
+          : { left: 0, top: start - GRAB, width: length, height: width + 2 * GRAB }),
+        cursor: vertical ? 'ew-resize' : 'ns-resize',
+        opacity: hidden ? 0 : 1,
+        ...(panning ? { pointerEvents: 'none' } : {}),
+      }}
+    >
+      <div
+        className={classes['line']}
+        data-testid="guide-line"
+        style={
+          vertical
+            ? { left: GRAB, top: 0, width, height: length }
+            : { left: 0, top: GRAB, width: length, height: width }
+        }
+      />
+    </div>
+  );
+}

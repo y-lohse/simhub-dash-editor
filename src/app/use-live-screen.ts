@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { computeDashboardFrame, type LiveLayers } from '../live/compute-frame';
 import type { TestValues } from '../live/compute-screen';
 import type { GameState } from '../live/screen-choice';
 import type { DashboardPackage } from '../model/dashboard';
 import { createLiveState, type LiveState } from '../live/live-state';
 import type { OpenedWidget } from '../live/opened-widget';
+import { computeFrameAndMoment, type LiveMoment } from '../live/still-frame';
 import type { LivePick } from './opened-widgets';
 import { createFrameThrottle, nextShownFrame, nextShownLayers, type ShownFrame } from './live-loop';
 import { nextAutoChoice, sameScreen, type AutoChoice, type ScreenRef } from './shown-screen';
@@ -14,6 +15,7 @@ import {
   withLayerVariables,
   type VariableGroup,
 } from './variable-display';
+import type { TakeMoment } from './use-export';
 
 /** How often the shown variable values and `onSample` follow the live loop, which computes at 60 Hz. */
 const VARIABLES_INTERVAL_MS = 100;
@@ -33,6 +35,7 @@ export interface LiveView {
   readonly choice: AutoChoice | null;
   /** The widget `frame` is of; null for a screen of the dashboard, and until the first frame. */
   readonly opened: ShownWidget | null;
+  readonly takeMoment: TakeMoment;
 }
 
 /** What the app shows of the opened widget besides its frame. */
@@ -81,7 +84,17 @@ export function useLiveScreen(
     currentOnSample.current = onSample;
   }, [onSample]);
 
+  const momentsAwaited = useRef<((moment: LiveMoment | null) => void)[]>([]);
+  const takeMoment = useCallback(
+    () =>
+      new Promise<LiveMoment | null>((resolve) => {
+        momentsAwaited.current.push(resolve);
+      }),
+    [],
+  );
+
   useEffect(() => {
+    const awaited = momentsAwaited.current;
     const state = (liveState.current ??= createLiveState());
     let lastSource: DashboardPackage | null = null;
     let last: ShownFrame | null = null;
@@ -107,7 +120,7 @@ export function useLiveScreen(
       const pickedFile = [main, ...widgets].find(
         (file) => file.fileName === picked?.screen.fileName,
       );
-      const computed = computeDashboardFrame(
+      const args: Parameters<typeof computeDashboardFrame> = [
         main,
         widgets,
         game,
@@ -121,7 +134,10 @@ export function useLiveScreen(
         valuesAt(new Date()),
         { nowMs, random: Math.random },
         state,
-      );
+      ];
+      const taken = awaited.length === 0 ? null : computeFrameAndMoment(...args);
+      const computed = taken === null ? computeDashboardFrame(...args) : taken.frame;
+      if (taken !== null) for (const resolve of awaited.splice(0)) resolve(taken.moment);
       const nextChoice = nextAutoChoice(lastChoice, computed.choice);
       if (nextChoice !== lastChoice) {
         lastChoice = nextChoice;
@@ -174,6 +190,7 @@ export function useLiveScreen(
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       stop();
+      for (const resolve of awaited.splice(0)) resolve(null);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, []);
@@ -186,6 +203,7 @@ export function useLiveScreen(
     variables,
     choice,
     opened: shown?.opened ?? null,
+    takeMoment,
   };
 }
 

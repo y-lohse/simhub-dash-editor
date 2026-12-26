@@ -4,9 +4,11 @@ import type { Distance, MovePlan } from '../model/move-items';
 import { applyMatrix, type Matrix, type Point } from '../renderer/geometry';
 import { axisLocked, containerDistance } from './move-direction';
 import {
+  compareWays,
   linesOf,
   matches,
   nearest,
+  nearestTarget,
   SAME_PLACE,
   type Axis,
   type SnapLine,
@@ -73,14 +75,16 @@ export function snapMove(
   const along = leftFixed ? { x: matrix.c, y: matrix.d } : { x: matrix.a, y: matrix.b };
   const free = leftFixed ? distance.top : distance.left;
   const slid = (length: number) => at({ x: along.x * length, y: along.y * length });
-  let best: { axis: Axis; more: number } | null = null;
+  let best: { axis: Axis; more: number; length: number; guide: boolean } | null = null;
   for (const axis of axes) {
     const part = along[axis];
     if (Math.abs(part) < SAME_PLACE) continue;
-    const found = nearest(snap.targets[axis], linesOf(slid(free), axis), reach * Math.abs(part));
+    const moving = linesOf(slid(free), axis);
+    const found = nearestTarget(snap.targets[axis], moving, reach * Math.abs(part));
     if (found === null) continue;
-    const more = found / part;
-    if (best === null || Math.abs(more) < Math.abs(best.more)) best = { axis, more };
+    const more = found.by / part;
+    const way = { axis, more, length: Math.abs(more), guide: found.guide };
+    if (best === null || compareWays(way, best) < 0) best = way;
   }
   if (best === null) return { distance, lines: [] };
   const length = free + best.more;

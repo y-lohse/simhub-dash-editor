@@ -15,6 +15,7 @@ import { SelectionLayer } from './SelectionLayer';
 import { TextEditor } from './TextEditor';
 import { useCanvasGestures } from './use-canvas-gestures';
 import type { CanvasView } from './use-canvas-view';
+import type { GuideControl } from './use-guides';
 import type { ItemMove } from './use-item-move';
 import type { ItemResize } from './use-item-resize';
 import type { ItemRotate } from './use-item-rotate';
@@ -33,6 +34,7 @@ interface Props {
   rotate: ItemRotate;
   textEdit: TextEdit;
   tool: Tool;
+  guides: GuideControl;
   onPlace: (kind: NewItemKind, target: AddTarget, box: Box, drawn: boolean) => void;
   /** Whether `screen` is computed, not as the file writes it. */
   live: boolean;
@@ -59,6 +61,7 @@ export function ScreenCanvas({
   rotate,
   textEdit,
   tool,
+  guides,
   onPlace,
   live,
   snapping,
@@ -148,6 +151,8 @@ export function ScreenCanvas({
         inset: 0,
         // Not `hidden`, which the browser scrolls to show a caret near the edge.
         overflow: 'clip',
+        // The rulers' z-index counts in here only: notices and the floating bar lie over them.
+        isolation: 'isolate',
         touchAction: 'none',
         cursor,
       }}
@@ -167,13 +172,15 @@ export function ScreenCanvas({
           onPress={setPressed}
         />
       )}
-      {!view.preview && placement !== null && placement.scale > 0 && (
+      {!view.preview && area !== null && placement !== null && placement.scale > 0 && (
         <SelectionLayer
           key={selection.screenKey}
           dashboard={dashboard}
           screen={screen}
           assets={assets}
           placement={placement}
+          area={area}
+          guides={guides}
           panning={cursor !== undefined}
           control={selection}
           move={move}
@@ -198,6 +205,7 @@ export function ScreenCanvas({
           panning={cursor !== undefined}
           kind={tool.picked}
           selected={selection.selection?.paths ?? []}
+          guides={guides.guides}
           snapping={snapping}
           drawingRef={tool.drawingRef}
           onPlace={(...placed) => {
