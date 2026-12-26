@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Item } from '../model/dashboard';
+import { UPRIGHT } from '../model/geometry';
 import { planResize, resize, type DrawnItem, type Handle } from '../model/resize-items';
 import { IDENTITY, rotationAboutCentre, type Matrix, type Point } from '../renderer/geometry';
 import { newGuide } from './guides';
@@ -23,7 +24,7 @@ function planOf(boxes: readonly (readonly [number, number, number, number, numbe
   const items = boxes.map(([left, top, width, height]) => rectangle(left, top, width, height));
   const drawn = boxes.map(([left, top, width, height, rotation = 0]): DrawnItem => ({
     box: { left, top, width, height },
-    rotation,
+    turn: { ...UPRIGHT, rotation },
     imageKnown: true,
   }));
   const paths = items.map((_, i) => String(i));
@@ -204,7 +205,7 @@ describe('snapResize', () => {
       }
       const right = resize(mixed, east, found.delta, { keepRatio: false, fromCentre: false });
       const edges = right.items.map(({ box }, i) => {
-        const turn = ((mixed.targets[i]?.rotation ?? 0) * Math.PI) / 180;
+        const turn = ((mixed.targets[i]?.turn.rotation ?? 0) * Math.PI) / 180;
         const half = Math.abs(box.width * Math.cos(turn)) + Math.abs(box.height * Math.sin(turn));
         return box.left + box.width / 2 + half / 2;
       });

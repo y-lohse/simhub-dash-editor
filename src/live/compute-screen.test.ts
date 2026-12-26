@@ -191,6 +191,27 @@ describe('conversion to the property type', () => {
     expect(props.BackgroundColor).toBe('#FF00FF88');
   });
 
+  it('computes the settings of a text shadow', () => {
+    const file = dashboardFile([
+      text({
+        Bindings: {
+          ShadowColor: formula("'red'"),
+          ShadowDepth: formula('2 + 3'),
+          ShadowBlur: formula('4'),
+          ShadowDirection: formula('22.5'),
+        },
+      }),
+    ]);
+    const result = frame(file);
+    expect(propsAt(result.items, 0)).toMatchObject({
+      ShadowColor: '#FFFF0000',
+      ShadowDepth: 5,
+      ShadowBlur: 4,
+      ShadowDirection: 22.5,
+    });
+    expect(result.problems).toEqual([]);
+  });
+
   it('fails on text that is not a colour', () => {
     const file = dashboardFile([text({ Bindings: { TextColor: formula("'reddish'") } })]);
     expect(frame(file).problems).toEqual([problem('TextColor', '"reddish" is not a colour')]);
@@ -304,6 +325,28 @@ describe('conversion to the property type', () => {
         'The result is infinite or not a number. Check for a division by zero with if().',
       ),
     ]);
+  });
+});
+
+describe('blur and skew', () => {
+  it('take a formula, without a problem', () => {
+    const file = dashboardFile([
+      rectangle({
+        Bindings: {
+          BlurRadius: formula('[Speed] / 10'),
+          SkewAngleX: formula('[Speed] - 100'),
+          SkewAngleY: formula('-5'),
+        },
+      }),
+      group({ Bindings: { BlurRadius: formula('3') } }),
+      layer({ Bindings: { BlurRadius: formula('4') } }),
+    ]);
+    const { screen, problems } = frame(file, { inputs: { Speed: double(125) } });
+    expect(problems).toEqual([]);
+    const [box, holder, folder] = screen.Items ?? [];
+    expect(box?.props).toMatchObject({ BlurRadius: 12.5, SkewAngleX: 25, SkewAngleY: -5 });
+    expect(holder?.props).toMatchObject({ BlurRadius: 3 });
+    expect(folder?.props).toMatchObject({ BlurRadius: 4 });
   });
 });
 

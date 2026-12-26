@@ -5,7 +5,9 @@ import type { LoadedFonts } from './font-faces';
 import { cssFont, resolveFont } from './font-resolution';
 import type { Box } from './geometry';
 import type { RenderContext } from './render-context';
+import type { ScreenAssets, ScreenContext } from './render-screen';
 import { layoutMonospacedText, layoutText, type Alignment, type TextWrapping } from './text-layout';
+import { drawShadow, textShadow } from './text-shadow';
 
 /** What text drawing needs from the dashboard's loaded fonts. */
 export type TextFonts = Pick<LoadedFonts, 'families' | 'simhubNames' | 'lineMetrics'>;
@@ -14,23 +16,14 @@ export type TextFonts = Pick<LoadedFonts, 'families' | 'simhubNames' | 'lineMetr
  * Draws a TextItem's text inside `box`, with SimHub's alignment, padding and wrapping. Font
  * problems are not reported here: `fontWarnings` reports them once per dashboard file.
  */
-export function drawText(
-  ctx: RenderContext,
+export function drawText<Bitmap>(
+  ctx: ScreenContext<Bitmap>,
   box: Box,
   props: TextItemProps,
-  fonts: TextFonts,
+  { fonts, createSurface }: Pick<ScreenAssets<Bitmap>, 'fonts' | 'createSurface'>,
   label: string,
   warnings: string[],
 ): void {
-  if (
-    effective(props, TEXT_ITEM_DEFAULTS, 'ShadowDepth') !== 0 ||
-    effective(props, TEXT_ITEM_DEFAULTS, 'ShadowBlur') !== 0
-  ) {
-    warnings.push(`${label} has a text shadow (ShadowDepth, ShadowBlur), which is not drawn yet.`);
-  }
-  if (props.TextMask !== undefined && props.TextMask !== '') {
-    warnings.push(`${label} has a text mask (TextMask), which is not drawn yet.`);
-  }
   const size = effective(props, TEXT_ITEM_DEFAULTS, 'FontSize');
   if (!(size > 0)) {
     warnings.push(
@@ -45,7 +38,7 @@ export function drawText(
     return;
   }
 
-  const { lineSpacing, baseline } = setFont(ctx, props, fonts, size);
+  const { font, lineSpacing, baseline } = setFont(ctx, props, fonts, size);
   const area = paddedArea(box, props);
   const input = {
     text: effective(props, TEXT_ITEM_DEFAULTS, 'Text'),
@@ -76,12 +69,18 @@ export function drawText(
     ctx.rect(area.left, area.top, Math.max(0, area.width), Math.max(0, area.height));
     ctx.clip();
   }
-  ctx.fillStyle = color;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'alphabetic';
-  for (const run of 'glyphs' in layout ? layout.glyphs : layout.lines) {
-    ctx.fillText(run.text, run.x, run.y);
-  }
+  const paint = (target: RenderContext) => {
+    target.font = font;
+    target.fillStyle = color;
+    target.textAlign = 'left';
+    target.textBaseline = 'alphabetic';
+    for (const run of 'glyphs' in layout ? layout.glyphs : layout.lines) {
+      target.fillText(run.text, run.x, run.y);
+    }
+  };
+  const shadow = textShadow(props, label, warnings);
+  if (shadow !== null) drawShadow(ctx, box, shadow, createSurface, paint);
+  paint(ctx);
   ctx.restore();
 }
 

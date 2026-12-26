@@ -8,6 +8,7 @@ import {
   boxCorners,
   clipPolygon,
   IDENTITY,
+  inflated,
   insideBox,
   multiply,
   transformedBounds,
@@ -20,10 +21,11 @@ import {
 import { itemShape } from './item-box';
 import {
   copyOffset,
+  drawnBlurRadius,
   groupChildBoxes,
   groupContents,
   itemBox,
-  itemRotation,
+  itemTransform,
   layerCopy,
   layerRepetitions,
   newCopyBudget,
@@ -44,7 +46,7 @@ interface Clip {
   readonly outer: RoundedBox | null;
 }
 
-/** Where an item is drawn: `matrix` takes `box` to dashboard pixels, the item's rotation included. */
+/** Where an item is drawn: `matrix` takes `box` to dashboard pixels, its skew and rotation included. */
 export interface ItemOutline {
   /** The item's file-order indices joined by `.`; for one in an extra copy of a layer, the original's. */
   readonly path: string;
@@ -100,6 +102,14 @@ export interface Extent {
 
 const NOTHING: Extent = { visible: null, all: null };
 
+/** How far an item goes by its outline, and by what is painted: a blur spreads past the outline. */
+interface Reach {
+  readonly outlined: Extent;
+  readonly painted: Extent;
+}
+
+const NOWHERE: Reach = { outlined: NOTHING, painted: NOTHING };
+
 /**
  * The outline of every item `renderScreen` places on `screen`, live or as the file writes it, back
  * to front; hidden ones too, except in extra copies of a layer. A container comes before its items,
@@ -110,8 +120,8 @@ export function itemOutlines(base: Size, screen: Screen, assets: OutlineAssets):
 }
 
 /**
- * The outlines, and by path how far each item reaches in the coordinates of its container, its
- * rotation and a layer's copies included: what a group around it has to hold not to cut it off.
+ * The outlines, and by path how far each item reaches in the coordinates of its container, its skew,
+ * rotation, blur and a layer's copies included: what a group around it has to hold not to cut it off.
  */
 export function outlinesAndExtents(
   base: Size,
@@ -168,11 +178,11 @@ function addItem(
   placed: Box | undefined,
   container: Container,
   walk: Walk,
-): Extent {
-  const extent = outlineItem(item, path, placed, container, walk);
+): Reach {
+  const reach = outlineItem(item, path, placed, container, walk);
   const key = originalPath(path);
-  walk.extents.set(key, union(walk.extents.get(key) ?? NOTHING, extent));
-  return extent;
+  walk.extents.set(key, union(walk.extents.get(key) ?? NOTHING, reach.painted));
+  return reach;
 }
 
 function outlineItem(
@@ -181,24 +191,24 @@ function outlineItem(
   placed: Box | undefined,
   container: Container,
   walk: Walk,
-): Extent {
+): Reach {
   const { inLayerCopy } = container;
-  if (inLayerCopy && !takeCopyVisits(walk.copyBudget, 1, [])) return NOTHING;
+  if (inLayerCopy && !takeCopyVisits(walk.copyBudget, 1, [])) return NOWHERE;
   const props = sharedProperties(item);
   const hidden = container.hidden || !isShown(item);
-  if (inLayerCopy && (hidden || item.kind === 'WidgetItem')) return NOTHING;
+  if (inLayerCopy && (hidden || item.kind === 'WidgetItem')) return NOWHERE;
   if (item.kind === 'Layer') return addLayer(item, path, { ...container, hidden }, walk);
 
   const own = itemBox(item, placed, walk.assets.images, []);
-  if (!own.ok) return NOTHING;
+  if (!own.ok) return NOWHERE;
   let { box } = own;
   const widget =
     item.kind === 'WidgetItem'
       ? shownWidget(item, path, walk.assets, walk.activeScreens)
       : undefined;
   if (item.kind === 'WidgetItem' && widget?.ok === true) box = widgetBox(item, box, widget.base);
-  const rotation = itemRotation(props, box);
-  const matrix = multiply(container.matrix, rotation);
+  const turned = itemTransform(props, box);
+  const matrix = multiply(container.matrix, turned);
   const { clips } = container;
   walk.outlines.push({
     path: originalPath(path),
@@ -255,15 +265,19 @@ function outlineItem(
       }
     }
   }
-  const all = transformedBounds(box, rotation);
-  return { visible: hidden ? null : all, all };
+  const reaching = (all: Box) => ({ visible: hidden ? null : all, all });
+  const outlined = transformedBounds(box, turned);
+  return {
+    outlined: reaching(outlined),
+    painted: reaching(inflated(outlined, drawnBlurRadius(item))),
+  };
 }
 
-function addLayer(layer: Layer, path: string, container: Container, walk: Walk): Extent {
+function addLayer(layer: Layer, path: string, container: Container, walk: Walk): Reach {
   const repeated = layerRepetitions(layer, itemLabel(layer), []);
   const hidden = container.hidden || repeated.repetitions < 0;
   const copies = hidden ? 0 : repeated.repetitions;
-  let drawn = NOTHING;
+  let drawn = NOWHERE;
   for (let i = 0; i <= copies; i++) {
     if (i > 0 && !takeCopyVisits(walk.copyBudget, 1, [])) break;
     const { children, copyPath } = layerCopy(layer, path, i, walk.assets.layerCopies);
@@ -274,14 +288,14 @@ function addLayer(layer: Layer, path: string, container: Container, walk: Walk):
       hidden,
       inLayerCopy: container.inLayerCopy || i > 0,
     };
-    let contents = NOTHING;
+    let contents = NOWHERE;
     for (const [index, child] of children.entries()) {
-      contents = union(
+      contents = both(
         contents,
         addItem(child, `${copyPath}.${String(index)}`, undefined, inside, walk),
       );
     }
-    const box = contents.visible ?? contents.all;
+    const box = contents.outlined.visible ?? contents.outlined.all;
     if (box === null) continue;
     walk.outlines.push({
       path: originalPath(path),
@@ -289,12 +303,16 @@ function addLayer(layer: Layer, path: string, container: Container, walk: Walk):
       layer: true,
       box,
       matrix: inside.matrix,
-      hidden: contents.visible === null,
+      hidden: contents.outlined.visible === null,
       clips: container.clips,
     });
-    drawn = union(drawn, {
-      visible: contents.visible && transformedBounds(contents.visible, offset),
-      all: contents.all && transformedBounds(contents.all, offset),
+    const shifted = ({ visible, all }: Extent) => ({
+      visible: visible && transformedBounds(visible, offset),
+      all: all && transformedBounds(all, offset),
+    });
+    drawn = both(drawn, {
+      outlined: shifted(contents.outlined),
+      painted: shifted(contents.painted),
     });
   }
   return drawn;
@@ -317,6 +335,10 @@ function originalPath(path: string): string {
 
 function union(a: Extent, b: Extent): Extent {
   return { visible: unionBox(a.visible, b.visible), all: unionBox(a.all, b.all) };
+}
+
+function both(a: Reach, b: Reach): Reach {
+  return { outlined: union(a.outlined, b.outlined), painted: union(a.painted, b.painted) };
 }
 
 /** The outline's corners on the dashboard. */

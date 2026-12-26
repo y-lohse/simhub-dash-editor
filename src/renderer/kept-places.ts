@@ -9,16 +9,26 @@ import {
   SCREEN,
 } from '../model/containers';
 import type { Item, Layer } from '../model/dashboard';
-import { effective, GROUP_ITEM_DEFAULTS, ITEM_DEFAULTS, LAYER_DEFAULTS } from '../model/defaults';
+import { effective, GROUP_ITEM_DEFAULTS, LAYER_DEFAULTS } from '../model/defaults';
+import { turnedAxes, type Axes } from '../model/geometry';
 import { isSizedByImage } from '../model/image-size';
 import { withSetting } from '../model/item-settings';
+import { degrees, fittedTurn, halfTurns } from './fit-turn';
 import { applyInverse, applyMatrix, IDENTITY, multiply, type Matrix, type Point } from './geometry';
 import type { ItemOutline } from './item-outlines';
-import { groupContents } from './item-placement';
+import { groupContents, itemTurn } from './item-placement';
 import { sharedProperties } from './item-properties';
 
 export type PlaceKey =
-  'Left' | 'Top' | 'Width' | 'Height' | 'Rotation' | 'RepeatLeftOffset' | 'RepeatTopOffset';
+  | 'Left'
+  | 'Top'
+  | 'Width'
+  | 'Height'
+  | 'Rotation'
+  | 'SkewAngleX'
+  | 'SkewAngleY'
+  | 'RepeatLeftOffset'
+  | 'RepeatTopOffset';
 
 /** A formula that keeps setting a value of an item meant for the container it was in. */
 export interface PlaceFormula {
@@ -34,6 +44,11 @@ export interface KeptPlace {
   readonly item: Item;
   /** Where the item will not stay in place, as its formulas are left alone. */
   readonly formulas: readonly PlaceFormula[];
+  /**
+   * The paths before the move of those that end up another length, as no skew and rotation do what
+   * a slanted group did to them.
+   */
+  readonly reshaped: readonly string[];
 }
 
 /**
@@ -56,7 +71,7 @@ export function contentsMatrix(
 }
 
 /**
- * The items at `paths` with the position and rotation that keep them where they are on screen in a
+ * The items at `paths` with the position, rotation and skew that keep them as they are on screen in a
  * container whose contents `to` takes to dashboard pixels (`contentsMatrix`, of any screen).
  * `items` are the screen's items as written, `outlines` where they are now, live or as written.
  *
@@ -77,12 +92,8 @@ export function keptPlaces(
     const item = itemAtPath(items, path);
     if (item === undefined) throw new Error(`There is no item at ${path}`);
     const from = contentsMatrix(outlines, items, containerOf(path));
-    if (from === null) return { path, item, formulas: [] };
-    return keptPlace(
-      { outlines, items, from, to, turn: tidy(halfTurns(degreesOf(from) - degreesOf(to))) },
-      item,
-      path,
-    );
+    if (from === null) return { path, item, formulas: [], reshaped: [] };
+    return keptPlace({ outlines, items, from, to, change: changeBetween(from, to) }, item, path);
   });
 }
 
@@ -91,15 +102,39 @@ interface Move {
   readonly items: readonly Item[];
   readonly from: Matrix;
   readonly to: Matrix;
-  /** How much more the old container is turned than the new one, in degrees. */
-  readonly turn: number;
+  readonly change: Change;
+}
+
+/** What the old container does to directions and the new one does not. */
+interface Change {
+  /** Where the old container's directions go in the new one. */
+  readonly axes: Axes;
+  /** The degrees it turns by; null when it slants or stretches as well. */
+  readonly turn: number | null;
+}
+
+function changeBetween(from: Matrix, to: Matrix): Change {
+  const across = (point: Point) => applyInverse(to, applyMatrix(from, point));
+  const start = across({ x: 0, y: 0 });
+  const right = across({ x: 1, y: 0 });
+  const down = across({ x: 0, y: 1 });
+  const axes = {
+    a: right.x - start.x,
+    b: right.y - start.y,
+    c: down.x - start.x,
+    d: down.y - start.y,
+  };
+  const { a, b, c, d } = axes;
+  const same = (one: number, other: number) => Math.abs(one - other) < 1e-9;
+  const rigid = same(a, d) && same(b, -c) && same(Math.hypot(a, b), 1);
+  return { axes, turn: rigid ? tidy(halfTurns(degrees(Math.atan2(b, a)))) : null };
 }
 
 function keptPlace(move: Move, item: Item, path: string): KeptPlace {
   if (item.kind === 'Layer') return keptLayer(move, item, path);
   const outline = outlineAt(move.outlines, path);
-  if (outline === undefined) return { path, item, formulas: [] };
-  const { from, to, turn } = move;
+  if (outline === undefined) return { path, item, formulas: [], reshaped: [] };
+  const { from, to, change } = move;
   const { box } = outline;
   const written = sharedProperties(item);
   const byGroup = setByGroup(move.items, path);
@@ -110,7 +145,7 @@ function keptPlace(move: Move, item: Item, path: string): KeptPlace {
   const top = start('Top', box.top);
   const centre = { x: left + box.width / 2, y: top + box.height / 2 };
   const kept = applyInverse(to, applyMatrix(from, centre));
-  const rotation = effective(written, ITEM_DEFAULTS, 'Rotation');
+  const own = itemTurn(written);
   const values: [PlaceKey, number | undefined, number][] = [
     ['Left', written.Left, kept.x - box.width / 2],
     ['Top', written.Top, kept.y - box.height / 2],
@@ -119,11 +154,28 @@ function keptPlace(move: Move, item: Item, path: string): KeptPlace {
     if (byGroup.has('Width')) values.push(['Width', written.Width, box.width]);
     if (byGroup.has('Height')) values.push(['Height', written.Height, box.height]);
   }
-  if (turn !== 0) values.push(['Rotation', rotation, halfTurns(rotation + turn)]);
-  return withPlace(item, path, values, (key, value) => {
+  const { turn } = change;
+  let reshaped = false;
+  if (turn === null) {
+    const fitted = fittedTurn(product(change.axes, turnedAxes(own)), own.rotation);
+    reshaped = !fitted.exact;
+    values.push(
+      ['Rotation', own.rotation, fitted.turn.rotation],
+      ['SkewAngleX', own.skewX, fitted.turn.skewX],
+      ['SkewAngleY', own.skewY, fitted.turn.skewY],
+    );
+  } else if (turn !== 0) {
+    values.push(['Rotation', own.rotation, halfTurns(own.rotation + turn)]);
+  }
+  const placed = withPlace(item, path, values, (key, value) => {
     if (byGroup.has(key) || turn !== 0) return true;
     return !near(value, key === 'Left' ? left : top);
   });
+  return { ...placed, reshaped: reshaped ? [path] : [] };
+}
+
+function product(outer: Axes, inner: Axes): Axes {
+  return multiply({ ...outer, e: 0, f: 0 }, { ...inner, e: 0, f: 0 });
 }
 
 /** What is in the layer, kept in place, and its copies in line with it. */
@@ -135,7 +187,11 @@ function keptLayer(move: Move, layer: Layer, path: string): KeptPlace {
   const unchanged = contents.every((child, index) => child === layer.props.Childrens?.[index]);
   const moved = unchanged ? layer : { ...layer, props: { ...layer.props, Childrens: contents } };
   const own = withPlace(moved, path, copyOffsets(move, layer), () => true);
-  return { ...own, formulas: [...own.formulas, ...children.flatMap(({ formulas }) => formulas)] };
+  return {
+    ...own,
+    formulas: [...own.formulas, ...children.flatMap(({ formulas }) => formulas)],
+    reshaped: children.flatMap((child) => child.reshaped),
+  };
 }
 
 /** The way from one copy of the layer to the next, in the new container's directions. */
@@ -143,15 +199,13 @@ function copyOffsets(move: Move, layer: Layer): [PlaceKey, number, number][] {
   const { props } = layer;
   const repeats =
     effective(props, LAYER_DEFAULTS, 'Repetitions') > 0 || isBound(layer, 'Repetitions');
-  if (!repeats || move.turn === 0) return [];
+  const { axes, turn } = move.change;
+  if (!repeats || turn === 0) return [];
   const left = effective(props, LAYER_DEFAULTS, 'RepeatLeftOffset');
   const top = effective(props, LAYER_DEFAULTS, 'RepeatTopOffset');
-  const across = (point: Point) => applyInverse(move.to, applyMatrix(move.from, point));
-  const start = across({ x: 0, y: 0 });
-  const next = across({ x: left, y: top });
   return [
-    ['RepeatLeftOffset', left, next.x - start.x],
-    ['RepeatTopOffset', top, next.y - start.y],
+    ['RepeatLeftOffset', left, axes.a * left + axes.c * top],
+    ['RepeatTopOffset', top, axes.b * left + axes.d * top],
   ];
 }
 
@@ -164,7 +218,7 @@ function withPlace(
   path: string,
   values: readonly [PlaceKey, number | undefined, number][],
   misplaces: (key: PlaceKey, value: number) => boolean,
-): KeptPlace {
+): Omit<KeptPlace, 'reshaped'> {
   let placed = item;
   const formulas: PlaceFormula[] = [];
   for (const [key, current, exact] of values) {
@@ -228,17 +282,6 @@ function sizesItself(item: Item): boolean {
 function isBound(item: Item, key: string): boolean {
   const bindings: unknown = item.props['Bindings'];
   return typeof bindings === 'object' && bindings !== null && Object.hasOwn(bindings, key);
-}
-
-function degreesOf({ a, b }: Matrix): number {
-  return (Math.atan2(b, a) * 180) / Math.PI;
-}
-
-/** The same angle, above -180 and up to 180. */
-function halfTurns(degrees: number): number {
-  const turned = degrees % 360;
-  if (turned > 180) return turned - 360;
-  return turned <= -180 ? turned + 360 : turned;
 }
 
 /** Without the rounding errors of the matrices: a whole number, or six decimals. */

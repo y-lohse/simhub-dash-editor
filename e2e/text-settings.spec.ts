@@ -310,3 +310,76 @@ test('the equal-width details follow their switch, computed live and written sta
     }),
   );
 });
+
+/** How many pixels of the screen are clearly red, which nothing in the fixture is. */
+const red = (page: Page) =>
+  page.evaluate<number>(`(() => {
+    const canvas = document.querySelector('canvas[aria-label="Screen preview"]');
+    const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4)
+      if (data[i] > 140 && data[i + 1] < 40 && data[i + 2] < 80) count++;
+    return count;
+  })()`);
+
+const enter = async (page: Page, name: string, value: string) => {
+  await field(page, name).fill(value);
+  await field(page, name).press('Enter');
+};
+
+test('the shadow settings change the canvas, undo and export', async ({ page }) => {
+  await select(page, 'title');
+  await expect(field(page, 'Shadow distance')).toHaveValue('0');
+  await expect(field(page, 'Shadow blur')).toHaveValue('0');
+  await expect(field(page, 'Shadow colour')).toHaveValue('#FF808080');
+  await expect(field(page, 'Shadow direction (°)')).toHaveValue('315');
+  expect(await red(page)).toBe(0);
+
+  await enter(page, 'Shadow colour', '#ffff0000');
+  await enter(page, 'Shadow distance', '12');
+  await expect.poll(() => red(page)).toBeGreaterThan(50);
+  const sharp = await red(page);
+  await enter(page, 'Shadow blur', '8');
+  await expect.poll(() => red(page)).toBeLessThan(sharp / 2);
+  await enter(page, 'Shadow direction (°)', '90');
+  await expect(field(page, 'Shadow direction (°)')).toHaveValue('90');
+
+  expect(await exported(page, 'title')).toBe(
+    changed('title', (props) => {
+      props['ShadowColor'] = '#FFFF0000';
+      props['ShadowDepth'] = 12;
+      props['ShadowBlur'] = 8;
+      props['ShadowDirection'] = 90;
+    }),
+  );
+
+  await undo(page);
+  await expect(field(page, 'Shadow direction (°)')).toHaveValue('315');
+  await undo(page);
+  await expect.poll(() => red(page)).toBe(sharp);
+  await undo(page);
+  await expect.poll(() => red(page)).toBe(0);
+  await undo(page);
+  await expect(field(page, 'Shadow colour')).toHaveValue('#FF808080');
+  expect(await exported(page, 'title')).toBe(item(original, 'title'));
+});
+
+test('the shadow of several texts is edited together', async ({ page }) => {
+  await select(page, 'title');
+  await treeItem(page, 'TextItem', 'odd').click({ modifiers: ['ControlOrMeta'] });
+  await enter(page, 'Shadow colour', '#ffff0000');
+  await enter(page, 'Shadow distance', '12');
+  await expect.poll(() => red(page)).toBeGreaterThan(50);
+  for (const name of ['title', 'odd']) {
+    expect(await exported(page, name)).toBe(
+      changed(name, (props) => {
+        props['ShadowColor'] = '#FFFF0000';
+        props['ShadowDepth'] = 12;
+      }),
+    );
+  }
+  await undo(page);
+  await undo(page);
+  await expect.poll(() => red(page)).toBe(0);
+  expect(await exported(page, 'odd')).toBe(item(original, 'odd'));
+});

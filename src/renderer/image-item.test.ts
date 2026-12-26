@@ -205,7 +205,7 @@ describe('ImageItem', () => {
     ]);
   });
 
-  it('does not warn about declared keys, keys without effect on the drawing, or blur and skew', () => {
+  it('does not warn about declared keys or keys without effect on the drawing', () => {
     const undeclared = {
       IsFreezed: true,
       Sid: 3,

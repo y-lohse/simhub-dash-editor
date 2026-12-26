@@ -21,16 +21,15 @@ The JSON is indented for diffs; SimHub reads it like its own compact files. Edit
 
 | Screen | Cases | Open question |
 |---|---|---|
-| Skew and blur | `SkewAngleX`, `SkewAngleY`, both, and with `Rotation`; `BlurRadius` on rectangles, a text and an image, negative, with a border and with `Rotation` | What do they turn or slant around, and in which order? Is the background and border blurred too, and what does a negative radius do? The grey outline is where the item is without its skew. |
-| Text mask and shadow | `TextMask` with a shorter text at each alignment, without a text, longer than the text and without `TextMaskColor`; `ShadowDepth`, `ShadowDirection` and `ShadowBlur`, and no `ShadowColor` | Where is the mask drawn, and when? How dark is the shadow, and where does it fall? |
+| Text shadow | `ShadowColor` `#40FF0000` (mostly see-through) with `ShadowDepth` 10 | Is the shadow solid red, as the editor draws it (the colour's alpha ignored), or faint? |
 
-The editor does not draw skew, blur, text masks or text shadows yet, so its baselines show these items without them. Image filters have no case: their keys are unknown.
+Image filters have no case: their keys are unknown.
 
 The dashboard always keeps at least one screen so SimHub can still load it; new cases go on a screen named after their topic.
 
 ## Encodings
 
-Every encoding comes from real SimHub files or from cases in `fixtures/regression/`, except `SkewAngleX` and `SkewAngleY`: their names are from `docs/format/`, and no file seen uses them. A wrong encoding is ignored by SimHub without an error, so if a case looks like its default in a screenshot, the encoding may be the cause.
+Every encoding comes from real SimHub files or from cases in `fixtures/regression/`. A wrong encoding is ignored by SimHub without an error, so if a case looks like its default in a screenshot, the encoding may be the cause.
 
 ## Loading it in SimHub
 

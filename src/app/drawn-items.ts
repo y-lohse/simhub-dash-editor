@@ -2,12 +2,15 @@
 import type { Item } from '../model/dashboard';
 import type { Size } from '../model/geometry';
 import type { DrawnItem, ResizePlan } from '../model/resize-items';
-import { multiply, rotationAboutCentre, type Matrix } from '../renderer/geometry';
+import { multiply, turnAboutCentre, type Matrix } from '../renderer/geometry';
 import { shownImage } from '../renderer/image-item';
 import type { ItemOutline } from '../renderer/item-outlines';
+import { itemTurn } from '../renderer/item-placement';
+import { sharedProperties } from '../renderer/item-properties';
+import { contentsMatrix } from '../renderer/kept-places';
 import type { ScreenAssets } from '../renderer/render-screen';
 import type { Guide } from './guides';
-import { containerMatrix } from './move-direction';
+import { containerOf } from './item-selection';
 import { itemAtPath } from './problem-item';
 
 /** What is on the canvas: the drawn screen's items, their outlines and its images. */
@@ -24,8 +27,6 @@ export interface Drawing {
 const outlineAt = (outlines: readonly ItemOutline[], path: string) =>
   outlines.find((outline) => !outline.copy && !outline.layer && outline.path === path);
 
-const degrees = ({ a, b }: Matrix) => (Math.atan2(b, a) * 180) / Math.PI;
-
 export function drawnItem(
   { items, outlines, images }: Drawing,
   path: string,
@@ -35,7 +36,7 @@ export function drawnItem(
   if (outline === undefined || item === undefined) return undefined;
   return {
     box: outline.box,
-    rotation: degrees(outline.matrix) - degrees(containerMatrix(outlines, items, path)),
+    turn: itemTurn(sharedProperties(item)),
     imageKnown:
       (item.kind !== 'ImageItem' && item.kind !== 'ButtonItem') ||
       shownImage(item.props, images) !== undefined,
@@ -43,10 +44,11 @@ export function drawnItem(
 }
 
 /** From the coordinates of the plan's frame, before its turn, to dashboard pixels. */
-export function frameMatrix({ outlines }: Drawing, { targets, frame }: ResizePlan): Matrix {
-  const [first] = targets;
-  const outline = first && outlineAt(outlines, first.path);
-  if (first === undefined || outline === undefined) throw new Error('A target is not drawn');
-  const container = multiply(outline.matrix, rotationAboutCentre(outline.box, -first.rotation));
-  return multiply(container, rotationAboutCentre(frame.box, frame.rotation));
+export function frameMatrix(
+  { items, outlines }: Drawing,
+  { targets: [first], frame }: ResizePlan,
+): Matrix {
+  const container = first && contentsMatrix(outlines, items, containerOf(first.path));
+  if (container == null) throw new Error('A target is not drawn');
+  return multiply(container, turnAboutCentre(frame.box, frame.turn));
 }

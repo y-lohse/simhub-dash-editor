@@ -1,0 +1,78 @@
+{
+  "Version": 2,
+  "Id": "6f0c1a52-6c33-4d5e-9b1a-1d3b9f0e1790",
+  "BaseHeight": 480,
+  "BaseWidth": 800,
+  "BackgroundColor": "#FF000000",
+  "Screens": [
+    {
+      "Name": "Race",
+      "InGameScreen": true,
+      "IdleScreen": false,
+      "PitScreen": false,
+      "ScreenId": "00000000-0000-4000-8000-000000001790",
+      "BackgroundColor": "#FF000000",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "box",
+          "Left": 100,
+          "Top": 100,
+          "Width": 120,
+          "Height": 100,
+          "Visible": true,
+          "BackgroundColor": "#FFFF0000"
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "glow",
+          "Left": 400,
+          "Top": 100,
+          "Width": 120,
+          "Height": 100,
+          "Visible": true,
+          "BlurRadius": 1.0,
+          "SkewAngleX": 0.0,
+          "BackgroundColor": "#FFFF0000",
+          "Bindings": {
+            "BlurRadius": { "Formula": { "Expression": "[SpeedKmh] / 10" }, "Mode": 2 }
+          }
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+          "Name": "slanted",
+          "Left": 200,
+          "Top": 300,
+          "Width": 120,
+          "Height": 100,
+          "Visible": true,
+          "SkewAngleX": 45,
+          "BlurRadius": -20.0,
+          "BackgroundColor": "#FFFF0000"
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GroupItem, SimHub.Plugins",
+          "Name": "tilted",
+          "Left": 560,
+          "Top": 260,
+          "Width": 160,
+          "Height": 160,
+          "Visible": true,
+          "SkewAngleX": 45,
+          "Childrens": [
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+              "Name": "inner",
+              "Left": 40,
+              "Top": 40,
+              "Width": 80,
+              "Height": 80,
+              "Visible": true,
+              "BackgroundColor": "#FFFF0000"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

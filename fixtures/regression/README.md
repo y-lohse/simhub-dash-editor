@@ -49,6 +49,8 @@ The JSON is indented for diffs; SimHub reads it like its own compact files. Edit
 | Screen background image | A square transparent image as a 16:9 screen's `Background`, over an opaque `BackgroundColor` |
 | Images 2 | A PNG, a JPG, a JPG whose EXIF says to turn it, an SVG with `width` and `height`, one with a `viewBox` only, each with `AutoSize`; the first SVG stretched to 240 × 240 |
 | Google fonts | A variable font without `FontWeight`, with `ExtraLight` and with `Bold`; a font whose family is "Stint Ultra Condensed", named `Stint` and by its full name; `Stint` in `Bold`, which the font does not have |
+| Text mask and shadow | `TextMask` with a shorter text at each alignment, without a text, longer than the text and without `TextMaskColor` (SimHub draws none of them). `ShadowDepth` 10 falling to the default direction and to 0; `ShadowBlur` 10 with and without depth; no `ShadowColor` |
+| Skew and blur | `SkewAngleX`, `SkewAngleY`, both, and with `Rotation` (the grey outline is where the item is without them); `BlurRadius` on rectangles, a text and an image, negative, with a border and with `Rotation` |
 
 On the GroupItem layout screen, the labels shorten the keys:
 

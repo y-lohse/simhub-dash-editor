@@ -9,21 +9,30 @@ import { effective, LAYER_DEFAULTS } from '../model/defaults';
 import type { Group } from '../model/containers';
 import { drawArcGaugeContent } from './arc-gauge-item';
 import { buttonLook, drawButtonImage, lookOpacity } from './button-item';
-import { compositeOpacity } from './composite-opacity';
+import { composite, type Keep } from './composite';
 import { cssColor } from './css-color';
 import { drawEllipseContent } from './ellipse-item';
-import { transformedBounds, unionBox, type Box, type Matrix, type Size } from './geometry';
+import {
+  inflated,
+  transformedBounds,
+  unionBox,
+  type Box,
+  type Matrix,
+  type Size,
+} from './geometry';
 import { drawGradientContent } from './gradient-item';
 import { drawImageContent, shownImage } from './image-item';
 import type { LoadedImage } from './images';
 import { drawItemBox } from './item-box';
 import {
   baseSize,
+  blurRadius,
   copyOffset,
+  drawnBlurRadius,
   groupChildBoxes,
   groupContents,
   itemBox,
-  itemRotation,
+  itemTransform,
   layerCopy,
   layerRepetitions,
   newCopyBudget,
@@ -35,8 +44,9 @@ import {
   widgetFile,
   type CopyBudget,
 } from './item-placement';
-import { itemLabel, sharedProperties, typeName, type SharedProperties } from './item-properties';
+import { itemLabel, sharedProperties, typeName } from './item-properties';
 import { drawGaugeContent } from './linear-gauge-item';
+import { keptPicture, startDrawing, type PictureMemory } from './picture-memory';
 import { drawPlaceholder, placeholderBounds } from './placeholder';
 import type { ImageDrawing, RenderContext } from './render-context';
 import { drawText, type TextFonts } from './text-item';
@@ -81,6 +91,8 @@ export interface ScreenAssets<Bitmap> {
   pressed?: ReadonlySet<string>;
   /** Whether what cannot be drawn is marked; only the preview pictures leave the marks out. */
   placeholders?: boolean;
+  /** The blurred items of a screen that is drawn again and again; none for a single picture. */
+  pictures?: PictureMemory<Bitmap>;
 }
 
 export interface WidgetScreen {
@@ -102,6 +114,8 @@ export interface WidgetAssets<Bitmap> {
 }
 
 interface ActiveAssets<Bitmap> extends ScreenAssets<Bitmap> {
+  /** Canvas pixels per dashboard pixel. */
+  scale: number;
   activeScreens: Set<Screen>;
   inLayerCopy: boolean;
   copyBudget: CopyBudget;
@@ -122,6 +136,7 @@ export function renderScreen<Bitmap extends Size>(
 ): RenderResult {
   const warnings: string[] = [];
   const copyWarnings: string[] = [];
+  if (assets.pictures !== undefined) startDrawing(assets.pictures);
   ctx.clearRect(0, 0, base.width, base.height);
   fillBackground(ctx, base, dashboard.BackgroundColor, 'The dashboard', warnings);
   const { below, above } = assets.layerScreens;
@@ -137,6 +152,7 @@ export function renderScreen<Bitmap extends Size>(
       '',
       {
         ...assets,
+        scale: ctx.getTransform().a,
         widgetScreens: layer.widgetScreens,
         layerCopies: layer.layerCopies,
         activeScreens: new Set([layer.screen]),
@@ -248,6 +264,10 @@ function renderItem<Bitmap extends Size>(
   if (props.Visible === undefined) {
     warnings.push(`${itemLabel(item)} has no Visible; it is drawn as visible.`);
   }
+  if (blurRadius(item) > drawnBlurRadius(item)) {
+    const kind = item.kind === 'Layer' ? 'layers' : 'groups';
+    warnings.push(`${itemLabel(item)} has a blur (BlurRadius), which is not drawn on ${kind}.`);
+  }
   if (item.kind === 'Layer') {
     renderLayer(ctx, base, item, path, opacity, assets, warnings);
     return;
@@ -264,12 +284,13 @@ function renderItem<Bitmap extends Size>(
     drawWidget(ctx, base, item, path, box, opacity, assets, warnings);
     return;
   }
-  drawItemWithOpacity(
+  drawItemWithEffects(
     ctx,
     box,
-    props,
+    item,
     opacity,
     assets,
+    warnings,
     (target) => {
       drawItem(target, base, item, path, box, assets, warnings);
     },
@@ -305,12 +326,13 @@ function renderLayer<Bitmap extends Size>(
     const bounds = opacity === 1 ? null : layerChildrenBounds(children, copyPath, assets);
     ctx.save();
     if (i > 0) transform(ctx, copyOffset(repeated, i));
-    compositeOpacity(ctx, opacity, assets.createSurface, bounds, (target) => {
+    const paint = (target: ScreenContext<Bitmap>) => {
       for (const [index, child] of children.entries()) {
         renderItem(target, base, child, `${copyPath}.${String(index)}`, active, visitWarnings);
         if (active.inLayerCopy && active.copyBudget.remaining < 0) break;
       }
-    });
+    };
+    composite(ctx, { opacity, blur: 0 }, assets.createSurface, bounds, paint, () => null);
     ctx.restore();
   }
 }
@@ -358,7 +380,8 @@ function layerChildrenBounds<Bitmap extends Size>(
     const { box } = own;
     const includeItem = (box: Box) => {
       const painted = child.kind === 'Opaque' ? placeholderBounds(box) : box;
-      include(transformedBounds(painted, itemRotation(props, box)));
+      const drawn = transformedBounds(painted, itemTransform(props, box));
+      include(inflated(drawn, drawnBlurRadius(child)));
     };
     includeItem(box);
     if (child.kind === 'WidgetItem' && child.props.AutoSize === true) {
@@ -374,18 +397,30 @@ function transform(ctx: RenderContext, { a, b, c, d, e, f }: Matrix): void {
   ctx.transform(a, b, c, d, e, f);
 }
 
-function drawItemWithOpacity<Bitmap extends Size>(
+function drawItemWithEffects<Bitmap extends Size>(
   ctx: ScreenContext<Bitmap>,
   box: Box,
-  props: SharedProperties,
+  item: Item,
   opacity: number,
-  assets: ScreenAssets<Bitmap>,
+  assets: ActiveAssets<Bitmap>,
+  warnings: string[],
   paint: (target: ScreenContext<Bitmap>) => void,
   bounds = box,
 ): void {
+  const blur = drawnBlurRadius(item) * assets.scale;
+  const { pictures, fonts, images } = assets;
+  // What a button or a widget holds can change without the item itself.
+  const remembered =
+    item.kind === 'ButtonItem' || item.kind === 'WidgetItem' ? undefined : pictures;
+  const keep: Keep<Bitmap> = (place, draw) => {
+    if (remembered === undefined) return null;
+    const { left, top, width, height } = box;
+    const key = [...place, left, top, width, height, fonts, images];
+    return keptPicture(remembered, item, key, warnings, draw);
+  };
   ctx.save();
-  transform(ctx, itemRotation(props, box));
-  compositeOpacity(ctx, opacity, assets.createSurface, bounds, paint);
+  transform(ctx, itemTransform(sharedProperties(item), box));
+  composite(ctx, { opacity, blur }, assets.createSurface, bounds, paint, keep);
   ctx.restore();
 }
 
@@ -424,7 +459,7 @@ function drawItem<Bitmap extends Size>(
     }
     case 'TextItem':
       drawItemBox(ctx, box, item.props, label, warnings, () => {
-        drawText(ctx, box, item.props, assets.fonts, label, warnings);
+        drawText(ctx, box, item.props, assets, label, warnings);
       });
       return;
     case 'RectangleItem':
@@ -478,7 +513,7 @@ function drawWidget<Bitmap extends Size>(
   const shown = shownWidget(item, path, assets, assets.activeScreens);
   if (!shown.ok) {
     warnings.push(`${label}: ${shown.reason}; a placeholder is drawn.`);
-    drawItemWithOpacity(ctx, written, item.props, opacity, assets, (target) => {
+    drawItemWithEffects(ctx, written, item, opacity, assets, warnings, (target) => {
       drawItemBox(target, written, item.props, label, warnings, () => {
         placeholderFor(assets)(target, parentBase, written, item.kind);
       });
@@ -490,7 +525,7 @@ function drawWidget<Bitmap extends Size>(
     warnings.push(`${label} has no AutoSize; its written box is used.`);
   }
   const box = widgetBox(item, written, base);
-  drawItemWithOpacity(ctx, box, item.props, opacity, assets, (target) => {
+  drawItemWithEffects(ctx, box, item, opacity, assets, warnings, (target) => {
     drawItemBox(target, box, item.props, label, warnings, () => {
       transform(target, widgetContents(box, base));
       target.beginPath();
@@ -528,7 +563,7 @@ function drawGroup<Bitmap extends Size>(
   if (assets.inLayerCopy && !takeCopyVisits(assets.copyBudget, children.length, warnings)) return;
   const placed = groupChildBoxes(group, box, assets.inLayerCopy, warnings);
   drawItemBox(ctx, box, group.props, itemLabel(group), warnings, () => {
-    compositeOpacity(ctx, opacity, assets.createSurface, box, (target) => {
+    const inside = (target: ScreenContext<Bitmap>) => {
       drawUnder(target);
       transform(target, groupContents(box));
       for (const [index, child] of children.entries()) {
@@ -543,6 +578,7 @@ function drawGroup<Bitmap extends Size>(
         );
         if (assets.inLayerCopy && assets.copyBudget.remaining < 0) break;
       }
-    });
+    };
+    composite(ctx, { opacity, blur: 0 }, assets.createSurface, box, inside, () => null);
   });
 }
