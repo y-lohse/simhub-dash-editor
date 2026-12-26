@@ -679,5 +679,31 @@ Effects SimHub applies to items. Everything here is **assumed**; "guess" marks w
 
 - **Verified** (owner screenshot of 26 December 2026, "Gauge fill and ellipse image"): the image is drawn over `FillColor`, which shows through its transparent pixels, and under the outline. It is stretched, ignoring its proportions, over the box of the ellipse's own edge (the item's box less half of `EllipseThickness` on each side: with 20 on a 240 × 120 box, 220 × 100) and clipped to that ellipse, as a WPF `ImageBrush` fill.
 
+### Keys that name an image
+
+- **Verified** (public dashboards, see "Writing a descriptor" in `package.md`): a `.djson` names an entry of its own `Images` under `Image` (ImageItem, ButtonItem), `PressedImage` (ButtonItem), `GaugeImage` and `BackgroundImage` (LinearGaugeItem), `EllipseBackgroundImage` (EllipseItem), `OnImage` and `OffImage` (ToggleImageItem, ShiftLightItem), `NeedleImage` (DialGaugeItem) and `Background` (a screen). Apart from names and texts that happen to be equal, no other key holds an image's name.
+- So the editor takes a string under any key containing `Image`, and a screen's `Background`, as the name of an image, on unsupported items too (**assumed** for keys not seen), when it counts uses, renames and deletes.
+- Formulas can name an image, as the value of an image property or of a variable. The editor reads the strings they write; a name they put together at run time cannot be seen.
+
+### Undeclared ImageItem keys
+Since the filter keys are unknown, the editor names every key of an `ImageItem` that the model does not declare, except the ones below. All are **assumed** to leave the drawing alone, from their names and values; `src/renderer/image-item.ts` holds the same list. The sources are public dashboards of the research above.
+
+| Key | Why it does not count | Source |
+|---|---|---|
+| `Sid`, `Id` | numbers and GUIDs that identify an item | `Sid`: `Diolo147/acr-simhub-dashboard@637ba4c45cf5:build/ACR Rally 21x9/ACR Rally 21x9.djson`; `Id`: `Pirito10/ETS2-Dashboard@7f89864d606a:ETS2 Dashboard.djson` |
+| `IsEffectiveDelayConstrainer` | a flag about refresh delays, on items of many types (**guess**) | `angelalonso/sysangel@98b51e0ffb38:gtr2_dashboard/simhub/DashTemplates/RSC - 8x8 LED Matrix/RSC - 8x8 LED Matrix.djson` |
+| `OriginalName`, `Behavior` | the template a ready-made item came from and what drives it at run time; seen on text, button and gauge items, not yet on an `ImageItem` | `Blumlaut/simhub-dashes@42aac46b6a49:ADU5/ADU5.djson` |
+
+`BlurRadius`, `SkewAngleX` and `SkewAngleY` do change the drawing; they are left to [#179](https://github.com/y-lohse/simhub-dash-editor/issues/179). `UseFillColor` (`fixfactory/bo2-official-overlays@512d233d7e66:Overlays/benofficial2 - iRacing Multi-Class Standings/Class Standings.djson`) is reported: what it does is unknown.
+
+What the editor does today: it keeps every effect on export. It warns that a text shadow is not drawn, that a text mask (a `TextMask` that is not empty, `0000000000` included) is not drawn, and about image keys as above. It does not draw blur or skew either, and says nothing about them. A formula on `BlurRadius` or `ShadowColor` is wrongly listed as a problem ("the item has no such property"), because the model does not declare those keys.
+
+[sh-9.1.6]: https://github.com/SHWotever/SimHub/releases/tag/9.1.6
+[sh-9.7.8]: https://github.com/SHWotever/SimHub/releases/tag/9.7.8
+[sh-9.9.0]: https://github.com/SHWotever/SimHub/releases/tag/9.9.0
+[sh-9.13.4]: https://github.com/SHWotever/SimHub/releases/tag/9.13.4
+[sh-1128]: https://github.com/SHWotever/SimHub/issues/1128
+[sh-1892]: https://github.com/SHWotever/SimHub/issues/1892
+
 ## Things SimHub can't do (editor should not offer them)
 Drawing vector paths and boolean operations (vector artwork comes in as an SVG image, [9.13.4 release notes][sh-9.13.4]), gradients on shapes (except GradientItem), shadows on anything but text, letter-spacing, text on path, auto-layout (except GroupItem and ButtonItem stacking), per-run text styling.
