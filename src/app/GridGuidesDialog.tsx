@@ -17,6 +17,8 @@ export function GridGuidesDialog({ grid, size }: { grid: GridControl; size: Size
       title="Guides from a grid"
       closeButtonProps={{ 'aria-label': 'Close' }}
       size={340}
+      // At the edge: the default room would be taken from the canvas.
+      xOffset={8}
       overlayProps={{ backgroundOpacity: 0 }}
       styles={{ inner: { justifyContent: 'flex-end' } }}
     >
@@ -91,8 +93,8 @@ function Form({ grid, size }: { grid: GridControl; size: Size }) {
         <SimpleGrid cols={2} spacing="sm">
           {field('columns', 'count', 'Columns')}
           {field('rows', 'count', 'Rows')}
-          {field('columns', 'gap', 'Gap between columns')}
-          {field('rows', 'gap', 'Gap between rows')}
+          {field('columns', 'gap', 'Column gap')}
+          {field('rows', 'gap', 'Row gap')}
           {field('columns', 'before', 'Left margin')}
           {field('rows', 'before', 'Top margin')}
           {field('columns', 'after', 'Right margin')}

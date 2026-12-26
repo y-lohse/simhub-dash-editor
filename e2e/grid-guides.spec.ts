@@ -74,7 +74,7 @@ async function addTyped(page: Page, at: number) {
 const GRID = {
   Columns: '2',
   Rows: '1',
-  'Gap between columns': '20',
+  'Column gap': '20',
   'Left margin': '10',
   'Right margin': '30',
   'Top margin': '40',
@@ -141,11 +141,12 @@ test('what is typed is only shown: Cancel, Esc, Close and a click beside leave n
   await openDialog(page);
   await fill(page, GRID);
   await shows(page, MADE);
-  // The canvas is beside the dialog.
+  // The canvas is beside the dialog, also in a small window.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect.poll(async () => (await dialog(page).boundingBox())?.x).toBeLessThan(1000);
   const beside = await dialog(page).boundingBox();
-  const line = await page.locator('[data-guide]').last().boundingBox();
   const right = await page.getByRole('img', { name: 'Screen preview' }).boundingBox();
-  if (beside === null || line === null || right === null) throw new Error('Not laid out');
+  if (beside === null || right === null) throw new Error('Not laid out');
   expect(beside.x).toBeGreaterThan(right.x + right.width);
   await saved(page);
   await page.reload();
@@ -211,7 +212,7 @@ test('a value that does not fit is said at its field and creates nothing', async
     /Type a number of columns or rows\./,
   );
   for (const [label, value, field, message] of [
-    ['Gap between rows', '2.5', 'Gap between rows', 'Type a whole number, 0 or more.'],
+    ['Row gap', '2.5', 'Row gap', 'Type a whole number, 0 or more.'],
     ['Top margin', '-4', 'Top margin', 'Type a whole number, 0 or more.'],
     ['Right margin', 'ten', 'Right margin', 'Type a whole number, 0 or more.'],
     ['Left margin', '800', 'Columns', 'Does not fit: margins and gaps leave 0 px.'],
@@ -290,8 +291,8 @@ test('the most columns and rows leave the canvas working', async ({ page }) => {
   await create(page, {
     Columns: '100',
     Rows: '100',
-    'Gap between columns': '2',
-    'Gap between rows': '1',
+    'Column gap': '2',
+    'Row gap': '1',
   });
   await expect(page.locator('[data-guide]')).toHaveCount(400);
   // An item is selected, moved, and a guide dragged, with all of them there.
