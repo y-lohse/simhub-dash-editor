@@ -56,7 +56,7 @@ test('a load that fails says so, and a reload tries it again', async ({ page }) 
   await expect(editor(page).getByRole('alert')).toContainText('The editor could not be loaded.');
 
   await page.unroute(code);
-  await editor(page).getByRole('button', { name: 'Reload the page' }).click();
+  await editor(page).getByRole('button', { name: 'Reload' }).click();
   await treeItem(page, 'TextItem', 'still').click();
   await expect(left(page)).toHaveValue('30');
   await openFormula(page);

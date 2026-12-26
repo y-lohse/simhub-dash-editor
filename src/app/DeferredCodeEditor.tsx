@@ -1,4 +1,4 @@
-import { Button, Group, Text } from '@mantine/core';
+import { Button, Stack, Text } from '@mantine/core';
 import { useEffect, useState, type ComponentProps } from 'react';
 import type { CodeEditor } from './CodeEditor';
 
@@ -40,7 +40,7 @@ export function DeferredCodeEditor(props: ComponentProps<Editor>) {
     );
   }
   return (
-    <Group gap="xs" p="sm" role="alert">
+    <Stack gap="xs" p="sm" align="flex-start" h="100%" style={{ overflow: 'auto' }} role="alert">
       <Text size="xs" c="red">
         The editor could not be loaded. If the dashboard is not saved, export it first.
       </Text>
@@ -48,12 +48,13 @@ export function DeferredCodeEditor(props: ComponentProps<Editor>) {
       <Button
         size="compact-xs"
         variant="default"
+        style={{ flexShrink: 0 }}
         onClick={() => {
           window.location.reload();
         }}
       >
-        Reload the page
+        Reload
       </Button>
-    </Group>
+    </Stack>
   );
 }
