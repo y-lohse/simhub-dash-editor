@@ -399,6 +399,22 @@ for (const [kind, interpreter] of [
   });
 }
 
+test('a JavaScript formula without a scale is offered none', async ({ page }, testInfo) => {
+  const folder = changedFixture(
+    testInfo,
+    '"BackgroundColor": "#FF808080"',
+    '"BackgroundColor": "#FF808080", "Bindings": { "BackgroundColor": { "Formula": ' +
+      '{ "Expression": "25", "Interpreter": 1 }, "Mode": 2 } }',
+  );
+  await open(page, folder);
+  await treeItem(page, 'RectangleItem', 'box').click();
+  await panel(page)
+    .getByRole('button', { name: 'Edit formula of background', exact: true })
+    .click();
+  await expect(formula(page)).toHaveText('25');
+  await expect(choice(page)).toHaveCount(0);
+});
+
 test('the fields fit the narrowest editor', async ({ page }, testInfo) => {
   await temperatureFormula(page);
   await choice(page).getByText('Colour scale').click();
