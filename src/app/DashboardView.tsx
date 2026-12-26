@@ -1,5 +1,13 @@
 import { Box, Button, Group, Stack, Tabs, Text, Title } from '@mantine/core';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 import { screenKey } from '../live/item-inspection';
 import type { LiveState } from '../live/live-state';
 import { containerOf, SCREEN } from '../model/containers';
@@ -20,7 +28,7 @@ import { ArrangeButtons } from './ArrangeButtons';
 import { ContainerButtons } from './ContainerButtons';
 import { DashboardSettingsPanel } from './DashboardSettingsPanel';
 import { DeleteWidgetDialog } from './DeleteWidgetDialog';
-import { FontsContext } from './font-context';
+import { FontFilesContext, FontsContext } from './font-context';
 import { ImagesContext } from './images-context';
 import { ImagesTab } from './ImagesTab';
 import { FormulaProblems } from './FormulaProblems';
@@ -59,6 +67,7 @@ import { TestValuesPanel } from './TestValuesPanel';
 import { useAddItem } from './use-add-item';
 import { useCanvasView } from './use-canvas-view';
 import { useDashboardFonts, useDashboardImages, useImagesSource } from './use-dashboard-resources';
+import type { TakeMoment } from './use-export';
 import { useFormulaSession } from './use-formula-session';
 import { useHistoryKeys } from './use-history-keys';
 import { useGuides } from './use-guides';
@@ -97,6 +106,8 @@ interface Props {
   onTestStateChange: (change: Partial<TestState>) => void;
   saveStatus: SaveStatus;
   onExport: () => void;
+  /** Given the way to take a moment of the dashboard, for its pictures. */
+  takeMomentRef: RefObject<TakeMoment | null>;
   /** Each change of one gesture passes that gesture's symbol. */
   onEdit: (edit: Edit, gesture?: Gesture) => void;
   guides: Guides;
@@ -120,6 +131,7 @@ export function DashboardView({
   onTestStateChange,
   saveStatus,
   onExport,
+  takeMomentRef,
   onEdit,
   guides,
   onEditGuides,
@@ -196,7 +208,9 @@ export function DashboardView({
     variables,
     choice,
     opened,
+    takeMoment,
   } = useLiveScreen(dashboardPackage, computedPick, gameState, testValuesAt, onSample);
+  useImperativeHandle(takeMomentRef, () => takeMoment, [takeMoment]);
   const autoShown = { fileName: main.fileName, screenIndex: choice?.screenIndex ?? 0 };
   // The frame may be of an earlier version, with the screen at another place.
   // Memoised, which also lets the compiler keep the memos below.
@@ -919,19 +933,21 @@ export function DashboardView({
                 {screenSettings.inspected === null && (
                   <ImagesContext value={imagesSource}>
                     <FontsContext value={fonts}>
-                      <WidgetFilesContext value={widgets}>
-                        <PropertyPanel
-                          selectedCount={selectedPaths.length}
-                          inspected={inspection.inspected}
-                          shown={inspection.shown}
-                          received={received}
-                          problems={live?.problems ?? []}
-                          live={!drawsStatic}
-                          onEdit={onEdit}
-                          openFormula={formula.property}
-                          onOpenFormula={formula.open}
-                        />
-                      </WidgetFilesContext>
+                      <FontFilesContext value={dashboardPackage.fonts}>
+                        <WidgetFilesContext value={widgets}>
+                          <PropertyPanel
+                            selectedCount={selectedPaths.length}
+                            inspected={inspection.inspected}
+                            shown={inspection.shown}
+                            received={received}
+                            problems={live?.problems ?? []}
+                            live={!drawsStatic}
+                            onEdit={onEdit}
+                            openFormula={formula.property}
+                            onOpenFormula={formula.open}
+                          />
+                        </WidgetFilesContext>
+                      </FontFilesContext>
                     </FontsContext>
                   </ImagesContext>
                 )}

@@ -16,14 +16,9 @@ import {
 } from './dashboard';
 import { updateFile } from './edit-dashboard';
 import type { ImageFile, ImageSize } from './image-file';
-import {
-  fileImageRefs,
-  imageRefs,
-  itemsWithImageName,
-  withImageName,
-  type ImageRef,
-} from './image-refs';
+import { fileImageRefs, imageRefs, itemsWithImageName, withImageName } from './image-refs';
 import { withImageSize } from './image-size';
+import type { NameRef } from './names-in-files';
 
 /** An image as one of the files that hold it names it. */
 export interface ImageId {
@@ -41,7 +36,7 @@ export interface DashboardImage extends ImageId {
   readonly files: readonly string[];
   /** Another entry has its name. */
   readonly ambiguous: boolean;
-  readonly uses: readonly ImageRef[];
+  readonly uses: readonly NameRef[];
 }
 
 /** A picture to add, as `readImageFile` read it. */
@@ -58,7 +53,7 @@ export function listImages(dashboardPackage: DashboardPackage): DashboardImage[]
     bytes: Uint8Array | null;
     size: ImageSize | null;
     files: string[];
-    uses: ImageRef[];
+    uses: NameRef[];
   }[] = [];
   const byName = new Map<string, typeof entries>();
   for (const file of filesOf(dashboardPackage)) {
@@ -106,15 +101,20 @@ const DEVICE = /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i;
 
 /** A file's name as the name of an image: without its extension and what cannot be in a name. */
 export function imageName(fileName: string): string {
-  const name = fileName
-    .replace(/\.(png|jpe?g|svg)$/i, '')
+  const name = cleanName(fileName.replace(/\.(png|jpe?g|svg)$/i, ''), 'image');
+  // "None" is what SimHub writes for no image (docs/format/simhub-item-model.md).
+  return name.toLowerCase() === 'none' ? `${name} image` : name;
+}
+
+/** `text` without what Windows cannot have in a file name; `kind` when nothing is left. */
+export function cleanName(text: string, kind: string): string {
+  const name = text
     .replace(FORBIDDEN, '')
     .replace(/^(\s|\._)+/, '')
     .slice(0, 80)
     .replace(/[\s.]+$/, '');
-  if (name === '') return 'image';
-  // "None" is what SimHub writes for no image (docs/format/simhub-item-model.md).
-  return DEVICE.test(name) || name.toLowerCase() === 'none' ? `${name} image` : name;
+  if (name === '') return kind;
+  return DEVICE.test(name) ? `${name} ${kind}` : name;
 }
 
 /** `name`, or else its first free number from 2, whatever the case. */

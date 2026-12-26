@@ -32,7 +32,7 @@ export function historyShortcut(
   return letter === 'y' && platform === 'windows' && !shiftKey ? 'redo' : null;
 }
 
-/** Undo and redo from the keyboard, everywhere but in a text field and in Preview. */
+/** Undo and redo from the keyboard, everywhere but in a text field, in a dialog and in Preview. */
 export function useHistoryKeys(
   preview: boolean,
   onHistory: (change: (history: History) => History) => void,
@@ -44,7 +44,10 @@ export function useHistoryKeys(
       if (action === null || isTextField(event.target)) return;
       // Also with nothing to do: the browser would undo what was typed in a field left earlier.
       event.preventDefault();
-      if (!preview) onHistory(action === 'undo' ? undone : redone);
+      // Not `modalOpen`: a dialog is on the page while it fades out, and what it did can be undone.
+      const inDialog =
+        event.target instanceof Element && event.target.closest('[aria-modal="true"]') !== null;
+      if (!preview && !inDialog) onHistory(action === 'undo' ? undone : redone);
     },
     { capture: true },
   );

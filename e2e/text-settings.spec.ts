@@ -121,7 +121,11 @@ test('text, font, size and alignment change the canvas, undo and export', async 
   const font = field(page, 'Font').or(list(page, 'Font'));
   await font.click();
   const options = page.getByRole('listbox').getByRole('option');
-  await expect(options).toHaveText(['D-DIN DINCondensed', 'Turret Road']);
+  await expect(options).toHaveText([
+    'D-DIN DINCondensed (D-DIN Condensed)',
+    'Turret Road',
+    'Add font…',
+  ]);
   await expect(options.getByText('D-DIN DINCondensed')).toHaveCSS(
     'font-family',
     /"D-DIN DINCondensed"/,
@@ -188,8 +192,8 @@ test('another font name can be typed and is warned about next to the field', asy
   await expect(own(page).getByText(/This text has/)).toHaveCount(0);
 
   await font.fill('Comic');
-  // Every font stays in the list while typing.
-  await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(2);
+  // Every font stays in the list while typing, and so does "Add font…".
+  await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(3);
   await font.press('Enter');
   await expect(warning).toContainText('not one of the dashboard');
   await expect(warning).toContainText('drawn with sans-serif');

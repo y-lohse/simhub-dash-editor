@@ -63,7 +63,7 @@ const positions = (guides: Guides, dashboardPackage: DashboardPackage, fileName 
 
 /** As IndexedDB keeps it. */
 function reloaded(dashboardPackage: DashboardPackage, guides: Guides) {
-  const record = structuredClone(toStored(dashboardPackage, false, newTestState(), guides));
+  const record = structuredClone(toStored(dashboardPackage, false, false, newTestState(), guides));
   const restored = fromStored(record);
   if (!restored.ok) throw new Error(restored.error);
   return restored;
@@ -145,7 +145,7 @@ describe('saved guides', () => {
 
   it('name the screen by its ScreenId', () => {
     const dashboard = opened(['a', 'b']);
-    const stored = toStored(dashboard, false, newTestState(), guided(dashboard));
+    const stored = toStored(dashboard, false, false, newTestState(), guided(dashboard));
     expect(stored.guides).toMatchObject([
       { fileName: MAIN, screen: 'a' },
       { fileName: MAIN, screen: 'b' },
@@ -161,7 +161,9 @@ describe('saved guides', () => {
 
   it('are none in a record from before there were guides', () => {
     const dashboard = opened(['a']);
-    const old = structuredClone(toStored(dashboard, false, newTestState(), guided(dashboard)));
+    const old = structuredClone(
+      toStored(dashboard, false, false, newTestState(), guided(dashboard)),
+    );
     Reflect.deleteProperty(old, 'guides');
     const restored = fromStored(old);
     expect(restored.ok && restored.guides).toEqual({});
@@ -170,7 +172,7 @@ describe('saved guides', () => {
   it('are not in the files, nor make them differ', () => {
     const dashboard = opened(['a', undefined], ['a']);
     const files = writeDashboardFolder(dashboard);
-    const { files: saved } = toStored(dashboard, false, newTestState(), guided(dashboard));
+    const { files: saved } = toStored(dashboard, false, false, newTestState(), guided(dashboard));
     expect(saved).toEqual(files);
     const restored = reloaded(dashboard, guided(dashboard));
     expect(writeDashboardFolder(restored.dashboardPackage)).toEqual(files);

@@ -11,8 +11,10 @@ import {
   type DashboardImage,
   type ImageId,
 } from '../model/edit-images';
-import { DeleteImageDialog } from './DeleteImageDialog';
+import { DeleteInUseDialog } from './DeleteInUseDialog';
 import { droppedImages } from './dropped-files';
+import { fileSize, usesLabel } from './file-summary';
+import { FontsSection } from './FontsSection';
 import { ImageThumbnail } from './ImageThumbnail';
 import { readPictures } from './read-pictures';
 import { RenameField } from './RenameField';
@@ -26,7 +28,7 @@ interface Props {
 }
 
 /**
- * The dashboard's images, and what can be done with them. Memoised: the editor renders at every
+ * The dashboard's images and fonts, and what can be done with them. Memoised: the editor renders at every
  * frame of the live loop, and this has no part in it.
  */
 export const ImagesTab = memo(function ImagesTab({ dashboardPackage, onEdit }: Props) {
@@ -34,6 +36,7 @@ export const ImagesTab = memo(function ImagesTab({ dashboardPackage, onEdit }: P
   const [messages, setMessages] = useState<readonly string[]>([]);
   const [renaming, setRenaming] = useState<ImageId | null>(null);
   const [deleting, setDeleting] = useState<ImageId | null>(null);
+  const [addingFont, setAddingFont] = useState(false);
   const adding = useRef<HTMLInputElement>(null);
   const replacing = useRef<HTMLInputElement>(null);
   const replaced = useRef<ImageId | null>(null);
@@ -81,15 +84,26 @@ export const ImagesTab = memo(function ImagesTab({ dashboardPackage, onEdit }: P
       }}
     >
       <Box p="xs" style={{ flexShrink: 0 }}>
-        <Button
-          size="xs"
-          fullWidth
-          onClick={() => {
-            adding.current?.click();
-          }}
-        >
-          Add image…
-        </Button>
+        <Group gap={6} grow>
+          <Button
+            size="xs"
+            px={4}
+            onClick={() => {
+              adding.current?.click();
+            }}
+          >
+            Add image…
+          </Button>
+          <Button
+            size="xs"
+            px={4}
+            onClick={() => {
+              setAddingFont(true);
+            }}
+          >
+            Add font…
+          </Button>
+        </Group>
         <input
           ref={adding}
           type="file"
@@ -137,6 +151,9 @@ export const ImagesTab = memo(function ImagesTab({ dashboardPackage, onEdit }: P
         </Alert>
       )}
       <Box style={{ flex: 1, minHeight: 0, overflow: 'auto' }} px="xs" pb="xs">
+        <Text component="h3" size="xs" fw={600} m={0} mb={4}>
+          Images
+        </Text>
         {images.length === 0 && (
           <Text size="xs" c="dimmed">
             No images yet. Add one, or drop PNG, JPG or SVG files here.
@@ -240,16 +257,26 @@ export const ImagesTab = memo(function ImagesTab({ dashboardPackage, onEdit }: P
             );
           })}
         </Stack>
+        <FontsSection
+          dashboardPackage={dashboardPackage}
+          onEdit={onEdit}
+          adding={addingFont}
+          onAdded={() => {
+            setAddingFont(false);
+          }}
+        />
       </Box>
-      <DeleteImageDialog
-        image={asked ?? null}
+      <DeleteInUseDialog
+        used={asked ?? null}
         onCancel={() => {
           setDeleting(null);
         }}
         onDelete={() => {
           if (deleting !== null) remove(deleting);
         }}
-      />
+      >
+        The settings that show it will have no image.
+      </DeleteInUseDialog>
     </Box>
   );
 });
@@ -258,14 +285,8 @@ function summary({ size, bytes, uses }: DashboardImage): string {
   return [
     size === null ? null : `${String(size.width)} × ${String(size.height)}`,
     bytes === null ? 'file missing' : fileSize(bytes.length),
-    uses.length === 0 ? 'not used' : `${String(uses.length)} ${uses.length === 1 ? 'use' : 'uses'}`,
+    usesLabel(uses.length),
   ]
     .filter((part) => part !== null)
     .join(' · ');
-}
-
-function fileSize(bytes: number): string {
-  if (bytes < 1024) return `${String(bytes)} B`;
-  if (bytes < 1024 * 1024) return `${String(Math.round(bytes / 1024))} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }

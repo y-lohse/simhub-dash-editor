@@ -13,6 +13,10 @@ describe('packageDashboardFolder', () => {
   it('puts every file under the folder name with \\ separators, without the README', () => {
     expect(Object.keys(unzipSync(bytes)).sort()).toEqual([
       'to-confirm\\OFL.txt',
+      'to-confirm\\Oxanium OFL.txt',
+      'to-confirm\\Stint Ultra Condensed OFL.txt',
+      'to-confirm\\_SHFonts\\Oxanium-VariableFont_wght.ttf',
+      'to-confirm\\_SHFonts\\StintUltraCondensed-Regular.ttf',
       'to-confirm\\_SHFonts\\TurretRoad-Medium.ttf',
       'to-confirm\\_SHFonts\\TurretRoad-Regular.ttf',
       'to-confirm\\to-confirm.djson',
