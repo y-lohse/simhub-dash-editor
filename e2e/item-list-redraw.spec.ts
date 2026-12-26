@@ -49,6 +49,7 @@ test('an edit draws again only the rows it changes', async ({ page }) => {
   await remember(page);
   await rectangle(page, 'front').click();
   await expect(rectangle(page, 'front')).toHaveAttribute('aria-selected', 'true');
+  await expect(rectangle(page, 'front')).toBeFocused();
   expect((await drawnAgain(page)).sort()).toEqual(['0', '1']);
 
   await remember(page);
