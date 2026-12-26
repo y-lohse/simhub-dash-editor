@@ -226,9 +226,22 @@ describe('ArcGaugeItem', () => {
     expect(at(180)).toEqual(BLUE);
   });
 
-  it('draws the full circle under both arcs', () => {
-    const { at } = draw({ SweepColor: '#80FF0000', CompleteCircleEnabled: true });
-    expect(at(45)).toEqual([128, 127, 0, 255]);
+  it('draws the full circle only outside the sweep, not under either arc', () => {
+    const { at } = draw({
+      SweepAngle: 180,
+      Value: 50,
+      SweepColor: '#80FF0000',
+      SweepBackgroundColor: '#800000FF',
+      CompleteCircleEnabled: true,
+    });
+    expect(at(45)).toEqual(HALF_RED);
+    expect(at(135)).toEqual([0, 0, 128, 255]);
+    expect(at(270)).toEqual(GREEN);
+  });
+
+  it('draws the rest of the circle on the other side for a sweep the other way', () => {
+    const { at } = draw({ SweepAngle: -90, Value: 100, CompleteCircleEnabled: true });
+    expect(ring(at)).toBe(runs(['G', 270], ['R', 90]));
   });
 
   it('draws nothing for a thickness of 0, and a pie for one over the radius', () => {

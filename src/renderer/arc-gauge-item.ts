@@ -37,7 +37,8 @@ export function arcSweeps(
 }
 
 /**
- * Draws an ArcGaugeItem's arcs in `box`: the full circle, the unfilled arc, then the filled one.
+ * Draws an ArcGaugeItem's arcs in `box`: the rest of the full circle, the unfilled arc, then the
+ * filled one.
  * `drawItemBox` draws the background and border around them.
  */
 export function drawArcGaugeContent(
@@ -122,7 +123,11 @@ export function drawArcGaugeContent(
     ctx.strokeStyle = color;
     ctx.stroke();
   };
-  if (complete) stroke('CompleteCircleColor', 0, 360);
+  if (complete) {
+    // Only the part of the ring outside the sweep.
+    const turn = arcs.valueSweep + arcs.backgroundSweep;
+    stroke('CompleteCircleColor', start + turn, (turn < 0 ? -360 : 360) - turn);
+  }
   stroke('SweepBackgroundColor', arcs.backgroundStart, arcs.backgroundSweep);
   if (value !== undefined && minimum !== undefined && maximum !== undefined) {
     stroke('SweepColor', start, arcs.valueSweep);
