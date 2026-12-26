@@ -62,7 +62,8 @@ async function addGuide(page: Page, side: 'top' | 'left', x: number, y: number) 
   await page.mouse.up();
   const name =
     side === 'top' ? `Horizontal guide at ${String(y)}` : `Vertical guide at ${String(x)}`;
-  await expect(guide(page, name)).toBeFocused();
+  await expect(guide(page, name)).toBeVisible();
+  await expect(guide(page, name)).not.toBeFocused();
 }
 
 /** The place of the guide's line on the page, along its axis. */
@@ -89,7 +90,7 @@ test('an item snaps to a guide dragged out; it is there after a reload and not i
   await expect(label(page)).toHaveText('Left 203');
   await page.mouse.up();
   await expect(label(page)).toHaveCount(0);
-  await expect(guide(page, 'Vertical guide at 203')).toBeFocused();
+  await expect(guide(page, 'Vertical guide at 203')).toBeVisible();
   await addGuide(page, 'top', 500, 283);
   expect(await exported(page, 'Moving.djson')).toBe(before);
 
@@ -142,7 +143,7 @@ test('adding, moving and removing a guide are undone and redone in order with ed
   await press(page, 203, 460);
   await moveTo(page, 390, 460);
   await page.mouse.up();
-  await expect(guide(page, 'Vertical guide at 390')).toBeFocused();
+  await guide(page, 'Vertical guide at 390').focus();
   await keys(page, 'Delete');
   await expect(guides(page)).toHaveCount(0);
 
@@ -259,36 +260,59 @@ test('a double-click types the position; the keyboard adds, types and removes', 
   await expect(guides(page)).toHaveCount(0);
 });
 
-test('Delete removes the selected guide and not an item with it', async ({ page }) => {
+test('a click on a guide goes to what lies under it; a drag moves only the guide', async ({
+  page,
+}) => {
   await openFull(page);
   await addGuide(page, 'left', 100, 300);
-  await click(page, 60, 80);
-  await expect(selected(page)).toHaveCount(1);
-  // The guide crosses the selected item: a press on it is the guide's.
+  const line = guide(page, 'Vertical guide at 100');
+  // It crosses "box".
   await click(page, 100, 80);
-  await expect(guide(page, 'Vertical guide at 100')).toBeFocused();
+  await expect(selected(page)).toHaveCount(1);
+  await expect(line).not.toBeFocused();
+  await page.keyboard.down('Shift');
+  await click(page, 100, 80);
+  await page.keyboard.up('Shift');
   await expect(selected(page)).toHaveCount(0);
-  await keys(page, 'Delete');
-  await expect(guides(page)).toHaveCount(0);
-  await keys(page, 'Delete');
-  await expect(treeItem(page, 'RectangleItem', 'box')).toBeVisible();
 
-  // With the item still selected, as after Tab.
-  await keys(page, 'Control+z');
+  // Dragged over the item and back where it was: not a click.
+  await press(page, 100, 80);
+  await moveTo(page, 130, 80);
+  await expect(label(page)).toHaveText('Left 130');
+  await moveTo(page, 100, 80);
+  await page.mouse.up();
+  await expect(label(page)).toHaveCount(0);
+  await expect(selected(page)).toHaveCount(0);
+
+  // What is selected stays so while a guide is dragged.
+  await click(page, 100, 80);
+  await press(page, 100, 300);
+  await moveTo(page, 120, 300);
+  await page.mouse.up();
+  await expect(guide(page, 'Vertical guide at 120')).toBeVisible();
+  await expect(selected(page)).toHaveCount(1);
+  // Where nothing lies under it, a click selects nothing.
+  await click(page, 120, 300);
+  await expect(selected(page)).toHaveCount(0);
+
+  // Over an item a double-click is the item's too.
+  await page.mouse.dblclick(...(await at(page, 120, 80)));
+  await expect(selected(page)).toHaveCount(1);
+  await expect(field(page)).toHaveCount(0);
+  await keys(page, 'Delete');
+  await expect(treeItem(page, 'RectangleItem', 'box')).toHaveCount(0);
+  await expect(guides(page)).toHaveCount(1);
+});
+
+test('with the keyboard, Delete removes the guide and not an item with it', async ({ page }) => {
+  await openFull(page);
+  await addGuide(page, 'left', 100, 300);
   await click(page, 60, 80);
   await expect(selected(page)).toHaveCount(1);
   await guide(page, 'Vertical guide at 100').focus();
   await keys(page, 'Delete');
   await expect(guides(page)).toHaveCount(0);
   await expect(treeItem(page, 'RectangleItem', 'box')).toBeVisible();
-  // A click elsewhere takes the selection from a guide: Delete is the item's again.
-  await keys(page, 'Control+z');
-  await click(page, 100, 300);
-  await expect(guide(page, 'Vertical guide at 100')).toBeFocused();
-  await click(page, 60, 80);
-  await keys(page, 'Delete');
-  await expect(treeItem(page, 'RectangleItem', 'box')).toHaveCount(0);
-  await expect(guides(page)).toHaveCount(1);
 });
 
 test('a guide takes a few pixels only, and none from handles and corners', async ({ page }) => {
@@ -437,7 +461,7 @@ test('rulers and guides are in dashboard pixels at every zoom and pan', async ({
   await page.mouse.move(line.x + 40, line.y + 300, { steps: 4 });
   await page.mouse.up();
   const to = 203 + Math.round(40 / scale);
-  await expect(guide(page, `Vertical guide at ${String(to)}`)).toBeFocused();
+  await expect(guide(page, `Vertical guide at ${String(to)}`)).toBeVisible();
 });
 
 test('Shift + R hides rulers and guides and is remembered; Preview shows neither', async ({
