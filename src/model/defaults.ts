@@ -41,6 +41,8 @@ export const TEXT_ITEM_DEFAULTS = {
   TextWrapping: 1,
   ShadowDepth: 0,
   ShadowBlur: 0,
+  ShadowColor: '#FF808080',
+  ShadowDirection: 315,
   CharWidth: 40,
   SpecialCharsWidth: 20,
   SpecialChars: '.,:;',

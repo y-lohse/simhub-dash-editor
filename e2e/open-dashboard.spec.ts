@@ -105,8 +105,8 @@ test('shows warnings and unsupported items', async ({ page }) => {
   await page.getByLabel('Open a dashboard folder').setInputFiles(problems);
 
   await expect(page.getByRole('banner').getByRole('heading', { name: 'Problems' })).toBeVisible();
-  // Two import and font warnings, and two things the renderer could not draw.
-  await expect(status(page).getByRole('button', { name: /problem/ })).toHaveText('4 problems');
+  // Two import and font warnings, and one thing the renderer could not draw.
+  await expect(status(page).getByRole('button', { name: /problem/ })).toHaveText('3 problems');
 
   await openProblems(page);
   const warnings = page.getByRole('region', { name: 'Warnings', exact: true });

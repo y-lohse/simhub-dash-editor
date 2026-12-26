@@ -13,6 +13,10 @@ const TURRET_ROAD: TextFonts = {
   lineMetrics: new Map([['turret road', { baseline: 0.85, lineSpacing: 1.093 }]]),
 };
 const box = { left: 10, top: 10, width: 180, height: 80 };
+const createSurface = (width: number, height: number) => {
+  const bitmap = createCanvas(width, height);
+  return { ctx: bitmap.getContext('2d'), bitmap };
+};
 
 beforeAll(() => {
   GlobalFonts.registerFromPath(
@@ -56,7 +60,7 @@ function draw(props: Partial<TextItemProps>, fonts: TextFonts = TURRET_ROAD) {
     ctx,
     box,
     { $type: TEXT, Font: 'Turret Road', FontSize: 20, Text: 'Ag', ...props },
-    fonts,
+    { fonts, createSurface },
     'TextItem "t"',
     warnings,
   );
@@ -172,7 +176,7 @@ describe('drawText', () => {
         ctx,
         box,
         { $type: TEXT, Font: 'Turret Road', FontSize: 20, ...props },
-        TURRET_ROAD,
+        { fonts: TURRET_ROAD, createSurface },
         't',
         [],
       );
@@ -267,23 +271,12 @@ describe('drawText', () => {
     },
   );
 
-  it('warns about what is not drawn yet', () => {
-    expect(draw({ UseMonospacedText: true, ShadowDepth: 3 }).warnings).toEqual([
-      'TextItem "t" has a text shadow (ShadowDepth, ShadowBlur), which is not drawn yet.',
-    ]);
-    expect(draw({ ShadowBlur: 2 }).warnings).toHaveLength(1);
-  });
-
   it.each([false, true])(
-    'warns once about a TextMask that is not empty, with UseMonospacedText %s',
+    'draws nothing for a TextMask, without a warning, with UseMonospacedText %s',
     (UseMonospacedText) => {
-      expect(draw({ UseMonospacedText }).warnings).toEqual([]);
-      expect(draw({ UseMonospacedText, TextMask: '' }).warnings).toEqual([]);
-      for (const TextMask of ['0000000000', '88:88', ' ']) {
-        expect(draw({ UseMonospacedText, TextMask }).warnings).toEqual([
-          'TextItem "t" has a text mask (TextMask), which is not drawn yet.',
-        ]);
-      }
+      const { calls, warnings } = draw({ UseMonospacedText, TextMask: '888' });
+      expect(calls.map((call) => call.text).join('')).toBe('Ag');
+      expect(warnings).toEqual([]);
     },
   );
 });
