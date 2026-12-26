@@ -29,6 +29,17 @@ export function variableNameProblem(
     : `Another variable is already called “${other.VariableName ?? ''}”.`;
 }
 
+/** A variable of a file, or one a widget item passes. */
+export function newDashboardVariable(name: string, expression: string): DashboardVariable {
+  return asNewVariable({
+    VariableName: name,
+    EvaluateOnlyOnce: false,
+    OverrideWithParentDashboardVariableWhenAvailable: true,
+    ValueExpression: { Expression: expression },
+    EvaluateBeforeScreenRoles: false,
+  });
+}
+
 /** The package with a new variable at the end of the file's list, and that variable's identity. */
 export function addVariable(
   dashboardPackage: DashboardPackage,
@@ -38,13 +49,7 @@ export function addVariable(
   const added = updateVariables(dashboardPackage, fileName, (variables) => {
     let number = 1;
     while (variableNameProblem(variables, -1, `Variable${String(number)}`) !== null) number++;
-    const variable = asNewVariable({
-      VariableName: `Variable${String(number)}`,
-      EvaluateOnlyOnce: false,
-      OverrideWithParentDashboardVariableWhenAvailable: true,
-      ValueExpression: { Expression: '' },
-      EvaluateBeforeScreenRoles: false,
-    });
+    const variable = newDashboardVariable(`Variable${String(number)}`, '');
     identity = variableIdentity(variable, variables.length);
     return [...variables, variable];
   });

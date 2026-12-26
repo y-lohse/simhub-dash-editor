@@ -65,6 +65,7 @@ import { localDateTicks } from './temporal-text';
 import type { TestState } from './test-state';
 import { testValuesFor } from './test-values';
 import { TestValuesPanel } from './TestValuesPanel';
+import { TurnIntoWidgetDialog } from './TurnIntoWidgetDialog';
 import { useAddItem } from './use-add-item';
 import { useCanvasView } from './use-canvas-view';
 import { useDashboardFonts, useDashboardImages, useImagesSource } from './use-dashboard-resources';
@@ -565,6 +566,7 @@ export function DashboardView({
           widgetActions.create(values);
         }}
       />
+      <TurnIntoWidgetDialog {...itemActions.intoWidget} />
       <GridGuidesDialog
         grid={guideControl.grid}
         size={selectedFile === undefined ? null : baseSize(selectedFile.dashboard)}

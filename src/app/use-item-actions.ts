@@ -25,6 +25,7 @@ import type { SelectionControl } from './use-item-selection';
 import { useKeyDown } from './use-key-down';
 import { usePointerHeld } from './use-pointer-held';
 import type { OnEdit } from './use-setting-edit';
+import { useWidgetFromItems, type WidgetFromItems } from './use-widget-from-items';
 
 /**
  * What was selected on the version of the dashboard an action changed, for undo to bring back when
@@ -65,6 +66,7 @@ export interface ItemActions {
   readonly move: (paths: readonly string[], place: ItemPlace) => void;
   /** Wraps the selected items, or adds an empty container. */
   readonly wrap: (action: 'group' | 'layer') => void;
+  readonly intoWidget: WidgetFromItems;
 }
 
 const LOCKED = 'Locked items, and containers holding one, cannot be cut or deleted.';
@@ -194,6 +196,17 @@ export function useItemActions({
     tell(result.notice, result.dashboardPackage);
   };
 
+  const intoWidget = useWidgetFromItems({
+    dashboardPackage,
+    items,
+    paths,
+    drawn,
+    add: (screen, added) => {
+      add(screen, added.dashboardPackage, added.paths);
+    },
+    tell,
+  });
+
   const pressed = usePointerHeld();
 
   useKeyDown(
@@ -257,7 +270,9 @@ export function useItemActions({
       { ...entry('group', 'Group', held), description: CONTAINER_DESCRIPTIONS.group },
       { ...entry('layer', 'Layer', held), description: CONTAINER_DESCRIPTIONS.layer },
       entry('ungroup', 'Ungroup', stuck),
+      intoWidget.entry,
     ],
+    intoWidget: intoWidget.dialog,
     wrap: run,
     hint: joined(hints),
     notice:

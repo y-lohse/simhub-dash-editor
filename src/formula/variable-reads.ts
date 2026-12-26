@@ -82,7 +82,7 @@ export function renameVariableReads(source: string, from: string, to: string): R
 }
 
 /** The literal text a computed name starts with; empty when it can start with anything. */
-function writtenStart(node: FormulaNode): string {
+export function writtenStart(node: FormulaNode): string {
   let first = node;
   while (first.kind === 'binary' && first.operator === '+') first = first.left;
   return first.kind === 'string' ? first.value : '';

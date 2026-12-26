@@ -167,7 +167,7 @@ export function ungrouped(
   };
 }
 
-function lineUpNotice(items: readonly Item[], container: string): string | null {
+export function lineUpNotice(items: readonly Item[], container: string): string | null {
   const holder = container === SCREEN ? undefined : itemAtPath(items, container);
   if (holder === undefined || !isGroup(holder)) return null;
   const { left, top } = positionsSetByLayout(holder.props);
