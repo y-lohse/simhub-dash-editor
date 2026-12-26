@@ -24,7 +24,6 @@ The JSON is indented for diffs; SimHub reads it like its own compact files. Edit
 
 | Screen | Cases | Open question |
 |---|---|---|
-| Text mask and shadow | `TextMask` with a shorter text at each alignment, without a text, longer than the text and without `TextMaskColor`; `ShadowDepth`, `ShadowDirection` and `ShadowBlur`, and no `ShadowColor` | Where is the mask drawn, and when? How dark is the shadow, and where does it fall? |
 | Gauge fill and ellipse image | a gauge without `PAW` and two whose `PAW` disagrees with `Value`; `EllipseBackgroundImage` with a clear and a filled ellipse, a transparent image and a thick outline | Does the gauge fill to `Value` (70, 70 and 30 %)? Is the image clipped to the ellipse, and over or under `FillColor`? |
 | Arc gauge | a 280 × 140 box without and with `UseEllipse` (the second with a 45° arc over its full circle); `CompleteCircleEnabled` on a half circle with a see-through unfilled colour; a value above and below the range | Where does the circle sit in a wide box? Where does 45° fall on an ellipse? Is the whole circle drawn, showing through the unfilled colour? Does the arc stop at its ends? |
 | Button | a disabled button with an image, a border and a child; two to hold with the pointer (`PressedOpacity` 25, and without the key); one to click once (`ButtonStyle` 1) | Is only the image faded, or the whole button? How does a held button look, with and without `PressedOpacity`? Does `ButtonStyle` 1 stay pressed after a click? |
@@ -32,8 +31,9 @@ The JSON is indented for diffs; SimHub reads it like its own compact files. Edit
 | Screen background image | a square transparent image as a 16:9 screen's `Background`, over an opaque `BackgroundColor` | Is it stretched to the screen, fitted, cropped, tiled or shown at its own size? Is the colour seen through it? |
 | Images | a PNG, a JPG, a JPG whose EXIF says to turn it, an SVG with `width` and `height`, one with a `viewBox` only, each with `AutoSize`; the first SVG stretched to 240 × 240 | Are all drawn (the descriptor of an SVG is a guess)? Is each grey box the size of its picture? Is the EXIF picture turned? Is the stretched SVG sharp? In the PNG and both JPGs the red square should be at the top left, the white bar at the bottom. |
 | Google fonts | a variable font without `FontWeight`, with `ExtraLight` and with `Bold`; a font whose family is "Stint Ultra Condensed", named `Stint` and by its full name; `Stint` in `Bold`, which the font does not have | Are the three weights of the first row different, and is the first one Regular rather than hair-thin? Are both names of the second row drawn in the narrow slab font? Is the last one thickened? |
+| Text shadow | `ShadowColor` `#40FF0000` (mostly see-through) with `ShadowDepth` 10 | Is the shadow solid red, as the editor draws it (the colour's alpha ignored), or faint? |
 
-The editor does not draw text masks, text shadows or ellipse images yet, so its baselines show these items without them. Image filters have no case: their keys are unknown.
+The editor does not draw ellipse images yet, so its baselines show these items without them. Image filters have no case: their keys are unknown.
 
 The dashboard always keeps at least one screen so SimHub can still load it; new cases go on a screen named after their topic.
 

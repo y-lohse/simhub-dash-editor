@@ -40,6 +40,7 @@ The JSON is indented for diffs; SimHub reads it like its own compact files. Edit
 | Monospaced text | `CharWidth` 30 with `SpecialCharsWidth` 12, the same with `SpecialChars` `"."`, `HorizontalAlignment` 2, and `CharWidth` 16 (cells narrower than the glyphs) |
 | Arc gauge | Clockwise and counter-clockwise, `SweepStartAngle`, a negative `SweepAngle`, `ArcThickness` thin, thick and over the radius, a box that is not square with and without `UseEllipse`, `SweepRangeSteps`, values below, at and above the range, a zero range, a minimum above the maximum, a range around 0, `CompleteCircleEnabled`, see-through colours, background and border, `Rotation` |
 | Button | Image over the background; `IsEnabled` false at two `DisabledOpacity`; `PressedOpacity` and `PressedImage` at rest; `Opacity` 50; `AutoSize`; a `library:` image; border with radius and a child past the box; items in a row and a column; a button in a button; each kind of action and `ButtonStyle` 1 |
+| Text mask and shadow | `TextMask` with a shorter text at each alignment, without a text, longer than the text and without `TextMaskColor` (SimHub draws none of them). `ShadowDepth` 10 falling to the default direction and to 0; `ShadowBlur` 10 with and without depth; no `ShadowColor` |
 | Skew and blur | `SkewAngleX`, `SkewAngleY`, both, and with `Rotation` (the grey outline is where the item is without them); `BlurRadius` on rectangles, a text and an image, negative, with a border and with `Rotation` |
 
 On the GroupItem layout screen, the labels shorten the keys:

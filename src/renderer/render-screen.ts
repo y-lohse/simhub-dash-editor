@@ -457,7 +457,7 @@ function drawItem<Bitmap extends Size>(
       return;
     case 'TextItem':
       drawItemBox(ctx, box, item.props, label, warnings, () => {
-        drawText(ctx, box, item.props, assets.fonts, label, warnings);
+        drawText(ctx, box, item.props, assets, label, warnings);
       });
       return;
     case 'RectangleItem':

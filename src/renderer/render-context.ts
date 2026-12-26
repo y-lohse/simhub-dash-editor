@@ -29,6 +29,10 @@ export type RenderContext = Pick<
   | 'font'
   | 'textBaseline'
   | 'textAlign'
+  | 'shadowColor'
+  | 'shadowBlur'
+  | 'shadowOffsetX'
+  | 'shadowOffsetY'
 > & {
   getTransform(): Pick<DOMMatrixReadOnly, 'a' | 'b' | 'c' | 'd' | 'e' | 'f'>;
 };

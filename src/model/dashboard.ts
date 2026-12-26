@@ -144,6 +144,8 @@ export interface TextItemProps extends DrawableItemProps<'TextItem'> {
   TextWrapping?: number;
   ShadowDepth?: number;
   ShadowBlur?: number;
+  ShadowColor?: string;
+  ShadowDirection?: number;
   TextMask?: string;
   UseMonospacedText?: boolean;
   CharWidth?: number;

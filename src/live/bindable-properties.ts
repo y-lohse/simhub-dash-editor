@@ -82,6 +82,8 @@ const TEXT_ITEM: Targets<TextItemProps> = {
   TextWrapping: 'unbindable',
   ShadowDepth: 'int',
   ShadowBlur: 'int',
+  ShadowColor: 'Color',
+  ShadowDirection: 'double',
   TextMask: 'string',
   UseMonospacedText: 'bool',
   CharWidth: 'double',

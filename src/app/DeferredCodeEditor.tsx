@@ -1,6 +1,7 @@
 import { Button, Stack, Text } from '@mantine/core';
-import { useEffect, useState, type ComponentProps } from 'react';
+import { useContext, useEffect, useState, type ComponentProps } from 'react';
 import type { CodeEditor } from './CodeEditor';
+import { SaveContext } from './save-context';
 import { isTextField } from './text-field';
 
 type Editor = typeof CodeEditor;
@@ -38,6 +39,13 @@ export function DeferredCodeEditor(props: ComponentProps<Editor>) {
     };
   }, [Loaded]);
 
+  // The last change is saved after a pause: reloading waits for it, and stops if that fails.
+  const saved = useContext(SaveContext).kind;
+  const [reloading, setReloading] = useState(false);
+  useEffect(() => {
+    if (reloading && saved === 'saved') window.location.reload();
+  }, [reloading, saved]);
+
   if (Loaded !== null) return <Loaded {...props} autoFocus={props.autoFocus && !elsewhere} />;
   if (!failed) {
     return (
@@ -57,7 +65,9 @@ export function DeferredCodeEditor(props: ComponentProps<Editor>) {
         variant="default"
         style={{ flexShrink: 0 }}
         onClick={() => {
-          window.location.reload();
+          // The failure was there to see, with the advice above.
+          if (saved === 'failed') window.location.reload();
+          else setReloading(true);
         }}
       >
         Reload

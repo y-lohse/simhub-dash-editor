@@ -191,6 +191,27 @@ describe('conversion to the property type', () => {
     expect(props.BackgroundColor).toBe('#FF00FF88');
   });
 
+  it('computes the settings of a text shadow', () => {
+    const file = dashboardFile([
+      text({
+        Bindings: {
+          ShadowColor: formula("'red'"),
+          ShadowDepth: formula('2 + 3'),
+          ShadowBlur: formula('4'),
+          ShadowDirection: formula('22.5'),
+        },
+      }),
+    ]);
+    const result = frame(file);
+    expect(propsAt(result.items, 0)).toMatchObject({
+      ShadowColor: '#FFFF0000',
+      ShadowDepth: 5,
+      ShadowBlur: 4,
+      ShadowDirection: 22.5,
+    });
+    expect(result.problems).toEqual([]);
+  });
+
   it('fails on text that is not a colour', () => {
     const file = dashboardFile([text({ Bindings: { TextColor: formula("'reddish'") } })]);
     expect(frame(file).problems).toEqual([problem('TextColor', '"reddish" is not a colour')]);

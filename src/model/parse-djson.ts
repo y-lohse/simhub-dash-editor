@@ -546,6 +546,8 @@ const TEXT_ITEM_SHAPE: Shape<TextItemProps> = {
   TextWrapping: 'number',
   ShadowDepth: 'number',
   ShadowBlur: 'number',
+  ShadowColor: 'string',
+  ShadowDirection: 'number',
   TextMask: 'string',
   UseMonospacedText: 'boolean',
   CharWidth: 'number',
