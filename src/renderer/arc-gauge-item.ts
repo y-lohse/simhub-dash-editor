@@ -108,20 +108,23 @@ export function drawArcGaugeContent(
       return;
     }
     if (turn === 0 || width <= 0) return;
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    const [start, end] = [radians(from), radians(from + turn)];
     ctx.beginPath();
-    ctx.ellipse(
-      box.left + box.width / 2,
-      box.top + box.height / 2,
-      radiusX - width / 2,
-      radiusY - width / 2,
-      0,
-      radians(from),
-      radians(from + turn),
-      turn < 0,
-    );
-    ctx.lineWidth = width;
-    ctx.strokeStyle = color;
-    ctx.stroke();
+    if (radiusX === radiusY) {
+      ctx.ellipse(x, y, radiusX - width / 2, radiusY - width / 2, 0, start, end, turn < 0);
+      ctx.lineWidth = width;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+      return;
+    }
+    // A stroke would cut an ellipse's arc square to it, which SimHub does not.
+    ctx.ellipse(x, y, radiusX, radiusY, 0, start, end, turn < 0);
+    ctx.ellipse(x, y, radiusX - width, radiusY - width, 0, end, start, turn > 0);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
   };
   if (complete) {
     // Only the part of the ring outside the sweep.

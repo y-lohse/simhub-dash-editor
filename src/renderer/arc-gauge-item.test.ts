@@ -220,6 +220,22 @@ describe('ArcGaugeItem', () => {
     expect(eighth.at(50, 90, 40)).toEqual(BLACK);
   });
 
+  it('ends the arc of an ellipse on a line between the same angle of both edges', () => {
+    const { pixel } = draw({
+      Left: 10,
+      Width: 280,
+      Height: 140,
+      Top: 30,
+      UseEllipse: true,
+      ArcThickness: 24,
+      SweepAngle: 45,
+      Value: 100,
+      CompleteCircleEnabled: true,
+    });
+    // From the centre at 150,100: the cut goes from (99, -49.5) to (82, -32.5).
+    expect([pixel(246, 51), pixel(234, 67)]).toEqual([RED, GREEN]);
+  });
+
   it('draws the unfilled arc only after the filled one, not under it', () => {
     const { at } = draw({ SweepColor: '#80FF0000' });
     expect(at(45)).toEqual(HALF_RED);
