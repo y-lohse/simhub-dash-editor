@@ -19,6 +19,7 @@ export type Defaults<T> = { readonly [K in keyof T]?: Exclude<T[K], undefined> }
 export const ITEM_DEFAULTS = {
   Opacity: 100,
   Rotation: 0,
+  BlurRadius: 0,
   BlinkEnabled: false,
   BlinkDelay: 250,
   BlinkPhasisInverted: false,
@@ -26,6 +27,8 @@ export const ITEM_DEFAULTS = {
 
 export const DRAWABLE_ITEM_DEFAULTS = {
   ...ITEM_DEFAULTS,
+  SkewAngleX: 0,
+  SkewAngleY: 0,
   BackgroundColor: '#00FFFFFF',
 } as const satisfies Defaults<DrawableItemProps<string>>;
 

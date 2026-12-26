@@ -1,4 +1,4 @@
-import type { Box, Size } from '../model/geometry';
+import { turnedAxes, UPRIGHT, type Box, type Size, type Turn } from '../model/geometry';
 
 export type { Box, Size } from '../model/geometry';
 
@@ -47,21 +47,20 @@ export function applyInverse({ a, b, c, d, e, f }: Matrix, point: Point): Point 
   return { x: (d * x - c * y) / determinant, y: (a * y - b * x) / determinant };
 }
 
-/** Rotation by `degrees` clockwise (y points down) about the centre of `box`. */
-export function rotationAboutCentre(box: Box, degrees: number): Matrix {
-  const radians = (degrees * Math.PI) / 180;
-  const cos = Math.cos(radians);
-  const sin = Math.sin(radians);
+/** Skew and clockwise rotation (y points down) about the centre of `box`. */
+export function turnAboutCentre(box: Box, turn: Turn): Matrix {
+  const { a, b, c, d } = turnedAxes(turn);
   const cx = box.left + box.width / 2;
   const cy = box.top + box.height / 2;
-  return {
-    a: cos,
-    b: sin,
-    c: -sin,
-    d: cos,
-    e: cx - cx * cos + cy * sin,
-    f: cy - cx * sin - cy * cos,
-  };
+  return { a, b, c, d, e: cx - cx * a - cy * c, f: cy - cx * b - cy * d };
+}
+
+export function rotationAboutCentre(box: Box, degrees: number): Matrix {
+  return turnAboutCentre(box, { ...UPRIGHT, rotation: degrees });
+}
+
+export function inflated({ left, top, width, height }: Box, by: number): Box {
+  return { left: left - by, top: top - by, width: width + 2 * by, height: height + 2 * by };
 }
 
 export function transformedBounds(box: Box, { a, b, c, d, e, f }: Matrix): Box {

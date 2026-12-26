@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Dashboard, DashboardPackage, Item } from './dashboard';
 import { updateItem } from './edit-dashboard';
 import { serializeDjson } from './export-djson';
+import { UPRIGHT } from './geometry';
 import { setItemLocks } from './item-lock';
 import { withSetting } from './item-settings';
 import { hasFormula, moveItems, planMove } from './move-items';
@@ -40,7 +41,7 @@ function plan(items: readonly Item[], live = false) {
   return planResize(
     items,
     ['0'],
-    () => ({ box: { left: 10, top: 20, width: 100, height: 50 }, rotation: 0, imageKnown: true }),
+    () => ({ box: { left: 10, top: 20, width: 100, height: 50 }, turn: UPRIGHT, imageKnown: true }),
     live,
   );
 }

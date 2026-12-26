@@ -328,6 +328,28 @@ describe('conversion to the property type', () => {
   });
 });
 
+describe('blur and skew', () => {
+  it('take a formula, without a problem', () => {
+    const file = dashboardFile([
+      rectangle({
+        Bindings: {
+          BlurRadius: formula('[Speed] / 10'),
+          SkewAngleX: formula('[Speed] - 100'),
+          SkewAngleY: formula('-5'),
+        },
+      }),
+      group({ Bindings: { BlurRadius: formula('3') } }),
+      layer({ Bindings: { BlurRadius: formula('4') } }),
+    ]);
+    const { screen, problems } = frame(file, { inputs: { Speed: double(125) } });
+    expect(problems).toEqual([]);
+    const [box, holder, folder] = screen.Items ?? [];
+    expect(box?.props).toMatchObject({ BlurRadius: 12.5, SkewAngleX: 25, SkewAngleY: -5 });
+    expect(holder?.props).toMatchObject({ BlurRadius: 3 });
+    expect(folder?.props).toMatchObject({ BlurRadius: 4 });
+  });
+});
+
 describe('sub-objects', () => {
   it('computes BorderStyle bindings', () => {
     const file = dashboardFile([

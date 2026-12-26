@@ -10,8 +10,8 @@ import {
 } from '../model/resize-items';
 import {
   multiply,
-  rotationAboutCentre,
   transformedBounds,
+  turnAboutCentre,
   type Box,
   type Matrix,
   type Point,
@@ -44,7 +44,7 @@ interface Side {
   /** Along which of the frame's axes the handle moves it. */
   readonly component: 'x' | 'y';
   readonly axis: Axis;
-  /** How far the side goes along `axis` for a `delta` of 1: 1 or -1. */
+  /** How far the side goes along `axis` for a `delta` of 1; never 0. */
   readonly step: number;
   /** Whether it is the right or bottom one on the dashboard. */
   readonly far: boolean;
@@ -79,8 +79,8 @@ export function snapResize(
   const proportional = applied.keepRatio || (plan.single && plan.targets[0]?.image === true);
 
   const outline = (result: Pick<Resize, 'items'>): Box => {
-    const { box, rotation } = resizedFrame(plan, result);
-    return transformedBounds(box, multiply(container, rotationAboutCentre(box, rotation)));
+    const { box, turn } = resizedFrame(plan, result);
+    return transformedBounds(box, multiply(container, turnAboutCentre(box, turn)));
   };
   const position = (box: Box, { axis, far }: Side) => {
     const [start, length] = axis === 'x' ? [box.left, box.width] : [box.top, box.height];
@@ -103,12 +103,12 @@ export function snapResize(
   const solve = (start: Point, { side, at }: Goal): Point | null => {
     const { component, step } = side;
     let delta = { ...start, [component]: pointer[component] };
-    delta[component] += (at - position(free, side)) * step;
+    delta[component] += (at - position(free, side)) / step;
     // Turned items among several do not follow the handle one to one.
     for (let attempt = 0; attempt < 8; attempt++) {
       const off = at - position(sidesAt(delta), side);
       if (Math.abs(off) <= ROUNDING) return delta;
-      delta = { ...delta, [component]: delta[component] + off * step };
+      delta = { ...delta, [component]: delta[component] + off / step };
     }
     return null;
   };
@@ -141,17 +141,19 @@ export function snapResize(
   }
 }
 
-/** None in a frame turned by other than quarter turns: its sides are no such lines. */
+/** Not those a turn or a skew slants: they are no such lines. */
 function draggedSides({ frame }: ResizePlan, handle: Handle, container: Matrix): Side[] {
-  const { a, b, c, d } = multiply(container, rotationAboutCentre(frame.box, frame.rotation));
+  const { a, b, c, d } = multiply(container, turnAboutCentre(frame.box, frame.turn));
   const zero = (value: number) => Math.abs(value) < SAME_PLACE;
-  if (!((zero(b) && zero(c)) || (zero(a) && zero(d)))) return [];
-  const side = (component: 'x' | 'y', x: number, y: number): Side[] => {
+  // A side runs along one of the frame's directions, and the handle moves it along the other.
+  const side = (component: 'x' | 'y', along: Point, moved: Point): Side[] => {
     const outward = handle[component];
-    if (outward === 0) return [];
-    const axis: Axis = zero(x) ? 'y' : 'x';
-    const step = Math.sign(zero(x) ? y : x);
+    if (outward === 0 || !(zero(along.x) || zero(along.y))) return [];
+    const axis: Axis = zero(along.x) ? 'x' : 'y';
+    const step = moved[axis];
     return [{ component, axis, step, far: outward * step > 0 }];
   };
-  return [...side('x', a, b), ...side('y', c, d)];
+  const across = { x: a, y: b };
+  const down = { x: c, y: d };
+  return [...side('x', down, across), ...side('y', across, down)];
 }

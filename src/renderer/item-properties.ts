@@ -7,6 +7,8 @@ export interface SharedProperties {
   Visible?: boolean;
   Opacity?: number;
   Rotation?: number;
+  SkewAngleX?: number;
+  SkewAngleY?: number;
   Left?: number;
   Top?: number;
   Width?: number;
@@ -25,6 +27,8 @@ export function sharedProperties(item: Item): SharedProperties {
     Visible: booleanOf(raw['Visible']),
     Opacity: numberOf(raw['Opacity']),
     Rotation: numberOf(raw['Rotation']),
+    SkewAngleX: numberOf(raw['SkewAngleX']),
+    SkewAngleY: numberOf(raw['SkewAngleY']),
     Left: numberOf(raw['Left']),
     Top: numberOf(raw['Top']),
     Width: numberOf(raw['Width']),

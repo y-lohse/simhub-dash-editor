@@ -7,8 +7,9 @@ import {
   whyNotRotatable,
   writtenRotation,
 } from '../model/rotate-items';
-import type { Point } from '../renderer/geometry';
+import { applyInverse, type Matrix, type Point } from '../renderer/geometry';
 import type { Drawing } from './drawn-items';
+import { containerMatrix } from './move-direction';
 import { itemAtPath } from './problem-item';
 import { rotationCentre } from './rotate-zones';
 import type { ScreenRef } from './shown-screen';
@@ -33,8 +34,10 @@ interface Rotating {
   readonly path: string;
   /** `Rotation` when the drag started. */
   readonly rotation: number;
+  /** Places the item's container, which a skew may slant: the item turns evenly only inside it. */
+  readonly container: Matrix;
+  /** In the container's coordinates, as `from`, where the pointer was pressed. */
   readonly centre: Point;
-  /** The dashboard point pressed. */
   readonly from: Point;
 }
 
@@ -93,13 +96,23 @@ export function useItemRotate(
       const centre = rotationCentre(drawing.outlines, path);
       if (item === undefined || centre === null) return;
       if (whyNotRotatable(items, path, live) !== null) return;
-      begin([path], { path, rotation: writtenRotation(item), centre, from });
+      const container = containerMatrix(drawing.outlines, drawing.items, path);
+      begin([path], {
+        path,
+        rotation: writtenRotation(item),
+        container,
+        centre: applyInverse(container, centre),
+        from: applyInverse(container, from),
+      });
     },
     [current, begin, live],
   );
   const to = useCallback(
     (at: Point, inSteps: boolean) => {
-      give(({ centre, from }) => ({ by: pointerTurn(centre, from, at), inSteps }));
+      give(({ container, centre, from }) => ({
+        by: pointerTurn(centre, from, applyInverse(container, at)),
+        inSteps,
+      }));
     },
     [give],
   );

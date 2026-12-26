@@ -511,6 +511,7 @@ const ITEM_BASE_SHAPE = {
   Visible: 'boolean',
   Opacity: 'number',
   Rotation: 'number',
+  BlurRadius: 'number',
   BlinkEnabled: 'boolean',
   BlinkDelay: 'number',
   BlinkPhasisInverted: 'boolean',
@@ -525,6 +526,8 @@ const DRAWABLE_SHAPE = {
   Top: 'number',
   Width: 'number',
   Height: 'number',
+  SkewAngleX: 'number',
+  SkewAngleY: 'number',
   BackgroundColor: 'string',
   BorderStyle: 'borderStyle',
 } as const satisfies Shape<DrawableItemProps<string>>;

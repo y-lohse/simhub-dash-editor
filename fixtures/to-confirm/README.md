@@ -24,7 +24,6 @@ The JSON is indented for diffs; SimHub reads it like its own compact files. Edit
 
 | Screen | Cases | Open question |
 |---|---|---|
-| Skew and blur | `SkewAngleX`, `SkewAngleY`, both, and with `Rotation`; `BlurRadius` on rectangles, a text and an image, negative, with a border and with `Rotation` | What do they turn or slant around, and in which order? Is the background and border blurred too, and what does a negative radius do? The grey outline is where the item is without its skew. |
 | Gauge fill and ellipse image | a gauge without `PAW` and two whose `PAW` disagrees with `Value`; `EllipseBackgroundImage` with a clear and a filled ellipse, a transparent image and a thick outline | Does the gauge fill to `Value` (70, 70 and 30 %)? Is the image clipped to the ellipse, and over or under `FillColor`? |
 | Arc gauge | a 280 × 140 box without and with `UseEllipse` (the second with a 45° arc over its full circle); `CompleteCircleEnabled` on a half circle with a see-through unfilled colour; a value above and below the range | Where does the circle sit in a wide box? Where does 45° fall on an ellipse? Is the whole circle drawn, showing through the unfilled colour? Does the arc stop at its ends? |
 | Button | a disabled button with an image, a border and a child; two to hold with the pointer (`PressedOpacity` 25, and without the key); one to click once (`ButtonStyle` 1) | Is only the image faded, or the whole button? How does a held button look, with and without `PressedOpacity`? Does `ButtonStyle` 1 stay pressed after a click? |
@@ -34,13 +33,13 @@ The JSON is indented for diffs; SimHub reads it like its own compact files. Edit
 | Google fonts | a variable font without `FontWeight`, with `ExtraLight` and with `Bold`; a font whose family is "Stint Ultra Condensed", named `Stint` and by its full name; `Stint` in `Bold`, which the font does not have | Are the three weights of the first row different, and is the first one Regular rather than hair-thin? Are both names of the second row drawn in the narrow slab font? Is the last one thickened? |
 | Text shadow | `ShadowColor` `#40FF0000` (mostly see-through) with `ShadowDepth` 10 | Is the shadow solid red, as the editor draws it (the colour's alpha ignored), or faint? |
 
-The editor does not draw skew, blur or ellipse images yet, so its baselines show these items without them. Image filters have no case: their keys are unknown.
+The editor does not draw ellipse images yet, so its baselines show these items without them. Image filters have no case: their keys are unknown.
 
 The dashboard always keeps at least one screen so SimHub can still load it; new cases go on a screen named after their topic.
 
 ## Encodings
 
-Every encoding comes from real SimHub files or from cases in `fixtures/regression/`, except `SkewAngleX` and `SkewAngleY`: their names are from `docs/format/`, and no file seen uses them. A wrong encoding is ignored by SimHub without an error, so if a case looks like its default in a screenshot, the encoding may be the cause.
+Every encoding comes from real SimHub files or from cases in `fixtures/regression/`. A wrong encoding is ignored by SimHub without an error, so if a case looks like its default in a screenshot, the encoding may be the cause.
 
 ## Loading it in SimHub
 

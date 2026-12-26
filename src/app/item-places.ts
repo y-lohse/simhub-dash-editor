@@ -67,11 +67,26 @@ export function keptAt(
   const kept = keptPlaces(source.outlines, source.items, paths, to);
   return {
     items: kept.map(({ item }) => item),
-    notices: formulaNotices(
-      source.items,
-      kept.flatMap(({ formulas }) => formulas),
-    ),
+    notices: [
+      ...formulaNotices(
+        source.items,
+        kept.flatMap(({ formulas }) => formulas),
+      ),
+      ...reshapedNotice(
+        source.items,
+        kept.flatMap(({ reshaped }) => reshaped),
+      ),
+    ],
   };
+}
+
+function reshapedNotice(items: readonly Item[], paths: readonly string[]): string[] {
+  const names = paths
+    .flatMap((path) => itemAtPath(items, path) ?? [])
+    .map((item) => `“${label(item)}”`);
+  if (names.length === 0) return [];
+  const its = names.length === 1 ? 'it looks a little' : 'they look a little';
+  return [`A slanted group stretched ${listed(names)}, so ${its} different now.`];
 }
 
 /** The sentences as one notice; null when there is none. */

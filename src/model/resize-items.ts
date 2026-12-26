@@ -3,7 +3,7 @@ import { containerOf, isGroup, itemAtPath, SCREEN, type Group } from './containe
 import type { DashboardPackage, Item } from './dashboard';
 import { effective, IMAGE_ITEM_DEFAULTS } from './defaults';
 import { updateItem } from './edit-dashboard';
-import type { Box, Size } from './geometry';
+import { turnedAxes, UPRIGHT, type Axes, type Box, type Size, type Turn } from './geometry';
 import { sizesSetByLayout, sizesThatShiftChild } from './group-layout';
 import { isSizedByImage, withoutDefaultScale } from './image-size';
 import { isLocked } from './item-lock';
@@ -50,10 +50,10 @@ export type SizeBlock =
 
 /** Where an item is drawn, as the renderer says. */
 export interface DrawnItem {
-  /** In the coordinates of the selected items' container, before the item's own rotation. */
+  /** In the coordinates of the selected items' container, before `turn`. */
   readonly box: Box;
-  /** Its turn within that container, in degrees clockwise. */
-  readonly rotation: number;
+  /** Its skew and rotation within that container. */
+  readonly turn: Turn;
   /** False for an image whose size is unknown, as it is not loaded. */
   readonly imageKnown: boolean;
 }
@@ -72,10 +72,10 @@ export interface ResizePlan {
   /** At least one. */
   readonly targets: readonly Target[];
   /**
-   * What the handles are on: one item's box with its rotation, or else the upright box around all
+   * What the handles are on: one item's box with its turn, or else the upright box around all
    * targets.
    */
-  readonly frame: { readonly box: Box; readonly rotation: number };
+  readonly frame: { readonly box: Box; readonly turn: Turn };
   /** Whether the frame is one item's own box. */
   readonly single: boolean;
 }
@@ -172,8 +172,8 @@ export function planResize(
   const single =
     others.length === 0 && selected !== undefined && itemAtPath(items, selected)?.kind !== 'Layer';
   const frame = single
-    ? { box: first.box, rotation: first.rotation }
-    : { box: bounds(targets), rotation: 0 };
+    ? { box: first.box, turn: first.turn }
+    : { box: bounds(targets), turn: UPRIGHT };
   if (!(frame.box.width > 0 && frame.box.height > 0)) return null;
   return { targets, frame, single };
 }
@@ -249,9 +249,9 @@ export function resizedFrame(
   { items }: Pick<Resize, 'items'>,
 ): ResizePlan['frame'] {
   const [first] = items;
-  if (single && first !== undefined) return { box: first.box, rotation: frame.rotation };
-  const turned = items.map(({ box }, i) => ({ box, rotation: targets[i]?.rotation ?? 0 }));
-  return { box: bounds(turned), rotation: 0 };
+  if (single && first !== undefined) return { box: first.box, turn: frame.turn };
+  const turned = items.map(({ box }, i) => ({ box, turn: targets[i]?.turn ?? UPRIGHT }));
+  return { box: bounds(turned), turn: UPRIGHT };
 }
 
 function compute(
@@ -296,7 +296,7 @@ function resizeOne(
   whole: boolean,
 ): Omit<Resize, 'applied'> {
   if (target === undefined) throw new Error('A resize plan has a target');
-  const { box, rotation, image } = target;
+  const { box, turn, image } = target;
   const size = (length: number, factor: number) => {
     if (factor === 1) return length;
     const next = length * factor;
@@ -307,12 +307,12 @@ function resizeOne(
   // How far the centre goes, along the item's own axes, for the anchored point to stay.
   const along = fromCentre ? 0 : (handle.x * (width - box.width)) / 2;
   const down = fromCentre ? 0 : (handle.y * (height - box.height)) / 2;
-  const { cos, sin } = turn(rotation);
+  const { a, b, c, d } = axes(turn);
   const next = place(
     box,
     {
-      x: box.left + box.width / 2 + along * cos - down * sin,
-      y: box.top + box.height / 2 + along * sin + down * cos,
+      x: box.left + box.width / 2 + along * a + down * c,
+      y: box.top + box.height / 2 + along * b + down * d,
     },
     { width, height },
     whole,
@@ -324,8 +324,8 @@ function resizeOne(
 }
 
 /**
- * Several items: their centres scale with the frame, their sizes along their own axes, which skews
- * nothing.
+ * Several items: their centres scale with the frame, their sizes along their own axes, which changes
+ * no angle.
  */
 function resizeMany(
   { targets, frame }: ResizePlan,
@@ -344,10 +344,10 @@ function resizeMany(
     y: fixed(handle.y, outer.top, outer.height),
   };
   const scaled = targets.map((target) => {
-    const { box, rotation, image } = target;
-    const { cos, sin } = turn(rotation);
-    let across = Math.hypot(x * cos, y * sin);
-    let down = Math.hypot(x * sin, y * cos);
+    const { box, turn, image } = target;
+    const { a, b, c, d } = axes(turn);
+    let across = Math.hypot(x * a, y * b) / Math.hypot(a, b);
+    let down = Math.hypot(x * c, y * d) / Math.hypot(c, d);
     // An image fits in the box it would have.
     if (image) across = down = Math.min(across, down);
     return {
@@ -366,7 +366,7 @@ function resizeMany(
       const width = target.box.width * across;
       const height = target.box.height * down;
       const box = { left: centre.x - width / 2, top: centre.y - height / 2, width, height };
-      return { box, rotation: target.rotation };
+      return { box, turn: target.turn };
     }),
   );
   const back = (side: number, start: number, length: number, now: number, nowLength: number) =>
@@ -466,19 +466,20 @@ function changedKeys(target: Target, next: { box: Box; scale: number }): Key[] {
   return changed.filter(([, is]) => is).map(([key]) => key);
 }
 
-function turn(degrees: number): { cos: number; sin: number } {
-  const radians = (degrees * Math.PI) / 180;
+/** Without rounding errors at quarter turns. */
+function axes(turn: Turn): Axes {
   const exact = (value: number) =>
     Math.abs(value - Math.round(value)) < 1e-9 ? Math.round(value) : value;
-  return { cos: exact(Math.cos(radians)), sin: exact(Math.sin(radians)) };
+  const { a, b, c, d } = turnedAxes(turn);
+  return { a: exact(a), b: exact(b), c: exact(c), d: exact(d) };
 }
 
 /** The upright box around the turned boxes. */
-function bounds(items: readonly { box: Box; rotation: number }[]): Box {
-  const extents = items.map(({ box, rotation }) => {
-    const { cos, sin } = turn(rotation);
-    const width = Math.abs(box.width * cos) + Math.abs(box.height * sin);
-    const height = Math.abs(box.width * sin) + Math.abs(box.height * cos);
+function bounds(items: readonly { box: Box; turn: Turn }[]): Box {
+  const extents = items.map(({ box, turn }) => {
+    const { a, b, c, d } = axes(turn);
+    const width = Math.abs(box.width * a) + Math.abs(box.height * c);
+    const height = Math.abs(box.width * b) + Math.abs(box.height * d);
     const left = box.left + (box.width - width) / 2;
     const top = box.top + (box.height - height) / 2;
     return { left, top, right: left + width, bottom: top + height };

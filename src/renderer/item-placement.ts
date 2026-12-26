@@ -10,14 +10,16 @@ import {
 } from '../model/dashboard';
 import type { Group } from '../model/containers';
 import {
+  DRAWABLE_ITEM_DEFAULTS,
   effective,
   GROUP_ITEM_DEFAULTS,
   ITEM_DEFAULTS,
   LAYER_DEFAULTS,
   MAX_LAYER_REPETITIONS,
 } from '../model/defaults';
+import type { Turn } from '../model/geometry';
 import { layoutGroupChildren } from '../model/group-layout';
-import { rotationAboutCentre, translation, type Box, type Matrix, type Size } from './geometry';
+import { translation, turnAboutCentre, type Box, type Matrix, type Size } from './geometry';
 import { imageItemBox, shownImage } from './image-item';
 import { itemLabel, ownBox, sharedProperties, type SharedProperties } from './item-properties';
 import type { ScreenAssets, WidgetAssets, WidgetScreen } from './render-screen';
@@ -65,9 +67,32 @@ export function opacityFraction(props: SharedProperties): number {
   return Math.min(1, Math.max(0, opacity / 100));
 }
 
-/** The item's own rotation, about the centre of the box it is drawn in. */
-export function itemRotation(props: SharedProperties, box: Box): Matrix {
-  return rotationAboutCentre(box, effective(props, ITEM_DEFAULTS, 'Rotation'));
+export function itemTurn(props: SharedProperties): Turn {
+  return {
+    skewX: effective(props, DRAWABLE_ITEM_DEFAULTS, 'SkewAngleX'),
+    skewY: effective(props, DRAWABLE_ITEM_DEFAULTS, 'SkewAngleY'),
+    rotation: effective(props, DRAWABLE_ITEM_DEFAULTS, 'Rotation'),
+  };
+}
+
+/** The item's own skew and rotation, about the centre of the box it is drawn in. */
+export function itemTransform(props: SharedProperties, box: Box): Matrix {
+  return turnAboutCentre(box, itemTurn(props));
+}
+
+/** WPF's `MAX_RADIUS`; see docs/format/simhub-item-model.md, "Effects". */
+const MAX_BLUR_RADIUS = 100;
+
+/** How far the item's `BlurRadius` spreads it, in its own pixels; 0 without a blur. */
+export function blurRadius(item: Item): number {
+  if (item.kind === 'Opaque') return 0;
+  const radius = Math.trunc(effective(item.props, ITEM_DEFAULTS, 'BlurRadius'));
+  return Math.max(0, Math.min(MAX_BLUR_RADIUS, radius));
+}
+
+/** `blurRadius` as the editor draws it: groups and layers are drawn without their blur. */
+export function drawnBlurRadius(item: Item): number {
+  return item.kind === 'GroupItem' || item.kind === 'Layer' ? 0 : blurRadius(item);
 }
 
 /**

@@ -11,6 +11,7 @@ export const SECTIONS = [
   { id: 'position', title: 'Position and size', folded: false },
   { id: 'appearance', title: 'Appearance', folded: false },
   { id: 'border', title: 'Border', folded: true },
+  { id: 'effects', title: 'Effects', folded: true },
   { id: 'blinking', title: 'Blinking', folded: true },
   { id: 'refresh', title: 'Update rate', folded: true },
   { id: 'own', title: null, folded: false },
@@ -99,6 +100,7 @@ const position = { set: null, section: 'position', kinds: DRAWABLE } as const;
 const box = { ...position, kinds: [...DRAWABLE, 'Opaque'] } as const;
 const borderWidth = { set: 'Border width', section: 'border', kinds: DRAWABLE } as const;
 const radius = { set: 'Corner radius', section: 'border', kinds: DRAWABLE } as const;
+const effect = { set: null, section: 'effects', kinds: DRAWABLE } as const;
 const blinking = { set: null, section: 'blinking', kinds: MODELLED } as const;
 const refresh = { set: null, section: 'refresh', kinds: MODELLED } as const;
 const text = { set: null, section: 'own', kinds: ['TextItem'] } as const;
@@ -189,6 +191,16 @@ export const SETTINGS: readonly Setting[] = [
   { key: 'BorderStyle.RadiusTopRight', label: 'Top right', ...radius, ...whole(0) },
   { key: 'BorderStyle.RadiusBottomRight', label: 'Bottom right', ...radius, ...whole(0) },
   { key: 'BorderStyle.RadiusBottomLeft', label: 'Bottom left', ...radius, ...whole(0) },
+  {
+    key: 'BlurRadius',
+    label: 'Blur',
+    ...effect,
+    kinds: DRAWABLE.filter((kind) => kind !== 'GroupItem'),
+    ...number(0),
+  },
+  // At 90° nothing is left of the item.
+  { key: 'SkewAngleX', label: 'Skew sideways (°)', ...effect, ...number(-89, 89) },
+  { key: 'SkewAngleY', label: 'Skew up/down (°)', ...effect, ...number(-89, 89) },
   { key: 'BlinkEnabled', label: 'Blink', ...blinking, control: 'switch' },
   // A delay below 1 ms does not blink.
   { key: 'BlinkDelay', label: 'On/off time (ms)', ...blinking, ...whole(1) },

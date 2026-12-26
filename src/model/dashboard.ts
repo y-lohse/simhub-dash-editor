@@ -110,6 +110,7 @@ export interface ItemBaseProps<Name extends string> extends SimHubObject {
   Visible?: boolean;
   Opacity?: number;
   Rotation?: number;
+  BlurRadius?: number;
   BlinkEnabled?: boolean;
   BlinkDelay?: number;
   BlinkPhasisInverted?: boolean;
@@ -123,6 +124,9 @@ export interface DrawableItemProps<Name extends string> extends ItemBaseProps<Na
   Top?: number;
   Width?: number;
   Height?: number;
+  /** Degrees. */
+  SkewAngleX?: number;
+  SkewAngleY?: number;
   BackgroundColor?: string;
   BorderStyle?: BorderStyle;
 }
