@@ -436,6 +436,21 @@ describe('an image with automatic size', () => {
     expect(exported(image({ AutoSizeScale: 1 }), 0)).toContain('"AutoSizeScale":1');
   });
 
+  it('keeps the scale the file writes when the resize only moves the image', () => {
+    const among = [rectangle(0, 0, 100, 100), image({ Left: 150, AutoSizeScale: 1 })];
+    const plan = planFor(['0', '1'], among);
+    // Wider only: the image keeps its size.
+    const result = resize(
+      plan,
+      handle('e'),
+      { x: 200, y: 0 },
+      { keepRatio: false, fromCentre: false },
+    );
+    const moved = itemsOf(resizeItems(packageOf(...among), 'Test.djson', 0, plan, result))[1];
+    expect(moved?.props).not.toMatchObject({ Left: 150 });
+    expect(moved?.props).toMatchObject({ AutoSizeScale: 1 });
+  });
+
   it('fits in the box it would have among several items', () => {
     const among = [image({}), rectangle(110, 60, 100, 100)];
     // Wider only: the image keeps its size, and stays against the side that does not move.
