@@ -16,10 +16,6 @@ const UNREPORTED_KEYS: ReadonlySet<string> = new Set([
   'OriginalName',
   'Behavior',
   'IsEffectiveDelayConstrainer',
-  // Blur and skew (#179).
-  'BlurRadius',
-  'SkewAngleX',
-  'SkewAngleY',
 ]);
 
 /** The loaded image an ImageItem shows; undefined when it names none or it is not loaded. */

@@ -48,6 +48,7 @@ const ITEM = {
   Visible: 'bool',
   Opacity: 'double',
   Rotation: 'double',
+  BlurRadius: 'double',
   BlinkEnabled: 'bool',
   BlinkDelay: 'int',
   BlinkPhasisInverted: 'bool',
@@ -61,6 +62,8 @@ const DRAWABLE = {
   Top: 'double',
   Width: 'double',
   Height: 'double',
+  SkewAngleX: 'double',
+  SkewAngleY: 'double',
   BackgroundColor: 'Color',
   BorderStyle: 'unbindable',
 } as const;
