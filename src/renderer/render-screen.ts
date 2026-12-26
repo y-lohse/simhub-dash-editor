@@ -77,8 +77,8 @@ export interface ScreenAssets<Bitmap> {
    */
   layerScreens: { below: readonly LayerScreen[]; above: readonly LayerScreen[] };
   createSurface: (width: number, height: number) => { ctx: ScreenContext<Bitmap>; bitmap: Bitmap };
-  /** The button being held, by `pressedKey`; none in a still picture. */
-  pressed?: string;
+  /** The buttons showing their pressed look, by `pressedKey`; none in a still picture. */
+  pressed?: ReadonlySet<string>;
   /** Whether what cannot be drawn is marked; only the preview pictures leave the marks out. */
   placeholders?: boolean;
 }

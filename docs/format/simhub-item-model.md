@@ -633,7 +633,7 @@ Sources: 1,054 distinct buttons in public dashboards, the pictures SimHub render
 ### Keys
 - **Verified** (all files): `IsEnabled`, `PressedOpacity` and `DisabledOpacity` (whole numbers, 0 to 100), `Image`, `PressedImage` (names of `Images`, `library:…`, or `"None"`), `AutoSize`, `AutoSizeScale`, `ButtonStyle`, the action keys below, and the group's layout keys and `Childrens` ("Serialisation details"). `Childrens` is omitted from most buttons, which hold nothing. Some buttons also have `Behavior`, a `$type`d object with a built-in behaviour (go to a screen, next or previous screen, a dashboard action); the editor keeps it and only says that it is there.
 - **Guess**, defaults of omitted keys: `IsEnabled` true, `PressedOpacity` 100, `DisabledOpacity` 50 (911 of 911 written values), `AutoSize` false, `AutoSizeScale` 1 (as on an image), `ButtonStyle` 0 (the only value in any file).
-- **Guess**: `ButtonStyle` is the 9.10.4 option, 0 momentary and 1 toggle. It is in no file written by 9.2.8 or before and in files of 9.10.13 and later, and only 0 has been seen. It changes nothing in the editor's drawing: Preview shows the pressed look only while the pointer is held.
+- **Verified** (owner, SimHub, 26 December 2026, described): `ButtonStyle` is the 9.10.4 option, 0 momentary and 1 toggle. A click on a toggle button leaves it pressed, the next one releases it. It is in no file written by 9.2.8 or before and in files of 9.10.13 and later.
 
 ### Action
 - **Verified** (all files): `TriggerAction` names a SimHub action (`SystemControl.MediaNext`), `TriggerSimHubInputName` an input, `TriggerControlMapperRoleName` a Control Mapper role. None is `"None"` for the action (some files omit it) and `""` for the other two (one Actros button has a role of `"None"`).
@@ -651,11 +651,13 @@ Sources: 1,054 distinct buttons in public dashboards, the pictures SimHub render
 - **Verified** (owner screenshot of 26 December 2026, "Button"): with `IsEnabled` false the image and the items are faded to `DisabledOpacity` together, as one picture: a child over the image hides it, and both show the button's background through. The background and border are not faded. A child rectangle `#FFD4C431` over `#FF2D4F7C` at 25 shows as `#576C69`.
 - **Verified** (owner, SimHub, 26 December 2026, described): held, the image fades to `PressedOpacity` over the background; without the key nothing changes, so it is 100. **Guess**: the items fade with it, as in the disabled look (the button tried had none).
 - **Assumed**: `Opacity` fades the whole button as any item, on top of that.
-- **Guess**: `PressedImage`, when it names one, replaces `Image` while held, at `PressedOpacity`, fitted to the same box. `AutoSize` sizes by `Image` in both looks.
+- **Verified** (owner, SimHub, 26 December 2026, described): `PressedImage`, when it names one, replaces `Image` while pressed. **Guess**: it is faded to `PressedOpacity` and fitted to the same box. `AutoSize` sizes by `Image` in both looks.
 - **Assumed** (AZOM: a disabled button does nothing): it shows no pressed look.
 - `library:…` images (`library:Leds\Set1\Red.png`, Donutz) come with SimHub and are in no dashboard. The editor marks their box and says so.
 
 ### In Preview
+A toggle button stays pressed after a click until it is clicked again, each on its own, also in widgets and layer repetitions, until Preview is left. A release off the button is no click (**guess**). Which buttons are on is never written anywhere.
+
 Editor policy, **guess** for SimHub: the pointer holds the frontmost visible button under it, whatever else is drawn over it, so a label placed over a see-through button does not block it. A disabled button in front blocks the ones behind.
 
 [azom]: https://github.com/giantorth/AZOM/blob/09e6d53ccb6fd95988a51328995d9033e28252e8/docs/simhub.md

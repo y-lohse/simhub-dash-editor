@@ -24,10 +24,15 @@ export function buttonEnabled(props: ButtonItemProps): boolean {
 export function buttonLook(
   button: ButtonItem,
   path: string,
-  pressed: string | undefined,
+  pressed: ReadonlySet<string> | undefined,
 ): ButtonLook {
   if (!buttonEnabled(button.props)) return 'disabled';
-  return pressed === pressedKey(button, path) ? 'pressed' : 'normal';
+  return pressed?.has(pressedKey(button, path)) === true ? 'pressed' : 'normal';
+}
+
+/** Whether a click leaves the button pressed, until the next one. */
+export function buttonToggles(props: ButtonItemProps): boolean {
+  return effective(props, BUTTON_ITEM_DEFAULTS, 'ButtonStyle') === 1;
 }
 
 /** How much of the button's image and items shows in `look`, from 0 to 1. */

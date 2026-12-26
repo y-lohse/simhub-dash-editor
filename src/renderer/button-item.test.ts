@@ -87,7 +87,7 @@ function render(items: Item[], pressed?: string) {
     images,
     ...NO_WIDGETS,
     createSurface: createTestSurface,
-    ...(pressed === undefined ? {} : { pressed }),
+    ...(pressed === undefined ? {} : { pressed: new Set([pressed]) }),
   };
   const { warnings } = renderScreen(
     ctx,
@@ -236,7 +236,7 @@ describe('buttonAtPoint', () => {
       screens.map((screen) => ({ screen, ...NO_WIDGETS })),
       { ...NO_WIDGETS, images },
       { x, y },
-    );
+    )?.key ?? null;
   const inside = { x: 30, y: 30 };
 
   it('finds a button under what is drawn over it, and its items as its own', () => {
@@ -258,6 +258,17 @@ describe('buttonAtPoint', () => {
     expect(at([{ Items: [under, button({ Visible: false }, 2)] }], 30, 30)).toBe(
       pressedKey(under, '0'),
     );
+  });
+
+  it('says which buttons a click toggles', () => {
+    const toggles = (ButtonStyle: number) =>
+      buttonAtPoint(
+        BASE,
+        [{ screen: { Items: [button({ ButtonStyle })] }, ...NO_WIDGETS }],
+        { ...NO_WIDGETS, images },
+        inside,
+      )?.toggle;
+    expect([toggles(0), toggles(1)]).toEqual([false, true]);
   });
 
   it('goes into groups and buttons', () => {
