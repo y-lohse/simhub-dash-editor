@@ -160,6 +160,14 @@ test('+10 and a dragged label change each item from its own value', async ({ pag
   await page.mouse.move(box.x + 10, y, { steps: 6 });
   await page.mouse.up();
   expect(valuesIn(await text(page), 'Opacity')).toEqual([80, 75, 80]);
+  // Another drag is another step.
+  await page.mouse.move(box.x + 30, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 20, y, { steps: 6 });
+  await page.mouse.up();
+  expect(valuesIn(await text(page), 'Opacity')).toEqual([70, 65, 70]);
+  await undo(page);
+  await expect.poll(async () => valuesIn(await text(page), 'Opacity')).toEqual([80, 75, 80]);
   await undo(page);
   await expect.poll(() => text(page)).toBe(before);
 });
