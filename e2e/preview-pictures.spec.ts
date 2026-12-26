@@ -302,7 +302,7 @@ test('undoing back to the opened version brings its pictures back', async ({ pag
   expect((await exportFiles(page))['Previews.djson.png']).not.toEqual(
     original['Previews.djson.png'],
   );
-  await page.getByRole('region', { name: 'Canvas' }).click({ position: { x: 5, y: 5 } });
+  await page.getByRole('region', { name: 'Canvas' }).click({ position: { x: 20, y: 20 } });
   await page.keyboard.press('ControlOrMeta+z');
   await treeItem(page, 'RectangleItem', 'speed').click();
   await expect(page.getByRole('textbox', { name: 'Left', exact: true })).toHaveValue('200');

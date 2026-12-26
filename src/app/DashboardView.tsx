@@ -32,6 +32,7 @@ import { FontFilesContext, FontsContext } from './font-context';
 import { ImagesContext } from './images-context';
 import { ImagesTab } from './ImagesTab';
 import { FormulaProblems } from './FormulaProblems';
+import { GridGuidesDialog } from './GridGuidesDialog';
 import { SelectedFormula } from './SelectedFormula';
 import { SelectedVariableFormula } from './SelectedVariableFormula';
 import type { Gesture, History } from './history';
@@ -73,6 +74,7 @@ import { useFormulaSession } from './use-formula-session';
 import { useHistoryKeys } from './use-history-keys';
 import { useGuides } from './use-guides';
 import { useImageDrop } from './use-image-drop';
+import { useInspectedItems } from './use-inspected-items';
 import { useItemActions, type SelectionMemory } from './use-item-actions';
 import { useItemInspection } from './use-item-inspection';
 import { useItemMove } from './use-item-move';
@@ -284,6 +286,13 @@ export function DashboardView({
     shown.screenIndex,
     shownIdentity,
     selectedPath,
+    screenItems,
+  );
+  const severalItems = useInspectedItems(
+    shown.fileName,
+    shown.screenIndex,
+    shownIdentity,
+    itemSelection.selection,
     screenItems,
   );
   const { select: selectItems } = itemSelection;
@@ -555,6 +564,10 @@ export function DashboardView({
         }}
       />
       <TurnIntoWidgetDialog {...itemActions.intoWidget} />
+      <GridGuidesDialog
+        grid={guideControl.grid}
+        size={selectedFile === undefined ? null : baseSize(selectedFile.dashboard)}
+      />
       <DeleteWidgetDialog
         asking={widgetActions.deleting}
         onCancel={widgetActions.cancel}
@@ -938,7 +951,7 @@ export function DashboardView({
                       <FontFilesContext value={dashboardPackage.fonts}>
                         <WidgetFilesContext value={widgets}>
                           <PropertyPanel
-                            selectedCount={selectedPaths.length}
+                            several={severalItems}
                             inspected={inspection.inspected}
                             shown={inspection.shown}
                             received={received}

@@ -1,3 +1,4 @@
+import { toDouble } from '../formula/conversions';
 import { formatProblem } from '../formula/format-fit';
 import { formatValue } from '../formula/format-value';
 import type { FormulaValue } from '../formula/values';
@@ -28,6 +29,8 @@ export interface ShownResult {
   readonly value: string | null;
   /** The property's value when it is a boolean; null otherwise. */
   readonly on: boolean | null;
+  /** The result as a colour scale reads it; null when it is no finite number. */
+  readonly number: number | null;
   readonly problems: readonly string[];
   /** Why the formula failed, to mark it in the text; its reason is one of `problems`. */
   readonly failure?: BindingResult['failure'];
@@ -94,7 +97,9 @@ export function shownResult(found: BindingResult): ShownResult {
     (valueText === resultText || (typeof value === 'string' && value === resultText));
   const type = result === undefined ? null : typeName(result);
   const on = typeof value === 'boolean' ? value : null;
-  const shown = { result: resultText, type, value: same ? null : valueText, on, problems };
+  const read = result === undefined || result === null ? undefined : toDouble(result);
+  const number = read !== undefined && Number.isFinite(read) ? read : null;
+  const shown = { result: resultText, type, value: same ? null : valueText, on, number, problems };
   return { ...shown, ...(failure && { failure }), ...(format && { format }) };
 }
 

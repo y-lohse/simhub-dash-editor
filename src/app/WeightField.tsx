@@ -6,12 +6,21 @@ import { hasWeight } from '../renderer/font-resolution';
 import { ChoiceField, type ChoiceProps } from './ChoiceField';
 import { FontsContext } from './font-context';
 
-/** A choice of font weights, those the item's font has marked. */
-export function WeightField({ item, options, ...choice }: ChoiceProps & { item: Item }) {
+/** A choice of font weights, those of the items' font marked when they share one. */
+export function WeightField({
+  items,
+  options,
+  ...choice
+}: ChoiceProps & { items: readonly Item[] }) {
   const fonts = useContext(FontsContext);
-  const font = settingState(item, 'Font');
-  const name = font.state === 'set' && typeof font.value === 'string' ? font.value : '';
-  const faces = fonts?.weights.get(name.toLowerCase());
+  const names = new Set(
+    items.map((item) => {
+      const font = settingState(item, 'Font');
+      return font.state === 'set' && typeof font.value === 'string' ? font.value.toLowerCase() : '';
+    }),
+  );
+  const [name = ''] = names;
+  const faces = names.size === 1 ? fonts?.weights.get(name) : undefined;
   return (
     <>
       <ChoiceField

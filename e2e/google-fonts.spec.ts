@@ -253,6 +253,37 @@ test('a font chosen for a text is added and applied in one step', async ({ page 
   await expect(rows(page).nth(1)).toContainText('2 uses');
 });
 
+test('a font chosen for two texts is added once and applied to both in one step', async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  await treeItem(page, 'TextItem', 'lap').click();
+  await treeItem(page, 'TextItem', 'rpm').click({ modifiers: ['ControlOrMeta'] });
+  const field = page.getByLabel('Inspected items').getByLabel('Font', { exact: true });
+  await expect(field).toHaveAttribute('placeholder', 'Mixed');
+  await expect(field).toHaveValue('');
+  await field.click();
+  await page.getByRole('option', { name: 'Add font…' }).click();
+  await expect(search(page)).toBeFocused();
+  await search(page).fill('oxanium');
+  await expect(options(page)).toHaveCount(1);
+  await search(page).press('Enter');
+  await expect(page.getByRole('group', { name: 'Weights and italics' })).toBeVisible();
+  await chooser(page).getByRole('button', { name: 'Use font' }).click();
+  // React's development build takes seconds to draw all the settings anew on a busy machine.
+  await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 20_000 });
+  await expect(field).toHaveValue('Oxanium');
+  const { names, text } = await download(page, testInfo, 'both.simhubdash');
+  expect(names.filter((name) => name.endsWith('.ttf') && name.includes('Oxanium'))).toHaveLength(1);
+  expect(text('Fonts.djson').match(/"Font":"Oxanium"/g)).toHaveLength(2);
+
+  await press(page, 'Control+z');
+  await expect(field).toHaveAttribute('placeholder', 'Mixed');
+  await expect(field).toHaveValue('');
+  await showFonts(page);
+  await expect(rows(page)).toHaveCount(1);
+});
+
 test('weights change in one step, and a font in use asks before it goes', async ({
   page,
 }, testInfo) => {

@@ -163,7 +163,7 @@ test('Shift + click adds and removes, Cmd/Ctrl + A selects the current level', a
   await click(page, 60, 60);
   await click(page, 270, 190, 'Shift');
   await expectSelected(page, '0', '1');
-  await expect(page.getByText('2 items selected.')).toBeVisible();
+  await expect(page.getByText('2 items selected')).toBeVisible();
   await click(page, 60, 60, 'Shift');
   await expectSelected(page, '1');
   await click(page, 760, 20, 'Shift');

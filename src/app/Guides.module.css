@@ -29,7 +29,28 @@
   background: var(--mantine-color-dark-7);
 }
 
-.ruler:focus-visible {
+/* Over the rulers, which run into its corner. */
+.grid {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid var(--mantine-color-default-border);
+  border-bottom: 1px solid var(--mantine-color-default-border);
+  pointer-events: auto;
+  cursor: pointer;
+  color: var(--mantine-color-dark-0);
+  background: var(--mantine-color-dark-7);
+}
+
+.grid:hover {
+  background: var(--mantine-color-dark-5);
+}
+
+.ruler:focus-visible,
+.grid:focus-visible {
   outline: 2px solid var(--mantine-primary-color-filled);
   outline-offset: -2px;
 }

@@ -66,7 +66,7 @@ describe('itemBindings', () => {
       },
     };
     expect(itemBindings(item)).toEqual([
-      { property: 'BackgroundColor', mode: 'colour ramp', formula: '[Rpm]' },
+      { property: 'BackgroundColor', mode: 'colour scale', formula: '[Rpm]' },
       { property: 'Opacity', mode: 'JavaScript (unsupported)', formula: 'return 1;' },
       { property: 'Width', mode: 'unknown', formula: '5' },
       { property: 'Height', mode: 'unknown', formula: null },

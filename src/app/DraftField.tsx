@@ -16,7 +16,7 @@ interface Props {
   onCancel: () => void;
   input: Pick<
     TextInputProps,
-    'placeholder' | 'styles' | 'leftSection' | 'leftSectionPointerEvents'
+    'placeholder' | 'styles' | 'title' | 'leftSection' | 'leftSectionPointerEvents'
   >;
 }
 

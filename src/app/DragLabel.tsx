@@ -1,6 +1,5 @@
 import { Text } from '@mantine/core';
 import { useRef } from 'react';
-import type { NumberControl } from './setting-table';
 
 /** Pointer movement in CSS pixels before a press counts as a drag. */
 const DRAG_DISTANCE = 3;
@@ -8,18 +7,18 @@ const DRAG_DISTANCE = 3;
 interface Props {
   htmlFor: string;
   children: string;
-  /** What dragging starts from; null when there is no number to change. */
-  value: number | null;
-  limits: NumberControl;
+  /** Whether there is a number to change. */
+  draggable: boolean;
+  /** How much one pixel changes the value. */
+  step: number;
   onStart: () => void;
-  onDrag: (value: number) => void;
-  /** The drag is back at the value it started from. */
-  onReturn: () => void;
+  /** How much to add to the value from the start of the drag; 0 back where it started. */
+  onDrag: (by: number) => void;
 }
 
 /** A number field's label: dragging it sideways changes the value, one step per pixel. */
-export function DragLabel({ htmlFor, children, value, limits, onStart, onDrag, onReturn }: Props) {
-  const drag = useRef<{ pointerId: number; x: number; from: number | null } | null>(null);
+export function DragLabel({ htmlFor, children, draggable, step, onStart, onDrag }: Props) {
+  const drag = useRef<{ pointerId: number; x: number; started: boolean } | null>(null);
   const dragged = useRef(false);
   const end = () => {
     drag.current = null;
@@ -31,34 +30,29 @@ export function DragLabel({ htmlFor, children, value, limits, onStart, onDrag, o
       htmlFor={htmlFor}
       size="xs"
       style={{
-        cursor: value === null ? undefined : 'ew-resize',
+        cursor: draggable ? 'ew-resize' : undefined,
         userSelect: 'none',
         touchAction: 'none',
       }}
       onPointerDown={(event) => {
         dragged.current = false;
-        if (event.button !== 0 || value === null) return;
+        if (event.button !== 0 || !draggable) return;
         // What is being typed in a field is written before the drag reads the value.
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
         event.currentTarget.setPointerCapture(event.pointerId);
-        drag.current = { pointerId: event.pointerId, x: event.clientX, from: null };
+        drag.current = { pointerId: event.pointerId, x: event.clientX, started: false };
       }}
       onPointerMove={(event) => {
         const current = drag.current;
-        if (current?.pointerId !== event.pointerId || value === null) return;
+        if (current?.pointerId !== event.pointerId || !draggable) return;
         const moved = Math.round(event.clientX - current.x);
-        if (current.from === null) {
+        if (!current.started) {
           if (Math.abs(moved) < DRAG_DISTANCE) return;
-          current.from = value;
+          current.started = true;
           dragged.current = true;
           onStart();
         }
-        const next = Math.min(
-          limits.max,
-          Math.max(limits.min, current.from + moved * (limits.step ?? 1)),
-        );
-        if (next === current.from) onReturn();
-        else onDrag(Number(next.toPrecision(15)));
+        onDrag(moved * step);
       }}
       onPointerUp={end}
       onLostPointerCapture={end}
