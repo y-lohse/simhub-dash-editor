@@ -26,6 +26,8 @@ export interface Turn {
   readonly rotation: number;
 }
 
+export const UPRIGHT: Turn = { skewX: 0, skewY: 0, rotation: 0 };
+
 /** Where an item's own directions go: one pixel across to `a`, `b`, one pixel down to `c`, `d`. */
 export interface Axes {
   readonly a: number;

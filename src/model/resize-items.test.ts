@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DashboardPackage, Item } from './dashboard';
 import { serializeDjson } from './export-djson';
-import type { Box } from './geometry';
+import { UPRIGHT, type Box } from './geometry';
 import {
   HANDLES,
   planResize,
@@ -90,7 +90,7 @@ function at(items: readonly Item[], path: string): Item {
   return at(item.props.Childrens ?? [], rest.join('.'));
 }
 
-/** As the renderer would say: the written box and `Rotation`. */
+/** As the renderer would say: the written box, skew and `Rotation`. */
 const drawnIn =
   (items: readonly Item[]) =>
   (path: string): DrawnItem => {
@@ -103,7 +103,11 @@ const drawnIn =
         width: number('Width'),
         height: number('Height'),
       },
-      rotation: number('Rotation'),
+      turn: {
+        skewX: number('SkewAngleX'),
+        skewY: number('SkewAngleY'),
+        rotation: number('Rotation'),
+      },
       imageKnown: true,
     };
   };
@@ -291,7 +295,7 @@ describe('several items', () => {
   const both = ['0', '1'];
 
   it('scales positions and sizes within the common outline', () => {
-    expect(planFor(both, two).frame).toEqual({ box: box(0, 0, 300, 200), rotation: 0 });
+    expect(planFor(both, two).frame).toEqual({ box: box(0, 0, 300, 200), turn: UPRIGHT });
     expect(dragged(two, 'se', 300, 200, {}, both)).toEqual([
       box(0, 0, 200, 100),
       box(400, 200, 200, 200),
@@ -401,7 +405,7 @@ describe('an image with automatic size', () => {
     const plan = planResize(
       stale,
       ['0'],
-      () => ({ box: box(10, 10, 100, 50), rotation: 0, imageKnown: true }),
+      () => ({ box: box(10, 10, 100, 50), turn: UPRIGHT, imageKnown: true }),
       true,
     );
     if (plan === null) throw new Error('Cannot be resized');
@@ -462,7 +466,7 @@ describe('an image with automatic size', () => {
   });
 
   it('has no handles when it is not loaded', () => {
-    const missing = () => ({ box: box(10, 10, 100, 50), rotation: 0, imageKnown: false });
+    const missing = () => ({ box: box(10, 10, 100, 50), turn: UPRIGHT, imageKnown: false });
     expect(planResize(items, ['0'], missing, true)).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import { turnedAxes, type Box, type Size, type Turn } from '../model/geometry';
+import { turnedAxes, UPRIGHT, type Box, type Size, type Turn } from '../model/geometry';
 
 export type { Box, Size } from '../model/geometry';
 
@@ -56,7 +56,7 @@ export function turnAboutCentre(box: Box, turn: Turn): Matrix {
 }
 
 export function rotationAboutCentre(box: Box, degrees: number): Matrix {
-  return turnAboutCentre(box, { skewX: 0, skewY: 0, rotation: degrees });
+  return turnAboutCentre(box, { ...UPRIGHT, rotation: degrees });
 }
 
 export function inflated({ left, top, width, height }: Box, by: number): Box {

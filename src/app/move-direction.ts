@@ -52,7 +52,10 @@ const ARROWS = new Map<string, Point>([
 export function arrowDistance(container: Matrix, key: string, length: number): Distance | null {
   const arrow = ARROWS.get(key);
   if (arrow === undefined) return null;
-  const { left, top } = containerDistance(container, arrow);
+  // How far each of the two directions goes along the arrow: in a slanted group they are not square.
+  const { a, b, c, d } = container;
+  const left = (a * arrow.x + b * arrow.y) / Math.hypot(a, b);
+  const top = (c * arrow.x + d * arrow.y) / Math.hypot(c, d);
   // At 45° both are as close: a sideways arrow then takes Left, another one Top.
   const sideways = arrow.x !== 0;
   const difference = Math.abs(left) - Math.abs(top);
