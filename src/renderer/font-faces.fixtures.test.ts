@@ -32,6 +32,7 @@ function allLoaded(fonts: { family: string | null }[]): LoadedFonts {
   for (const { family } of fonts) if (family !== null) families.set(family.toLowerCase(), family);
   return {
     families,
+    simhubNames: new Map(),
     offered: [],
     lineMetrics: new Map(),
     weights: new Map(),

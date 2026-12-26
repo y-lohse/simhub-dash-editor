@@ -34,7 +34,7 @@ function parseFixtureDashboard(dashboard: FixtureDashboard) {
   return parsed.dashboardPackage;
 }
 
-const NO_FONTS = { families: new Map(), lineMetrics: new Map() };
+const NO_FONTS = { families: new Map(), simhubNames: new Map(), lineMetrics: new Map() };
 
 function fixtureAssets(
   dashboardPackage: DashboardPackage,

@@ -146,7 +146,7 @@ async function assetsOf(dashboardPackage: DashboardPackage): Promise<Assets> {
   );
   const imagesOf = (file: DashboardFile) => loaded.get(fileIdentity(file))?.images ?? new Map();
   return {
-    fonts: { families: new Map(), lineMetrics: new Map() },
+    fonts: { families: new Map(), simhubNames: new Map(), lineMetrics: new Map() },
     images: imagesOf(dashboardPackage.main),
     widgetScreens: new Map(),
     layerCopies: new Map(),

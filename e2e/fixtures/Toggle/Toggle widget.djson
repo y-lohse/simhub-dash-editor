@@ -1,0 +1,42 @@
+{
+  "BaseHeight": 100,
+  "BaseWidth": 100,
+  "BackgroundColor": "#FF000000",
+  "Screens": [
+    {
+      "Name": "Press",
+      "BackgroundColor": "#FF000000",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.ButtonItem, SimHub.Plugins",
+          "Name": "inside",
+          "Left": 0,
+          "Top": 0,
+          "Width": 100,
+          "Height": 100,
+          "Visible": true,
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0,
+          "BackgroundColor": "#FF0000FF",
+          "IsEnabled": true,
+          "PressedOpacity": 0,
+          "ButtonStyle": 1,
+          "Childrens": [
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+              "Name": "inside sheet",
+              "Left": 0,
+              "Top": 0,
+              "Width": 100,
+              "Height": 100,
+              "Visible": true,
+              "RenderingSkip": 0,
+              "MinimumRefreshIntervalMS": 0,
+              "BackgroundColor": "#FFFFFFFF"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

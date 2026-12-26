@@ -7,6 +7,8 @@ import type { LoadedFonts } from './font-faces';
 /** Draws text whose `Font` is not one of the dashboard's loaded fonts; always a warning. */
 export const FALLBACK_FONT_FAMILY = 'sans-serif';
 
+type FontNames = Pick<LoadedFonts, 'families' | 'simhubNames'>;
+
 export interface ResolvedFont {
   /** A CSS font-family list. */
   family: string;
@@ -46,11 +48,11 @@ const STYLES = new Map<string, ResolvedFont['style']>([
  */
 export function resolveFont(
   props: TextItemProps,
-  families: LoadedFonts['families'],
+  fonts: FontNames,
 ): { font: ResolvedFont; problems: string[] } {
   const problems: string[] = [];
   const font = {
-    family: resolveFamily(props.Font, families, problems),
+    family: resolveFamily(props.Font, fonts, problems),
     weight: resolveWeight(effective(props, TEXT_ITEM_DEFAULTS, 'FontWeight'), problems),
     style: resolveStyle(effective(props, TEXT_ITEM_DEFAULTS, 'FontStyle'), problems),
   };
@@ -60,15 +62,15 @@ export function resolveFont(
 /** The CSS font-family list for a TextItem's `Font`, and why it is not one of the loaded fonts. */
 export function fontFamilyOf(
   name: string | undefined,
-  families: LoadedFonts['families'],
+  fonts: FontNames,
 ): { family: string; problems: string[] } {
   const problems: string[] = [];
-  return { family: resolveFamily(name, families, problems), problems };
+  return { family: resolveFamily(name, fonts, problems), problems };
 }
 
 function resolveFamily(
   name: string | undefined,
-  families: LoadedFonts['families'],
+  { families, simhubNames }: FontNames,
   problems: string[],
 ): string {
   if (name === undefined || name === '') {
@@ -76,6 +78,13 @@ function resolveFamily(
     return FALLBACK_FONT_FAMILY;
   }
   const loaded = families.get(name.toLowerCase());
+  const simhubName = simhubNames.get(name.toLowerCase());
+  if (simhubName !== undefined) {
+    problems.push(
+      `Font "${name}", a name SimHub does not know the font by (it knows "${simhubName}"); drawn with ${FALLBACK_FONT_FAMILY}`,
+    );
+    return FALLBACK_FONT_FAMILY;
+  }
   if (loaded === undefined) {
     const loadedNames = families.size === 0 ? 'none' : [...families.values()].sort().join(', ');
     problems.push(
@@ -131,7 +140,7 @@ export function fontWarnings(dashboardPackage: DashboardPackage, fonts: LoadedFo
     const visit = (items: Item[]) => {
       for (const item of items) {
         if (item.kind === 'TextItem') {
-          for (const problem of resolveFont(item.props, fonts.families).problems) {
+          for (const problem of resolveFont(item.props, fonts).problems) {
             counts.set(problem, (counts.get(problem) ?? 0) + 1);
           }
         } else {

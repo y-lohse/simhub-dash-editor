@@ -22,7 +22,7 @@ function marked(kind: NewItemKind, background: string): number {
     { BackgroundColor: background },
     { BackgroundColor: '#00FFFFFF', Items: [item] },
     {
-      fonts: { families: new Map(), lineMetrics: new Map() },
+      fonts: { families: new Map(), simhubNames: new Map(), lineMetrics: new Map() },
       images: new Map(),
       ...NO_WIDGETS,
       createSurface: createTestSurface,

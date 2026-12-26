@@ -63,7 +63,7 @@ function draw(
   if (main === undefined) throw new Error('Missing test screen');
   const canvas = createCanvas(1, 1);
   const assets: ScreenAssets<Canvas | Image> = {
-    fonts: { families: new Map(), lineMetrics: new Map() },
+    fonts: { families: new Map(), simhubNames: new Map(), lineMetrics: new Map() },
     images: new Map(),
     widgetScreens: new Map(),
     layerCopies,

@@ -7,13 +7,15 @@ Every screen covers one topic. Each case is labelled by a grey text item above i
 ## Files
 
 - `regression.djson`: the dashboard, with its `.metadata` sidecar.
-- `regression.djson.ressources`: a zip of three images drawn for these fixtures:
+- `regression.djson.ressources`: a zip of images drawn for these fixtures:
   - `arrow.png`: 64 × 32, opaque, points right, red square top-left.
   - `ring.png`: 32 × 32, green ring on a transparent background.
   - `arrow72.png`: `arrow.png` with a 72 dpi `pHYs` chunk, so it is described as 85 × 42 (`docs/format/package.md`, "Images").
+  - `marked-png`, `marked-jpg`, `turned-jpg`, `tick.svg` and `tick-viewbox.svg`: the pictures of the "Images 2" screen, added by the editor's own code (`src/model/images-screen.test.ts`).
 - `feature-widget.djson`: the widget used by the Widget and Layer repetitions screens, 240 × 120. Its first two screens are `WIDGET 0` blue and `WIDGET 1` orange. The third uses a half-green screen background over the blue dashboard background. All have a yellow square top-left.
 - `_SHFonts/TurretRoad-Regular.ttf`, `_SHFonts/TurretRoad-Medium.ttf`: the bundled font (family `Turret Road`), under the SIL Open Font License in `OFL.txt`. Every label and most texts use it.
 - `_SHFonts/D-DINCondensed-Bold.ttf`: unmodified [Datto D-DIN](https://github.com/amcchord/datto-d-din/tree/e199c8441e758d6e492cd01ef52c3c67ba4bae26), under the SIL Open Font License in `_SHFonts/OFL.txt`. The same upstream font and `D-DINExp-Italic.ttf` are used in `src/model/test-fixtures/`.
+- `_SHFonts/Oxanium-VariableFont_wght.ttf` (a variable font, 200 to 800) and `_SHFonts/StintUltraCondensed-Regular.ttf`: the fonts of the "Google fonts" screen, as the editor packs them, with their licences in `Oxanium OFL.txt` and `Stint Ultra Condensed OFL.txt`.
 
 The JSON is indented for diffs; SimHub reads it like its own compact files. Edit it by hand, keeping each case inside its grid cell.
 
@@ -35,11 +37,18 @@ The JSON is indented for diffs; SimHub reads it like its own compact files. Edit
 | GradientItem | Vertical, diagonal, three stops, `StartPoint` 0.6 (pad), brush `@Opacity`, transparent stop, `Rotation` 45. Absolute points, Pad on both sides, omitted attributes, zero/one stop, unsorted stops, solid brush, one-sided border over a fading gradient, Reflect |
 | GradientItem 2 | Repeat and radial brush |
 | Linear gauge | `GaugeOrientation` 0/1 × `GaugeAlignment` 0/1/2. `Steps` 10 (two values) and 5. `UseAlternateStyle`. Values above `Maximum` and below `Minimum`. A shifted range and a reversed range. Half-alpha `GaugeColor` with `BorderStyle`. `Maximum` equal to `Minimum` |
-| Linear gauge 2 | `Maximum` equal to `Minimum` (another value), `Steps` with `GaugeAlignment` 1 and 2, `GaugeImage` (`arrow` from the right end, vertical, with `Steps`), `Opacity` 50, `BorderStyle` with radii, a one-sided border of 40, an inverted range with `Steps`, `GaugeImage` `arrow` at 50 %, `GaugeImage` `ring` (transparent) at 70 % over the gauge colour |
+| Linear gauge 2 | `Value` 70, 70 and 30 without `PAW` or with one that disagrees; `Maximum` equal to `Minimum` (another value), `Steps` with `GaugeAlignment` 1 and 2, `GaugeImage` (`arrow` from the right end, vertical, with `Steps`), `Opacity` 50, `BorderStyle` with radii, a one-sided border of 40, an inverted range with `Steps`, `GaugeImage` `arrow` at 50 %, `GaugeImage` `ring` (transparent) at 70 % over the gauge colour |
 | Widget | `InitialScreenIndex` 1, a box larger than the widget, `AutoSize` false with a box of another aspect, `Opacity` 50. `AutoSize` false with a 160 × 200 box (grey outline; narrower and taller than the widget); `AutoSize` true with a written 360 × 180 box and `Rotation` 90 (grey outline); a widget with distinct dashboard and screen background colours |
 | Monospaced text | `CharWidth` 30 with `SpecialCharsWidth` 12, the same with `SpecialChars` `"."`, `HorizontalAlignment` 2, and `CharWidth` 16 (cells narrower than the glyphs) |
 | Arc gauge | Clockwise and counter-clockwise, `SweepStartAngle`, a negative `SweepAngle`, `ArcThickness` thin, thick and over the radius, a box that is not square with and without `UseEllipse`, `SweepRangeSteps`, values below, at and above the range, a zero range, a minimum above the maximum, a range around 0, `CompleteCircleEnabled`, see-through colours, background and border, `Rotation` |
 | Button | Image over the background; `IsEnabled` false at two `DisabledOpacity`; `PressedOpacity` and `PressedImage` at rest; `Opacity` 50; `AutoSize`; a `library:` image; border with radius and a child past the box; items in a row and a column; a button in a button; each kind of action and `ButtonStyle` 1 |
+| Ellipse image | `EllipseBackgroundImage` `None`; an image over a clear and a filled ellipse, a transparent image, and with an outline 20 thick |
+| Arc gauge 2 | A 280 × 140 box without and with `UseEllipse` (the second with a 45° arc over its full circle); `CompleteCircleEnabled` on a half circle with a see-through unfilled colour; a value above and below the range |
+| Button 2 | A disabled button with an image, a border and a child; `PressedOpacity` 25 and without the key; `ButtonStyle` 1 with a `PressedImage` |
+| New items | One item of each type exactly as the editor's floating bar adds it, placed by a click (`src/model/new-items.test.ts` checks that they are still what the code produces) |
+| Screen background image | A square transparent image as a 16:9 screen's `Background`, over an opaque `BackgroundColor` |
+| Images 2 | A PNG, a JPG, a JPG whose EXIF says to turn it, an SVG with `width` and `height`, one with a `viewBox` only, each with `AutoSize`; the first SVG stretched to 240 × 240 |
+| Google fonts | A variable font without `FontWeight`, with `ExtraLight` and with `Bold`; a font whose family is "Stint Ultra Condensed", named `Stint` and by its full name; `Stint` in `Bold`, which the font does not have |
 | Text mask and shadow | `TextMask` with a shorter text at each alignment, without a text, longer than the text and without `TextMaskColor` (SimHub draws none of them). `ShadowDepth` 10 falling to the default direction and to 0; `ShadowBlur` 10 with and without depth; no `ShadowColor` |
 | Skew and blur | `SkewAngleX`, `SkewAngleY`, both, and with `Rotation` (the grey outline is where the item is without them); `BlurRadius` on rectangles, a text and an image, negative, with a border and with `Rotation` |
 

@@ -15,6 +15,7 @@ const ctx = {
 // Lines 12 high with the baseline 9 down, which is where CSS puts it too: (12 - 10) / 2 + 8.
 const fonts = {
   families: new Map([['test', 'Test']]),
+  simhubNames: new Map(),
   lineMetrics: new Map([['test', { lineSpacing: 1.2, baseline: 0.9 }]]),
 };
 const box = { left: 100, top: 50, width: 200, height: 100 };

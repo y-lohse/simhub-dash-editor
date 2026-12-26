@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { parse, type FontTables } from 'opentype.js';
 import { describe, expect, it, vi } from 'vitest';
 import { faceDescriptors, lineMetrics, loadFonts } from './font-faces';
+import { fontFamilyOf } from './font-resolution';
 
 const fixture = (name: string) =>
   new Uint8Array(readFileSync(new URL(`../model/test-fixtures/${name}`, import.meta.url)));
@@ -121,10 +122,45 @@ describe('loadFonts', () => {
         fontSet,
       );
       expect(loaded.families.get('d-din dincondensed')).toBe('D-Din DinCondensed');
-      expect(loaded.faces.map(({ family }) => family)).toEqual([
-        'D-DIN Condensed',
-        'D-Din DinCondensed',
-      ]);
+      expect(loaded.faces.map(({ family }) => family)).toEqual(['D-Din DinCondensed']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('knows a font only by the name SimHub does, and says which that is', async () => {
+    vi.stubGlobal(
+      'FontFace',
+      class {
+        constructor(readonly family: string) {}
+        load() {
+          return Promise.resolve(this);
+        }
+      },
+    );
+    const fontSet = { add: vi.fn() };
+    try {
+      const loaded = await loadFonts(
+        [
+          {
+            family: 'Stint Ultra Condensed',
+            path: 'StintUltraCondensed-Regular.ttf',
+            bytes: fixture('StintUltraCondensed-Regular.ttf'),
+          },
+        ],
+        // @ts-expect-error -- only add() is needed from FontFaceSet
+        fontSet,
+      );
+      expect([...loaded.families]).toEqual([['stint', 'Stint']]);
+      expect([...loaded.simhubNames]).toEqual([['stint ultra condensed', 'Stint']]);
+      expect([...loaded.lineMetrics.keys()]).toEqual(['stint']);
+      expect(fontFamilyOf('Stint Ultra Condensed', loaded)).toEqual({
+        family: 'sans-serif',
+        problems: [
+          'Font "Stint Ultra Condensed", a name SimHub does not know the font by (it knows "Stint"); drawn with sans-serif',
+        ],
+      });
+      expect(fontFamilyOf('stint', loaded).problems).toEqual([]);
     } finally {
       vi.unstubAllGlobals();
     }

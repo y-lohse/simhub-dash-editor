@@ -24,13 +24,27 @@ export function buttonEnabled(props: ButtonItemProps): boolean {
 export function buttonLook(
   button: ButtonItem,
   path: string,
-  pressed: string | undefined,
+  pressed: ReadonlySet<string> | undefined,
 ): ButtonLook {
   if (!buttonEnabled(button.props)) return 'disabled';
-  return pressed === pressedKey(button, path) ? 'pressed' : 'normal';
+  return pressed?.has(pressedKey(button, path)) === true ? 'pressed' : 'normal';
 }
 
-/** Draws the image of the look as large as fits in `box`, centred, faded by the look's opacity. */
+/** Whether a click leaves the button pressed, until the next one. */
+export function buttonToggles(props: ButtonItemProps): boolean {
+  return effective(props, BUTTON_ITEM_DEFAULTS, 'ButtonStyle') === 1;
+}
+
+/** How much of the button's image and items shows in `look`, from 0 to 1. */
+export function lookOpacity(props: ButtonItemProps, look: ButtonLook): number {
+  if (look === 'normal') return 1;
+  const key = look === 'pressed' ? 'PressedOpacity' : 'DisabledOpacity';
+  return Math.min(1, Math.max(0, effective(props, BUTTON_ITEM_DEFAULTS, key) / 100));
+}
+
+/**
+ * Draws the image of the look as large as fits in `box`, centred; the caller fades it by the look.
+ */
 export function drawButtonImage<Bitmap extends Size>(
   ctx: RenderContext & ImageDrawing<Bitmap>,
   base: Size,
@@ -45,16 +59,7 @@ export function drawButtonImage<Bitmap extends Size>(
   const name =
     (look === 'pressed' ? namedImage(props.PressedImage) : undefined) ?? namedImage(props.Image);
   if (name === undefined) return;
-  const percent =
-    look === 'normal'
-      ? 100
-      : effective(
-          props,
-          BUTTON_ITEM_DEFAULTS,
-          look === 'pressed' ? 'PressedOpacity' : 'DisabledOpacity',
-        );
   ctx.save();
-  ctx.globalAlpha *= Math.min(1, Math.max(0, percent / 100));
   const image = images.get(name);
   if (isLibraryImage(name)) {
     warnings.push(

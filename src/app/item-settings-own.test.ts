@@ -51,6 +51,7 @@ describe('the settings of a type', () => {
       FillColor: 'colour',
       EllipseColor: 'colour',
       EllipseThickness: positive,
+      EllipseBackgroundImage: 'image',
     });
     expect(own('ImageItem')).toEqual({
       Image: 'image',

@@ -83,11 +83,11 @@ function block(Left: number, colour = '#FFFFFFFF', Width = 20): Item {
 function render(items: Item[], pressed?: string) {
   const ctx = createCanvas(BASE.width, BASE.height).getContext('2d');
   const assets: ScreenAssets<Image | Canvas> = {
-    fonts: { families: new Map(), lineMetrics: new Map() },
+    fonts: { families: new Map(), simhubNames: new Map(), lineMetrics: new Map() },
     images,
     ...NO_WIDGETS,
     createSurface: createTestSurface,
-    ...(pressed === undefined ? {} : { pressed }),
+    ...(pressed === undefined ? {} : { pressed: new Set([pressed]) }),
   };
   const { warnings } = renderScreen(
     ctx,
@@ -113,19 +113,39 @@ describe('ButtonItem looks', () => {
     expect(look({ Image: 'None' }).image).toEqual(GREEN);
   });
 
-  it('fades only the image to PressedOpacity while held, over the background', () => {
-    expect(look({}, true)).toMatchObject({ image: [128, 127, 0, 255], child: WHITE });
+  it('fades the image and the items to PressedOpacity while held, over the background', () => {
+    expect(look({}, true)).toMatchObject({
+      image: [128, 126, 0, 255],
+      child: [128, 255, 128, 255],
+    });
+  });
+
+  it('fades them as one picture, a child hiding the image under it', () => {
+    // A white child over the red image: none of the red comes through it.
+    const item = button({ IsEnabled: false, Childrens: [block(40)] });
+    expect(render([item]).pixel(70, 30)).toEqual([51, 255, 51, 255]);
+    expect(render([item]).pixel(70, 70)).toEqual([51, 203, 0, 255]);
+  });
+
+  it('keeps the background and the border unfaded', () => {
+    const item = button({
+      IsEnabled: false,
+      BorderStyle: { BorderColor: '#FFFF00FF', BorderTop: 6, BorderLeft: 6 },
+    });
+    const { pixel } = render([item]);
+    expect(pixel(22, 50)).toEqual(MAGENTA);
+    expect(pixel(30, 50)).toEqual(GREEN);
   });
 
   it('shows PressedImage while held, faded too', () => {
-    expect(look({ PressedImage: 'blue' }, true).image).toEqual([0, 127, 128, 255]);
+    expect(look({ PressedImage: 'blue' }, true).image).toEqual([0, 126, 128, 255]);
     expect(look({ PressedImage: 'blue', PressedOpacity: 100 }, true).image).toEqual(BLUE);
     expect(look({ PressedImage: 'blue' }).image).toEqual(RED);
     expect(look({ PressedImage: 'None', PressedOpacity: 100 }, true).image).toEqual(RED);
   });
 
   it('fades the image to DisabledOpacity when IsEnabled is false, and does not react', () => {
-    const expected = { image: [51, 204, 0, 255], child: WHITE };
+    const expected = { image: [51, 203, 0, 255], child: [51, 255, 51, 255] };
     expect(look({ IsEnabled: false, PressedImage: 'blue' })).toMatchObject(expected);
     expect(look({ IsEnabled: false, PressedImage: 'blue' }, true)).toMatchObject(expected);
   });
@@ -138,7 +158,7 @@ describe('ButtonItem looks', () => {
       return render([item], held ? pressedKey(item, '0') : undefined).pixel(90, 70);
     };
     expect(without({}, true)).toEqual(RED);
-    expect(without({ IsEnabled: false }, false)).toEqual([128, 127, 0, 255]);
+    expect(without({ IsEnabled: false }, false)).toEqual([128, 126, 0, 255]);
   });
 
   it('fades as a whole with Opacity, on top of the look', () => {
@@ -216,7 +236,7 @@ describe('buttonAtPoint', () => {
       screens.map((screen) => ({ screen, ...NO_WIDGETS })),
       { ...NO_WIDGETS, images },
       { x, y },
-    );
+    )?.key ?? null;
   const inside = { x: 30, y: 30 };
 
   it('finds a button under what is drawn over it, and its items as its own', () => {
@@ -238,6 +258,17 @@ describe('buttonAtPoint', () => {
     expect(at([{ Items: [under, button({ Visible: false }, 2)] }], 30, 30)).toBe(
       pressedKey(under, '0'),
     );
+  });
+
+  it('says which buttons a click toggles', () => {
+    const toggles = (ButtonStyle: number) =>
+      buttonAtPoint(
+        BASE,
+        [{ screen: { Items: [button({ ButtonStyle })] }, ...NO_WIDGETS }],
+        { ...NO_WIDGETS, images },
+        inside,
+      )?.toggle;
+    expect([toggles(0), toggles(1)]).toEqual([false, true]);
   });
 
   it('goes into groups and buttons', () => {

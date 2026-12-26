@@ -44,7 +44,7 @@ function render(Color: GradientItemProps['Color'], props: Partial<GradientItemPr
       ],
     },
     {
-      fonts: { families: new Map(), lineMetrics: new Map() },
+      fonts: { families: new Map(), simhubNames: new Map(), lineMetrics: new Map() },
       images: new Map(),
       ...NO_WIDGETS,
     },

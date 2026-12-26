@@ -269,6 +269,7 @@ export const SETTINGS: readonly Setting[] = [
   { key: 'FillColor', label: 'Fill', ...ellipse, control: 'colour' },
   { key: 'EllipseColor', label: 'Outline', ...ellipse, control: 'colour' },
   { key: 'EllipseThickness', label: 'Outline thickness', ...ellipse, ...number(0) },
+  { key: 'EllipseBackgroundImage', label: 'Background image', ...ellipse, control: 'image' },
   { key: 'Image', label: 'Image', ...sizing, control: 'image' },
   { key: 'AutoSize', label: 'Automatic size', ...sizing, control: 'switch' },
   {

@@ -72,6 +72,7 @@ function draw(screenItems: JsonObject[], layerCopies: Map<string, readonly Item[
   const assets: ScreenAssets<Canvas | Image> = {
     fonts: {
       families: new Map([['turret road', 'Turret Road']]),
+      simhubNames: new Map(),
       lineMetrics: new Map([['turret road', { baseline: 0.85, lineSpacing: 1.093 }]]),
     },
     images: new Map(),

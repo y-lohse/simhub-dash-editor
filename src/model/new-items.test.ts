@@ -105,10 +105,10 @@ describe('addItem', () => {
   });
 });
 
-// The screen "New items" of fixtures/to-confirm/, which the owner opens in SimHub, holds each type
+// The screen "New items" of fixtures/regression/, seen in SimHub, holds each type
 // exactly as the editor adds it, placed by a click. UPDATE_FIXTURE=1 writes it again.
-describe('the "New items" screen of fixtures/to-confirm', () => {
-  const file = new URL('../../fixtures/to-confirm/to-confirm.djson', import.meta.url);
+describe('the "New items" screen of fixtures/regression', () => {
+  const file = new URL('../../fixtures/regression/regression.djson', import.meta.url);
   const SCREEN_NAME = 'New items';
   const CELL = { width: 400, height: 210 };
 
@@ -150,7 +150,7 @@ describe('the "New items" screen of fixtures/to-confirm', () => {
   });
 
   function screen() {
-    const read = parseDjson(readFileSync(file), 'to-confirm.djson');
+    const read = parseDjson(readFileSync(file), 'regression.djson');
     if (!read.ok) throw new Error(read.error.message);
     return read.value.Screens?.find((candidate) => candidate.Name === SCREEN_NAME);
   }

@@ -89,3 +89,21 @@ async function decodeSvg(svg: string): Promise<ImageBitmap> {
     URL.revokeObjectURL(url);
   }
 }
+
+/** The loaded image called `name`; SimHub writes "None" for no image. */
+export function loadedImage<Bitmap>(
+  name: string | undefined,
+  images: ReadonlyMap<string, LoadedImage<Bitmap>>,
+  drawnWithout: string,
+  label: string,
+  warnings: string[],
+): LoadedImage<Bitmap> | undefined {
+  if (name === undefined || name === '') return undefined;
+  const image = images.get(name);
+  if (image === undefined && name !== 'None') {
+    warnings.push(
+      `${label} shows image "${name}", which is not loaded (see the dashboard's warnings); ${drawnWithout} is drawn without it.`,
+    );
+  }
+  return image;
+}

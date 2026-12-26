@@ -112,7 +112,7 @@ describe('the text settings', () => {
       expect(options).not.toEqual([]);
       for (const { value } of options) {
         const props = { ...read({}).props, Font: 'X', [key]: String(value) };
-        expect(resolveFont(props, families).problems).toEqual([]);
+        expect(resolveFont(props, { families, simhubNames: new Map() }).problems).toEqual([]);
       }
     }
   });

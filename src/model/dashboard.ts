@@ -159,6 +159,8 @@ export interface EllipseItemProps extends DrawableItemProps<'EllipseItem'> {
   FillColor?: string;
   EllipseColor?: string;
   EllipseThickness?: number;
+  /** Name of an entry in the dashboard's `Images`. */
+  EllipseBackgroundImage?: string;
 }
 
 export interface ImageItemProps extends DrawableItemProps<'ImageItem'> {

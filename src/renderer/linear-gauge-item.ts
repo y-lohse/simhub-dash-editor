@@ -1,7 +1,7 @@
 import type { LinearGaugeItemProps } from '../model/dashboard';
 import { cssColor } from './css-color';
 import type { Box } from './geometry';
-import type { LoadedImage } from './images';
+import { loadedImage, type LoadedImage } from './images';
 import type { ImageDrawing, RenderContext } from './render-context';
 
 export type GaugeOrientation = 'Horizontal' | 'Vertical';
@@ -79,8 +79,8 @@ export function drawGaugeContent<Bitmap>(
       `${label} has AutoSize, which is not supported yet; it is drawn in its written box.`,
     );
   }
-  const background = namedImage(props.BackgroundImage, images, 'it', label, warnings);
-  const image = namedImage(props.GaugeImage, images, 'its fill', label, warnings);
+  const background = loadedImage(props.BackgroundImage, images, 'it', label, warnings);
+  const image = loadedImage(props.GaugeImage, images, 'its fill', label, warnings);
   if (background !== undefined) {
     ctx.drawImage(background.bitmap, box.left, box.top, box.width, box.height);
   }
@@ -101,24 +101,6 @@ export function drawGaugeContent<Bitmap>(
     ctx.drawImage(image.bitmap, box.left, box.top, box.width, box.height);
     ctx.restore();
   }
-}
-
-/** The loaded image called `name`; SimHub writes "None" for no image. */
-function namedImage<Bitmap>(
-  name: string | undefined,
-  images: ReadonlyMap<string, LoadedImage<Bitmap>>,
-  drawnWithout: string,
-  label: string,
-  warnings: string[],
-): LoadedImage<Bitmap> | undefined {
-  if (name === undefined || name === '') return undefined;
-  const image = images.get(name);
-  if (image === undefined && name !== 'None') {
-    warnings.push(
-      `${label} shows image "${name}", which is not loaded (see the dashboard's warnings); ${drawnWithout} is drawn without it.`,
-    );
-  }
-  return image;
 }
 
 interface GaugeSettings {

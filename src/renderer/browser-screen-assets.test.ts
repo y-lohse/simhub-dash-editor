@@ -23,7 +23,7 @@ describe('browserScreenAssets', () => {
       [fileIdentity(dial), { images: new Map(), warnings: [] }],
     ]);
     const after = renameWidget(before, 'Dial.djson', 'Gauge').dashboardPackage;
-    const fonts = { families: new Map(), lineMetrics: new Map() };
+    const fonts = { families: new Map(), simhubNames: new Map(), lineMetrics: new Map() };
     const assets = browserScreenAssets(after, after.main, fonts, images);
     expect(assets.images).toBe(images.get(fileIdentity(main))?.images);
     expect(assets.widgets.get('gauge.djson')?.images).toBe(images.get(fileIdentity(dial))?.images);
