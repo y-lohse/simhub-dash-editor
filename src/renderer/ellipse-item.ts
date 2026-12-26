@@ -15,6 +15,13 @@ export function drawEllipseContent(
   label: string,
   warnings: string[],
 ): void {
+  // docs/format/simhub-item-model.md, "Background image of an ellipse".
+  const picture: unknown = Reflect.get(props, 'EllipseBackgroundImage');
+  if (typeof picture === 'string' && picture !== '' && picture !== 'None') {
+    warnings.push(
+      `${label} has the background image "${picture}" (EllipseBackgroundImage), which the editor does not show.`,
+    );
+  }
   const fill = paint(props.FillColor, 'FillColor', 'no fill', label, warnings);
   const stroke = paint(props.EllipseColor, 'EllipseColor', 'no stroke', label, warnings);
   if (props.EllipseThickness === undefined) {
