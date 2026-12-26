@@ -27,7 +27,7 @@ const ADD = 'Add font…';
  * picked, on Enter and on leaving the field. Under it, why text with this name is not drawn in that
  * font.
  */
-export function FontField({ id, label, text, mixed, onStart, onAccept, onCancel, input }: Props) {
+export function FontField({ id, label, text, subject, onStart, onAccept, onCancel, input }: Props) {
   const fonts = useContext(FontsContext);
   const [draft, setDraft] = useState<{ typed: string; over: string } | null>(null);
   const [opened, setOpened] = useState(false);
