@@ -139,7 +139,7 @@
               "@SpreadMethod": "Pad",
               "LinearGradientBrush.GradientStops": {
                 "GradientStop": [
-                  { "@Color": "#FF00FF00", "@Offset": "0", "@Odd": "kept" },
+                  { "@Color": "#FF00FF00", "@Offset": "0", "@xmlns:a": "kept" },
                   { "@Color": "#FFFFFFFF", "@Offset": "1" }
                 ]
               }

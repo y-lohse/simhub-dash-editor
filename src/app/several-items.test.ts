@@ -7,6 +7,7 @@ import { insertItems } from '../model/edit-structure';
 import { serializeDjson } from '../model/export-djson';
 import { parseDjson } from '../model/parse-djson';
 import { fieldValue } from './field-value';
+import { NO_GUIDES } from './guides';
 import { changedTo, startHistory, undone } from './history';
 import {
   added,
@@ -272,17 +273,17 @@ describe('writing several items', () => {
 
   it('is one undo step, and Esc brings each own value back', () => {
     const step = newStep();
-    let history = startHistory(start);
+    let history = startHistory(start, NO_GUIDES);
     const put = (after: DashboardPackage) => {
-      history = changedTo(history, after, step.gesture);
+      history = changedTo(history, { dashboardPackage: after }, step.gesture);
     };
     put(writeStep(step, start, all, [LEFT], () => 1));
-    put(writeStep(step, history.present, all, [LEFT], () => 2));
-    expect(history.past).toEqual([start]);
-    expect(undone(history).present).toBe(start);
-    put(restoreStep(step, history.present, all));
+    put(writeStep(step, history.present.dashboardPackage, all, [LEFT], () => 2));
+    expect(history.past.map((version) => version.dashboardPackage)).toEqual([start]);
+    expect(undone(history).present.dashboardPackage).toBe(start);
+    put(restoreStep(step, history.present.dashboardPackage, all));
     expect(history.past).toEqual([]);
-    expect(values(history.present, 'Left')).toEqual(values(start, 'Left'));
+    expect(values(history.present.dashboardPackage, 'Left')).toEqual(values(start, 'Left'));
   });
 
   it('writes the parts of a set, each from its own value', () => {

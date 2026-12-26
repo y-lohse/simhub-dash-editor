@@ -269,7 +269,9 @@ test('a font chosen for two texts is added once and applied to both in one step'
   await expect(options(page)).toHaveCount(1);
   await search(page).press('Enter');
   await expect(page.getByRole('group', { name: 'Weights and italics' })).toBeVisible();
-  await add(page);
+  await chooser(page).getByRole('button', { name: 'Use font' }).click();
+  // React's development build takes seconds to draw all the settings anew on a busy machine.
+  await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 20_000 });
   await expect(field).toHaveValue('Oxanium');
   const { names, text } = await download(page, testInfo, 'both.simhubdash');
   expect(names.filter((name) => name.endsWith('.ttf') && name.includes('Oxanium'))).toHaveLength(1);
