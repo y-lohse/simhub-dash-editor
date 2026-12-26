@@ -301,6 +301,51 @@ describe('distributing', () => {
     expect(positions(moved, '0', '1', '2').map(([left]) => left)).toEqual([0, 20, 40]);
   });
 
+  it.each<[string, [number, number][], number[]]>([
+    [
+      'the ones between change order',
+      [
+        [0, 10],
+        [20, 2],
+        [30, 4],
+        [10, 90],
+        [90, 10],
+      ],
+      [0, 6, 4, 4, 90],
+    ],
+    [
+      'one between ends after the last',
+      [
+        [7, 9],
+        [3, 9],
+        [2, 26],
+      ],
+      [7, 13, 2],
+    ],
+    [
+      'one between starts before the first',
+      [
+        [8, 78],
+        [1, 84],
+        [1, 4],
+      ],
+      [8, -35, 1],
+    ],
+  ])('changes nothing the second time when %s', (_, sizes, expected) => {
+    const items = sizes.map(([left, width]) => rectangle(left, 0, width, 10));
+    const paths = items.map((_, i) => String(i));
+    const once = after(items, paths, 'horizontally');
+    expect(positions(once, ...paths).map(([left]) => left)).toEqual(expected);
+    expect(arrange(arranging(once, paths), 'horizontally')).toEqual({ moves: [] });
+  });
+
+  it('makes unequal gaps equal when the middle one is halfway between the ends of the outline', () => {
+    // Gaps of 30 and 10; from back to front, both steps are 50 back.
+    const items = [rectangle(0, 0, 10, 10), rectangle(40, 0, 10, 10), rectangle(60, 0, 30, 10)];
+    const moved = after(items, ['0', '1', '2'], 'horizontally');
+    expect(positions(moved, '0', '1', '2').map(([left]) => left)).toEqual([0, 30, 60]);
+  });
+
   it('keeps the items that make the outline, rotated and layered ones by their boxes', () => {
     const items = [
       // 10 × 40 at 15, -15.

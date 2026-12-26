@@ -183,6 +183,8 @@ function aligned(
 
 /** How far each item between the two outer ones goes for equal gaps. */
 function distributed(measured: readonly Measured[], { start, length }: Axis): [string, number][] {
+  // Big overlaps lose the order that distributing gave, so the order below could change it again.
+  if (spaced(measured, { start, length })) return [];
   const end = (box: Box) => start(box) + length(box);
   const centre = (box: Box) => start(box) + length(box) / 2;
   // Sorting is stable: ties stay in file order.
@@ -197,20 +199,69 @@ function distributed(measured: readonly Measured[], { start, length }: Axis): [s
   const between = measured
     .filter((each) => each !== first && each !== last)
     .toSorted((a, b) => centre(a.box) - centre(b.box) || start(a.box) - start(b.box));
-  const count = between.length + 1;
-  const free = tidy(
-    between.reduce((left, { box }) => left - length(box), start(last.box) - end(first.box)),
-  );
-  const gap = Math.floor(tidy(free / count));
-  // The pixels left over widen the first gaps, one each.
-  const wider = Math.floor(tidy(free - gap * count));
+  const gapAt = gaps(first, between, last, { start, length });
   let cursor = end(first.box);
   return between.map(({ path, box }, index) => {
-    cursor += gap + (index < wider ? 1 : 0);
+    cursor += gapAt(index);
     const by = tidy(cursor - start(box));
     cursor += length(box);
     return [path, by];
   });
+}
+
+/** The equal gaps from `first` to `last`, by their place; the pixels left over widen the first. */
+function gaps(
+  first: Measured,
+  between: readonly Measured[],
+  last: Measured,
+  { start, length }: Pick<Axis, 'start' | 'length'>,
+): (index: number) => number {
+  const count = between.length + 1;
+  const free = tidy(
+    between.reduce(
+      (left, { box }) => left - length(box),
+      start(last.box) - start(first.box) - length(first.box),
+    ),
+  );
+  const gap = Math.floor(tidy(free / count));
+  const wider = Math.floor(tidy(free - gap * count));
+  return (index) => gap + (index < wider ? 1 : 0);
+}
+
+/**
+ * Whether the items stand at equal gaps already, whatever the order between the ends. Distributing
+ * items that overlap a lot can leave another one starting first or ending last, so any two may be
+ * the ends.
+ */
+function spaced(measured: readonly Measured[], axis: Pick<Axis, 'start' | 'length'>): boolean {
+  const { start, length } = axis;
+  return measured.some((first) =>
+    measured.some((last) => {
+      // Distributing keeps where the ends start. From back to front, steps can be equal where the
+      // gaps are not.
+      if (first === last || start(last.box) < start(first.box)) return false;
+      const between = measured.filter((each) => each !== first && each !== last);
+      const gapAt = gaps(first, between, last, axis);
+      const follows = (rest: readonly Measured[], cursor: number, index: number): boolean => {
+        const from = cursor + gapAt(index);
+        // As `arrange` counts an item as in place.
+        const fits = (box: Box) => Math.round(tidy(from - start(box))) === 0;
+        if (rest.length === 0) return fits(last.box);
+        const tried = new Set<number>();
+        return rest.some((next) => {
+          // Items of one length that fit the same place are interchangeable.
+          if (!fits(next.box) || tried.has(length(next.box))) return false;
+          tried.add(length(next.box));
+          return follows(
+            rest.filter((each) => each !== next),
+            from + length(next.box),
+            index + 1,
+          );
+        });
+      };
+      return follows(between, start(first.box) + length(first.box), 0);
+    }),
+  );
 }
 
 function blockedReason(

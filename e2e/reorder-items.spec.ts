@@ -225,6 +225,42 @@ test('a drop on a screen moves the items there, in front, and the shown screen s
   expect(await written(page, 1)).toHaveLength(2);
 });
 
+test('undoing a move in the list after selecting something else selects the moved items', async ({
+  page,
+}) => {
+  await open(page);
+  const expectOnlySelected = async (item: Locator, other: Locator) => {
+    await expect(item).toHaveAttribute('aria-selected', 'true');
+    await expect(other).toHaveAttribute('aria-selected', 'false');
+  };
+
+  await rectangle(page, 'panel').click();
+  await drop(page, rectangle(page, 'panel'), dial(page), 0.2);
+  await rectangle(page, 'front').click();
+  await undo(page);
+  expect(names(await written(page))).toEqual(original);
+  await expectOnlySelected(rectangle(page, 'panel'), rectangle(page, 'front'));
+
+  // To another screen, with something selected there too.
+  const from = await row(rectangle(page, 'panel')).boundingBox();
+  const to = await screenButton(page, 'Moving').boundingBox();
+  if (from === null || to === null) throw new Error('Not in view');
+  await page.mouse.move(from.x + 60, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 5, to.y + 5);
+  await page.mouse.move(to.x + 6, to.y + 5);
+  await page.mouse.up();
+  await expect(rectangle(page, 'panel')).toHaveCount(0);
+  await screenButton(page, 'Moving').click();
+  await rectangle(page, 'mover').click();
+  await undo(page);
+  // The shown screen stays; the items are selected on theirs.
+  await expect(screenButton(page, 'Moving')).toHaveAttribute('aria-pressed', 'true');
+  await expect(selected(page)).toHaveCount(0);
+  await screenButton(page, 'Race').click();
+  await expectOnlySelected(rectangle(page, 'panel'), rectangle(page, 'front'));
+});
+
 test('a widget is not moved into its own file', async ({ page }) => {
   await open(page);
   const from = await row(treeItem(page, 'WidgetItem', 'gauge')).boundingBox();

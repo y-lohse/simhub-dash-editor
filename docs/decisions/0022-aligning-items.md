@@ -21,4 +21,4 @@
 - Exact half-pixel lines: with whole positions, a second press could move items again.
 - Distributing by centres or by the order of selection: the outline of the selection would change.
 
-**Consequences.** Where items overlap so much that distributing reorders them, a second press may move them again.
+**Consequences.** Where items overlap a lot, distributing can change their order, and which one starts first or ends last. So items that already stand at equal gaps, in any order between the two ends, are left where they are.
