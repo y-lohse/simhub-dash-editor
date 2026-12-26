@@ -36,6 +36,8 @@ export interface LiveView {
   /** The widget `frame` is of; null for a screen of the dashboard, and until the first frame. */
   readonly opened: ShownWidget | null;
   readonly takeMoment: TakeMoment;
+  /** Computes a frame of the dashboard as it is now, at the time of the latest one. */
+  readonly redraw: () => void;
 }
 
 /** What the app shows of the opened widget besides its frame. */
@@ -93,6 +95,11 @@ export function useLiveScreen(
     [],
   );
 
+  const redrawRef = useRef<() => void>(() => undefined);
+  const redraw = useCallback(() => {
+    redrawRef.current();
+  }, []);
+
   useEffect(() => {
     const awaited = momentsAwaited.current;
     const state = (liveState.current ??= createLiveState());
@@ -107,9 +114,10 @@ export function useLiveScreen(
     let handle: number | null = null;
     const due = createFrameThrottle();
 
-    const tick = (nowMs: number) => {
-      handle = requestAnimationFrame(tick);
-      if (!due(nowMs)) return;
+    let latestMs: number | null = null;
+
+    const compute = (nowMs: number) => {
+      latestMs = nowMs;
       const {
         dashboardPackage: source,
         testValuesAt: valuesAt,
@@ -172,6 +180,14 @@ export function useLiveScreen(
       lastRef = ref;
       setShown({ ref, source, frame: next, layers: nextLayers, opened: nextOpened });
     };
+    const tick = (nowMs: number) => {
+      handle = requestAnimationFrame(tick);
+      if (due(nowMs)) compute(nowMs);
+    };
+    // No time passes: the clock is that of the frames.
+    redrawRef.current = () => {
+      if (latestMs !== null) compute(latestMs);
+    };
     const start = () => {
       if (handle === null && document.visibilityState === 'visible') {
         handle = requestAnimationFrame(tick);
@@ -204,6 +220,7 @@ export function useLiveScreen(
     choice,
     opened: shown?.opened ?? null,
     takeMoment,
+    redraw,
   };
 }
 

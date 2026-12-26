@@ -182,6 +182,8 @@ describe('widgetLoop', () => {
   it('names a widget that is, or holds, the file it goes into', () => {
     expect(widgetLoop(source, 'Inner.djson', holding('inner.djson'))).toBe('inner.djson');
     expect(widgetLoop(source, 'Inner.djson', holding('Outer.djson'))).toBe('Outer.djson');
+    // Through the dashboard's own file, which shows "Outer.djson".
+    expect(widgetLoop(source, 'Inner.djson', holding('T.djson'))).toBe('T.djson');
   });
 
   it('allows any other', () => {

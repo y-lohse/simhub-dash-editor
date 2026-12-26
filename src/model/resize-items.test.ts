@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DashboardPackage, Item } from './dashboard';
+import { serializeDjson } from './export-djson';
 import type { Box } from './geometry';
 import {
   HANDLES,
@@ -411,7 +412,43 @@ describe('an image with automatic size', () => {
       { keepRatio: false, fromCentre: false },
     );
     const [item] = itemsOf(resizeItems(packageOf(...stale), 'Test.djson', 0, plan, result));
-    expect(item?.props).toMatchObject({ Width: 200, Height: 100, AutoSizeScale: 1 });
+    expect(item?.props).toMatchObject({ Width: 200, Height: 100 });
+  });
+
+  it('leaves the scale out of the exported file at 1, as the panel does', () => {
+    const exported = (of: Item, x: number) => {
+      const plan = planFor(['0'], [of]);
+      const result = resize(
+        plan,
+        handle('se'),
+        { x, y: 0 },
+        { keepRatio: false, fromCentre: false },
+      );
+      return serializeDjson(
+        resizeItems(packageOf(of), 'Test.djson', 0, plan, result).main.dashboard,
+      );
+    };
+    // 0.5 of 200 × 100 pixels, doubled.
+    const doubled = exported(image({}), 100);
+    expect(doubled).not.toContain('AutoSizeScale');
+    expect(doubled).toContain('"Width":200,"Height":100');
+    // Moving the corner nowhere changes no scale, so one the file writes stays.
+    expect(exported(image({ AutoSizeScale: 1 }), 0)).toContain('"AutoSizeScale":1');
+  });
+
+  it('keeps the scale the file writes when the resize only moves the image', () => {
+    const among = [rectangle(0, 0, 100, 100), image({ Left: 150, AutoSizeScale: 1 })];
+    const plan = planFor(['0', '1'], among);
+    // Wider only: the image keeps its size.
+    const result = resize(
+      plan,
+      handle('e'),
+      { x: 200, y: 0 },
+      { keepRatio: false, fromCentre: false },
+    );
+    const moved = itemsOf(resizeItems(packageOf(...among), 'Test.djson', 0, plan, result))[1];
+    expect(moved?.props).not.toMatchObject({ Left: 150 });
+    expect(moved?.props).toMatchObject({ AutoSizeScale: 1 });
   });
 
   it('fits in the box it would have among several items', () => {

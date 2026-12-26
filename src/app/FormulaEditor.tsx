@@ -1,9 +1,10 @@
 import { Badge, Box, Button, Group, Stack, Tabs, Text, Title } from '@mantine/core';
-import { lazy, memo, Suspense, useCallback, useId, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useId, useMemo, useRef, useState } from 'react';
 import type { DashboardVariable } from '../model/dashboard';
 import type { InputUse } from '../model/input-finder';
 import type { CodeEditorHandle } from './CodeEditor';
 import { CHOICE_HEIGHT, ColourScale, SCALE_HEIGHT, type ScaleField } from './ColourScale';
+import { DeferredCodeEditor } from './DeferredCodeEditor';
 import { FormatCodeField, type FormatField } from './FormatCodeField';
 import { formulaInputs } from './formula-inputs';
 import { FormulaResult } from './FormulaResult';
@@ -18,9 +19,6 @@ import { ReferencePanel } from './ReferencePanel';
 import { currentValue, resetTestValue, setTestValue, type SetValues } from './test-values';
 import { useKeyDown } from './use-key-down';
 import { useReferenceView } from './use-reference-view';
-
-// Loaded when a formula is first opened: it is a large piece of code.
-const CodeEditor = lazy(async () => ({ default: (await import('./CodeEditor')).CodeEditor }));
 
 const MIN_HEIGHT = 160;
 const MAX_HEIGHT = 600;
@@ -222,33 +220,25 @@ export const FormulaEditor = memo(function FormulaEditor({
             </Text>
           )}
           <Box style={{ flex: 1, minHeight: 0 }}>
-            <Suspense
-              fallback={
-                <Text size="xs" p="sm">
-                  Loading the editor…
-                </Text>
-              }
-            >
-              <CodeEditor
-                key={formulaKey}
-                ref={codeEditor}
-                onLookUp={lookUp}
-                value={text}
-                readOnly={locked !== null}
-                autoFocus={autoFocus}
-                label="Formula text"
-                onChange={onChange}
-                colourSetting={colourSetting}
-                items={items}
-                used={used}
-                values={values}
-                variableNames={variableNames}
-                failure={failure}
-                reveal={reveal}
-                onMarks={onMarks}
-                describedBy={marksId}
-              />
-            </Suspense>
+            <DeferredCodeEditor
+              key={formulaKey}
+              ref={codeEditor}
+              onLookUp={lookUp}
+              value={text}
+              readOnly={locked !== null}
+              autoFocus={autoFocus}
+              label="Formula text"
+              onChange={onChange}
+              colourSetting={colourSetting}
+              items={items}
+              used={used}
+              values={values}
+              variableNames={variableNames}
+              failure={failure}
+              reveal={reveal}
+              onMarks={onMarks}
+              describedBy={marksId}
+            />
           </Box>
         </Box>
         <Tabs

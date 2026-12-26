@@ -98,7 +98,6 @@ test('the shortcuts align, but not from a text field, a menu or Preview', async 
   await page.mouse.up();
   await expectPositions(page, ...START);
   await click(page, 90, 70);
-  // One at a time: a shortcut is ignored until the canvas has drawn the move before it.
   await keys(page, 'Alt+d');
   await expectPositions(page, ['speed', 700, 40]);
   await keys(page, 'Alt+s');

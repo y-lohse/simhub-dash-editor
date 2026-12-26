@@ -85,6 +85,7 @@ import { useLockKeys } from './use-lock-keys';
 import { useProblemJump } from './use-problem-jump';
 import { useLiveScreen } from './use-live-screen';
 import { useReceivedValues } from './use-received-values';
+import { useRedrawFirst } from './use-redraw-first';
 import { useScreenActions } from './use-screen-actions';
 import { useScreenPick } from './use-screen-pick';
 import { useScreenSettings } from './use-screen-settings';
@@ -212,7 +213,9 @@ export function DashboardView({
     choice,
     opened,
     takeMoment,
+    redraw,
   } = useLiveScreen(dashboardPackage, computedPick, gameState, testValuesAt, onSample);
+  useRedrawFirst(source !== null && source !== dashboardPackage, redraw);
   useImperativeHandle(takeMomentRef, () => takeMoment, [takeMoment]);
   const autoShown = { fileName: main.fileName, screenIndex: choice?.screenIndex ?? 0 };
   // The frame may be of an earlier version, with the screen at another place.
