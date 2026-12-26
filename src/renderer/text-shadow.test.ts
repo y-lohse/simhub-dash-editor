@@ -167,6 +167,20 @@ describe('text shadow', () => {
     expect(Math.abs(shadow.y - text.y)).toBeLessThan(1.5);
   });
 
+  it('blurs into view from a text just outside the canvas', () => {
+    const props = { Text: '█', FontSize: 60, ShadowBlur: 60 };
+    const channel = (drawn: ReturnType<typeof draw>, x: number, index: number) =>
+      drawn.at(x, 80)[index] ?? 0;
+    const whole = draw(props);
+    const right = Math.max(
+      ...Array.from({ length: WIDTH }, (_, x) => (channel(whole, x, 1) > 0 ? x : 0)),
+    );
+    const outside = draw(props, { transform: [1, 0, 0, 1, -(right + 2), 0] });
+    expect(outside.text().total).toBe(0);
+    expect(channel(outside, 0, 0)).toBeGreaterThan(40);
+    expect(Math.abs(channel(outside, 0, 0) - channel(whole, right + 2, 0))).toBeLessThan(4);
+  });
+
   it('takes a ShadowBlur below 0 as 0, and one above 100 as 100', () => {
     expect(draw({ ShadowBlur: -5 }).shadow().total).toBe(0);
     expect(draw({ ShadowDepth: 40, ShadowBlur: -5 }).data).toEqual(draw({ ShadowDepth: 40 }).data);
