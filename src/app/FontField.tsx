@@ -11,6 +11,8 @@ interface Props {
   label: string;
   /** The font's name; empty when there is none. */
   text: string;
+  /** What a problem with the font is said of; null when the texts have different fonts. */
+  subject: 'This text has' | 'These texts have' | null;
   onStart: () => void;
   /** `prepare` adds the font to the dashboard, and belongs to the same undo step. */
   onAccept: (name: string, prepare?: Edit) => void;
@@ -25,7 +27,7 @@ const ADD = 'Add font…';
  * picked, on Enter and on leaving the field. Under it, why text with this name is not drawn in that
  * font.
  */
-export function FontField({ id, label, text, onStart, onAccept, onCancel, input }: Props) {
+export function FontField({ id, label, text, mixed, onStart, onAccept, onCancel, input }: Props) {
   const fonts = useContext(FontsContext);
   const [draft, setDraft] = useState<{ typed: string; over: string } | null>(null);
   const [opened, setOpened] = useState(false);
@@ -43,7 +45,8 @@ export function FontField({ id, label, text, onStart, onAccept, onCancel, input 
     setDraft(null);
     onAccept(typed);
   };
-  const problems = fonts === null ? [] : fontFamilyOf(text, fonts.families).problems;
+  const problems =
+    fonts === null || subject === null ? [] : fontFamilyOf(text, fonts.families).problems;
 
   return (
     <>
@@ -125,7 +128,7 @@ export function FontField({ id, label, text, onStart, onAccept, onCancel, input 
       />
       {problems.map((problem) => (
         <Text key={problem} size="xs" c="yellow" style={{ overflowWrap: 'anywhere' }}>
-          This text has {problem}.
+          {subject} {problem}.
         </Text>
       ))}
     </>

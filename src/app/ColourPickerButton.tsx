@@ -7,13 +7,15 @@ interface Props {
   label: string;
   /** The `#AARRGGBB` colour; empty when there is none. */
   color: string;
+  /** The colour the picker starts from. */
+  pickFrom: string;
   onStart: () => void;
   onPick: (color: string) => void;
   onCancel: () => void;
 }
 
 /** A swatch opening a colour picker with transparency; all picked while it is open is one step. */
-export function ColourPickerButton({ label, color, onStart, onPick, onCancel }: Props) {
+export function ColourPickerButton({ label, color, pickFrom, onStart, onPick, onCancel }: Props) {
   const [opened, setOpened] = useState(false);
   const picked = pickerColor(color);
   const onKeyDown = (event: KeyboardEvent) => {
@@ -50,7 +52,7 @@ export function ColourPickerButton({ label, color, onStart, onPick, onCancel }: 
         </ActionIcon>
       </Popover.Target>
       <Popover.Dropdown p="xs" onKeyDown={onKeyDown}>
-        <ColourPicker color={color} onPick={onPick} />
+        <ColourPicker color={pickFrom} onPick={onPick} />
       </Popover.Dropdown>
     </Popover>
   );

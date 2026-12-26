@@ -61,6 +61,7 @@ import { useDashboardFonts, useDashboardImages, useImagesSource } from './use-da
 import { useFormulaSession } from './use-formula-session';
 import { useHistoryKeys } from './use-history-keys';
 import { useImageDrop } from './use-image-drop';
+import { useInspectedItems } from './use-inspected-items';
 import { useItemActions, type SelectionMemory } from './use-item-actions';
 import { useItemInspection } from './use-item-inspection';
 import { useItemMove } from './use-item-move';
@@ -255,6 +256,13 @@ export function DashboardView({
     shown.screenIndex,
     shownIdentity,
     selectedPath,
+    screenItems,
+  );
+  const severalItems = useInspectedItems(
+    shown.fileName,
+    shown.screenIndex,
+    shownIdentity,
+    itemSelection.selection,
     screenItems,
   );
   const { select: selectItems } = itemSelection;
@@ -901,7 +909,7 @@ export function DashboardView({
                       <FontFilesContext value={dashboardPackage.fonts}>
                         <WidgetFilesContext value={widgets}>
                           <PropertyPanel
-                            selectedCount={selectedPaths.length}
+                            several={severalItems}
                             inspected={inspection.inspected}
                             shown={inspection.shown}
                             received={received}
