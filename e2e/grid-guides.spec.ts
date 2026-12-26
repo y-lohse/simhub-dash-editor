@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { at, drag, expectNoConsoleErrors, exported, keys, moveTo, open, press } from './canvas';
+import { at, expectNoConsoleErrors, exported, keys, moveTo, open, press } from './canvas';
 import { status, treeItem } from './editor';
 
 // An 800 × 480 screen; see move-items.spec.ts.
@@ -20,8 +20,10 @@ async function openFull(page: Page) {
 
 const corner = (page: Page) => page.getByRole('button', { name: 'Guides from a grid' });
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Guides from a grid' });
-const input = (page: Page, label: string) => dialog(page).getByRole('textbox', { name: label });
-const button = (page: Page, name: string) => dialog(page).getByRole('button', { name });
+const input = (page: Page, label: string) =>
+  dialog(page).getByRole('textbox', { name: label, exact: true });
+const button = (page: Page, name: string) =>
+  dialog(page).getByRole('button', { name, exact: true });
 const removeAll = (page: Page) => button(page, 'Remove all guides of this screen');
 const saved = (page: Page) => expect(page.getByRole('status')).toHaveText('Saved in this browser');
 
@@ -239,9 +241,11 @@ test('the corner button works by keyboard and goes with the rulers', async ({ pa
     await keys(page, key);
     await expect(input(page, 'Columns')).toBeFocused();
     await input(page, 'Columns').fill('1');
-    // Shortcuts are off: the rulers stay.
+    // Shortcuts are off, also outside a text field: the rulers stay.
+    await button(page, 'Cancel').focus();
     await keys(page, 'Shift+R');
     await expect(corner(page)).toBeAttached();
+    await input(page, 'Columns').focus();
     await keys(page, 'Enter');
     await closed(page);
     await shows(page, ['x 0', 'x 800']);
@@ -290,8 +294,16 @@ test('the most columns and rows leave the canvas working', async ({ page }) => {
     'Gap between rows': '1',
   });
   await expect(page.locator('[data-guide]')).toHaveCount(400);
-  await drag(page, [100, 81], [131, 112]);
+  // An item is selected, moved, and a guide dragged, with all of them there.
+  await treeItem(page, 'RectangleItem', 'box').click();
   await expect(page.getByTestId('selected-outline')).toHaveCount(1);
-  await keys(page, 'Control+z', 'Control+z');
+  await keys(page, 'ArrowRight');
+  await expect(page.getByRole('textbox', { name: 'Left', exact: true })).toHaveValue('41');
+  const guide = page.getByRole('button', { name: 'Horizontal guide at 480' });
+  await press(page, 500, 480);
+  await moveTo(page, 500, 440);
+  await page.mouse.up();
+  await expect(guide).toHaveCount(0);
+  await keys(page, 'Control+z', 'Control+z', 'Control+z');
   await shows(page, []);
 });
