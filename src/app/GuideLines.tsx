@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { dashboardToPointer, type Placement } from './dashboard-point';
 import type { Guide } from './guides';
 import classes from './Guides.module.css';
@@ -12,7 +12,7 @@ const GRAB = 3;
 
 /** The guides across the whole canvas area. A press next to one goes to what lies under it. */
 export function GuideLines({
-  control: { guides, typed, type, focused },
+  control: { guides, lines, typed, type, focused },
   drag: { dragged, removing, handlers },
   placement,
   area,
@@ -34,7 +34,7 @@ export function GuideLines({
   const changing = dragged?.guide ?? typed?.guide;
   const isNew = changing !== undefined && !guides.some(({ id }) => id === changing.id);
   const shown = [
-    ...guides.map((guide) => (guide.id === changing?.id ? changing : guide)),
+    ...lines.map((guide) => (guide.id === changing?.id ? changing : guide)),
     ...(isNew ? [changing] : []),
   ];
   return (
@@ -65,7 +65,8 @@ export function GuideLines({
   );
 }
 
-function GuideLine({
+/** Memoised: a grid makes hundreds, and the canvas renders with every live frame. */
+const GuideLine = memo(function GuideLine({
   guide: { id, axis, at },
   placement,
   area,
@@ -112,4 +113,4 @@ function GuideLine({
       />
     </div>
   );
-}
+});

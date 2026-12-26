@@ -3,6 +3,7 @@ import { memo } from 'react';
 import type { Box, Size } from '../renderer/geometry';
 import { dashboardToPointer, type Placement, type Point } from './dashboard-point';
 import type { Guide } from './guides';
+import { GridButton } from './GridButton';
 import classes from './Guides.module.css';
 import { RenameField } from './RenameField';
 import { crispLine, RULER_SIZE, rulerMarks } from './ruler-marks';
@@ -22,7 +23,7 @@ const GAP = 10;
  * about the position of one.
  */
 export function Rulers({
-  control: { typed, type, put, focus },
+  control: { typed, type, put, focus, grid },
   drag: { dragged, removing, handlers },
   placement,
   area,
@@ -47,6 +48,8 @@ export function Rulers({
         event.stopPropagation();
       }}
     >
+      {/* Before the rulers, so that Tab reaches it first. */}
+      <GridButton onClick={grid.open} />
       <Ruler gives="y">
         <Marks
           {...shared}
@@ -67,13 +70,6 @@ export function Rulers({
           size={selected?.height ?? 0}
         />
       </Ruler>
-      <div
-        className={classes['ruler']}
-        style={{ width: RULER_SIZE, height: RULER_SIZE, borderRight: BORDER, borderBottom: BORDER }}
-        onPointerDown={(event) => {
-          event.stopPropagation();
-        }}
-      />
       {dragged !== null && (
         <Paper
           data-testid="guide-position"

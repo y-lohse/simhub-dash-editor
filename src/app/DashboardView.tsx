@@ -32,6 +32,7 @@ import { FontFilesContext, FontsContext } from './font-context';
 import { ImagesContext } from './images-context';
 import { ImagesTab } from './ImagesTab';
 import { FormulaProblems } from './FormulaProblems';
+import { GridGuidesDialog } from './GridGuidesDialog';
 import { SelectedFormula } from './SelectedFormula';
 import { SelectedVariableFormula } from './SelectedVariableFormula';
 import type { Gesture, History } from './history';
@@ -552,6 +553,10 @@ export function DashboardView({
           closeScreenSettings();
           widgetActions.create(values);
         }}
+      />
+      <GridGuidesDialog
+        grid={guideControl.grid}
+        size={selectedFile === undefined ? null : baseSize(selectedFile.dashboard)}
       />
       <DeleteWidgetDialog
         asking={widgetActions.deleting}
