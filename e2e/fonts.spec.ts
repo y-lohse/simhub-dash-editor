@@ -82,7 +82,7 @@ test('draws the derived D-DIN family with the bundled ink and no font warning', 
   await page.getByRole('button', { name: 'Text fonts and wrapping', exact: true }).click();
   await expect(page.getByRole('img', { name: 'Screen preview' })).toBeVisible();
 
-  const bundledWidth = await width(page, '700 32px "D-DIN Condensed"', text);
+  const bundledWidth = await width(page, '700 32px "D-DIN DINCondensed"', text);
   const fallbackWidth = await width(page, '700 32px sans-serif', text);
   expect(Math.abs(bundledWidth - fallbackWidth)).toBeGreaterThan(10);
   await expect.poll(() => page.evaluate<number>('window.dinWidth')).toBeCloseTo(bundledWidth, 3);
