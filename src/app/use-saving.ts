@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { readSaved, writeSaved } from './browser-store';
 import {
   hasUnexportedChanges,
@@ -44,7 +44,9 @@ export function useSaving(
     };
   }, [onRestored]);
 
-  useEffect(() => {
+  // A layout effect, so that the change is never on the page with the status still "saved", and a
+  // page that closes then has the write waiting.
+  useLayoutEffect(() => {
     const previous = saved.current;
     if (opened === null || opened === previous) return;
     saved.current = opened;
@@ -72,8 +74,11 @@ export function useSaving(
       if (document.visibilityState === 'hidden') saver.flush();
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
+    // A reload hides the page only as it goes; this comes while there is still time to write.
+    window.addEventListener('beforeunload', saver.flush);
     return () => {
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('beforeunload', saver.flush);
     };
   }, [saver]);
 

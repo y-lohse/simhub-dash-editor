@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { at, expectNoConsoleErrors, exported, keys, moveTo, open, press } from './canvas';
-import { status, treeItem } from './editor';
+import { saved, status, treeItem } from './editor';
 
 // An 800 × 480 screen; see move-items.spec.ts.
 const moving = fileURLToPath(new URL('./fixtures/Moving', import.meta.url));
@@ -25,7 +25,6 @@ const input = (page: Page, label: string) =>
 const button = (page: Page, name: string) =>
   dialog(page).getByRole('button', { name, exact: true });
 const removeAll = (page: Page) => button(page, 'Remove all guides of this screen');
-const saved = (page: Page) => expect(page.getByRole('status')).toHaveText('Saved in this browser');
 
 /** The guides drawn, as "x 10", in the order of their positions. */
 const guides = (page: Page) => async () => {

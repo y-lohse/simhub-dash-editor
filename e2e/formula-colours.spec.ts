@@ -239,6 +239,8 @@ test('the swatches are reached and used from the keyboard', async ({ page }) => 
   await expect.poll(() => text(page)).toBe("if(true, 'x#FF202060', '#000')");
   await page.keyboard.press('Backspace');
   await expect.poll(() => text(page)).toBe("if(true, '#FF202060', '#000')");
+  // A slow page pauses on the "x", which takes the swatch away until the next pause.
+  await expect(swatches(page)).toHaveCount(2);
 
   await page.keyboard.press('Alt+Enter');
   await expect(saturation(page)).toBeFocused();

@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoConsoleErrors, keys } from './canvas';
-import { treeItem } from './editor';
+import { saved, treeItem } from './editor';
 
 // Dial.djson is shown by "left" and by "right"; see widget-canvas.spec.ts.
 const fixture = fileURLToPath(new URL('./fixtures/Widgets', import.meta.url));
@@ -46,7 +46,7 @@ test('a widget keeps its guides when renamed or brought back; a duplicate has it
   await keys(page, 'Enter');
   await expect(heading(page, 'Clock.djson')).toBeVisible();
   await expect(guide(page)).toBeVisible();
-  await expect(page.getByRole('status')).toHaveText('Saved in this browser');
+  await saved(page);
   await page.reload();
   await heading(page, 'Clock.djson').click();
   await expect(guide(page)).toBeVisible();

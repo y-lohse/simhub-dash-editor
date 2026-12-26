@@ -3,7 +3,7 @@ import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { expect, test, type Download, type Page } from '@playwright/test';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import { canvas, expectNoConsoleErrors } from './canvas';
-import { openTestValues, treeItem } from './editor';
+import { openTestValues, saved, treeItem } from './editor';
 
 const T = (name: string) =>
   `SimHub.Plugins.OutputPlugins.GraphicalDash.Models.${name}, SimHub.Plugins`;
@@ -125,7 +125,6 @@ const exportButton = (page: Page) => page.getByRole('button', { name: 'Export to
 const screens = (page: Page) => page.getByRole('navigation', { name: 'Screens' });
 const itemsOn = (page: Page, name: string) =>
   expect(page.getByRole('heading', { name: `Items on ${name}` })).toBeVisible();
-const saved = (page: Page) => expect(page.getByRole('status')).toHaveText('Saved in this browser');
 
 async function filesOf(download: Download): Promise<Record<string, Uint8Array>> {
   const entries = Object.entries(unzipSync(readFileSync(await download.path())));

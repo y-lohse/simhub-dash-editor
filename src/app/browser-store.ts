@@ -1,4 +1,4 @@
-import { createStore, get, set } from 'idb-keyval';
+import { createStore, get, promisifyRequest } from 'idb-keyval';
 import type { StoredDashboard } from './stored-dashboard';
 
 // Named for the editor: other pages of the same origin have storage of their own here.
@@ -11,5 +11,10 @@ export async function readSaved(): Promise<unknown> {
 }
 
 export async function writeSaved(record: StoredDashboard): Promise<void> {
-  await set(KEY, record, store);
+  await store('readwrite', (records) => {
+    records.put(record, KEY);
+    // A page that is closing no longer hears that the write worked, and then would not commit it.
+    records.transaction.commit();
+    return promisifyRequest(records.transaction);
+  });
 }

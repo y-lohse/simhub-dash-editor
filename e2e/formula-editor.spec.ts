@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { strFromU8, unzipSync } from 'fflate';
-import { openProblems, openTestValues, status, treeItem } from './editor';
+import { openProblems, openTestValues, saved, status, treeItem } from './editor';
 
 // An 800 × 480 screen: the texts "label" (no formula) and "flags" (a formula with Windows line
 // breaks and tabs), the rectangles "box" (500,300) and "script" (a JavaScript formula on Left), and
@@ -261,7 +261,7 @@ test('a formula with an error survives a reload and an export, which warns', asy
   await button(page, 'Add formula to background').click();
   await write(page, "'broken");
   await expect(editor(page).getByText(/has no closing quote/)).toBeVisible();
-  await expect(page.getByRole('status')).toHaveText('Saved in this browser');
+  await saved(page);
 
   await page.reload();
   await treeItem(page, 'TextItem', 'label').click();
