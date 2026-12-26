@@ -12,7 +12,7 @@
   box-shadow: 0 0 0 0.5px rgb(0 0 0 / 45%);
 }
 
-/* The focus is what selects a guide. */
+/* Only the keyboard gives a guide the focus. */
 .guide:focus .line,
 .guide:hover .line {
   background: var(--mantine-color-orange-5);
