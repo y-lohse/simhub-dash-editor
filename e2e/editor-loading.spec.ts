@@ -46,6 +46,27 @@ test('the formula editor opens while every frame takes long to draw', async ({ p
   expect(errors).toEqual([]);
 });
 
+test('an editor that arrives late leaves the focus in the field the user went to', async ({
+  page,
+}) => {
+  let arrive = () => {};
+  const held = new Promise<void>((resolve) => {
+    arrive = resolve;
+  });
+  await page.route(/\/CodeEditor[-.][^/]*$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await open(page);
+  await openFormula(page);
+  await expect(editor(page)).toContainText('Loading the editor…');
+  await left(page).focus();
+  arrive();
+  await expect(formula(page)).toBeVisible();
+  await expect(left(page)).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
 test('a load that fails says so, and a reload tries it again', async ({ page }) => {
   const code = /\/CodeEditor[-.][^/]*$/;
   await page.route(code, (route) => route.abort());
