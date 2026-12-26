@@ -8,7 +8,7 @@ import {
 import { effective, LAYER_DEFAULTS } from '../model/defaults';
 import type { Group } from '../model/containers';
 import { drawArcGaugeContent } from './arc-gauge-item';
-import { buttonLook, drawButtonImage } from './button-item';
+import { buttonLook, drawButtonImage, lookOpacity } from './button-item';
 import { compositeOpacity } from './composite-opacity';
 import { cssColor } from './css-color';
 import { drawEllipseContent } from './ellipse-item';
@@ -412,14 +412,16 @@ function drawItem<Bitmap extends Size>(
       });
       return;
     case 'GroupItem':
-      drawGroup(ctx, base, item, path, box, assets, warnings, () => {});
+      drawGroup(ctx, base, item, path, box, assets, warnings, 1, () => {});
       return;
-    case 'ButtonItem':
-      drawGroup(ctx, base, item, path, box, assets, warnings, () => {
-        const look = buttonLook(item, path, assets.pressed);
-        drawButtonImage(ctx, base, box, item.props, look, assets.images, mark, label, warnings);
+    case 'ButtonItem': {
+      const look = buttonLook(item, path, assets.pressed);
+      const opacity = lookOpacity(item.props, look);
+      drawGroup(ctx, base, item, path, box, assets, warnings, opacity, (target) => {
+        drawButtonImage(target, base, box, item.props, look, assets.images, mark, label, warnings);
       });
       return;
+    }
     case 'TextItem':
       drawItemBox(ctx, box, item.props, label, warnings, () => {
         drawText(ctx, box, item.props, assets.fonts, label, warnings);
@@ -517,18 +519,22 @@ function drawGroup<Bitmap extends Size>(
   box: Box,
   assets: ActiveAssets<Bitmap>,
   warnings: string[],
+  /** Of what is inside the background and border, faded as one picture. */
+  opacity: number,
   /** What the item draws of its own, under its items. */
-  drawUnder: () => void,
+  drawUnder: (target: ScreenContext<Bitmap>) => void,
 ): void {
   const children = group.props.Childrens ?? [];
   if (assets.inLayerCopy && !takeCopyVisits(assets.copyBudget, children.length, warnings)) return;
   const placed = groupChildBoxes(group, box, assets.inLayerCopy, warnings);
   drawItemBox(ctx, box, group.props, itemLabel(group), warnings, () => {
-    drawUnder();
-    transform(ctx, groupContents(box));
-    for (const [index, child] of children.entries()) {
-      renderItem(ctx, base, child, `${path}.${String(index)}`, assets, warnings, placed[index]);
-      if (assets.inLayerCopy && assets.copyBudget.remaining < 0) break;
-    }
+    compositeOpacity(ctx, opacity, assets.createSurface, box, (target) => {
+      drawUnder(target);
+      transform(target, groupContents(box));
+      for (const [index, child] of children.entries()) {
+        renderItem(target, base, child, `${path}.${String(index)}`, assets, warnings, placed[index]);
+        if (assets.inLayerCopy && assets.copyBudget.remaining < 0) break;
+      }
+    });
   });
 }

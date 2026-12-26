@@ -648,7 +648,9 @@ Sources: 1,054 distinct buttons in public dashboards, the pictures SimHub render
 - **Verified** (TK's picture of screen 3): the image keeps its proportions and is centred, as large as fits in the box, unlike an `ImageItem`'s. Its images of 151 × 97 to 172 × 128 in boxes of 225 × 225 show as wide rectangles.
 - **Verified** (Sysangel, saved numbers): with `AutoSize` the item is the `Image`'s size × `AutoSizeScale`, which SimHub writes as `Width`/`Height` (341 × 341 at 0.15 is 51.15).
 - **Guess**: the image is under the items, and inside the border like any content.
-- **Assumed** (AZOM: "`PressedOpacity`/`DisabledOpacity` only apply to the button image"): held, the image is faded to `PressedOpacity`; with `IsEnabled` false, to `DisabledOpacity`. The background, border and items are not faded. `Opacity` fades the whole button as any item, on top of that.
+- **Verified** (owner screenshot of 26 December 2026, "Button"): with `IsEnabled` false the image and the items are faded to `DisabledOpacity` together, as one picture: a child over the image hides it, and both show the button's background through. The background and border are not faded. A child rectangle `#FFD4C431` over `#FF2D4F7C` at 25 shows as `#576C69`.
+- **Verified** (owner, SimHub, 26 December 2026, described): held, the image fades to `PressedOpacity` over the background; without the key nothing changes, so it is 100. **Guess**: the items fade with it, as in the disabled look (the button tried had none).
+- **Assumed**: `Opacity` fades the whole button as any item, on top of that.
 - **Guess**: `PressedImage`, when it names one, replaces `Image` while held, at `PressedOpacity`, fitted to the same box. `AutoSize` sizes by `Image` in both looks.
 - **Assumed** (AZOM: a disabled button does nothing): it shows no pressed look.
 - `library:…` images (`library:Leds\Set1\Red.png`, Donutz) come with SimHub and are in no dashboard. The editor marks their box and says so.
