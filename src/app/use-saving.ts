@@ -50,14 +50,16 @@ export function useSaving(
     saved.current = opened;
     // Opening and exporting are single actions: nothing to wait for.
     const now = previous?.id !== opened.id || previous.exported !== opened.exported;
+    const { dashboardPackage, guides } = opened.history.present;
     saver.change(
       () =>
         writeSaved(
           toStored(
-            opened.history.present,
+            dashboardPackage,
             hasUnexportedChanges(opened),
             !picturesAreCurrent(opened),
             opened.testState,
+            guides,
           ),
         ),
       now,

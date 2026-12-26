@@ -11,7 +11,10 @@ import {
 } from '../model/edit-widgets';
 import { countWidgetUses } from '../model/widget-uses';
 import type { DeletedWidget } from './DeleteWidgetDialog';
+import { copyGuides, screenIdentities } from './guides';
+import type { Gesture } from './history';
 import type { NewDashboardValues } from './NewDashboardDialog';
+import type { GuideEdit } from './open-document';
 import type { ScreenRef } from './shown-screen';
 import type { useScreenPick } from './use-screen-pick';
 import type { OnEdit } from './use-setting-edit';
@@ -43,6 +46,7 @@ interface Options {
   shown: ScreenRef;
   pick: ReturnType<typeof useScreenPick>;
   onEdit: OnEdit;
+  onEditGuides: (edit: GuideEdit, gesture?: Gesture) => void;
 }
 
 export function useWidgetActions({
@@ -50,6 +54,7 @@ export function useWidgetActions({
   shown,
   pick,
   onEdit,
+  onEditGuides,
 }: Options): WidgetActions {
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<DeletedWidget | null>(null);
@@ -57,9 +62,9 @@ export function useWidgetActions({
   const [notice, setNotice] = useState<{ version: DashboardPackage; text: string } | null>(null);
 
   const apply = useCallback(
-    (after: DashboardPackage) => {
+    (after: DashboardPackage, gesture?: Gesture) => {
       // Worked out once, as React may apply an edit twice and both must give the same ids.
-      onEdit((current) => (current === dashboardPackage ? after : current));
+      onEdit((current) => (current === dashboardPackage ? after : current), gesture);
       setNotice(null);
     },
     [dashboardPackage, onEdit],
@@ -82,9 +87,9 @@ export function useWidgetActions({
     },
     [dashboardPackage, apply],
   );
-  const applyAndOpen = (after: DashboardPackage, fileName: string) => {
+  const applyAndOpen = (after: DashboardPackage, fileName: string, gesture?: Gesture) => {
     pick.showAfter(after, { fileName, screenIndex: 0 }, shown, false);
-    apply(after);
+    apply(after, gesture);
   };
   const erase = (fileName: string) => {
     const after = deleteWidget(dashboardPackage, fileName);
@@ -109,7 +114,11 @@ export function useWidgetActions({
     rename,
     duplicate: (fileName) => {
       const copy = duplicateWidget(dashboardPackage, fileName);
-      applyAndOpen(copy.dashboardPackage, copy.fileName);
+      const step = Symbol();
+      applyAndOpen(copy.dashboardPackage, copy.fileName, step);
+      const originals = screenIdentities(dashboardPackage, fileName);
+      const copies = screenIdentities(copy.dashboardPackage, copy.fileName);
+      onEditGuides(copyGuides(originals.map((from, i) => [from, copies[i] ?? from])), step);
     },
     remove: (fileName) => {
       const uses = countWidgetUses(dashboardPackage, fileName);

@@ -16,7 +16,15 @@ import {
   type Matrix,
   type Point,
 } from '../renderer/geometry';
-import { matches, nearest, SAME_PLACE, type Axis, type SnapLine, type SnapTargets } from './snap';
+import {
+  compareWays,
+  matches,
+  nearestTarget,
+  SAME_PLACE,
+  type Axis,
+  type SnapLine,
+  type SnapTargets,
+} from './snap';
 
 /** What a drag that resizes items snaps with, as it was when the drag started. */
 export interface ResizeSnap {
@@ -84,17 +92,12 @@ export function snapResize(
   const free = outline(unroundedResize(plan, handle, pointer, applied));
   let goals = sides.flatMap((side) => {
     const from = position(free, side);
-    const by = nearest(targets[side.axis], [from], reach);
-    return by === null ? [] : [{ side, at: from + by }];
+    const found = nearestTarget(targets[side.axis], [from], reach);
+    if (found === null) return [];
+    return [{ side, at: from + found.by, length: Math.abs(found.by), guide: found.guide }];
   });
   // One factor resizes a proportional frame: the nearest goal is the one it can have.
-  if (proportional) {
-    goals = goals
-      .sort(
-        (a, b) => Math.abs(a.at - position(free, a.side)) - Math.abs(b.at - position(free, b.side)),
-      )
-      .slice(0, 1);
-  }
+  if (proportional) goals = goals.sort(compareWays).slice(0, 1);
 
   // The delta that puts the goal's side on it, from `start`; null when no delta does.
   const solve = (start: Point, { side, at }: Goal): Point | null => {

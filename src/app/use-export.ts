@@ -31,7 +31,7 @@ export function useExport(): Exporting {
     busy.current = true;
     setNotice(null);
     try {
-      const { present } = document.history;
+      const { dashboardPackage: present } = document.history.present;
       if (picturesAreCurrent(document)) {
         await downloadSimhubdash(present, onMade);
       } else {

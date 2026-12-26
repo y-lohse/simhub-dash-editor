@@ -12,6 +12,7 @@ import {
   type Point,
 } from './dashboard-point';
 import { clickedBox, drawnBox } from './draw-box';
+import type { Guide } from './guides';
 import { snapReach, type SnapTargets } from './snap';
 import { snapTargets } from './snap-targets';
 import { SnapLines } from './SnapLines';
@@ -29,6 +30,8 @@ interface Props {
   panning: boolean;
   kind: NewItemKind;
   selected: readonly string[];
+  /** The guides shown. */
+  guides: readonly Guide[];
   snapping: boolean;
   /** Set while an item is being drawn, to what drops it. */
   drawingRef: RefObject<(() => void) | null>;
@@ -63,6 +66,7 @@ export function AddLayer({
   panning,
   kind,
   selected,
+  guides,
   snapping,
   drawingRef,
   onPlace,
@@ -119,7 +123,7 @@ export function AddLayer({
       pressed: at,
       from: pointerToDashboard(at, placement),
       target: addTarget(screen.Items ?? [], selected, outlines),
-      targets: snapTargets(outlines, base, []),
+      targets: snapTargets(outlines, base, [], guides),
       at,
       keys: event,
     });

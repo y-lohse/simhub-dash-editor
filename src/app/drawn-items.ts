@@ -6,6 +6,7 @@ import { multiply, rotationAboutCentre, type Matrix } from '../renderer/geometry
 import { shownImage } from '../renderer/image-item';
 import type { ItemOutline } from '../renderer/item-outlines';
 import type { ScreenAssets } from '../renderer/render-screen';
+import type { Guide } from './guides';
 import { containerMatrix } from './move-direction';
 import { itemAtPath } from './problem-item';
 
@@ -16,6 +17,8 @@ export interface Drawing {
   readonly images: ScreenAssets<unknown>['images'];
   /** The dashboard's size; null when it has none. */
   readonly base: Size | null;
+  /** The guides shown on it. */
+  readonly guides: readonly Guide[];
 }
 
 const outlineAt = (outlines: readonly ItemOutline[], path: string) =>

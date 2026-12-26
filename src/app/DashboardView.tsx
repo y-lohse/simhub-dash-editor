@@ -40,8 +40,9 @@ import { ItemNotice } from './ItemNotice';
 import { ItemTree } from './ItemTree';
 import { LeftPanel } from './LeftPanel';
 import { withLiveFrame } from './live-screen-assets';
+import type { Guides } from './guides';
 import { NewDashboardDialog } from './NewDashboardDialog';
-import type { Edit } from './open-document';
+import type { Edit, GuideEdit } from './open-document';
 import { livePick } from './opened-widgets';
 import type { CanvasMode } from './ModeControl';
 import { itemProblems, problemItemPath } from './problem-item';
@@ -69,6 +70,7 @@ import { useDashboardFonts, useDashboardImages, useImagesSource } from './use-da
 import type { TakeMoment } from './use-export';
 import { useFormulaSession } from './use-formula-session';
 import { useHistoryKeys } from './use-history-keys';
+import { useGuides } from './use-guides';
 import { useImageDrop } from './use-image-drop';
 import { useItemActions, type SelectionMemory } from './use-item-actions';
 import { useItemInspection } from './use-item-inspection';
@@ -108,6 +110,9 @@ interface Props {
   takeMomentRef: RefObject<TakeMoment | null>;
   /** Each change of one gesture passes that gesture's symbol. */
   onEdit: (edit: Edit, gesture?: Gesture) => void;
+  guides: Guides;
+  /** Must be stable. */
+  onEditGuides: (edit: GuideEdit, gesture?: Gesture) => void;
   onHistory: (change: (history: History) => History) => void;
   onNew: () => void;
   onOpenFile: () => void;
@@ -128,6 +133,8 @@ export function DashboardView({
   onExport,
   takeMomentRef,
   onEdit,
+  guides,
+  onEditGuides,
   onHistory,
   onNew,
   onOpenFile,
@@ -245,14 +252,21 @@ export function DashboardView({
     [source, drawnFile, fonts, images],
   );
   const screenItems = selectedScreen?.Items ?? [];
-  // Before the other hooks that read keys (see `useTool`).
+  // Before the other hooks that read keys (see `useGuides` and `useTool`).
+  const guideControl = useGuides(guides, shownIdentity, canvasView, onEditGuides);
   const tool = useTool(preview);
   const [selectionMemory] = useState<SelectionMemory>(() => new WeakMap());
   const itemMove = useItemMove(dashboardPackage, shown, !drawsStatic, onEdit, selectionMemory);
   const itemResize = useItemResize(dashboardPackage, shown, !drawsStatic, onEdit);
   const itemRotate = useItemRotate(dashboardPackage, shown, !drawsStatic, onEdit);
   const [snapping, setSnapping] = useSnapSetting();
-  const widgetActions = useWidgetActions({ dashboardPackage, shown, pick: screenPick, onEdit });
+  const widgetActions = useWidgetActions({
+    dashboardPackage,
+    shown,
+    pick: screenPick,
+    onEdit,
+    onEditGuides,
+  });
   const asksAboutWidget = widgetActions.creating || widgetActions.deleting !== null;
   // After `useItemMove`, `useItemResize` and `useItemRotate`, which keep the keys from these while
   // dragging.
@@ -458,7 +472,13 @@ export function DashboardView({
           },
     [main.fileName, shownFileName, widgetNameProblem, renameWidget],
   );
-  const screenActions = useScreenActions({ dashboardPackage, shown, pick: screenPick, onEdit });
+  const screenActions = useScreenActions({
+    dashboardPackage,
+    shown,
+    pick: screenPick,
+    onEdit,
+    onEditGuides,
+  });
   const [openMenu, setOpenMenu] = useState<'list' | 'canvas' | null>(null);
   const menuOf = (where: 'list' | 'canvas') => ({
     entries: itemActions.entries,
@@ -729,6 +749,7 @@ export function DashboardView({
                     rotate={itemRotate}
                     textEdit={textEdit}
                     tool={tool}
+                    guides={guideControl}
                     onPlace={adding.place}
                     live={!drawsStatic}
                     snapping={snapping}
