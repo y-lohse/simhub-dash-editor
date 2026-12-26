@@ -47,7 +47,7 @@ function screenOf(...Items: JsonObject[]): Screen {
 
 const ASSETS = {
   ...NO_WIDGETS,
-  fonts: { families: new Map(), lineMetrics: new Map() },
+  fonts: { families: new Map(), simhubNames: new Map(), lineMetrics: new Map() },
   images: new Map(),
   createSurface: createTestSurface,
 };

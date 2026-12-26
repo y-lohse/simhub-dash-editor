@@ -10,7 +10,7 @@ import { layoutMonospacedText, layoutText, type Alignment, type TextWrapping } f
 import { drawShadow, textShadow } from './text-shadow';
 
 /** What text drawing needs from the dashboard's loaded fonts. */
-export type TextFonts = Pick<LoadedFonts, 'families' | 'lineMetrics'>;
+export type TextFonts = Pick<LoadedFonts, 'families' | 'simhubNames' | 'lineMetrics'>;
 
 /**
  * Draws a TextItem's text inside `box`, with SimHub's alignment, padding and wrapping. Font
@@ -99,7 +99,7 @@ export function setFont(
   fonts: TextFonts,
   size: number,
 ): { font: string; lineSpacing: number; baseline: number } {
-  const font = cssFont(resolveFont(props, fonts.families).font, size);
+  const font = cssFont(resolveFont(props, fonts).font, size);
   ctx.font = font;
   const metrics = fonts.lineMetrics.get(props.Font?.toLowerCase() ?? '');
   if (metrics !== undefined) {

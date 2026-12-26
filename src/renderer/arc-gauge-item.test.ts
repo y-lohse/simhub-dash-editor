@@ -95,7 +95,7 @@ function render(items: Item[]) {
     { BaseWidth: 300, BaseHeight: 200, BackgroundColor: '#FF000000' },
     { BackgroundColor: '#FF000000', Items: items },
     {
-      fonts: { families: new Map(), lineMetrics: new Map() },
+      fonts: { families: new Map(), simhubNames: new Map(), lineMetrics: new Map() },
       images: new Map(),
       ...NO_WIDGETS,
       createSurface: createTestSurface,
@@ -220,15 +220,44 @@ describe('ArcGaugeItem', () => {
     expect(eighth.at(50, 90, 40)).toEqual(BLACK);
   });
 
+  it('ends the arc of an ellipse on a line between the same angle of both edges', () => {
+    const { pixel } = draw({
+      Left: 10,
+      Width: 280,
+      Height: 140,
+      Top: 30,
+      UseEllipse: true,
+      ArcThickness: 24,
+      SweepAngle: 45,
+      Value: 100,
+      CompleteCircleEnabled: true,
+    });
+    // From the centre at 150,100: the cut goes from (99, -49.5) to (82, -32.5).
+    expect([pixel(246, 51), pixel(234, 67)]).toEqual([RED, GREEN]);
+  });
+
   it('draws the unfilled arc only after the filled one, not under it', () => {
     const { at } = draw({ SweepColor: '#80FF0000' });
     expect(at(45)).toEqual(HALF_RED);
     expect(at(180)).toEqual(BLUE);
   });
 
-  it('draws the full circle under both arcs', () => {
-    const { at } = draw({ SweepColor: '#80FF0000', CompleteCircleEnabled: true });
-    expect(at(45)).toEqual([128, 127, 0, 255]);
+  it('draws the full circle only outside the sweep, not under either arc', () => {
+    const { at } = draw({
+      SweepAngle: 180,
+      Value: 50,
+      SweepColor: '#80FF0000',
+      SweepBackgroundColor: '#800000FF',
+      CompleteCircleEnabled: true,
+    });
+    expect(at(45)).toEqual(HALF_RED);
+    expect(at(135)).toEqual([0, 0, 128, 255]);
+    expect(at(270)).toEqual(GREEN);
+  });
+
+  it('draws the rest of the circle on the other side for a sweep the other way', () => {
+    const { at } = draw({ SweepAngle: -90, Value: 100, CompleteCircleEnabled: true });
+    expect(ring(at)).toBe(runs(['G', 270], ['R', 90]));
   });
 
   it('draws nothing for a thickness of 0, and a pie for one over the radius', () => {

@@ -9,6 +9,7 @@ import { drawText, type TextFonts } from './text-item';
 const TEXT = 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins';
 const FONTS: TextFonts = {
   families: new Map([['turret road', 'Turret Road']]),
+  simhubNames: new Map(),
   lineMetrics: new Map([['turret road', { baseline: 0.85, lineSpacing: 1.093 }]]),
 };
 const WIDTH = 240;

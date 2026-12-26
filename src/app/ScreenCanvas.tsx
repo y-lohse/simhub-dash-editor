@@ -12,6 +12,7 @@ import type { NewItemKind } from '../model/new-items';
 import { AddLayer } from './AddLayer';
 import type { AddTarget } from './add-target';
 import { PreviewPressLayer } from './PreviewPressLayer';
+import { usePreviewPresses } from './use-preview-presses';
 import { SelectionLayer } from './SelectionLayer';
 import { TextEditor } from './TextEditor';
 import { useCanvasGestures } from './use-canvas-gestures';
@@ -73,8 +74,7 @@ export function ScreenCanvas({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { placement, area, setArea } = view;
   const cursor = useCanvasGestures(containerRef, view);
-  // Only ever in what is drawn: nothing of it reaches the dashboard.
-  const [pressed, setPressed] = useState<string | null>(null);
+  const { pressed, setHeld, toggle } = usePreviewPresses(view.preview);
 
   useEffect(
     () => () => {
@@ -124,8 +124,8 @@ export function ScreenCanvas({
   );
 
   const [pictures] = useState(() => newPictureMemory<ImageBitmap | HTMLCanvasElement>());
-  const held = useMemo(
-    () => ({ ...assets, pictures, ...(pressed === null ? {} : { pressed }) }),
+  const shown = useMemo(
+    () => ({ ...assets, pictures, ...(pressed.size === 0 ? {} : { pressed }) }),
     [assets, pictures, pressed],
   );
 
@@ -134,7 +134,7 @@ export function ScreenCanvas({
     if (canvas === null || area === null) return;
     const base = baseSize(dashboard);
     if (base === null || placement === null) {
-      onWarnings(drawScreen(canvas, dashboard, drawn, held, 0).warnings);
+      onWarnings(drawScreen(canvas, dashboard, drawn, shown, 0).warnings);
       return;
     }
     const { pixelRatio, drawing, css } = visiblePart(placement, base, area, area.devicePixelRatio);
@@ -142,8 +142,8 @@ export function ScreenCanvas({
     canvas.style.top = `${String(css.top)}px`;
     canvas.style.width = `${String(css.width)}px`;
     canvas.style.height = `${String(css.height)}px`;
-    onWarnings(drawScreen(canvas, dashboard, drawn, held, pixelRatio, drawing).warnings);
-  }, [dashboard, drawn, held, placement, area, onWarnings]);
+    onWarnings(drawScreen(canvas, dashboard, drawn, shown, pixelRatio, drawing).warnings);
+  }, [dashboard, drawn, shown, placement, area, onWarnings]);
 
   return (
     <div
@@ -171,7 +171,8 @@ export function ScreenCanvas({
           screen={screen}
           assets={assets}
           placement={placement}
-          onPress={setPressed}
+          onPress={setHeld}
+          onToggle={toggle}
         />
       )}
       {!view.preview && area !== null && placement !== null && placement.scale > 0 && (

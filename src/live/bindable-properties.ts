@@ -98,6 +98,7 @@ const ELLIPSE_ITEM: Targets<EllipseItemProps> = {
   FillColor: 'Color',
   EllipseColor: 'Color',
   EllipseThickness: 'double',
+  EllipseBackgroundImage: 'string',
 };
 
 const IMAGE_ITEM: Targets<ImageItemProps> = {

@@ -1,7 +1,7 @@
 import { isGroup } from '../model/containers';
 import type { Item, Layer, Screen } from '../model/dashboard';
 import { insideRoundedBox, type RoundedBox } from './border-geometry';
-import { buttonEnabled, pressedKey } from './button-item';
+import { buttonEnabled, buttonToggles, pressedKey } from './button-item';
 import {
   applyInverse,
   applyMatrix,
@@ -60,8 +60,12 @@ export interface ItemOutline {
   readonly hidden: boolean;
   /** The screen's edge, then those of the groups it is in. */
   readonly clips: readonly Clip[];
-  /** Of a button: its `pressedKey`, and whether it reacts to a press. */
-  readonly button?: { readonly key: string; readonly enabled: boolean };
+  /** Of a button: its `pressedKey`, whether it reacts to a press, and whether a click toggles it. */
+  readonly button?: {
+    readonly key: string;
+    readonly enabled: boolean;
+    readonly toggle: boolean;
+  };
 }
 
 /** The part of `ScreenAssets` that says where items are. */
@@ -129,21 +133,24 @@ export function outlinesAndExtents(
 }
 
 /**
- * The key of the frontmost button at the dashboard point among `screens`, drawn the first lowest,
- * widgets' buttons included; null when there is none, or it is disabled.
+ * The frontmost button at the dashboard point among `screens`, drawn the first lowest, widgets'
+ * buttons included; null when there is none, or it is disabled.
  */
 export function buttonAtPoint(
   base: Size,
   screens: readonly Pick<LayerScreen, 'screen' | 'widgetScreens' | 'layerCopies'>[],
   assets: OutlineAssets,
   point: Point,
-): string | null {
+): { key: string; toggle: boolean } | null {
   for (const { screen, widgetScreens, layerCopies } of screens.toReversed()) {
     const { outlines } = walked(base, screen, { ...assets, widgetScreens, layerCopies }, true);
     const hit = outlines.findLast(
       (outline) => outline.button !== undefined && !outline.hidden && holds(outline, point),
     );
-    if (hit?.button !== undefined) return hit.button.enabled ? hit.button.key : null;
+    if (hit?.button !== undefined) {
+      const { key, toggle, enabled } = hit.button;
+      return enabled ? { key, toggle } : null;
+    }
   }
   return null;
 }
@@ -212,7 +219,13 @@ function outlineItem(
     hidden,
     clips,
     ...(item.kind === 'ButtonItem'
-      ? { button: { key: pressedKey(item, path), enabled: buttonEnabled(item.props) } }
+      ? {
+          button: {
+            key: pressedKey(item, path),
+            enabled: buttonEnabled(item.props),
+            toggle: buttonToggles(item.props),
+          },
+        }
       : {}),
   });
   if (walk.intoWidgets && widget?.ok === true && item.kind === 'WidgetItem') {

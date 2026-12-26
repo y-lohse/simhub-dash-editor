@@ -126,8 +126,8 @@ test('changed fonts replace the previous ones, which stay until then', async ({ 
   await expect
     .poll(() => report(page))
     .toMatchObject({
-      families: ['D-DIN Condensed', 'D-DIN DINCondensed'],
-      pageFonts: ['D-DIN Condensed', 'D-DIN DINCondensed'],
+      families: ['D-DIN DINCondensed'],
+      pageFonts: ['D-DIN DINCondensed'],
       decodes: 2,
       wentMissing: false,
     });

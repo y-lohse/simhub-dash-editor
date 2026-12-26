@@ -22,7 +22,7 @@ function draw(screen: Screen, below: Screen[] = []) {
   const canvas = createCanvas(1, 1);
   const dashboard: Dashboard = { BaseWidth: 100, BaseHeight: 100, BackgroundColor: '#FFFFFFFF' };
   const assets: ScreenAssets<Canvas | Image> = {
-    fonts: { families: new Map(), lineMetrics: new Map() },
+    fonts: { families: new Map(), simhubNames: new Map(), lineMetrics: new Map() },
     images: new Map([['pic', { bitmap: picture(), size: { width: 4, height: 2 } }]]),
     widgetScreens: new Map(),
     layerCopies: new Map(),

@@ -560,6 +560,7 @@ const ELLIPSE_ITEM_SHAPE: Shape<EllipseItemProps> = {
   FillColor: 'string',
   EllipseColor: 'string',
   EllipseThickness: 'number',
+  EllipseBackgroundImage: 'string',
 };
 
 const IMAGE_ITEM_SHAPE: Shape<ImageItemProps> = {

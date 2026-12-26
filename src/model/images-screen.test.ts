@@ -11,11 +11,11 @@ import { withSetting } from './item-settings';
 import { newItem } from './new-items';
 import { parseDjson } from './parse-djson';
 
-// The screen "Images" of fixtures/to-confirm/, which the owner opens in SimHub: pictures added as
+// The screen "Images 2" of fixtures/regression/, seen in SimHub: pictures added as
 // the editor adds them. UPDATE_FIXTURE=1 writes it, when the screen is not there.
-const file = new URL('../../fixtures/to-confirm/to-confirm.djson', import.meta.url);
-const zip = new URL('../../fixtures/to-confirm/to-confirm.djson.ressources', import.meta.url);
-const SCREEN_NAME = 'Images';
+const file = new URL('../../fixtures/regression/regression.djson', import.meta.url);
+const zip = new URL('../../fixtures/regression/regression.djson.ressources', import.meta.url);
+const SCREEN_NAME = 'Images 2';
 
 /** 80 × 40, blue with a red square at the top left and a white bar along the bottom. */
 function marked(type: 'image/png' | 'image/jpeg'): Uint8Array {
@@ -114,7 +114,7 @@ function images(descriptors: readonly ImageDescriptor[]): Item[] {
 }
 
 function read() {
-  const parsed = parseDjson(readFileSync(file), 'to-confirm.djson');
+  const parsed = parseDjson(readFileSync(file), 'regression.djson');
   if (!parsed.ok) throw new Error(parsed.error.message);
   return parsed.value;
 }
@@ -178,7 +178,7 @@ if (process.env['UPDATE_FIXTURE'] === '1' && !read().Screens?.some((s) => s.Name
   );
 }
 
-describe('the "Images" screen of fixtures/to-confirm', () => {
+describe('the "Images 2" screen of fixtures/regression', () => {
   const entries = unzipSync(readFileSync(zip));
   const names = [...new Set(CASES.map(({ image }) => image))];
 

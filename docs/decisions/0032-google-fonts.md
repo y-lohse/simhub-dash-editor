@@ -8,7 +8,7 @@
   - Accented letters: a file has every letter the font has. Fontsource splits a font by script, so `é` and `ő` are in two files of the same family and weight.
   - Size: half of the static files are under about 130 KB, and variable ones under about 240 KB for all weights. Chinese and Japanese fonts reach tens of MB; the tab says so of a font over 5 MB.
   - Static or variable: 1,396 of the families are static, 573 are variable only. A variable font is packed as it is.
-- **Variable fonts are taken although WPF has no support for them** ([dotnet/wpf#7758](https://github.com/dotnet/wpf/issues/7758), open). Public dashboards made in SimHub pack them and set `Bold` on their texts. Which weights SimHub then draws is a case in `fixtures/to-confirm/`. If it draws only one, the static files must come from elsewhere, for these families only.
+- **Variable fonts are taken although WPF has no support for them** ([dotnet/wpf#7758](https://github.com/dotnet/wpf/issues/7758), open). Public dashboards made in SimHub pack them and set `Bold` on their texts. SimHub draws their weights (`docs/format/package.md`, "Fonts").
 - **The list of families and the samples are Fontsource's**: one answer of 0.5 MB with the kind and licence of each family, and one small `.woff2` per family for its name and digits. The repository has no such list. Symbol fonts are left out.
 - **`Font` gets the name SimHub looks up,** not the one Google shows: "Barlow Condensed" is written `Barlow`. Lists show both. If the dashboard has two families that SimHub joins under one name (Barlow and Barlow Condensed), each is written by its own name, and the list warns.
 - **Weights write the settings that exist,** `FontWeight` and `FontStyle`. The chooser only decides which files are there.

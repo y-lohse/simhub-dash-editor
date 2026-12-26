@@ -168,9 +168,9 @@ The keys of the types marked M3 or later are **assumed**, from the public dashbo
 ## New items
 The keys and starting values the editor writes for an item it adds are one table, `NEW_ITEMS` in `src/model/new-items.ts`, which marks each value's source: `corpus`, `public` (public dashboards, as cited under the item's type here), `docs` (a fact recorded here) or `ours` (the editor's choice). Besides the table each item has its box, `Visible` true, `BlinkPhasisInverted` false, `Name`, `RenderingSkip` 0 and `MinimumRefreshIntervalMS` 0, and a widget a new `WidgetUniqueInstanceId`.
 
-- **Assumed**: SimHub reads each of these without any other key. The screen `New items` of `fixtures/to-confirm/` checks it.
+- **Verified** (owner, SimHub, 26 December 2026): the dashboard holding them loads without errors, and each type is drawn as the editor draws it (owner screenshot of 26 December 2026, "New items"). The case is the `New items` screen of `fixtures/regression/`.
 - **Assumed**: a new text's `FontSize` is 50 (Dash Studio, "Defaults of omitted keys"). `Segoe UI` is a Windows font public dashboards use ([package.md](package.md), "Fonts"); which font Dash Studio gives a new text is not recorded. A rectangle's 2 px border is what Dash Studio gives a new one ("Seen in SimHub", RectangleItem).
-- **Assumed**: SimHub reads a `WidgetItem` without `FileName` and an `ImageItem` without `Image` as having none. Corpus image items have an empty or no `Image` ("Drawing"); no widget without a file has been seen.
+- **Verified** (owner screenshot of 26 December 2026, "New items"): a `WidgetItem` without `FileName` and an `ImageItem` without `Image` draw nothing.
 
 ## Dashboard-level
 - **Screens**: name, roles (InGame/Idle/Pit), `ScreenEnabledExpression`, layer flags (`IsOverlayLayer`, `IsBackgroundLayer`, `IsForegroundLayer`) with `AllowOverlays`, the layer screens attached to it (`BackgroundLayerScreenId`, `ForegroundLayerScreenId`), `OverlayTriggerExpression`, `OverlayMinDuration`, `OverlayMaxDuration`, background colour. Navigation via NextScreen/PreviousScreen actions. How the editor picks the shown screen: "Screen choice" below; the layer screens drawn with it: "Overlay and layer screens".
@@ -431,8 +431,8 @@ Not included because no source records it: `LinearGaugeItem.Value`, `Minimum`, `
 - **Assumed**: the dashboard's `BackgroundColor` is painted first and the screen's `BackgroundColor` over it. Every dashboard and screen in the corpus uses `#FF000000`, so the order cannot be seen.
 - `Screen.Background` holds an image name. **Assumed** to be a background image of the screen: it is set on 11 corpus screens (`UC-10` screens 2–5, `IC-7` screens 4–10); all 7 `IC-7` values and 1 of the 4 `UC-10` values (`classic1280x480`) are the `Name` of an `Images` descriptor of the same `.djson`.
 - **Assumed** (preview): the image covers the whole screen. `IC-7`'s images are 859 or 860 × 480 on a 1280 × 720 screen, and its preview `IC-7.djson.05.png` shows `iqc71bg` filling the picture, not at its own size.
-- **Assumed** (guess): the image is stretched to the screen, ignoring its aspect ratio. The corpus images have the screen's ratio within 1 %, so it cannot tell this from fitting or cropping. Case: the `Screen background image` screen of `fixtures/to-confirm/`.
-- **Assumed** (guess): it is painted over the screen's `BackgroundColor`, which shows through its transparent pixels, and under the items; a layer screen's, or one under a background layer, is not painted ("Overlay and layer screens", "Backgrounds").
+- **Verified** (owner screenshot of 26 December 2026, "Screen background image"): the image is stretched to the screen, ignoring its aspect ratio: a square one covers a 16:9 screen.
+- **Verified** (owner screenshot of 26 December 2026, "Screen background image"): it is painted over the screen's `BackgroundColor`, which shows through its transparent pixels. **Assumed** (guess): under the items; a layer screen's, or one under a background layer, is not painted ("Overlay and layer screens", "Backgrounds").
 - **Assumed**: a screen's background takes no formula. No corpus screen has a `Bindings` map and no source shows one, so the editor offers none.
 - **Assumed** (by analogy with items): an empty or missing `Background`, or `None`, is no image. The editor removes the key for none.
 
@@ -498,6 +498,8 @@ These images are about 0.63 px per base px and JPEG-compressed, so positions are
 
 The second batch (cited "second batch") shows the to-confirm dashboard at `0fffc63`, with SimHub restarted so the bundled Turret Road is drawn. Its images are about 0.38 px per base px, so positions are good to about ±3 base px. The confirmed cases are in `fixtures/regression/` under the same labels.
 
+The third batch (cited "owner screenshot of 26 December 2026") shows the to-confirm dashboard of `23a0890`, at about 0.625 px per base px. Its cases are in `fixtures/regression/` under the same labels, on the screens "Linear gauge 2", "Ellipse image", "Arc gauge 2", "Button 2", "New items", "Screen background image", "Images 2" and "Google fonts". Facts cited as "described" are what the owner said SimHub did on the same day, without a screenshot.
+
 Shared
 - **Verified**: an opaque item with `Opacity` 50 is blended at 50 % (RectangleItem, ImageItem); `Opacity` 0 and `Visible` false draw nothing. Blending is on sRGB values: `#FFD43131` at 50 % over white gives 234,153,152. (owner SimHub screenshot "00 Shared properties", in git at `2bbe079`: `fixtures/feature-test/simhub-screenshots/00 Shared properties.jpg`) (owner SimHub screenshot "05 Images", in git at `2bbe079`: `fixtures/feature-test/simhub-screenshots/05 Images.jpg`)
 - **Verified**: `Rotation` is applied to RectangleItem (30, 90, border band included), TextItem (−45, text and background turn together), ImageItem (90, 180) and GradientItem (45, the gradient turns with the box). (owner SimHub screenshot "00 Shared properties", in git at `2bbe079`: `fixtures/feature-test/simhub-screenshots/00 Shared properties.jpg`) (owner SimHub screenshot "05 Images", in git at `2bbe079`: `fixtures/feature-test/simhub-screenshots/05 Images.jpg`) (owner SimHub screenshot "11 GradientItem", in git at `2bbe079`: `fixtures/feature-test/simhub-screenshots/11 GradientItem.jpg`)
@@ -557,6 +559,7 @@ GradientItem
 - Editor limits, not SimHub facts: multi-stop `Reflect` and `Repeat`, radial brushes, brush transforms, alternate interpolation, coincident endpoints and offsets outside 0–1 use a placeholder and warning. Stops must have explicit offsets and `#AARRGGBB` colours in the recorded encoding; the editor does not try to interpret every valid XAML colour or brush representation. Uninterpreted brush JSON is preserved for export.
 
 LinearGaugeItem
+- **Verified**: the fill follows `Value`, whatever the saved `PAW` says: 70, 70 and 30 of 0..100 without `PAW`, with 84 and with 196 on a 280 wide gauge fill 70, 70 and 30 %. (owner screenshot of 26 December 2026, "Gauge fill and ellipse image")
 - **Verified**: the fill covers (`Value` − `Minimum`) / (`Maximum` − `Minimum`) of the box's length: 70 of 0..100 is 70 %, 100 of 50..150 is 50 %, −25 of 0..−100 is 25 % from the start (an inverted range still fills from the start). (owner SimHub screenshot "12 Linear gauge", in git at `2bbe079`: `fixtures/feature-test/simhub-screenshots/12 Linear gauge.jpg`)
 - **Verified**: `Value` 0 and −20 of 0..100 draw no fill, 150 draws a full bar and nothing outside the box (clamping and clipping give the same pixels). (owner SimHub screenshot "12 Linear gauge", in git at `2bbe079`: `fixtures/feature-test/simhub-screenshots/12 Linear gauge.jpg`)
 - **Verified**: horizontal `GaugeAlignment` 0 fills from the left, 1 is centred, 2 fills from the right; vertical 0 fills from the bottom, 1 is centred, 2 fills from the top. (owner SimHub screenshot "12 Linear gauge", in git at `2bbe079`: `fixtures/feature-test/simhub-screenshots/12 Linear gauge.jpg`)
@@ -604,12 +607,12 @@ The editor's render of the gauges of the first four matches these pictures: 98.7
 - **Verified** (saved, 31 of 31 gauges that have them): the filled arc is `ValueSweep` = ±`SweepAngle` × fill, with fill = (`Value` − `SweepMinValue`) / (`SweepMaxValue` − `SweepMinValue`). `BackgroundStartAngle` = `SweepStartAngle` + `ValueSweep` and `BackgroundSweep` = ±`SweepAngle` − `ValueSweep`: the `SweepBackgroundColor` arc covers only the unfilled part, so it doesn't show under a see-through `SweepColor`.
 - **Verified** (saved, Power Flux): `SweepRangeSteps` above 0 is a number of equal steps over the arc, and the fill is rounded **down** to a whole one: 50 of 0..300 in 100 steps is 16.7 steps, saved as 14.4° of 90°, 16 steps. **Assumed**: 0 or less is no steps.
 - **Verified** (ACR): `ValueSweep`, `BackgroundStartAngle` and `BackgroundSweep` need not be in the file: ACR, written by a script, has none and SimHub draws its arcs. They are SimHub's output, as `PAW` is. The editor does not declare, offer or update them; it draws from the settings and keeps them as they were.
-- **Assumed** (guess; the linear gauge clamps, and no saved gauge has a value outside its range): a value below the range fills nothing, one above fills the whole arc.
+- **Verified** (owner screenshot of 26 December 2026, "Arc gauge"): a value below the range fills nothing, one above fills the whole arc.
 - **Assumed** (guess): equal `SweepMinValue` and `SweepMaxValue` fill nothing.
 - **Assumed** (as the linear gauge, verified there; no arc gauge has it): a `SweepMinValue` above `SweepMaxValue` inverts the fill, by the same formula.
-- **Assumed** (guess): in a box that is not square, without `UseEllipse`, the ring is a circle of the smaller side, centred. The only gauge found that is not square sets `UseEllipse`.
-- **Assumed** (guess; one gauge, Owen's 80 × 247 `Left gauge`, and no picture): with `UseEllipse` the ring is an ellipse filling the box, its thickness the same all round, and an angle is the circle's stretched with it (45° of a 2:1 ellipse is not at 45° from its centre).
-- **Assumed** (guess; SystemMonitor enables it on full circles, where it is hidden): `CompleteCircleEnabled` draws a full ring in `CompleteCircleColor`, as thick as the arc, under both arcs.
+- **Verified** (owner screenshot of 26 December 2026, "Arc gauge"): in a box that is not square, without `UseEllipse`, the ring is a circle of the smaller side, centred.
+- **Verified** (owner screenshot of 26 December 2026, "Arc gauge"): with `UseEllipse` the ring lies between an ellipse filling the box and one `ArcThickness` inside it on every side, and an angle is the circle's stretched with each (45° of a 2:1 ellipse is not at 45° from its centre). An arc ends on the straight line between the points at that angle on the two ellipses, so not square to the ring.
+- **Verified** (owner screenshot of 26 December 2026, "Arc gauge"): `CompleteCircleEnabled` completes the ring in `CompleteCircleColor`, as thick as the arc, outside the sweep only. It is not drawn under the unfilled arc: a see-through `SweepBackgroundColor` shows the background, not the circle. **Guess**: nor under the filled arc.
 - **Assumed** (guesses, in no dashboard found): a negative `SweepAngle` turns the other way, a length beyond 360 counts as 360, an `ArcThickness` of 0 or less draws no arc, and one over the radius fills the ring to the centre.
 - **Assumed** (guess): a missing `SweepAngleCounterClockWise`, `UseEllipse` or `CompleteCircleEnabled` is off. SimHub's files write them, and the angles, thickness, values and colours; the editor warns about a missing one.
 - **Image option.** [9.8.0](https://github.com/SHWotever/SimHub/releases/tag/9.8.0) fixed "Crash when rendering images on arc gauges in HTML mode" and [9.13.6](https://github.com/SHWotever/SimHub/releases/tag/9.13.6) says "Arc gauge images, color adjustments and blur now show up on Android 4.4". No gauge found has an image, so the keys are unknown. The editor keeps them, and warns about an undeclared key with `Image` in its name that names one.
@@ -633,7 +636,7 @@ Sources: 1,054 distinct buttons in public dashboards, the pictures SimHub render
 ### Keys
 - **Verified** (all files): `IsEnabled`, `PressedOpacity` and `DisabledOpacity` (whole numbers, 0 to 100), `Image`, `PressedImage` (names of `Images`, `library:…`, or `"None"`), `AutoSize`, `AutoSizeScale`, `ButtonStyle`, the action keys below, and the group's layout keys and `Childrens` ("Serialisation details"). `Childrens` is omitted from most buttons, which hold nothing. Some buttons also have `Behavior`, a `$type`d object with a built-in behaviour (go to a screen, next or previous screen, a dashboard action); the editor keeps it and only says that it is there.
 - **Guess**, defaults of omitted keys: `IsEnabled` true, `PressedOpacity` 100, `DisabledOpacity` 50 (911 of 911 written values), `AutoSize` false, `AutoSizeScale` 1 (as on an image), `ButtonStyle` 0 (the only value in any file).
-- **Guess**: `ButtonStyle` is the 9.10.4 option, 0 momentary and 1 toggle. It is in no file written by 9.2.8 or before and in files of 9.10.13 and later, and only 0 has been seen. It changes nothing in the editor's drawing: Preview shows the pressed look only while the pointer is held.
+- **Verified** (owner, SimHub, 26 December 2026, described): `ButtonStyle` is the 9.10.4 option, 0 momentary and 1 toggle. A click on a toggle button leaves it pressed, the next one releases it. It is in no file written by 9.2.8 or before and in files of 9.10.13 and later.
 
 ### Action
 - **Verified** (all files): `TriggerAction` names a SimHub action (`SystemControl.MediaNext`), `TriggerSimHubInputName` an input, `TriggerControlMapperRoleName` a Control Mapper role. None is `"None"` for the action (some files omit it) and `""` for the other two (one Actros button has a role of `"None"`).
@@ -648,12 +651,16 @@ Sources: 1,054 distinct buttons in public dashboards, the pictures SimHub render
 - **Verified** (TK's picture of screen 3): the image keeps its proportions and is centred, as large as fits in the box, unlike an `ImageItem`'s. Its images of 151 × 97 to 172 × 128 in boxes of 225 × 225 show as wide rectangles.
 - **Verified** (Sysangel, saved numbers): with `AutoSize` the item is the `Image`'s size × `AutoSizeScale`, which SimHub writes as `Width`/`Height` (341 × 341 at 0.15 is 51.15).
 - **Guess**: the image is under the items, and inside the border like any content.
-- **Assumed** (AZOM: "`PressedOpacity`/`DisabledOpacity` only apply to the button image"): held, the image is faded to `PressedOpacity`; with `IsEnabled` false, to `DisabledOpacity`. The background, border and items are not faded. `Opacity` fades the whole button as any item, on top of that.
-- **Guess**: `PressedImage`, when it names one, replaces `Image` while held, at `PressedOpacity`, fitted to the same box. `AutoSize` sizes by `Image` in both looks.
+- **Verified** (owner screenshot of 26 December 2026, "Button"): with `IsEnabled` false the image and the items are faded to `DisabledOpacity` together, as one picture: a child over the image hides it, and both show the button's background through. The background and border are not faded. A child rectangle `#FFD4C431` over `#FF2D4F7C` at 25 shows as `#576C69`.
+- **Verified** (owner, SimHub, 26 December 2026, described): held, the image fades to `PressedOpacity` over the background; without the key nothing changes, so it is 100. **Guess**: the items fade with it, as in the disabled look (the button tried had none).
+- **Assumed**: `Opacity` fades the whole button as any item, on top of that.
+- **Verified** (owner, SimHub, 26 December 2026, described): `PressedImage`, when it names one, replaces `Image` while pressed. **Guess**: it is faded to `PressedOpacity` and fitted to the same box. `AutoSize` sizes by `Image` in both looks.
 - **Assumed** (AZOM: a disabled button does nothing): it shows no pressed look.
 - `library:…` images (`library:Leds\Set1\Red.png`, Donutz) come with SimHub and are in no dashboard. The editor marks their box and says so.
 
 ### In Preview
+A toggle button stays pressed after a click until it is clicked again, each on its own, also in widgets and layer repetitions, until Preview is left. A release off the button is no click (**guess**). Which buttons are on is never written anywhere.
+
 Editor policy, **guess** for SimHub: the pointer holds the frontmost visible button under it, whatever else is drawn over it, so a label placed over a see-through button does not block it. A disabled button in front blocks the ones behind.
 
 [azom]: https://github.com/giantorth/AZOM/blob/09e6d53ccb6fd95988a51328995d9033e28252e8/docs/simhub.md
@@ -691,7 +698,9 @@ Effects SimHub applies to items. Everything here is **assumed** unless marked **
 - **Verified** (owner SimHub screenshots of 26 December 2026): SimHub draws nothing for a `TextMask`: with a shorter text at each alignment, without a text, longer than the text (`0000000000`) and without `TextMaskColor`. The editor draws none either and keeps both keys.
 
 ### Background image of an ellipse
-`EllipseItem.EllipseBackgroundImage` occurs in public dashboards (the research above: 113 distinct ellipses, `"None"` on 97, an `Images` name such as `led_white` on 16, all of them in the `flags_leds.djson` widgets of https://github.com/hakanuzunoglu/TWF-Dash at `e0843014fab3e5d8fc391e1774a1997f9024d3c5`). No source says how SimHub draws it (stretched or clipped to the ellipse, over or under `FillColor`), and those widgets have no preview. The editor keeps it, neither draws nor offers it, and says on the screen's problems that a named image is not shown (nothing for `"None"`, an empty name or no key).
+`EllipseItem.EllipseBackgroundImage` names one of the dashboard's `Images`, or `"None"`. In public dashboards (the research above: 113 distinct ellipses) it is `"None"` on 97 and a name such as `led_white` on 16, all of them in the `flags_leds.djson` widgets of https://github.com/hakanuzunoglu/TWF-Dash at `e0843014fab3e5d8fc391e1774a1997f9024d3c5`.
+
+- **Verified** (owner screenshot of 26 December 2026, "Gauge fill and ellipse image"): the image is drawn over `FillColor`, which shows through its transparent pixels, and under the outline. It is stretched, ignoring its proportions, over the box of the ellipse's own edge (the item's box less half of `EllipseThickness` on each side: with 20 on a 240 × 120 box, 220 × 100) and clipped to that ellipse, as a WPF `ImageBrush` fill.
 
 ### Keys that name an image
 

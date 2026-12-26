@@ -62,6 +62,11 @@ export interface LoadedFonts {
   /** Families with at least one face loaded: lower-cased name → CSS family name. */
   families: ReadonlyMap<string, string>;
   /**
+   * Lower-cased names a font file gives itself and SimHub does not know it by → the name SimHub
+   * does: docs/format/package.md, "Fonts".
+   */
+  simhubNames: ReadonlyMap<string, string>;
+  /**
    * The names to choose from, one per family. A font file known by two names is offered by the
    * one SimHub writes: docs/format/package.md, "Fonts".
    */
@@ -86,6 +91,7 @@ export interface LoadedFonts {
  */
 export async function loadFonts(fonts: FontFile[], fontSet: FontFaceSet): Promise<LoadedFonts> {
   const families = new Map<string, string>();
+  const simhubNames = new Map<string, string>();
   const regularFaces = new Map<string, LoadedFace>();
   const weights = new Map<string, WeightRange[]>();
   const faces: FontFace[] = [];
@@ -95,7 +101,13 @@ export async function loadFonts(fonts: FontFile[], fontSet: FontFaceSet): Promis
     loaded.flatMap(({ direct }) => (direct?.ok ? [direct.family.toLowerCase()] : [])),
   );
   for (const { direct, derived } of loaded) {
-    if (direct !== null) register(direct);
+    // A family name with words the derived one leaves out is not one SimHub knows.
+    const unknown =
+      direct?.ok === true &&
+      derived !== null &&
+      !derived.family.toLowerCase().includes(direct.family.toLowerCase());
+    if (unknown) simhubNames.set(direct.family.toLowerCase(), derived.family);
+    else if (direct !== null) register(direct);
     const alias =
       derived !== null && !names.has(derived.family.toLowerCase()) ? derived.result : null;
     if (alias !== null) register(alias);
@@ -128,8 +140,11 @@ export async function loadFonts(fonts: FontFile[], fontSet: FontFaceSet): Promis
       );
     }
   }
+  // Another file may have the name as SimHub's own.
+  for (const name of families.keys()) simhubNames.delete(name);
   return {
     families,
+    simhubNames,
     offered: [...offered],
     lineMetrics: metrics,
     weights,

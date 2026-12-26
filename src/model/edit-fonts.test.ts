@@ -103,7 +103,7 @@ describe('fontFamilies', () => {
     ]);
   });
 
-  it('names two families that SimHub joins each by its own name', () => {
+  it('names two families that SimHub joins by the one name it knows them by', () => {
     const extra = stintExtraCondensed();
     expect(fontInfo(extra)).toMatchObject({
       family: 'Stint Extra Condensed',
@@ -111,8 +111,8 @@ describe('fontFamilies', () => {
     });
     const fonts = [font('ultra.ttf', STINT), font('extra.ttf', extra)];
     expect(fontFamilies(fonts).map(({ name, joined }) => [name, joined])).toEqual([
-      ['Stint Ultra Condensed', 'Stint'],
-      ['Stint Extra Condensed', 'Stint'],
+      ['Stint', 'Stint'],
+      ['Stint', 'Stint'],
     ]);
     const uses = (Font: string) =>
       listFonts(dashboard(fonts, [text('one', { Font })])).map((entry) => entry.uses.length);

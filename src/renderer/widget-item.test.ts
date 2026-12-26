@@ -9,7 +9,7 @@ const RED = [255, 0, 0, 255];
 const GREEN = [0, 255, 0, 255];
 const MAGENTA = [255, 0, 255, 255];
 const dashboard = { BaseWidth: 120, BaseHeight: 100, BackgroundColor: '#FF000000' };
-const fonts = { families: new Map(), lineMetrics: new Map() };
+const fonts = { families: new Map(), simhubNames: new Map(), lineMetrics: new Map() };
 
 function widget(props: Partial<WidgetItemProps> = {}): Item {
   return {

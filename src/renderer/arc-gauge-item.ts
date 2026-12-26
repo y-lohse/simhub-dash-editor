@@ -37,7 +37,8 @@ export function arcSweeps(
 }
 
 /**
- * Draws an ArcGaugeItem's arcs in `box`: the full circle, the unfilled arc, then the filled one.
+ * Draws an ArcGaugeItem's arcs in `box`: the rest of the full circle, the unfilled arc, then the
+ * filled one.
  * `drawItemBox` draws the background and border around them.
  */
 export function drawArcGaugeContent(
@@ -107,22 +108,29 @@ export function drawArcGaugeContent(
       return;
     }
     if (turn === 0 || width <= 0) return;
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    const [start, end] = [radians(from), radians(from + turn)];
     ctx.beginPath();
-    ctx.ellipse(
-      box.left + box.width / 2,
-      box.top + box.height / 2,
-      radiusX - width / 2,
-      radiusY - width / 2,
-      0,
-      radians(from),
-      radians(from + turn),
-      turn < 0,
-    );
-    ctx.lineWidth = width;
-    ctx.strokeStyle = color;
-    ctx.stroke();
+    if (radiusX === radiusY) {
+      ctx.ellipse(x, y, radiusX - width / 2, radiusY - width / 2, 0, start, end, turn < 0);
+      ctx.lineWidth = width;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+      return;
+    }
+    // A stroke would cut an ellipse's arc square to it, which SimHub does not.
+    ctx.ellipse(x, y, radiusX, radiusY, 0, start, end, turn < 0);
+    ctx.ellipse(x, y, radiusX - width, radiusY - width, 0, end, start, turn > 0);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
   };
-  if (complete) stroke('CompleteCircleColor', 0, 360);
+  if (complete) {
+    // Only the part of the ring outside the sweep.
+    const turn = arcs.valueSweep + arcs.backgroundSweep;
+    stroke('CompleteCircleColor', start + turn, (turn < 0 ? -360 : 360) - turn);
+  }
   stroke('SweepBackgroundColor', arcs.backgroundStart, arcs.backgroundSweep);
   if (value !== undefined && minimum !== undefined && maximum !== undefined) {
     stroke('SweepColor', start, arcs.valueSweep);

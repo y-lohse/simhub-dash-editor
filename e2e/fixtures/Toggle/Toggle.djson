@@ -1,0 +1,170 @@
+{
+  "BaseHeight": 480,
+  "BaseWidth": 800,
+  "BackgroundColor": "#FF000000",
+  "Screens": [
+    {
+      "Name": "Press",
+      "BackgroundColor": "#FF000000",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.ButtonItem, SimHub.Plugins",
+          "Name": "first",
+          "Left": 20,
+          "Top": 20,
+          "Width": 100,
+          "Height": 100,
+          "Visible": true,
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0,
+          "BackgroundColor": "#FF0000FF",
+          "IsEnabled": true,
+          "PressedOpacity": 0,
+          "ButtonStyle": 1,
+          "Childrens": [
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+              "Name": "first sheet",
+              "Left": 0,
+              "Top": 0,
+              "Width": 100,
+              "Height": 100,
+              "Visible": true,
+              "RenderingSkip": 0,
+              "MinimumRefreshIntervalMS": 0,
+              "BackgroundColor": "#FFFFFFFF"
+            }
+          ]
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.ButtonItem, SimHub.Plugins",
+          "Name": "second",
+          "Left": 140,
+          "Top": 20,
+          "Width": 100,
+          "Height": 100,
+          "Visible": true,
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0,
+          "BackgroundColor": "#FF0000FF",
+          "IsEnabled": true,
+          "PressedOpacity": 0,
+          "ButtonStyle": 1,
+          "Childrens": [
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+              "Name": "second sheet",
+              "Left": 0,
+              "Top": 0,
+              "Width": 100,
+              "Height": 100,
+              "Visible": true,
+              "RenderingSkip": 0,
+              "MinimumRefreshIntervalMS": 0,
+              "BackgroundColor": "#FFFFFFFF"
+            }
+          ]
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.ButtonItem, SimHub.Plugins",
+          "Name": "momentary",
+          "Left": 260,
+          "Top": 20,
+          "Width": 100,
+          "Height": 100,
+          "Visible": true,
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0,
+          "BackgroundColor": "#FF0000FF",
+          "IsEnabled": true,
+          "PressedOpacity": 0,
+          "ButtonStyle": 0,
+          "Childrens": [
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+              "Name": "momentary sheet",
+              "Left": 0,
+              "Top": 0,
+              "Width": 100,
+              "Height": 100,
+              "Visible": true,
+              "RenderingSkip": 0,
+              "MinimumRefreshIntervalMS": 0,
+              "BackgroundColor": "#FFFFFFFF"
+            }
+          ]
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.Layer, SimHub.Plugins",
+          "Name": "twice",
+          "Group": false,
+          "Visible": true,
+          "Repetitions": 1,
+          "RepeatLeftOffset": 120,
+          "RepeatTopOffset": 0,
+          "Childrens": [
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.ButtonItem, SimHub.Plugins",
+              "Name": "repeated",
+              "Left": 20,
+              "Top": 140,
+              "Width": 100,
+              "Height": 100,
+              "Visible": true,
+              "RenderingSkip": 0,
+              "MinimumRefreshIntervalMS": 0,
+              "BackgroundColor": "#FF0000FF",
+              "IsEnabled": true,
+              "PressedOpacity": 0,
+              "ButtonStyle": 1,
+              "Childrens": [
+                {
+                  "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+                  "Name": "repeated sheet",
+                  "Left": 0,
+                  "Top": 0,
+                  "Width": 100,
+                  "Height": 100,
+                  "Visible": true,
+                  "RenderingSkip": 0,
+                  "MinimumRefreshIntervalMS": 0,
+                  "BackgroundColor": "#FFFFFFFF"
+                }
+              ]
+            }
+          ],
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.WidgetItem, SimHub.Plugins",
+          "Name": "left",
+          "Left": 20,
+          "Top": 260,
+          "Width": 100,
+          "Height": 100,
+          "Visible": true,
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0,
+          "FileName": "Toggle widget.djson",
+          "InitialScreenIndex": 0,
+          "AutoSize": false
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.WidgetItem, SimHub.Plugins",
+          "Name": "right",
+          "Left": 140,
+          "Top": 260,
+          "Width": 100,
+          "Height": 100,
+          "Visible": true,
+          "RenderingSkip": 0,
+          "MinimumRefreshIntervalMS": 0,
+          "FileName": "Toggle widget.djson",
+          "InitialScreenIndex": 0,
+          "AutoSize": false
+        }
+      ]
+    }
+  ]
+}

@@ -62,7 +62,7 @@ const { dashboard, screen } = parse([
 ]);
 
 const assets: ScreenAssets<Canvas> = {
-  fonts: { families: new Map(), lineMetrics: new Map() },
+  fonts: { families: new Map(), simhubNames: new Map(), lineMetrics: new Map() },
   images: new Map(),
   widgetScreens: new Map(),
   layerCopies: new Map(),

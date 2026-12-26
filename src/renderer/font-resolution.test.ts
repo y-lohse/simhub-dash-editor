@@ -14,7 +14,9 @@ function text(props: Partial<TextItemProps>): TextItemProps {
 
 describe('resolveFont', () => {
   it('uses a loaded family, as the font file spells it, ignoring case', () => {
-    expect(resolveFont(text({ Font: 'jetBrains MONO' }), families)).toEqual({
+    expect(
+      resolveFont(text({ Font: 'jetBrains MONO' }), { families: families, simhubNames: new Map() }),
+    ).toEqual({
       font: { family: '"JetBrains Mono", sans-serif', weight: 400, style: 'normal' },
       problems: [],
     });
@@ -26,20 +28,28 @@ describe('resolveFont', () => {
       ['new x digital tfb', 'New X Digital tfb'],
       ['d-din condensed', 'D-DIN Condensed'],
     ]);
-    expect(resolveFont(text({ Font: 'D-DIN DINCondensed' }), fonts)).toEqual({
+    expect(
+      resolveFont(text({ Font: 'D-DIN DINCondensed' }), {
+        families: fonts,
+        simhubNames: new Map(),
+      }),
+    ).toEqual({
       font: { family: 'sans-serif', weight: 400, style: 'normal' },
       problems: [
         `Font "D-DIN DINCondensed", which is not one of the dashboard's loaded fonts (D-DIN Condensed, New X Digital tfb); drawn with sans-serif`,
       ],
     });
-    expect(resolveFont(text({ Font: 'Arial' }), new Map()).problems).toEqual([
+    expect(
+      resolveFont(text({ Font: 'Arial' }), { families: new Map(), simhubNames: new Map() })
+        .problems,
+    ).toEqual([
       `Font "Arial", which is not one of the dashboard's loaded fonts (none); drawn with sans-serif`,
     ]);
   });
 
   it('falls back to sans-serif when the item has no Font', () => {
     for (const Font of [undefined, '']) {
-      expect(resolveFont(text({ Font }), families)).toEqual({
+      expect(resolveFont(text({ Font }), { families: families, simhubNames: new Map() })).toEqual({
         font: { family: 'sans-serif', weight: 400, style: 'normal' },
         problems: ['no Font; drawn with sans-serif'],
       });
@@ -67,7 +77,10 @@ describe('resolveFont', () => {
       bOLD: 700,
     };
     for (const [FontWeight, weight] of Object.entries(weights)) {
-      const resolved = resolveFont(text({ Font: 'JetBrains Mono', FontWeight }), families);
+      const resolved = resolveFont(text({ Font: 'JetBrains Mono', FontWeight }), {
+        families: families,
+        simhubNames: new Map(),
+      });
       expect(resolved, FontWeight).toEqual({
         font: { family: '"JetBrains Mono", sans-serif', weight, style: 'normal' },
         problems: [],
@@ -77,7 +90,10 @@ describe('resolveFont', () => {
 
   it('takes a numeric weight from 1 to 999', () => {
     const weight = (FontWeight: string) =>
-      resolveFont(text({ Font: 'JetBrains Mono', FontWeight }), families);
+      resolveFont(text({ Font: 'JetBrains Mono', FontWeight }), {
+        families: families,
+        simhubNames: new Map(),
+      });
     expect(weight('1').font.weight).toBe(1);
     expect(weight('350').font.weight).toBe(350);
     expect(weight('999').font.weight).toBe(999);
@@ -91,7 +107,10 @@ describe('resolveFont', () => {
 
   it('maps the WPF styles, ignoring case', () => {
     const style = (FontStyle: string) =>
-      resolveFont(text({ Font: 'JetBrains Mono', FontStyle }), families);
+      resolveFont(text({ Font: 'JetBrains Mono', FontStyle }), {
+        families: families,
+        simhubNames: new Map(),
+      });
     expect(style('Normal').font.style).toBe('normal');
     expect(style('Italic').font.style).toBe('italic');
     expect(style('oblique').font.style).toBe('oblique');
@@ -104,7 +123,7 @@ describe('resolveFont', () => {
   it('reports every problem of an item', () => {
     const { problems } = resolveFont(
       text({ Font: 'Arial', FontWeight: 'Fat', FontStyle: 'Wavy' }),
-      families,
+      { families, simhubNames: new Map() },
     );
     expect(problems).toHaveLength(3);
   });
@@ -125,7 +144,10 @@ describe('resolveFont', () => {
 
   it('escapes quotes and backslashes in the family name', () => {
     const odd = 'A "B" \\C';
-    const { font } = resolveFont(text({ Font: odd }), new Map([[odd.toLowerCase(), odd]]));
+    const { font } = resolveFont(text({ Font: odd }), {
+      families: new Map([[odd.toLowerCase(), odd]]),
+      simhubNames: new Map(),
+    });
     expect(font.family).toBe('"A \\"B\\" \\\\C", sans-serif');
   });
 });
@@ -143,6 +165,7 @@ describe('fontWarnings', () => {
   });
   const loaded: LoadedFonts = {
     families,
+    simhubNames: new Map(),
     offered: [],
     lineMetrics: new Map(),
     weights: new Map(),
