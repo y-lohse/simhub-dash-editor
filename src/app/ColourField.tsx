@@ -8,6 +8,8 @@ interface Props {
   label: string;
   /** The `#AARRGGBB` colour; empty when there is none. */
   text: string;
+  /** What the picker starts from while `text` is empty; transparent without. */
+  pickFrom?: string;
   onStart: () => void;
   onAccept: (color: string) => void;
   onCancel: () => void;
@@ -15,7 +17,16 @@ interface Props {
 }
 
 /** A colour typed as `#AARRGGBB` or picked. */
-export function ColourField({ id, label, text, onStart, onAccept, onCancel, input }: Props) {
+export function ColourField({
+  id,
+  label,
+  text,
+  pickFrom = '',
+  onStart,
+  onAccept,
+  onCancel,
+  input,
+}: Props) {
   return (
     <DraftField
       id={id}
@@ -38,6 +49,7 @@ export function ColourField({ id, label, text, onStart, onAccept, onCancel, inpu
           <ColourPickerButton
             label={label}
             color={text}
+            pickFrom={text === '' ? pickFrom : text}
             onStart={onStart}
             onPick={onAccept}
             onCancel={onCancel}

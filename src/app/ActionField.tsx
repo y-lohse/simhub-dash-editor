@@ -13,6 +13,7 @@ import { ChoiceField } from './ChoiceField';
 import { keyCombination, pressedSimulatedKey } from './key-names';
 import { FieldRow } from './FieldRow';
 import type { Option } from './setting-table';
+import type { ActionPick } from './use-action-pick';
 import type { SettingEdit } from './use-setting-edit';
 
 const OPTIONS: (Option & { value: ButtonAction })[] = [
@@ -36,29 +37,37 @@ const PICKED = [
  * settings of their own.
  */
 export function ActionField({
-  item,
+  items,
   id,
   choice,
   onPick,
   edit,
 }: {
-  item: ButtonItem;
+  /** The buttons, at least one. */
+  items: readonly ButtonItem[];
   id: string;
-  choice: ButtonAction;
-  onPick: (choice: ButtonAction) => void;
   edit: SettingEdit;
-}) {
-  const set = setActions(item.props);
+} & ActionPick) {
+  const sets = items.map(({ props }) => setActions(props));
+  const several = items.length > 1;
   const change = (update: (button: ButtonItem) => ButtonItem) => {
     edit.start();
     edit.change((current) => (current.kind === 'ButtonItem' ? update(current) : current));
   };
   const note = [
-    ...(set.length > 1 ? ['It does all of these. Choosing one here keeps only that one.'] : []),
-    ...(!('Behavior' in item.props)
-      ? []
-      : ['It also has a built-in behaviour, such as changing screen, which is kept as it is.']),
+    ...(sets.some((set) => set.length > 1)
+      ? [
+          `${several ? 'Some do several of these.' : 'It does all of these.'} Choosing one here keeps only that one.`,
+        ]
+      : []),
+    ...(items.some(({ props }) => 'Behavior' in props)
+      ? [
+          `${several ? 'Some also have' : 'It also has'} a built-in behaviour, such as changing screen, which is kept as it is.`,
+        ]
+      : []),
   ].join(' ');
+  const [stored, ...otherKeys] = items.map(({ props }) => props.SimulatedKeyV2);
+  const mixedKeys = otherKeys.some((key) => keyCombination(key) !== keyCombination(stored));
   return (
     <Stack gap={6}>
       <FieldRow
@@ -75,7 +84,7 @@ export function ActionField({
             label="Action"
             options={OPTIONS}
             value={choice}
-            missing="None"
+            missing="Mixed"
             styles={{ input: {} }}
             onChoose={(value) => {
               const action = toButtonAction(String(value));
@@ -87,9 +96,10 @@ export function ActionField({
         extra={null}
         reset={null}
       />
-      {(choice === 'key' || set.includes('key')) && (
+      {(choice === 'key' || sets.every((set) => set.includes('key'))) && (
         <KeyRow
-          stored={item.props.SimulatedKeyV2}
+          stored={mixedKeys ? undefined : stored}
+          mixed={mixedKeys}
           onRecord={(key) => {
             change((button) => withSimulatedKey(button, key));
           }}
@@ -101,9 +111,12 @@ export function ActionField({
 
 function KeyRow({
   stored,
+  mixed,
   onRecord,
 }: {
   stored: SimulatedKey | undefined;
+  /** The buttons have different keys, and `stored` is none of them. */
+  mixed: boolean;
   onRecord: (key: RecordedKey) => void;
 }) {
   const [recording, setRecording] = useState(false);
@@ -144,7 +157,7 @@ function KeyRow({
           variant={recording ? 'light' : 'default'}
           size="compact-sm"
           fullWidth
-          aria-label="Simulated key"
+          aria-label={mixed ? 'Simulated key, mixed' : 'Simulated key'}
           // Keeps the app's shortcuts off the keys pressed here (`isTextField`).
           data-records-keys={recording || undefined}
           onClick={(event) => {
@@ -160,7 +173,9 @@ function KeyRow({
             setRecording(false);
           }}
         >
-          {recording ? 'Press a key…' : keyCombination(stored) || 'Record a key'}
+          {recording
+            ? 'Press a key…'
+            : keyCombination(stored) || (mixed ? 'Mixed' : 'Record a key')}
         </Button>
       }
       extra={null}
