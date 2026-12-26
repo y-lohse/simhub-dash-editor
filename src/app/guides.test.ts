@@ -11,7 +11,9 @@ import {
   newGuide,
   NO_GUIDES,
   screenIdentities,
+  withGridGuides,
   withGuide,
+  withoutGuides,
   type Guides,
 } from './guides';
 import { fromStored, toStored } from './stored-dashboard';
@@ -121,6 +123,36 @@ describe('the guides of a widget', () => {
     const copied = copyGuides(originals.map((from, i) => [from, copies[i] ?? '']))(guides);
     expect(positions(copied, copy.dashboardPackage, copy.fileName)).toEqual([[2], [3]]);
     expect(positions(copied, copy.dashboardPackage, WIDGET)).toEqual([[2], [3]]);
+  });
+});
+
+describe('the guides of a grid', () => {
+  const own = [newGuide('x', 10), newGuide('y', 20)];
+  const guides: Guides = { a: own, b: [newGuide('x', 5)] };
+  const places = (of: Guides, screen: string) =>
+    guidesOf(of, screen).map(({ axis, at }) => `${axis} ${String(at)}`);
+
+  it('replace those of the screen, or are added where none is at the same place', () => {
+    const grid = [newGuide('x', 10), newGuide('x', 20)];
+    const replaced = withGridGuides(guides, 'a', grid, true);
+    expect(places(replaced, 'a')).toEqual(['x 10', 'x 20']);
+    expect(replaced['b']).toBe(guides['b']);
+    const added = withGridGuides(guides, 'a', grid, false);
+    expect(places(added, 'a')).toEqual(['x 10', 'y 20', 'x 20']);
+    expect(added['b']).toBe(guides['b']);
+  });
+
+  it('change nothing when the places stay the same', () => {
+    const same = [newGuide('y', 20), newGuide('x', 10)];
+    expect(withGridGuides(guides, 'a', same, true)).toBe(guides);
+    expect(withGridGuides(guides, 'a', [newGuide('x', 10)], false)).toBe(guides);
+  });
+
+  it('can all be removed from a screen', () => {
+    const removed = withoutGuides(guides, 'a');
+    expect(places(removed, 'a')).toEqual([]);
+    expect(removed['b']).toBe(guides['b']);
+    expect(withoutGuides(removed, 'a')).toBe(removed);
   });
 });
 

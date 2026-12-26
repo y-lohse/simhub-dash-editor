@@ -1,7 +1,16 @@
 import { useLocalStorage } from '@mantine/hooks';
 import { useCallback, useMemo, useRef, useState, type RefObject } from 'react';
 import { pointerToDashboard } from './dashboard-point';
-import { guidesOf, newGuide, withGuide, withoutGuide, type Guide, type Guides } from './guides';
+import {
+  guidesOf,
+  newGuide,
+  withGridGuides,
+  withGuide,
+  withoutGuide,
+  withoutGuides,
+  type Guide,
+  type Guides,
+} from './guides';
 import { modalOpen } from './modal-open';
 import type { GuideEdit } from './open-document';
 import { isTextField } from './text-field';
@@ -24,6 +33,9 @@ export interface GuideControl {
   readonly visible: boolean;
   /** The shown screen's guides, none while they are hidden. */
   readonly guides: readonly Guide[];
+  /** The lines to draw: `guides`, or what the grid being typed would make of them. */
+  readonly lines: readonly Guide[];
+  readonly grid: GridControl;
   /** Moves the guide with that id, or adds the guide. */
   readonly put: (guide: Guide) => void;
   readonly remove: (guide: Guide) => void;
@@ -34,6 +46,25 @@ export interface GuideControl {
   readonly focus: (guide: Guide) => void;
   /** Set while a guide is dragged, to what puts it back. */
   readonly draggingRef: RefObject<(() => void) | null>;
+}
+
+/** The guides of a grid and whether they take the place of the screen's. */
+export interface Grid {
+  readonly guides: readonly Guide[];
+  readonly replace: boolean;
+}
+
+/** The dialog that makes guides from a grid, for the shown screen. */
+export interface GridControl {
+  readonly opened: boolean;
+  readonly open: () => void;
+  readonly close: () => void;
+  /** Shows what `create` would give; null shows the screen's guides. Nothing is changed. */
+  readonly preview: (grid: Grid | null) => void;
+  readonly create: (grid: Grid) => void;
+  readonly removeAll: () => void;
+  /** Whether the screen has guides to remove. */
+  readonly any: boolean;
 }
 
 const NONE: readonly Guide[] = [];
@@ -57,6 +88,9 @@ export function useGuides(
   });
   const [typing, setTyping] = useState<{ screen: string; typed: TypedGuide } | null>(null);
   const [focused, setFocused] = useState<{ id: number } | null>(null);
+  const [gridOf, setGridOf] = useState<{ screen: string; preview: Grid | null } | null>(null);
+  // The live screen choice can leave the screen under the dialog, which was for that one.
+  if (gridOf !== null && gridOf.screen !== screen) setGridOf(null);
   const draggingRef = useRef<(() => void) | null>(null);
   const pressed = usePointerHeld();
   const guides = visible ? guidesOf(all, screen) : NONE;
@@ -129,9 +163,45 @@ export function useGuides(
   );
 
   const typed = visible && typing?.screen === screen ? typing.typed : null;
+
+  const typedGrid = gridOf?.preview ?? null;
+  const lines = useMemo(
+    () =>
+      typedGrid === null
+        ? guides
+        : guidesOf(withGridGuides(all, screen, typedGrid.guides, typedGrid.replace), screen),
+    [all, screen, guides, typedGrid],
+  );
+  const opened = gridOf !== null;
+  const any = guidesOf(all, screen).length > 0;
+  const grid = useMemo(
+    (): GridControl => ({
+      opened,
+      any,
+      open: () => {
+        setGridOf({ screen, preview: null });
+      },
+      close: () => {
+        setGridOf(null);
+      },
+      preview: (next) => {
+        setGridOf({ screen, preview: next });
+      },
+      create: ({ guides: made, replace }) => {
+        onEdit((current) => withGridGuides(current, screen, made, replace));
+        setGridOf(null);
+      },
+      removeAll: () => {
+        onEdit((current) => withoutGuides(current, screen));
+        setGridOf(null);
+      },
+    }),
+    [opened, any, screen, onEdit],
+  );
+
   return useMemo(
-    () => ({ visible, guides, put, remove, typed, type, focused, focus, draggingRef }),
-    [visible, guides, put, remove, typed, type, focused, focus],
+    () => ({ visible, guides, lines, grid, put, remove, typed, type, focused, focus, draggingRef }),
+    [visible, guides, lines, grid, put, remove, typed, type, focused, focus],
   );
 }
 

@@ -43,6 +43,28 @@ export function withoutGuide(guides: Guides, screen: string, id: number): Guides
   return rest.length === present.length ? guides : { ...guides, [screen]: rest };
 }
 
+/**
+ * Gives the screen the guides of a grid, instead of its own or besides them, where none is at the
+ * same place yet. Unchanged when that leaves guides at the same places as before.
+ */
+export function withGridGuides(
+  guides: Guides,
+  screen: string,
+  grid: readonly Guide[],
+  replace: boolean,
+): Guides {
+  const present = guidesOf(guides, screen);
+  const place = ({ axis, at }: Guide) => `${axis} ${String(at)}`;
+  const places = (list: readonly Guide[]) => list.map(place).sort().join();
+  const taken = new Set(present.map(place));
+  const next = replace ? grid : [...present, ...grid.filter((guide) => !taken.has(place(guide)))];
+  return places(next) === places(present) ? guides : { ...guides, [screen]: next };
+}
+
+export function withoutGuides(guides: Guides, screen: string): Guides {
+  return guidesOf(guides, screen).length === 0 ? guides : { ...guides, [screen]: NONE };
+}
+
 /** An edit that gives copied screens guides of their own; `copies` pairs each with its original. */
 export function copyGuides(
   copies: readonly (readonly [original: string, copy: string])[],
