@@ -4,7 +4,7 @@ import { ITEM_ID, type ButtonItem, type ButtonItemProps } from '../model/dashboa
 import { BUTTON_ITEM_DEFAULTS, effective } from '../model/defaults';
 import type { Box, Size } from './geometry';
 import type { LoadedImage } from './images';
-import { drawPlaceholder } from './placeholder';
+import type { drawPlaceholder } from './placeholder';
 import type { ImageDrawing, RenderContext } from './render-context';
 
 export type ButtonLook = 'normal' | 'pressed' | 'disabled';
@@ -38,6 +38,7 @@ export function drawButtonImage<Bitmap extends Size>(
   props: ButtonItemProps,
   look: ButtonLook,
   images: ReadonlyMap<string, LoadedImage<Bitmap>>,
+  mark: typeof drawPlaceholder,
   label: string,
   warnings: string[],
 ): void {
@@ -59,12 +60,12 @@ export function drawButtonImage<Bitmap extends Size>(
     warnings.push(
       `${label} shows "${name}", an image that comes with SimHub and is not in the dashboard, so only its box is marked.`,
     );
-    drawPlaceholder(ctx, base, box, 'SimHub image');
+    mark(ctx, base, box, 'SimHub image');
   } else if (image === undefined) {
     warnings.push(
       `${label} shows image "${name}", which is not loaded (see the dashboard's warnings); a placeholder is drawn.`,
     );
-    drawPlaceholder(ctx, base, box, 'ButtonItem');
+    mark(ctx, base, box, 'ButtonItem');
   } else {
     // Unlike an ImageItem's, which is stretched.
     const { width, height } = image.size ?? image.bitmap;

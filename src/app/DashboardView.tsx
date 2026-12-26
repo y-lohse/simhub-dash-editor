@@ -1,5 +1,13 @@
 import { Box, Button, Group, Stack, Tabs, Text, Title } from '@mantine/core';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 import { screenKey } from '../live/item-inspection';
 import type { LiveState } from '../live/live-state';
 import { containerOf, SCREEN } from '../model/containers';
@@ -58,6 +66,7 @@ import { TestValuesPanel } from './TestValuesPanel';
 import { useAddItem } from './use-add-item';
 import { useCanvasView } from './use-canvas-view';
 import { useDashboardFonts, useDashboardImages, useImagesSource } from './use-dashboard-resources';
+import type { TakeMoment } from './use-export';
 import { useFormulaSession } from './use-formula-session';
 import { useHistoryKeys } from './use-history-keys';
 import { useImageDrop } from './use-image-drop';
@@ -95,6 +104,8 @@ interface Props {
   onTestStateChange: (change: Partial<TestState>) => void;
   saveStatus: SaveStatus;
   onExport: () => void;
+  /** Given the way to take a moment of the dashboard, for its pictures. */
+  takeMomentRef: RefObject<TakeMoment | null>;
   /** Each change of one gesture passes that gesture's symbol. */
   onEdit: (edit: Edit, gesture?: Gesture) => void;
   onHistory: (change: (history: History) => History) => void;
@@ -115,6 +126,7 @@ export function DashboardView({
   onTestStateChange,
   saveStatus,
   onExport,
+  takeMomentRef,
   onEdit,
   onHistory,
   onNew,
@@ -189,7 +201,9 @@ export function DashboardView({
     variables,
     choice,
     opened,
+    takeMoment,
   } = useLiveScreen(dashboardPackage, computedPick, gameState, testValuesAt, onSample);
+  useImperativeHandle(takeMomentRef, () => takeMoment, [takeMoment]);
   const autoShown = { fileName: main.fileName, screenIndex: choice?.screenIndex ?? 0 };
   // The frame may be of an earlier version, with the screen at another place.
   // Memoised, which also lets the compiler keep the memos below.

@@ -12,6 +12,8 @@ export interface OpenDocument {
   readonly warnings: readonly string[];
   /** The version last exported or opened; null for a new or restored one that is not exported. */
   readonly exported: DashboardPackage | null;
+  /** The version that the preview pictures in its files show; null when they show an earlier one. */
+  readonly pictured: DashboardPackage | null;
   readonly testState: TestState;
 }
 
@@ -26,21 +28,23 @@ export function newDocument(
     history: startHistory(dashboardPackage),
     warnings,
     exported: dashboardPackage,
+    pictured: dashboardPackage,
     testState: newTestState(),
   };
 }
 
 /** A dashboard made here, which no file of the user holds yet. */
 export function createdDocument(id: number, dashboardPackage: DashboardPackage): OpenDocument {
-  return { ...newDocument(id, dashboardPackage, []), exported: null };
+  return { ...newDocument(id, dashboardPackage, []), exported: null, pictured: null };
 }
 
 /** The dashboard saved in the browser, as the first one of the page: `id` 0. */
 export function restoredDocument(restored: RestoreResult & { ok: true }): OpenDocument {
-  const { dashboardPackage, warnings, unexported, testState } = restored;
+  const { dashboardPackage, warnings, unexported, oldPictures, testState } = restored;
   return {
     ...newDocument(0, dashboardPackage, warnings),
     exported: unexported ? null : dashboardPackage,
+    pictured: oldPictures ? null : dashboardPackage,
     testState,
   };
 }
@@ -48,6 +52,11 @@ export function restoredDocument(restored: RestoreResult & { ok: true }): OpenDo
 // Undo returns the earlier package itself, so comparing objects is enough.
 export function hasUnexportedChanges(document: OpenDocument): boolean {
   return document.history.present !== document.exported;
+}
+
+/** Whether the dashboard is as its preview pictures show it, so that they are exported as they are. */
+export function picturesAreCurrent(document: OpenDocument): boolean {
+  return document.history.present === document.pictured;
 }
 
 /** The document after `exported` was downloaded. */

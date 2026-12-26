@@ -1,4 +1,8 @@
-import { createFormulaMemory, type FormulaMemory } from '../formula/formula-memory';
+import {
+  copyFormulaMemory,
+  createFormulaMemory,
+  type FormulaMemory,
+} from '../formula/formula-memory';
 import type { ParseResult } from '../formula/parse-formula';
 import type { FormulaValue } from '../formula/values';
 import type { Formula, Item, Screen } from '../model/dashboard';
@@ -130,6 +134,38 @@ export function createLiveState(): LiveState {
     screenChoice: { current: null, lastByMode: new Map(), displaced: new Map() },
     overlays: new Map(),
   };
+}
+
+/** A copy that frames can be computed on without `state` noticing; the parsed formulas are shared. */
+export function copyLiveState(state: LiveState): LiveState {
+  return {
+    bindings: copyEntries(state.bindings, withOwnMemory),
+    items: new Map(state.items),
+    screens: new Map(state.screens),
+    variables: copyEntries(state.variables, withOwnMemory),
+    widgets: copyEntries(state.widgets, (widget) => ({
+      ...widget,
+      state: copyLiveState(widget.state),
+    })),
+    refreshes: copyEntries(state.refreshes, (refresh) => ({ ...refresh })),
+    formulas: state.formulas,
+    storedValues: new Map(state.storedValues),
+    rootScreenName: state.rootScreenName,
+    screenChoice: {
+      current: state.screenChoice.current,
+      lastByMode: new Map(state.screenChoice.lastByMode),
+      displaced: new Map(state.screenChoice.displaced),
+    },
+    overlays: copyEntries(state.overlays, (overlay) => ({ ...overlay })),
+  };
+}
+
+function withOwnMemory<T extends { readonly memory: FormulaMemory }>(entry: T): T {
+  return { ...entry, memory: copyFormulaMemory(entry.memory) };
+}
+
+function copyEntries<T>(entries: ReadonlyMap<string, T>, copy: (entry: T) => T): Map<string, T> {
+  return new Map([...entries].map(([key, entry]) => [key, copy(entry)]));
 }
 
 /** The instance's state: fresh on its first frame, sharing only the parsed formulas. */
