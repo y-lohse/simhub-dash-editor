@@ -95,7 +95,7 @@ function render(items: Item[]) {
     { BaseWidth: 300, BaseHeight: 200, BackgroundColor: '#FF000000' },
     { BackgroundColor: '#FF000000', Items: items },
     {
-      fonts: { families: new Map(), lineMetrics: new Map() },
+      fonts: { families: new Map(), simhubNames: new Map(), lineMetrics: new Map() },
       images: new Map(),
       ...NO_WIDGETS,
       createSurface: createTestSurface,

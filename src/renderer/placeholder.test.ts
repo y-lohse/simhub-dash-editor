@@ -45,7 +45,7 @@ const cases: [string, Item][] = [
 function draw(item: Item, placeholders?: false) {
   const ctx = createCanvas(SIZE.width, SIZE.height).getContext('2d');
   const assets: ScreenAssets<Canvas> = {
-    fonts: { families: new Map(), lineMetrics: new Map() },
+    fonts: { families: new Map(), simhubNames: new Map(), lineMetrics: new Map() },
     images: new Map(),
     ...NO_WIDGETS,
     createSurface: createTestSurface,

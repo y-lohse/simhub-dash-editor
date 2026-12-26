@@ -83,7 +83,7 @@ function block(Left: number, colour = '#FFFFFFFF', Width = 20): Item {
 function render(items: Item[], pressed?: string) {
   const ctx = createCanvas(BASE.width, BASE.height).getContext('2d');
   const assets: ScreenAssets<Image | Canvas> = {
-    fonts: { families: new Map(), lineMetrics: new Map() },
+    fonts: { families: new Map(), simhubNames: new Map(), lineMetrics: new Map() },
     images,
     ...NO_WIDGETS,
     createSurface: createTestSurface,

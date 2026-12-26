@@ -20,7 +20,7 @@ import { NO_WIDGETS } from './test-fixtures/no-widgets';
 const base = { width: 200, height: 100 };
 const dashboard: Dashboard = { BaseWidth: 200, BaseHeight: 100, BackgroundColor: '#FF000000' };
 const NO_ASSETS = {
-  fonts: { families: new Map(), lineMetrics: new Map() },
+  fonts: { families: new Map(), simhubNames: new Map(), lineMetrics: new Map() },
   images: new Map(),
   ...NO_WIDGETS,
 };

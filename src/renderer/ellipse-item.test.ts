@@ -29,7 +29,7 @@ beforeAll(async () => {
 function render(props: Partial<EllipseItemProps>) {
   const ctx = createCanvas(BASE.width, BASE.height).getContext('2d');
   const assets: ScreenAssets<Image | Canvas> = {
-    fonts: { families: new Map(), lineMetrics: new Map() },
+    fonts: { families: new Map(), simhubNames: new Map(), lineMetrics: new Map() },
     images: new Map([['half', half]]),
     ...NO_WIDGETS,
     createSurface: createTestSurface,

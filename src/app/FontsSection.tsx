@@ -72,8 +72,8 @@ export function FontsSection({ dashboardPackage, onEdit, adding, onAdded }: Prop
                 )}
                 {joined !== null && joined.toLowerCase() !== family.toLowerCase() && (
                   <Text size="xs" c="yellow" style={{ overflowWrap: 'anywhere' }}>
-                    SimHub joins it with another font as “{joined}”, so its texts may ignore their
-                    weight there.
+                    SimHub joins it with another font as “{joined}”, so a text may be drawn with
+                    either of them.
                   </Text>
                 )}
               </Box>

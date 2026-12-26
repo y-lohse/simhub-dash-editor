@@ -9,10 +9,7 @@ export interface FontFamily {
   readonly family: string;
   /** What `Font` names it by. */
   readonly name: string;
-  /**
-   * The family SimHub joins it to when the dashboard has another font of that family. `name` is then
-   * the font's own, which SimHub takes for one face of the joint family.
-   */
+  /** `name`, when the dashboard has another font that SimHub joins with this one under it. */
   readonly joined: string | null;
   readonly files: readonly FontFile[];
   readonly readable: boolean;
@@ -46,7 +43,7 @@ export function fontFamilies(fonts: readonly FontFile[]): FontFamily[] {
       (other) => other.readable && other.simhub.toLowerCase() === simhub.toLowerCase(),
     );
     const joined = entry.readable && same.length > 1;
-    return { ...entry, name: joined ? entry.family : simhub, joined: joined ? simhub : null };
+    return { ...entry, name: simhub, joined: joined ? simhub : null };
   });
 }
 
@@ -60,9 +57,7 @@ export function listFonts({ main, widgets, fonts }: DashboardPackage): Dashboard
     const readable = families.filter((family) => family.readable);
     const own = readable.filter(({ family }) => family.toLowerCase() === name);
     const named =
-      own.length > 0
-        ? own
-        : readable.filter((family) => (family.joined ?? family.name).toLowerCase() === name);
+      own.length > 0 ? own : readable.filter((family) => family.name.toLowerCase() === name);
     for (const family of named) uses.get(family)?.push(ref);
   }
   return families.map((family) => ({ ...family, uses: uses.get(family) ?? [] }));

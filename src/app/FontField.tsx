@@ -45,8 +45,7 @@ export function FontField({ id, label, text, subject, onStart, onAccept, onCance
     setDraft(null);
     onAccept(typed);
   };
-  const problems =
-    fonts === null || subject === null ? [] : fontFamilyOf(text, fonts.families).problems;
+  const problems = fonts === null || subject === null ? [] : fontFamilyOf(text, fonts).problems;
 
   return (
     <>
@@ -66,7 +65,7 @@ export function FontField({ id, label, text, subject, onStart, onAccept, onCance
               fontFamily:
                 fonts === null || option.value === ADD
                   ? undefined
-                  : fontFamilyOf(option.value, fonts.families).family,
+                  : fontFamilyOf(option.value, fonts).family,
             }}
           >
             {option.value}

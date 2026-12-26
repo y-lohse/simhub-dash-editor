@@ -10,6 +10,7 @@ const TEXT = 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub
 // TurretRoad-Regular.ttf: baseline 0.85 em, line spacing 1.093 em (font-faces.test.ts).
 const TURRET_ROAD: TextFonts = {
   families: new Map([['turret road', 'Turret Road']]),
+  simhubNames: new Map(),
   lineMetrics: new Map([['turret road', { baseline: 0.85, lineSpacing: 1.093 }]]),
 };
 const box = { left: 10, top: 10, width: 180, height: 80 };
@@ -184,7 +185,7 @@ describe('drawText', () => {
   });
 
   it('uses the browser font’s ascent and descent for a font without line metrics', () => {
-    const fallback = { families: new Map(), lineMetrics: new Map() };
+    const fallback = { families: new Map(), simhubNames: new Map(), lineMetrics: new Map() };
     const { ctx, calls } = draw({ Font: 'Arial', VerticalAlignment: 2 }, fallback);
     ctx.font = calls[0]?.font ?? '';
     const measured = ctx.measureText('');
