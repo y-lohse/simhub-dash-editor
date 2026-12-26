@@ -924,13 +924,9 @@ describe('renderScreen: EllipseItem', () => {
   });
 
   it('says that a named background image is not shown, and nothing when none is named', () => {
-    const named = (name: string, value: string) =>
+    const named = (Name: string, value: string) =>
       // The key is not declared: the model keeps it as it is.
-      ellipse(name, {
-        ...painted().props,
-        Name: name,
-        ...{ EllipseBackgroundImage: value },
-      });
+      painted({ Name, ...{ EllipseBackgroundImage: value } });
     const { pixel, warnings } = render([
       named('lamp', 'led_white'),
       named('none', 'None'),
