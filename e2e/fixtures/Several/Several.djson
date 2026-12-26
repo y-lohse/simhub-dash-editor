@@ -79,6 +79,79 @@
           "TextColor": "#FFFF0000"
         }
       ]
+    },
+    {
+      "Name": "More",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.ButtonItem, SimHub.Plugins",
+          "Name": "push",
+          "TriggerAction": "None",
+          "TriggerSimHubInputName": "lights",
+          "Left": 20,
+          "Top": 200,
+          "Width": 100,
+          "Height": 60,
+          "Visible": true
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.ButtonItem, SimHub.Plugins",
+          "Name": "tap",
+          "TriggerAction": "Next",
+          "TriggerSimHubInputName": "",
+          "Left": 160,
+          "Top": 200,
+          "Width": 100,
+          "Height": 60,
+          "Visible": true
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GradientItem, SimHub.Plugins",
+          "Name": "sky",
+          "Color": {
+            "LinearGradientBrush": {
+              "@StartPoint": "0,0",
+              "@EndPoint": "1,0",
+              "@MappingMode": "RelativeToBoundingBox",
+              "@SpreadMethod": "Pad",
+              "LinearGradientBrush.GradientStops": {
+                "GradientStop": [
+                  { "@Color": "#FF0000FF", "@Offset": "0" },
+                  { "@Color": "#FFFFFFFF", "@Offset": "1" }
+                ]
+              }
+            }
+          },
+          "Left": 20,
+          "Top": 20,
+          "Width": 100,
+          "Height": 60,
+          "Visible": true
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GradientItem, SimHub.Plugins",
+          "Name": "sea",
+          "Color": {
+            "LinearGradientBrush": {
+              "@StartPoint": "0.5,0",
+              "@EndPoint": "0.5,1",
+              "@MappingMode": "RelativeToBoundingBox",
+              "@SpreadMethod": "Pad",
+              "LinearGradientBrush.GradientStops": {
+                "GradientStop": [
+                  { "@Color": "#FF00FF00", "@Offset": "0", "@Odd": "kept" },
+                  { "@Color": "#FFFFFFFF", "@Offset": "1" }
+                ]
+              }
+            }
+          },
+          "Left": 160,
+          "Top": 20,
+          "Width": 100,
+          "Height": 60,
+          "Visible": true
+        }
+      ]
     }
   ]
 }

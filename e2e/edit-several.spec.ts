@@ -7,7 +7,8 @@ import { treeItem } from './editor';
 
 // An 800 × 480 screen: the texts "first" (red, at 20,40, with an undeclared key), "second" (green,
 // at 60,120, Opacity 95) and "third" (hidden, at 100,200, no colour of its own); the text "speed",
-// whose Left has a formula; and the rectangle "box" at 500,300.
+// whose Left has a formula; and the rectangle "box" at 500,300. The screen "More" has two gradients
+// and two buttons.
 const fixture = fileURLToPath(new URL('./fixtures/Several', import.meta.url));
 const pictures = fileURLToPath(new URL('./fixtures/ShapeSettings', import.meta.url));
 const original = readFileSync(`${fixture}/Several.djson`, 'utf8');
@@ -226,6 +227,56 @@ test('what is typed for one selection never reaches another', async ({ page }) =
   const after = await text(page);
   expect(valuesIn(after, 'Width')).toEqual([111, 111, 111]);
   expect(itemIn(after, 'box')).toEqual(itemIn(original, 'box'));
+});
+
+async function showMore(page: Page) {
+  await page
+    .getByRole('navigation', { name: 'Screens' })
+    .getByRole('button', { name: 'More', exact: true })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Items on More' })).toBeVisible();
+}
+
+test('two gradients share their direction and stops', async ({ page }) => {
+  await open(page, fixture);
+  await showMore(page);
+  const before = await text(page);
+  await select(page, ['GradientItem', 'sky'], ['GradientItem', 'sea']);
+  const direction = panel(page).getByRole('combobox', { name: 'Direction' });
+  await expect(direction.locator('option:checked')).toHaveText('Mixed');
+  await expect(field(page, 'Stop 1 colour')).toHaveAttribute('placeholder', 'Mixed');
+  await expect(field(page, 'Stop 2 colour')).toHaveValue('#FFFFFFFF');
+  await field(page, 'Stop 1 colour').fill('#FFFF0000');
+  await field(page, 'Stop 1 colour').press('Enter');
+  await expect(field(page, 'Stop 1 colour')).toHaveValue('#FFFF0000');
+  expect(await text(page)).toBe(
+    before
+      .replace('#FF0000FF","@Offset', '#FFFF0000","@Offset')
+      .replace('#FF00FF00","@Offset', '#FFFF0000","@Offset'),
+  );
+  await undo(page);
+  await expect(field(page, 'Stop 1 colour')).toHaveValue('');
+  expect(await text(page)).toBe(before);
+});
+
+test('two buttons get one action, chosen before its name is typed', async ({ page }) => {
+  await open(page, fixture);
+  await showMore(page);
+  await select(page, ['ButtonItem', 'push'], ['ButtonItem', 'tap']);
+  const action = panel(page).getByRole('combobox', { name: 'Action', exact: true });
+  await expect(action.locator('option:checked')).toHaveText('Mixed');
+  await expect(field(page, 'Action name')).toHaveCount(0);
+  await expect(field(page, 'Input name')).toHaveCount(0);
+  await action.selectOption('Controller role');
+  await field(page, 'Role name').fill('Boost');
+  await field(page, 'Role name').press('Enter');
+  await expect(field(page, 'Role name')).toHaveValue('Boost');
+  await expect(action.locator('option:checked')).toHaveText('Controller role');
+  const after = await text(page);
+  const names = ['push', 'tap'];
+  expect(valuesIn(after, 'TriggerControlMapperRoleName', names)).toEqual(['Boost', 'Boost']);
+  expect(valuesIn(after, 'TriggerAction', names)).toEqual(['None', 'None']);
+  expect(valuesIn(after, 'TriggerSimHubInputName', names)).toEqual(['', '']);
 });
 
 test('a picture added for two images is one step and one copy', async ({ page }) => {

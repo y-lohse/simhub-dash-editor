@@ -261,6 +261,8 @@ describe('writing several items', () => {
     const step = newStep();
     const far = writeStep(step, start, all, [OPACITY], added(-50, 'start'));
     expect(values(far, 'Opacity')).toEqual([45, 0, 50, undefined]);
+    // A move of the pointer that changes no value makes no new objects.
+    expect(writeStep(step, far, all, [OPACITY], added(-50, 'start'))).toBe(far);
     const near = writeStep(step, far, all, [OPACITY], added(-10, 'start'));
     expect(values(near, 'Opacity')).toEqual([85, 10, 90, undefined]);
     // Back at the start, each is the object it was, without keys it did not have.
