@@ -1,7 +1,7 @@
 // The formula text, in CodeMirror: docs/decisions/0012-code-editor.md.
 import { defaultKeymap, history, historyKeymap, indentLess, insertTab } from '@codemirror/commands';
 import { indentUnit } from '@codemirror/language';
-import { EditorState, type Range } from '@codemirror/state';
+import { Compartment, EditorState, type Range } from '@codemirror/state';
 import {
   Decoration,
   drawSelection,
@@ -265,6 +265,18 @@ export function CodeEditor({
     [],
   );
 
+  // Changed in place: a formula switched to a colour scale keeps its cursor, undo and focus.
+  const colourPart = useMemo(() => new Compartment(), []);
+  const colours = useMemo(
+    () => (readOnly ? [] : formulaColours(colourSetting, { open, isOpenAt })),
+    [readOnly, colourSetting, open, isOpenAt],
+  );
+  const shownColours = useRef(colours);
+  useLayoutEffect(() => {
+    shownColours.current = colours;
+    view.current?.dispatch({ effects: colourPart.reconfigure(colours) });
+  }, [colourPart, colours]);
+
   useLayoutEffect(() => {
     if (parent.current === null) return;
     const listener = EditorView.updateListener.of((update) => {
@@ -314,7 +326,7 @@ export function CodeEditor({
           // Nothing helps to write what cannot be written.
           readOnly ? [] : formulaHelp(host, () => help.current, setHovered),
           readOnly ? [] : formulaProblems,
-          readOnly ? [] : formulaColours(colourSetting, { open, isOpenAt }),
+          colourPart.of(shownColours.current),
           drawSelection(),
           EditorView.domEventHandlers({
             mousedown: (event, editor) => {
@@ -372,7 +384,7 @@ export function CodeEditor({
       host.remove();
       view.current = null;
     };
-  }, [readOnly, label, describedBy, colourSetting, open, isOpenAt, drop]);
+  }, [readOnly, label, describedBy, colourPart, open, isOpenAt, drop]);
 
   useLayoutEffect(() => {
     const editor = view.current;

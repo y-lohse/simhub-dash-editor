@@ -64,7 +64,8 @@ export function withFormatString<I extends Item>(item: I, property: string, code
   return withBinding(item, property, { ...binding, props });
 }
 
-function withBinding<I extends Item>(item: I, property: string, binding: Binding): I {
+/** The item with `binding` in place of the one of `property`, or added. */
+export function withBinding<I extends Item>(item: I, property: string, binding: Binding): I {
   if (item.kind === 'Opaque') return item;
   const { parent, name } = split(property);
   const owner: Owner = ownerOf(item.props, parent) ?? created<SimHubObject>({});
