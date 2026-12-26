@@ -68,6 +68,11 @@ test('an editor that arrives late leaves the focus in the field the user went to
 });
 
 test('a load that fails says so, and a reload tries it again', async ({ page }) => {
+  // The pause before a change is saved, made longer: the reload has to wait for it.
+  await page.addInitScript(`{
+    const start = window.setTimeout;
+    window.setTimeout = (run, ms, ...more) => start(run, ms === 500 ? 2500 : ms, ...more);
+  }`);
   const code = /\/CodeEditor[-.][^/]*$/;
   await page.route(code, (route) => route.abort());
   await open(page);
@@ -77,7 +82,9 @@ test('a load that fails says so, and a reload tries it again', async ({ page }) 
   await expect(editor(page).getByRole('alert')).toContainText('The editor could not be loaded.');
 
   await page.unroute(code);
+  const reloaded = page.waitForEvent('load');
   await editor(page).getByRole('button', { name: 'Reload' }).click();
+  await reloaded;
   await treeItem(page, 'TextItem', 'still').click();
   await expect(left(page)).toHaveValue('30');
   await openFormula(page);

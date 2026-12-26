@@ -30,6 +30,7 @@ import {
 import { NewDashboardDialog, type NewDashboardValues } from './NewDashboardDialog';
 import { OpenDashboard } from './OpenDashboard';
 import { ReplaceDialog } from './ReplaceDialog';
+import { SaveContext } from './save-context';
 import { useExport } from './use-export';
 import { useSaving } from './use-saving';
 
@@ -267,29 +268,31 @@ export function App() {
         </Stack>
       ) : (
         <>
-          <DashboardView
-            key={opened.id}
-            dashboardPackage={opened.history.present.dashboardPackage}
-            guides={opened.history.present.guides}
-            onEditGuides={changeGuides}
-            warnings={opened.warnings}
-            testState={opened.testState}
-            onTestStateChange={(change) => {
-              setOpened((document) => changeTestState(document, opened.id, change));
-            }}
-            saveStatus={saveStatus}
-            onExport={() => {
-              requestExport(false);
-            }}
-            takeMomentRef={takeMoment}
-            onEdit={(edit, gesture) => {
-              setOpened((document) => editDocument(document, opened.id, edit, gesture));
-            }}
-            onHistory={changeHistory}
-            onNew={askNew}
-            onOpenFile={openFile}
-            onOpenFolder={openFolder}
-          />
+          <SaveContext value={saveStatus}>
+            <DashboardView
+              key={opened.id}
+              dashboardPackage={opened.history.present.dashboardPackage}
+              guides={opened.history.present.guides}
+              onEditGuides={changeGuides}
+              warnings={opened.warnings}
+              testState={opened.testState}
+              onTestStateChange={(change) => {
+                setOpened((document) => changeTestState(document, opened.id, change));
+              }}
+              saveStatus={saveStatus}
+              onExport={() => {
+                requestExport(false);
+              }}
+              takeMomentRef={takeMoment}
+              onEdit={(edit, gesture) => {
+                setOpened((document) => editDocument(document, opened.id, edit, gesture));
+              }}
+              onHistory={changeHistory}
+              onNew={askNew}
+              onOpenFile={openFile}
+              onOpenFolder={openFolder}
+            />
+          </SaveContext>
           <ReplaceDialog
             action={replacing}
             asking={next !== null && warned === null}
