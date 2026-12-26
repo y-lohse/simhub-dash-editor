@@ -49,6 +49,28 @@
           "SkewAngleX": 45,
           "BlurRadius": -20.0,
           "BackgroundColor": "#FFFF0000"
+        },
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.GroupItem, SimHub.Plugins",
+          "Name": "tilted",
+          "Left": 560,
+          "Top": 260,
+          "Width": 160,
+          "Height": 160,
+          "Visible": true,
+          "SkewAngleX": 45,
+          "Childrens": [
+            {
+              "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.RectangleItem, SimHub.Plugins",
+              "Name": "inner",
+              "Left": 40,
+              "Top": 40,
+              "Width": 80,
+              "Height": 80,
+              "Visible": true,
+              "BackgroundColor": "#FFFF0000"
+            }
+          ]
         }
       ]
     }

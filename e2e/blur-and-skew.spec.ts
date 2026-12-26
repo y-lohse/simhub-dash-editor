@@ -141,3 +141,31 @@ test('a slanted item is clicked, moved and resized by its shape', async ({ page 
     expect(after[i]?.[1]).toBeCloseTo(before[i]?.[1] ?? NaN, 0);
   }
 });
+
+test('an item in a slanted group turns with the pointer', async ({ page }) => {
+  await openEffects(page);
+  await page.keyboard.down('Control');
+  await click(page, 640, 340);
+  await page.keyboard.up('Control');
+  await expect(selected(page)).toHaveCount(1);
+  await frame(page);
+  await frame(page);
+  const middle = async (of: ReturnType<typeof selected>): Promise<[number, number]> => {
+    const box = await of.boundingBox();
+    if (box === null) throw new Error('Not there');
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  };
+  const [cx, cy] = await middle(selected(page));
+  const from = await middle(page.locator('[data-testid="rotate-zone"][data-corner="se"]'));
+  // Turned by 30° in the group, whose slant takes x, y to x + y, y.
+  const y = from[1] - cy;
+  const x = from[0] - cx - y;
+  const [cos, sin] = [Math.cos(Math.PI / 6), Math.sin(Math.PI / 6)];
+  const down = x * sin + y * cos;
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  await page.mouse.move(cx + x * cos - y * sin + down, cy + down, { steps: 8 });
+  await expect(page.getByTestId('rotate-angle')).toHaveText('30°');
+  await page.mouse.up();
+  await expect(field(page, 'Rotation')).toHaveValue('30');
+});
