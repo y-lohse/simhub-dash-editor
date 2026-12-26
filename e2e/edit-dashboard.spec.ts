@@ -345,7 +345,9 @@ test('in a text field and in Preview the shortcut leaves the dashboard alone', a
   await renameScreenTo(page, 'Race', 'first');
 
   await screen(page, 'first').press('F2');
-  await page.keyboard.type('typed');
+  // One character: the browser may make several undo steps of a word while the page changes.
+  await page.keyboard.type('x');
+  await expect(nameField(page)).toHaveValue('x');
   await page.keyboard.press('Control+z');
   // The field undid its own typing.
   await expect(nameField(page)).toHaveValue('first');
