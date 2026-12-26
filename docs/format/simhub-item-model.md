@@ -668,7 +668,7 @@ Effects SimHub applies to items. Everything here is **assumed**; "guess" marks w
 - **Image filters.** SimHub 9.13.4 "Added image filters (color, gray levels, brightness) on images and SVGs" ([release notes][sh-9.13.4]). The keys are unknown: no public dashboard collected uses them.
 
 ### Background image of an ellipse
-`EllipseItem.EllipseBackgroundImage` occurs in public dashboards (the research above: 113 distinct ellipses, `"None"` on 97, an `Images` name such as `led_white` on 16, all of them in the `flags_leds.djson` widgets of https://github.com/hakanuzunoglu/TWF-Dash at `e0843014fab3e5d8fc391e1774a1997f9024d3c5`). No source says how SimHub draws it (stretched or clipped to the ellipse, over or under `FillColor`), and those widgets have no preview. The editor keeps it, and neither draws nor offers it.
+`EllipseItem.EllipseBackgroundImage` occurs in public dashboards (the research above: 113 distinct ellipses, `"None"` on 97, an `Images` name such as `led_white` on 16, all of them in the `flags_leds.djson` widgets of https://github.com/hakanuzunoglu/TWF-Dash at `e0843014fab3e5d8fc391e1774a1997f9024d3c5`). No source says how SimHub draws it (stretched or clipped to the ellipse, over or under `FillColor`), and those widgets have no preview. The editor keeps it, neither draws nor offers it, and says on the screen's problems that a named image is not shown (nothing for `"None"`, an empty name or no key).
 
 ### Keys that name an image
 

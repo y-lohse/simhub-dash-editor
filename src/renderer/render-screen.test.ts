@@ -923,6 +923,26 @@ describe('renderScreen: EllipseItem', () => {
     ]);
   });
 
+  it('says that a named background image is not shown, and nothing when none is named', () => {
+    const named = (name: string, value: string) =>
+      // The key is not declared: the model keeps it as it is.
+      ellipse(name, {
+        ...painted().props,
+        Name: name,
+        ...{ EllipseBackgroundImage: value },
+      });
+    const { pixel, warnings } = render([
+      named('lamp', 'led_white'),
+      named('none', 'None'),
+      named('empty', ''),
+      painted(),
+    ]);
+    expect(pixel(50, 50)).toEqual(RED);
+    expect(warnings).toEqual([
+      'EllipseItem "lamp" has the background image "led_white" (EllipseBackgroundImage), which the editor does not show.',
+    ]);
+  });
+
   it('says when a colour is not a colour, and does not draw that part', () => {
     const { pixel, warnings } = render([
       painted({ FillColor: 'red', EllipseColor: '#FFF', EllipseThickness: 10 }),
