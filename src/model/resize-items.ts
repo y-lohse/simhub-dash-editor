@@ -5,7 +5,7 @@ import { effective, IMAGE_ITEM_DEFAULTS } from './defaults';
 import { updateItem } from './edit-dashboard';
 import type { Box, Size } from './geometry';
 import { sizesSetByLayout, sizesThatShiftChild } from './group-layout';
-import { isSizedByImage } from './image-size';
+import { isSizedByImage, withoutDefaultScale } from './image-size';
 import { isLocked } from './item-lock';
 import { withSetting } from './item-settings';
 import { hasFormula, whyNotMovable, writtenItems, writtenPosition } from './move-items';
@@ -445,9 +445,11 @@ export function resizeItems(
       Height: next.box.height,
       AutoSizeScale: next.scale,
     };
-    return updateItem(current, fileName, screenIndex, target.path, (item) =>
-      written.reduce((result, key) => withSetting(result, key, values[key]), item),
-    );
+    return updateItem(current, fileName, screenIndex, target.path, (item) => {
+      const resized = written.reduce((result, key) => withSetting(result, key, values[key]), item);
+      // A scale the resize did not change stays as the file has it.
+      return changed.includes('AutoSizeScale') ? withoutDefaultScale(resized) : resized;
+    });
   }, start);
 }
 

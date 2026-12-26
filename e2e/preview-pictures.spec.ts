@@ -215,6 +215,115 @@ test('a changed dashboard is exported with pictures of its screens as they are n
   });
 });
 
+/**
+ * Shows the 800 × 480 dashboard at one canvas pixel per dashboard pixel, the size a picture is
+ * scaled down from: the room around a fitted dashboard is 16 pixels on each side.
+ */
+async function showAtFullSize(page: Page) {
+  const width = 1600;
+  const height = 900;
+  await page.setViewportSize({ width, height });
+  const area = canvas(page).locator('..');
+  const areaHeight = async () => (await area.boundingBox())?.height ?? 0;
+  await expect.poll(areaHeight).toBeGreaterThan(512);
+  await page.setViewportSize({ width, height: height - (await areaHeight()) + 512 });
+  await expect(canvas(page)).toHaveAttribute('width', '800');
+  await expect(canvas(page)).toHaveAttribute('height', '480');
+}
+
+/** The canvas scaled to `width` × `height` as a picture is, as a PNG. */
+async function canvasAt(page: Page, width: number, height: number): Promise<Uint8Array> {
+  const url = await page.evaluate<string>(`(() => {
+    const small = document.createElement('canvas');
+    small.width = ${String(width)};
+    small.height = ${String(height)};
+    const context = small.getContext('2d');
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(document.querySelector('[aria-label="Screen preview"]'), 0, 0, small.width, small.height);
+    return small.toDataURL('image/png');
+  })()`);
+  return Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
+}
+
+async function pixels(png: Uint8Array) {
+  const image = await loadImage(png);
+  const { width, height } = image;
+  const context = createCanvas(width, height).getContext('2d');
+  context.drawImage(image, 0, 0);
+  return { width, height, data: context.getImageData(0, 0, width, height).data };
+}
+
+/** How many pixels of two pictures of one size have a channel more than `by` apart. */
+async function differing(first: Uint8Array, second: Uint8Array, by: number): Promise<number> {
+  const [a, b] = await Promise.all([pixels(first), pixels(second)]);
+  expect([a.width, a.height]).toEqual([b.width, b.height]);
+  let count = 0;
+  for (let at = 0; at < a.data.length; at += 4) {
+    if ([0, 1, 2, 3].some((c) => Math.abs((a.data[at + c] ?? 0) - (b.data[at + c] ?? 0)) > by)) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+test('the main picture shows what the canvas shows with the same test values', async ({ page }) => {
+  const speed = '[DataCorePlugin.GameData.SpeedKmh]';
+  const text = (Name: string, Top: number, Text: object) => ({
+    $type: T('TextItem'),
+    Name,
+    Left: 240,
+    Top,
+    Width: 340,
+    Height: 110,
+    Visible: true,
+    TextColor: '#FFFFFF00',
+    FontSize: 80,
+    ...Text,
+  });
+  const [garage, race, back] = dashboard.Screens;
+  const changed = {
+    ...dashboard,
+    // Nothing that changes with time, and nothing the canvas marks but the pictures leave out.
+    Variables: {},
+    Screens: [
+      garage,
+      {
+        ...race,
+        Items: [
+          box('speed', 200, RED, {
+            Bindings: {
+              BackgroundColor: formula(`if(${speed} > 100, '${GREEN}', '${RED}')`),
+              Width: formula(speed),
+            },
+          }),
+          { ...box('lamp', 420, '#00FFFFFF'), $type: T('EllipseItem'), FillColor: WHITE },
+          text('readout', 320, { Bindings: { Text: formula(`'km/h ' + ${speed}`) } }),
+          { ...box('dial', 640, '#00FFFFFF'), $type: T('WidgetItem'), FileName: 'Dial.djson' },
+        ],
+      },
+      back,
+    ],
+  };
+  await openPrevious(page, { ...original, 'Previews.djson': json(changed) });
+  await openTestValues(page);
+  const value = page.getByRole('textbox', { name: 'DataCorePlugin.GameData.SpeedKmh' });
+  await value.fill('150');
+  await value.press('Enter');
+  await page.getByRole('tab', { name: 'Properties' }).click();
+  // A change, without which the pictures as opened are exported.
+  await nudge(page, 'EllipseItem', 'lamp');
+  await showAtFullSize(page);
+
+  const picture = (await exportFiles(page))['Previews.djson.png'];
+  if (picture === undefined) throw new Error('No main picture');
+  const drawn = await canvasAt(page, 500, 300);
+  // One browser draws both from 800 × 480 pixels, and they have been found equal. But one canvas
+  // is on the page and the other is not, so a machine may round anti-aliased edges differently:
+  // by a few levels of 255, on the edges only. Hence 8 levels, and 50 pixels of 150,000, which is
+  // less than one other digit in the text would change.
+  expect(await differing(picture, drawn, 8)).toBeLessThanOrEqual(50);
+});
+
 test('pictures follow the places of the screens', async ({ page }) => {
   await openPrevious(page);
   await screens(page)
