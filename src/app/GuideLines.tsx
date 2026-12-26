@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef } from 'react';
-import { dashboardToPointer, type Placement } from './dashboard-point';
+import { dashboardToPointer, type Placement, type Point } from './dashboard-point';
 import type { Guide } from './guides';
 import classes from './Guides.module.css';
 import { crispLine } from './ruler-marks';
@@ -17,12 +17,15 @@ export function GuideLines({
   placement,
   area,
   panning,
+  covers,
 }: {
   control: GuideControl;
   drag: GuideDrag;
   placement: Placement;
   area: Area;
   panning: boolean;
+  /** Whether an item lies under the point, in CSS pixels of the area. */
+  covers: (at: Point) => boolean;
 }) {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -43,11 +46,13 @@ export function GuideLines({
       style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
       {...handlers}
       onDoubleClick={(event) => {
+        const at = pointIn(event);
+        // As a click, it is the item's.
+        if (covers(at)) return;
         event.stopPropagation();
         const { target } = event;
         const id = target instanceof Element ? target.getAttribute(GUIDE_ATTRIBUTE) : null;
         const guide = guides.find((candidate) => String(candidate.id) === id);
-        const at = pointIn(event);
         if (guide !== undefined) type({ guide, along: guide.axis === 'x' ? at.y : at.x });
       }}
     >
