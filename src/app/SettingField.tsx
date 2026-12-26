@@ -1,10 +1,8 @@
 import { ActionIcon, Switch, Text } from '@mantine/core';
 import { memo, useContext, useId, type ReactNode } from 'react';
-import type { ItemLocation } from '../live/item-inspection';
 import type { Item } from '../model/dashboard';
 import { withBrush } from '../model/gradient';
-import { settingDefault, settingState, type SettingValue } from '../model/item-settings';
-import type { ButtonAction } from '../model/button-item';
+import type { SettingValue } from '../model/item-settings';
 import { widgetFileNamed } from '../model/widget-files';
 import { ChoiceField } from './ChoiceField';
 import { ColourField } from './ColourField';
@@ -12,87 +10,26 @@ import { ActionField } from './ActionField';
 import { DraftField } from './DraftField';
 import { DragLabel } from './DragLabel';
 import { FieldRow } from './FieldRow';
+import { fieldValue, type FieldValue } from './field-value';
 import { FontField } from './FontField';
 import { GradientField } from './GradientField';
 import { ImageField } from './ImageField';
+import { withLineEndingsOf } from './line-endings';
 import { MultilineField } from './MultilineField';
 import { ScreenField } from './ScreenField';
+import { limited, type EditedItem } from './setting-step';
 import { WidgetFileField } from './WidgetFileField';
 import { WidgetFilesContext } from './widget-context';
-import { evaluateMaths } from './maths';
 import type { Setting } from './setting-table';
+import { typedNumber } from './typed-number';
+import type { ActionPick } from './use-action-pick';
 import { useSettingEdit, type OnEdit, type SettingEdit } from './use-setting-edit';
 import type { Edit } from './open-document';
 import { WeightField } from './WeightField';
 
-/** What a field shows: of one setting, or of all those of a set together. */
-export interface FieldValue {
-  /** The value in the file, else SimHub's default; null when neither, or when they differ. */
-  readonly value: SettingValue | null;
-  readonly mixed: boolean;
-  /** No key is in the file. */
-  readonly untouched: boolean;
-  /** The file's wrongly typed value, as text; null without one. */
-  readonly unreadable: string | null;
-  readonly resettable: boolean;
-}
-
-export function fieldValue(item: Item, settings: readonly Setting[]): FieldValue {
-  const parts = settings.map((setting) => {
-    const state = settingState(item, setting.key);
-    const fallback = settingDefault(item.kind, setting.key);
-    const found = state.state === 'set' ? state.value : undefined;
-    const readable = isValueOf(setting, found) ? found : undefined;
-    const unreadable =
-      state.state === 'invalid' || (state.state === 'set' && readable === undefined)
-        ? JSON.stringify(state.value)
-        : null;
-    return {
-      value: readable ?? (state.state === 'absent' ? fallback : undefined) ?? null,
-      untouched: state.state === 'absent',
-      unreadable,
-      resettable: state.state !== 'absent' && fallback !== undefined,
-    };
-  });
-  const [first] = parts;
-  const mixed = parts.some((part) => part.value !== first?.value);
-  return {
-    value: mixed ? null : (first?.value ?? null),
-    mixed,
-    untouched: parts.every((part) => part.untouched),
-    unreadable: parts.find((part) => part.unreadable !== null)?.unreadable ?? null,
-    resettable: parts.some((part) => part.resettable),
-  };
-}
-
-function isValueOf(setting: Setting, value: unknown): value is SettingValue {
-  switch (setting.control) {
-    case 'number':
-    case 'screen':
-      return typeof value === 'number';
-    case 'switch':
-      return typeof value === 'boolean';
-    case 'choice':
-    case 'weight':
-      // A value the list does not know is still shown.
-      return typeof value === typeof setting.options[0]?.value;
-    case 'text':
-    case 'lines':
-    case 'font':
-    case 'widgetFile':
-    case 'colour':
-    case 'image':
-      return typeof value === 'string';
-    // Its value is an object, which its own field reads.
-    case 'action':
-    case 'gradient':
-      return false;
-  }
-}
-
 interface Props {
-  item: Item;
-  location: ItemLocation;
+  /** The items it edits together, all of one screen. */
+  targets: readonly [EditedItem, ...EditedItem[]];
   /** One setting, or those of a set changed together: they share their control. */
   settings: readonly [Setting, ...Setting[]];
   /** Its name for assistive technology, and on screen when `shortLabel` is the same. */
@@ -102,7 +39,7 @@ interface Props {
   /** Shown before the reset button. */
   extra: ReactNode;
   /** The action chosen, for the row that chooses a button's. */
-  action?: { readonly choice: ButtonAction; readonly onPick: (choice: ButtonAction) => void };
+  action?: ActionPick;
 }
 
 /**
@@ -112,8 +49,7 @@ interface Props {
 export const SettingField = memo(
   Field,
   (a, b) =>
-    a.item === b.item &&
-    a.location === b.location &&
+    a.targets === b.targets &&
     a.settings.length === b.settings.length &&
     a.settings.every((setting, i) => setting === b.settings[i]) &&
     a.label === b.label &&
@@ -123,24 +59,25 @@ export const SettingField = memo(
     a.action?.choice === b.action?.choice,
 );
 
-function Field({ item, location, settings, label, shortLabel, onEdit, extra, action }: Props) {
+function Field({ targets, settings, label, shortLabel, onEdit, extra, action }: Props) {
   const id = useId();
   const [setting] = settings;
-  const edit = useSettingEdit(
-    location,
-    settings.map(({ key }) => key),
-    settings.some(({ sizesImage }) => sizesImage === true),
-    onEdit,
-  );
+  const items = targets.map(({ item }) => item);
+  const several = items.length > 1;
+  const edit = useSettingEdit(targets, settings, onEdit);
   if (setting.control === 'action') {
-    return item.kind === 'ButtonItem' && action !== undefined ? (
-      <ActionField item={item} id={id} edit={edit} {...action} />
-    ) : null;
+    const buttons = items.filter((item) => item.kind === 'ButtonItem');
+    return action === undefined ? null : (
+      <ActionField items={buttons} id={id} edit={edit} {...action} />
+    );
   }
   if (setting.control === 'gradient') {
+    const brushes = items.map((item) =>
+      item.kind === 'GradientItem' ? item.props.Color : undefined,
+    );
     return (
       <FieldRow
-        untouched={item.kind !== 'GradientItem' || item.props.Color === undefined}
+        untouched={brushes.every((brush) => brush === undefined)}
         label={<Text size="xs">{shortLabel}</Text>}
         note={null}
         control={null}
@@ -148,7 +85,7 @@ function Field({ item, location, settings, label, shortLabel, onEdit, extra, act
         reset={null}
       >
         <GradientField
-          brush={item.kind === 'GradientItem' ? item.props.Color : undefined}
+          brushes={brushes}
           onStart={edit.start}
           onChange={(update) => {
             edit.change((current) => withBrush(current, update));
@@ -158,7 +95,7 @@ function Field({ item, location, settings, label, shortLabel, onEdit, extra, act
       </FieldRow>
     );
   }
-  const shown = fieldValue(item, settings);
+  const shown = fieldValue(items, settings);
   const once = (value: SettingValue, prepare?: Edit) => {
     edit.start();
     edit.write(value, prepare);
@@ -171,11 +108,12 @@ function Field({ item, location, settings, label, shortLabel, onEdit, extra, act
         setting.control === 'number' ? (
           <DragLabel
             htmlFor={id}
-            value={typeof shown.value === 'number' ? shown.value : null}
-            limits={setting}
+            draggable={several ? shown.hasNumber : typeof shown.value === 'number'}
+            step={setting.step ?? 1}
             onStart={edit.start}
-            onDrag={edit.write}
-            onReturn={edit.restore}
+            onDrag={(by) => {
+              edit.add(by, 'start');
+            }}
           >
             {shortLabel}
           </DragLabel>
@@ -186,12 +124,16 @@ function Field({ item, location, settings, label, shortLabel, onEdit, extra, act
         )
       }
       note={
-        shown.unreadable === null ? null : `The file has ${shown.unreadable}, which cannot be used.`
+        shown.unreadable === null
+          ? null
+          : several
+            ? `${String(shown.unreadableItems)} of ${String(items.length)} items ${shown.unreadableItems === 1 ? 'has' : 'have'} a value that cannot be used.`
+            : `The file has ${shown.unreadable}, which cannot be used.`
       }
       control={
         <Control
-          item={item}
-          holder={location.fileName}
+          items={items}
+          holder={targets[0].location.fileName}
           id={id}
           label={label}
           setting={setting}
@@ -220,7 +162,7 @@ function Field({ item, location, settings, label, shortLabel, onEdit, extra, act
 }
 
 function Control({
-  item,
+  items,
   holder,
   id,
   label,
@@ -229,8 +171,8 @@ function Control({
   edit,
   onChoose,
 }: {
-  item: Item;
-  /** The file the item is in. */
+  items: readonly Item[];
+  /** The file the items are in. */
   holder: string;
   id: string;
   label: string;
@@ -242,6 +184,7 @@ function Control({
 }) {
   const { value, untouched } = shown;
   const widgets = useContext(WidgetFilesContext);
+  const several = items.length > 1;
   const missing = shown.mixed ? 'Mixed' : 'Not set';
   const greyed = untouched ? { color: 'var(--mantine-color-dimmed)' } : {};
   const field = {
@@ -258,13 +201,20 @@ function Control({
         <DraftField
           {...field}
           refusal="Not a number or a sum"
-          parse={(typed) => {
-            const number = evaluateMaths(typed);
-            if (number === undefined) return undefined;
-            const limited = Math.min(setting.max, Math.max(setting.min, number));
-            return setting.integer ? Math.round(limited) : limited;
+          parse={(typed) => (typedNumber(typed, several) === undefined ? undefined : typed)}
+          onAccept={(typed) => {
+            const number = typedNumber(String(typed), several);
+            if (number === undefined) return;
+            if ('by' in number) edit.add(number.by, 'now');
+            else edit.write(limited(setting, number.to));
           }}
-          input={{ placeholder: missing, styles: { input: greyed } }}
+          input={{
+            placeholder: missing,
+            styles: { input: greyed },
+            ...(several
+              ? { title: 'Type +10 to add 10 to each item’s own value, +-10 to take 10 away' }
+              : {}),
+          }}
         />
       );
     case 'text': {
@@ -281,13 +231,20 @@ function Control({
       );
     }
     case 'colour':
-      return <ColourField {...field} input={{ placeholder: missing, styles: { input: greyed } }} />;
+      return (
+        <ColourField
+          {...field}
+          pickFrom={String(shown.first ?? '')}
+          input={{ placeholder: missing, styles: { input: greyed } }}
+        />
+      );
     case 'switch':
       return (
         <Switch
           id={id}
           size="xs"
-          aria-label={label}
+          // A switch has no state of its own for it.
+          aria-label={shown.mixed ? `${label}, mixed` : label}
           label={value === null ? missing : value === true ? 'Yes' : 'No'}
           styles={{ label: greyed }}
           opacity={untouched ? 0.6 : 1}
@@ -299,10 +256,22 @@ function Control({
       );
     case 'lines':
       return (
-        <MultilineField {...field} input={{ placeholder: missing, styles: { input: greyed } }} />
+        <MultilineField
+          {...field}
+          onAccept={(typed) => {
+            edit.writeEach((own) => withLineEndingsOf(typed, String(own ?? '')));
+          }}
+          input={{ placeholder: missing, styles: { input: greyed } }}
+        />
       );
     case 'font':
-      return <FontField {...field} input={{ placeholder: missing, styles: { input: greyed } }} />;
+      return (
+        <FontField
+          {...field}
+          subject={shown.mixed ? null : several ? 'These texts have' : 'This text has'}
+          input={{ placeholder: missing, styles: { input: greyed } }}
+        />
+      );
     case 'image':
       return (
         <ImageField
@@ -312,7 +281,7 @@ function Control({
           text={field.text}
           placeholder={missing}
           onChoose={(name, prepare) => {
-            if (name === null) edit.reset();
+            if (name === null) edit.clear();
             else onChoose(name, prepare);
           }}
         />
@@ -333,7 +302,9 @@ function Control({
         />
       );
     case 'screen': {
-      const file = item.kind === 'WidgetItem' ? item.props.FileName : undefined;
+      // Shown for several items only when they have the same file.
+      const [item] = items;
+      const file = item?.kind === 'WidgetItem' ? item.props.FileName : undefined;
       return (
         <ScreenField
           id={id}
@@ -360,7 +331,7 @@ function Control({
       return setting.control === 'choice' ? (
         <ChoiceField {...choice} />
       ) : (
-        <WeightField {...choice} item={item} />
+        <WeightField {...choice} items={items} />
       );
     }
   }

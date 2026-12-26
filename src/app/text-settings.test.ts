@@ -7,7 +7,7 @@ import { serializeDjson } from '../model/export-djson';
 import { settingDefault, withoutSetting, withSetting } from '../model/item-settings';
 import { parseDjson } from '../model/parse-djson';
 import { hasWeight, resolveFont } from '../renderer/font-resolution';
-import { fieldValue } from './SettingField';
+import { fieldValue } from './field-value';
 import { SETTINGS, type Setting } from './setting-table';
 
 function read(rest: object): TextItem {
@@ -123,15 +123,15 @@ describe('the text settings', () => {
 
   it('shows a value no list knows as it is, and a wrongly typed one as unreadable', () => {
     const item = read({ HorizontalAlignment: 3, FontWeight: 'DemiBold', FontStyle: 5 });
-    expect(fieldValue(item, [row('HorizontalAlignment')])).toMatchObject({
+    expect(fieldValue([item], [row('HorizontalAlignment')])).toMatchObject({
       value: 3,
       unreadable: null,
     });
-    expect(fieldValue(item, [row('FontWeight')])).toMatchObject({
+    expect(fieldValue([item], [row('FontWeight')])).toMatchObject({
       value: 'DemiBold',
       unreadable: null,
     });
-    expect(fieldValue(item, [row('FontStyle')])).toMatchObject({ value: null, unreadable: '5' });
+    expect(fieldValue([item], [row('FontStyle')])).toMatchObject({ value: null, unreadable: '5' });
   });
 
   it('offers a reset only where SimHub’s default is known', () => {

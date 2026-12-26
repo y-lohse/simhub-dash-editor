@@ -247,7 +247,7 @@ test('nothing typed for one item is written to another', async ({ page }) => {
   );
 
   await treeItem(page, 'RectangleItem', 'box').click({ modifiers: ['ControlOrMeta'] });
-  await expect(page.getByText('2 items selected.')).toBeVisible();
+  await expect(page.getByText('2 items selected')).toBeVisible();
 });
 
 test('defaults are greyed, can be reset, and an unreadable value is replaced', async ({ page }) => {
