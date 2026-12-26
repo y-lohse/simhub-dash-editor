@@ -432,7 +432,7 @@ function drawItem<Bitmap extends Size>(
       return;
     case 'EllipseItem':
       drawItemBox(ctx, box, item.props, label, warnings, () => {
-        drawEllipseContent(ctx, box, item.props, label, warnings);
+        drawEllipseContent(ctx, box, item.props, assets.images, label, warnings);
       });
       return;
     case 'ArcGaugeItem':
@@ -532,7 +532,15 @@ function drawGroup<Bitmap extends Size>(
       drawUnder(target);
       transform(target, groupContents(box));
       for (const [index, child] of children.entries()) {
-        renderItem(target, base, child, `${path}.${String(index)}`, assets, warnings, placed[index]);
+        renderItem(
+          target,
+          base,
+          child,
+          `${path}.${String(index)}`,
+          assets,
+          warnings,
+          placed[index],
+        );
         if (assets.inLayerCopy && assets.copyBudget.remaining < 0) break;
       }
     });

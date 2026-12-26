@@ -1,27 +1,23 @@
 import type { EllipseItemProps } from '../model/dashboard';
 import { cssColor } from './css-color';
 import type { Box } from './geometry';
-import type { RenderContext } from './render-context';
+import { loadedImage, type LoadedImage } from './images';
+import type { ImageDrawing, RenderContext } from './render-context';
 
 /**
  * Draws an EllipseItem's ellipse in `box`, with its stroke inside the box; `drawItemBox` draws the
  * background and border around it. See docs/format/simhub-item-model.md, "Seen in SimHub",
  * RectangleItem and EllipseItem.
  */
-export function drawEllipseContent(
-  ctx: RenderContext,
+export function drawEllipseContent<Bitmap>(
+  ctx: RenderContext & ImageDrawing<Bitmap>,
   box: Box,
   props: EllipseItemProps,
+  images: ReadonlyMap<string, LoadedImage<Bitmap>>,
   label: string,
   warnings: string[],
 ): void {
-  // docs/format/simhub-item-model.md, "Background image of an ellipse".
-  const picture: unknown = Reflect.get(props, 'EllipseBackgroundImage');
-  if (typeof picture === 'string' && picture !== '' && picture !== 'None') {
-    warnings.push(
-      `${label} has the background image "${picture}" (EllipseBackgroundImage), which the editor does not show.`,
-    );
-  }
+  const picture = loadedImage(props.EllipseBackgroundImage, images, 'it', label, warnings);
   const fill = paint(props.FillColor, 'FillColor', 'no fill', label, warnings);
   const stroke = paint(props.EllipseColor, 'EllipseColor', 'no stroke', label, warnings);
   if (props.EllipseThickness === undefined) {
@@ -45,6 +41,19 @@ export function drawEllipseContent(
   if (fill !== null) {
     ctx.fillStyle = fill;
     ctx.fill();
+  }
+  if (picture !== undefined && radiusX > 0 && radiusY > 0) {
+    // docs/format/simhub-item-model.md, "Background image of an ellipse".
+    ctx.save();
+    ctx.clip();
+    ctx.drawImage(
+      picture.bitmap,
+      box.left + box.width / 2 - radiusX,
+      box.top + box.height / 2 - radiusY,
+      2 * radiusX,
+      2 * radiusY,
+    );
+    ctx.restore();
   }
   if (stroke !== null && thickness > 0) {
     ctx.strokeStyle = stroke;
