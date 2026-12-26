@@ -1,6 +1,7 @@
 import { Button, Stack, Text } from '@mantine/core';
 import { useEffect, useState, type ComponentProps } from 'react';
 import type { CodeEditor } from './CodeEditor';
+import { isTextField } from './text-field';
 
 type Editor = typeof CodeEditor;
 
@@ -13,14 +14,20 @@ export function DeferredCodeEditor(props: ComponentProps<Editor>) {
   // live loop's updates can keep from ever running.
   const [Loaded, setLoaded] = useState(() => arrived);
   const [failed, setFailed] = useState(false);
+  // Whether the user went to a field while the editor was loading, which then keeps the focus.
+  const [elsewhere, setElsewhere] = useState(false);
 
   useEffect(() => {
     if (Loaded !== null) return;
     let wanted = true;
+    const before = document.activeElement;
     import('./CodeEditor').then(
       (module) => {
         arrived = module.CodeEditor;
-        if (wanted) setLoaded(() => module.CodeEditor);
+        if (!wanted) return;
+        const now = document.activeElement;
+        setElsewhere(now !== before && isTextField(now));
+        setLoaded(() => module.CodeEditor);
       },
       () => {
         if (wanted) setFailed(true);
@@ -31,7 +38,7 @@ export function DeferredCodeEditor(props: ComponentProps<Editor>) {
     };
   }, [Loaded]);
 
-  if (Loaded !== null) return <Loaded {...props} />;
+  if (Loaded !== null) return <Loaded {...props} autoFocus={props.autoFocus && !elsewhere} />;
   if (!failed) {
     return (
       <Text size="xs" p="sm">
