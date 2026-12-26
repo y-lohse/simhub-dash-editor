@@ -8,8 +8,11 @@ import {
   moveScreen,
   type ScreensChanged,
 } from '../model/edit-screens';
+import { copyGuides } from './guides';
+import type { Gesture } from './history';
+import type { GuideEdit } from './open-document';
 import { screenLabel } from './ScreenList';
-import { sameScreen, type ScreenRef } from './shown-screen';
+import { holdScreen, sameScreen, type ScreenRef } from './shown-screen';
 import type { useScreenPick } from './use-screen-pick';
 import type { OnEdit } from './use-setting-edit';
 
@@ -28,6 +31,7 @@ interface Options {
   shown: ScreenRef;
   pick: ReturnType<typeof useScreenPick>;
   onEdit: OnEdit;
+  onEditGuides: (edit: GuideEdit, gesture?: Gesture) => void;
 }
 
 export function useScreenActions({
@@ -35,21 +39,22 @@ export function useScreenActions({
   shown,
   pick,
   onEdit,
+  onEditGuides,
 }: Options): ScreenActions {
   // Shown until the next action, edit or undo.
   const [notice, setNotice] = useState<{ version: DashboardPackage; text: string } | null>(null);
 
-  const apply = (change: ScreensChanged) => {
+  const apply = (change: ScreensChanged, gesture?: Gesture) => {
     const after = change.dashboardPackage;
     // Worked out once, as React may apply an edit twice and both must give the same ids.
-    onEdit((current) => (current === dashboardPackage ? after : current));
+    onEdit((current) => (current === dashboardPackage ? after : current), gesture);
     const text = formulaNotice(change);
     setNotice(text === null ? null : { version: after, text });
   };
-  const show = (change: ScreensChanged, fileName: string) => {
+  const show = (change: ScreensChanged, fileName: string, gesture?: Gesture) => {
     const screen = { fileName, screenIndex: change.screenIndex };
     pick.showAfter(change.dashboardPackage, screen, shown, false);
-    apply(change);
+    apply(change, gesture);
   };
 
   return {
@@ -57,7 +62,16 @@ export function useScreenActions({
       show(addScreen(dashboardPackage, fileName, crypto.randomUUID()), fileName);
     },
     duplicate: ({ fileName, screenIndex }) => {
-      show(duplicateScreen(dashboardPackage, fileName, screenIndex, crypto.randomUUID()), fileName);
+      const change = duplicateScreen(dashboardPackage, fileName, screenIndex, crypto.randomUUID());
+      const step = Symbol();
+      show(change, fileName, step);
+      const from = { fileName, screenIndex };
+      const to = { fileName, screenIndex: change.screenIndex };
+      const pair = [
+        holdScreen(dashboardPackage, from).identity,
+        holdScreen(change.dashboardPackage, to).identity,
+      ] as const;
+      onEditGuides(copyGuides([pair]), step);
     },
     remove: (screen) => {
       const { fileName, screenIndex } = screen;

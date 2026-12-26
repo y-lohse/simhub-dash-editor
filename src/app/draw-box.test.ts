@@ -3,7 +3,7 @@ import { IDENTITY, multiply, rotationAboutCentre, translation } from '../rendere
 import { clickedBox, drawnBox } from './draw-box';
 import { targetsOf } from './snap';
 
-const targets = targetsOf({ width: 800, height: 480 }, []);
+const targets = targetsOf({ width: 800, height: 480 }, [], []);
 const free = { square: false, reach: null, targets };
 
 describe('clickedBox', () => {

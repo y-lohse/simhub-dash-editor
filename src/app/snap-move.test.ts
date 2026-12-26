@@ -6,7 +6,7 @@ import { snapMove } from './snap-move';
 
 const screen = { width: 800, height: 480 };
 // One target item, from 300 to 400 across and 200 to 260 down.
-const targets = targetsOf(screen, [{ left: 300, top: 200, width: 100, height: 60 }]);
+const targets = targetsOf(screen, [{ left: 300, top: 200, width: 100, height: 60 }], []);
 const box = { left: 40, top: 40, width: 120, height: 80 };
 
 const plan = (fixed: Partial<MovePlan['fixed']> = {}, left = 40, top = 40): MovePlan => ({
@@ -96,6 +96,26 @@ describe('snapMove', () => {
     // 3.2 further.
     expect(snapped.distance.left).toBeCloseTo(300);
     expect(shown(snapped)).toEqual(['y 230']);
+  });
+
+  it('slides to a guide rather than to an item as far away on the other axis', () => {
+    const matrix = rotationAboutCentre(box, 45);
+    const start = 40 + 100 * Math.SQRT1_2;
+    const line = { from: 0, to: 10 };
+    const both = {
+      x: [{ ...line, axis: 'x', at: start + 2, guide: false }],
+      y: [{ ...line, axis: 'y', at: start - 2, guide: true }],
+    } as const;
+    const movement = { x: 100 * Math.SQRT1_2, y: 100 * Math.SQRT1_2 };
+    const snapped = snapMove(
+      { box, targets: both },
+      plan({ top: true }),
+      matrix,
+      movement,
+      false,
+      6,
+    );
+    expect(snapped.distance.left).toBeCloseTo(100 - 2 * Math.SQRT2);
   });
 
   it('matches on screen in a turned group with both values free', () => {

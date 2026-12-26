@@ -1,5 +1,6 @@
 import type { DashboardPackage } from '../model/dashboard';
 import { withNeededImages } from '../model/edit-images';
+import { NO_GUIDES, type Guides } from './guides';
 import { changedTo, startHistory, type Gesture, type History } from './history';
 import type { RestoreResult } from './stored-dashboard';
 import { newTestState, type TestState } from './test-state';
@@ -12,6 +13,8 @@ export interface OpenDocument {
   readonly warnings: readonly string[];
   /** The version last exported or opened; null for a new or restored one that is not exported. */
   readonly exported: DashboardPackage | null;
+  /** The version that the preview pictures in its files show; null when they show an earlier one. */
+  readonly pictured: DashboardPackage | null;
   readonly testState: TestState;
 }
 
@@ -23,31 +26,39 @@ export function newDocument(
 ): OpenDocument {
   return {
     id,
-    history: startHistory(dashboardPackage),
+    history: startHistory(dashboardPackage, NO_GUIDES),
     warnings,
     exported: dashboardPackage,
+    pictured: dashboardPackage,
     testState: newTestState(),
   };
 }
 
 /** A dashboard made here, which no file of the user holds yet. */
 export function createdDocument(id: number, dashboardPackage: DashboardPackage): OpenDocument {
-  return { ...newDocument(id, dashboardPackage, []), exported: null };
+  return { ...newDocument(id, dashboardPackage, []), exported: null, pictured: null };
 }
 
 /** The dashboard saved in the browser, as the first one of the page: `id` 0. */
 export function restoredDocument(restored: RestoreResult & { ok: true }): OpenDocument {
-  const { dashboardPackage, warnings, unexported, testState } = restored;
+  const { dashboardPackage, warnings, unexported, oldPictures, testState, guides } = restored;
   return {
     ...newDocument(0, dashboardPackage, warnings),
+    history: startHistory(dashboardPackage, guides),
     exported: unexported ? null : dashboardPackage,
+    pictured: oldPictures ? null : dashboardPackage,
     testState,
   };
 }
 
-// Undo returns the earlier package itself, so comparing objects is enough.
+// Undo returns the earlier package itself, so comparing objects is enough. Guides are not exported.
 export function hasUnexportedChanges(document: OpenDocument): boolean {
-  return document.history.present !== document.exported;
+  return document.history.present.dashboardPackage !== document.exported;
+}
+
+/** Whether the dashboard is as its preview pictures show it, so that they are exported as they are. */
+export function picturesAreCurrent(document: OpenDocument): boolean {
+  return document.history.present.dashboardPackage === document.pictured;
 }
 
 /** The document after `exported` was downloaded. */
@@ -93,7 +104,23 @@ export function editDocument(
   edit: Edit,
   gesture?: Gesture,
 ): OpenDocument | null {
+  return changeDocument(document, id, (history) => {
+    const { dashboardPackage } = history.present;
+    const edited = withNeededImages(dashboardPackage, edit(dashboardPackage));
+    return changedTo(history, { dashboardPackage: edited }, gesture);
+  });
+}
+
+/** As `Edit`, for the guides, which are undone in one order with the edits. */
+export type GuideEdit = (guides: Guides) => Guides;
+
+export function editGuides(
+  document: OpenDocument | null,
+  id: number,
+  edit: GuideEdit,
+  gesture?: Gesture,
+): OpenDocument | null {
   return changeDocument(document, id, (history) =>
-    changedTo(history, withNeededImages(history.present, edit(history.present)), gesture),
+    changedTo(history, { guides: edit(history.present.guides) }, gesture),
   );
 }

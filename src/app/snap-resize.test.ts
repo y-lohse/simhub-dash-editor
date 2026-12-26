@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Item } from '../model/dashboard';
 import { planResize, resize, type DrawnItem, type Handle } from '../model/resize-items';
 import { IDENTITY, rotationAboutCentre, type Matrix, type Point } from '../renderer/geometry';
+import { newGuide } from './guides';
 import { targetsOf, type SnapTargets } from './snap';
 import { snapResize } from './snap-resize';
 
@@ -32,7 +33,7 @@ function planOf(boxes: readonly (readonly [number, number, number, number, numbe
 }
 
 // A target from 300 to 400 across and 200 to 260 down.
-const targets = targetsOf(screen, [{ left: 300, top: 200, width: 100, height: 60 }]);
+const targets = targetsOf(screen, [{ left: 300, top: 200, width: 100, height: 60 }], []);
 
 function snapped(
   plan: ReturnType<typeof planOf>,
@@ -105,7 +106,7 @@ describe('snapResize', () => {
 
   it('keeps the proportions, by the nearer side', () => {
     // Shift on the corner: 3:2. The right side is 3 from 300, the bottom far from any line.
-    const lower = targetsOf(screen, [{ left: 300, top: 400, width: 100, height: 60 }]);
+    const lower = targetsOf(screen, [{ left: 300, top: 400, width: 100, height: 60 }], []);
     expect(snapped(box, corner, { x: 77, y: 0 }, { keepRatio: true, to: lower })).toEqual({
       boxes: [[100, 100, 200, 133]],
       lines: ['x 300'],
@@ -116,6 +117,18 @@ describe('snapResize', () => {
     expect(snapped(box, corner, { x: 0, y: 17 }, { keepRatio: true })).toEqual({
       boxes: [[100, 100, 150, 100]],
       lines: ['y 200'],
+    });
+  });
+
+  it('keeps the proportions by a guide rather than by an item as far away', () => {
+    // The corner at (248, 248) is 2 short of the item at 250 and 2 past the guide at 246.
+    const square = planOf([[100, 100, 100, 100]]);
+    const item = { left: 250, top: 400, width: 100, height: 60 };
+    const guided = targetsOf(screen, [item], [newGuide('y', 246)]);
+    const options = { keepRatio: true, to: guided };
+    expect(snapped(square, corner, { x: 48, y: 48 }, options)).toEqual({
+      boxes: [[100, 100, 146, 146]],
+      lines: ['y 246'],
     });
   });
 

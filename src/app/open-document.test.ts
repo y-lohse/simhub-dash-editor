@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { DashboardPackage } from '../model/dashboard';
+import { newGuide, NO_GUIDES, withGuide } from './guides';
 import { startHistory, undone } from './history';
 import {
   changeDocument,
   changeTestState,
+  createdDocument,
   editDocument,
+  editGuides,
   hasUnexportedChanges,
   markExported,
   newDocument,
+  picturesAreCurrent,
+  restoredDocument,
   type OpenDocument,
 } from './open-document';
 
@@ -20,7 +25,7 @@ const dashboardPackage: DashboardPackage = {
 };
 const document: OpenDocument = {
   ...newDocument(3, dashboardPackage, ['imported']),
-  history: startHistory(dashboardPackage),
+  history: startHistory(dashboardPackage, NO_GUIDES),
 };
 const change = () => ({ ...dashboardPackage, folderName: 'Changed' });
 
@@ -33,7 +38,7 @@ describe('hasUnexportedChanges', () => {
   });
 
   it('is false again after exporting, and after undoing back to the exported version', () => {
-    const exported = markExported(edited, 3, edited.history.present) ?? edited;
+    const exported = markExported(edited, 3, edited.history.present.dashboardPackage) ?? edited;
     expect(hasUnexportedChanges(exported)).toBe(false);
     expect(hasUnexportedChanges(changeDocument(exported, 3, undone) ?? exported)).toBe(true);
     expect(hasUnexportedChanges(changeDocument(edited, 3, undone) ?? edited)).toBe(false);
@@ -45,9 +50,60 @@ describe('hasUnexportedChanges', () => {
     expect(hasUnexportedChanges(tested)).toBe(false);
   });
 
+  it('is not changed by guides, which undo and redo with the edits', () => {
+    const guided =
+      editGuides(document, 3, (guides) => withGuide(guides, '#1', newGuide('x', 5))) ?? document;
+    expect(guided.history.present.dashboardPackage).toBe(dashboardPackage);
+    expect(hasUnexportedChanges(guided)).toBe(false);
+    expect(changeDocument(guided, 3, undone)?.history.present).toBe(document.history.present);
+    expect(editGuides(document, 2, () => ({ '#1': [] }))).toBe(document);
+  });
+
   it('ignores the export and test values of a dashboard that is no longer open', () => {
-    expect(markExported(edited, 2, edited.history.present)).toBe(edited);
+    expect(markExported(edited, 2, edited.history.present.dashboardPackage)).toBe(edited);
     expect(changeTestState(edited, 2, { gameState: 'idle' })).toBe(edited);
+  });
+});
+
+describe('picturesAreCurrent', () => {
+  const edited = editDocument(document, 3, change) ?? document;
+
+  it('is true as opened, whatever is tested, and after undoing back to that', () => {
+    expect(picturesAreCurrent(document)).toBe(true);
+    const tested = changeTestState(document, 3, { gameState: 'idle' }) ?? edited;
+    expect(picturesAreCurrent(tested)).toBe(true);
+    expect(picturesAreCurrent(edited)).toBe(false);
+    expect(picturesAreCurrent(changeDocument(edited, 3, undone) ?? edited)).toBe(true);
+  });
+
+  it('is not changed by guides, which no picture shows', () => {
+    const guided =
+      editGuides(document, 3, (guides) => withGuide(guides, '#1', newGuide('x', 5))) ?? document;
+    expect(guided.history).not.toBe(document.history);
+    expect(picturesAreCurrent(guided)).toBe(true);
+  });
+
+  it('stays false once the change is exported, as the files keep their pictures', () => {
+    const exported = markExported(edited, 3, edited.history.present.dashboardPackage) ?? document;
+    expect(hasUnexportedChanges(exported)).toBe(false);
+    expect(picturesAreCurrent(exported)).toBe(false);
+  });
+
+  it('is false for a dashboard made here, and as saved for a restored one', () => {
+    expect(picturesAreCurrent(createdDocument(1, dashboardPackage))).toBe(false);
+    const { testState } = document;
+    const restored = {
+      ok: true as const,
+      dashboardPackage,
+      warnings: [],
+      unexported: false,
+      guides: NO_GUIDES,
+    };
+    const withOld = restoredDocument({ ...restored, oldPictures: true, testState });
+    expect(hasUnexportedChanges(withOld)).toBe(false);
+    expect(picturesAreCurrent(withOld)).toBe(false);
+    const withOwn = restoredDocument({ ...restored, oldPictures: false, testState });
+    expect(picturesAreCurrent(withOwn)).toBe(true);
   });
 });
 
@@ -65,19 +121,22 @@ describe('editDocument', () => {
       },
       widgets: [widget],
     };
-    const opened = { ...document, history: startHistory(before) };
+    const opened = { ...document, history: startHistory(before, NO_GUIDES) };
     const after = editDocument(opened, 3, (current) => ({
       ...current,
       widgets: [{ ...widget, dashboard: { Screens: [{ Background: 'logo' }] } }],
     }));
-    expect(after?.history.present.widgets[0]?.images).toEqual([{ path: 'logo.png', bytes }]);
-    expect(changeDocument(after ?? opened, 3, undone)?.history.present).toBe(before);
+    expect(after?.history.present.dashboardPackage.widgets[0]?.images).toEqual([
+      { path: 'logo.png', bytes },
+    ]);
+    const back = changeDocument(after ?? opened, 3, undone);
+    expect(back?.history.present.dashboardPackage).toBe(before);
   });
 
   it('replaces the package and stays the same document', () => {
     const edited = change();
     const after = editDocument(document, 3, () => edited);
-    expect(after?.history.present).toBe(edited);
+    expect(after?.history.present.dashboardPackage).toBe(edited);
     expect(after?.id).toBe(3);
     expect(after?.warnings).toBe(document.warnings);
   });
@@ -96,7 +155,8 @@ describe('changeDocument', () => {
   it('ignores an undo in a dashboard that is no longer open', () => {
     const edited = editDocument(document, 3, change);
     expect(changeDocument(edited, 2, undone)).toBe(edited);
-    expect(changeDocument(edited, 3, undone)?.history.present).toBe(dashboardPackage);
+    const back = changeDocument(edited, 3, undone);
+    expect(back?.history.present.dashboardPackage).toBe(dashboardPackage);
   });
 
   it('is the same object when there is nothing to undo', () => {
