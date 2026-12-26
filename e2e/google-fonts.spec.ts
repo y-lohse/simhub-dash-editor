@@ -126,7 +126,8 @@ async function download(page: Page, testInfo: TestInfo, name: string) {
   const entries = unzipSync(new Uint8Array(readFileSync(path)));
   return {
     path,
-    names: Object.keys(entries).filter((entry) => !entry.endsWith('.djson')),
+    // Without the preview pictures, which every changed dashboard gets.
+    names: Object.keys(entries).filter((entry) => !/\.djson(\.\d+)?(\.png)?$/.test(entry)),
     bytes: (entry: string) => entries[`Fonts\\${entry}`],
     text: (entry: string) => strFromU8(entries[`Fonts\\${entry}`] ?? new Uint8Array()),
   };

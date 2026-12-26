@@ -437,9 +437,9 @@ describe('colour ramp (Mode 4)', () => {
     expect(frame(file).problems.map((p) => [p.property, p.reason])).toEqual([
       [
         'Left',
-        'a colour ramp (Mode 4) only applies to a colour property, so SimHub ignores this binding',
+        'a colour scale (Mode 4) only applies to a colour property, so SimHub ignores this binding',
       ],
-      ['BackgroundColor', 'the colour ramp has no StartColor'],
+      ['BackgroundColor', 'the colour scale has no start colour'],
     ]);
   });
 });

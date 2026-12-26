@@ -3,6 +3,7 @@ import { itemAtPath } from '../model/containers';
 import { ITEM_ID, type DashboardPackage, type Item } from '../model/dashboard';
 import { renameItem } from '../model/edit-dashboard';
 import { insertItems, moveItems, removeItems } from '../model/edit-structure';
+import { NO_GUIDES } from './guides';
 import { changedTo, redone, startHistory, undone } from './history';
 import { keptSelection, type ScreenSelection } from './kept-selection';
 
@@ -83,14 +84,16 @@ describe('keptSelection', () => {
 
   it('follows its items past an insertion, an undo and a redo, in the order chosen', () => {
     let selected = keptSelection(opened, at(['2', '0']));
-    let history = startHistory(opened);
-    history = changedTo(history, insertItems(history.present, place('', 0), [text('new')]));
-    selected = keptSelection(history.present, selected);
+    let history = startHistory(opened, NO_GUIDES);
+    history = changedTo(history, {
+      dashboardPackage: insertItems(opened, place('', 0), [text('new')]),
+    });
+    selected = keptSelection(history.present.dashboardPackage, selected);
     expect(selected?.selection.paths).toEqual(['3', '1']);
     history = undone(history);
-    selected = keptSelection(history.present, selected);
+    selected = keptSelection(history.present.dashboardPackage, selected);
     expect(selected?.selection.paths).toEqual(['2', '0']);
-    selected = keptSelection(redone(history).present, selected);
+    selected = keptSelection(redone(history).present.dashboardPackage, selected);
     expect(selected?.selection.paths).toEqual(['3', '1']);
   });
 

@@ -1,7 +1,7 @@
 import type { Binding, Bindings, Item } from '../model/dashboard';
 
 /** How SimHub computes a binding, as the inspector names it. */
-export type BindingMode = 'formula' | 'colour ramp' | 'JavaScript (unsupported)' | 'unknown';
+export type BindingMode = 'formula' | 'colour scale' | 'JavaScript (unsupported)' | 'unknown';
 
 /** One bound property of an item. */
 export interface ItemBinding {
@@ -63,7 +63,7 @@ function bindingMode(binding: Binding): BindingMode {
   const interpreter = binding.props.Formula?.Interpreter ?? 0;
   if (interpreter === 1) return 'JavaScript (unsupported)';
   if (interpreter !== 0) return 'unknown';
-  return binding.kind === 'ColorGradient' ? 'colour ramp' : 'formula';
+  return binding.kind === 'ColorGradient' ? 'colour scale' : 'formula';
 }
 
 function formulaText(binding: Binding): string | null {

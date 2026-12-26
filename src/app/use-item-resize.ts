@@ -173,14 +173,14 @@ export function useItemResize(
 
 /** What resizing by the plan snaps with. */
 function resizeSnap(
-  { items, outlines, base }: Drawing,
+  { items, outlines, base, guides }: Drawing,
   { targets: [first, ...others] }: ResizePlan,
 ): ResizeSnap | null {
   if (first === undefined || base === null) return null;
   const paths = [first, ...others].map(({ path }) => path);
   const excluded = [...paths, ...shiftedByResize(items, paths)];
   return {
-    targets: snapTargets(outlines, base, excluded),
+    targets: snapTargets(outlines, base, excluded, guides),
     container: containerMatrix(outlines, items, first.path),
   };
 }

@@ -65,22 +65,22 @@ export function convertResult(
   }
 }
 
-/** Mode 4: the result, as a number, sampled on the binding's colour ramp. */
+/** Mode 4: the result, as a number, sampled on the binding's colour scale. */
 export function sampleGradient(
   value: FormulaValue,
   binding: ColorGradientBindingProps,
 ): Conversion {
   const number = value === null ? undefined : toDouble(value);
   if (number === undefined || !Number.isFinite(number)) {
-    return { reason: `${describe(value)} is not a finite number for the colour ramp` };
+    return { reason: `${describe(value)} is not a finite number for the colour scale` };
   }
-  const start = stop(binding.StartColor, binding.StartColorValue, 'Start');
+  const start = stop(binding.StartColor, binding.StartColorValue, 'start');
   if (typeof start === 'string') return { reason: start };
-  const end = stop(binding.EndColor, binding.EndColorValue, 'End');
+  const end = stop(binding.EndColor, binding.EndColorValue, 'end');
   if (typeof end === 'string') return { reason: end };
   let middle = null;
   if (binding.EnableMiddleColor === true) {
-    middle = stop(binding.MiddleColor, binding.MiddleColorValue, 'Middle');
+    middle = stop(binding.MiddleColor, binding.MiddleColorValue, 'middle');
     if (typeof middle === 'string') return { reason: middle };
   }
   const color =
@@ -88,20 +88,20 @@ export function sampleGradient(
       ? sampleColorRamp(number, [start, end])
       : sampleColorRamp(number, [start, middle, end]);
   return color === null
-    ? { reason: 'MiddleColorValue is not between StartColorValue and EndColorValue' }
+    ? { reason: 'the middle value of the colour scale is not between its start and end values' }
     : { value: formatColor(color) };
 }
 
 function stop(
   text: string | undefined,
   value: number | undefined,
-  name: 'Start' | 'Middle' | 'End',
+  name: 'start' | 'middle' | 'end',
 ): { value: number; color: ArgbColor } | string {
-  if (text === undefined) return `the colour ramp has no ${name}Color`;
+  if (text === undefined) return `the colour scale has no ${name} colour`;
   const color = readColorText(text);
-  if (color === null) return `${name}Color "${text}" is not a colour`;
+  if (color === null) return `the colour scale's ${name} colour "${text}" is not a colour`;
   if (value === undefined || !Number.isFinite(value)) {
-    return `the colour ramp has no ${name}ColorValue`;
+    return `the colour scale has no ${name} value`;
   }
   return { value, color };
 }

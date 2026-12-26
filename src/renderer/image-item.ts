@@ -3,7 +3,7 @@ import { effective, IMAGE_ITEM_DEFAULTS } from '../model/defaults';
 import { IMAGE_ITEM_KEYS } from '../model/parse-djson';
 import type { Box, Size } from './geometry';
 import type { LoadedImage } from './images';
-import { drawPlaceholder } from './placeholder';
+import type { drawPlaceholder } from './placeholder';
 import type { ImageDrawing, RenderContext } from './render-context';
 
 /**
@@ -58,13 +58,14 @@ export function imageItemBox(
   };
 }
 
-/** Draws the image stretched to `box` (from `imageItemBox`), or a placeholder when it is not loaded. */
+/** Draws the image stretched to `box` (from `imageItemBox`), or `mark` when it is not loaded. */
 export function drawImageContent<Bitmap>(
   ctx: RenderContext & ImageDrawing<Bitmap>,
   base: Size,
   box: Box,
   props: ImageItemProps,
   image: LoadedImage<Bitmap> | undefined,
+  mark: typeof drawPlaceholder,
   label: string,
   warnings: string[],
 ): void {
@@ -88,7 +89,7 @@ export function drawImageContent<Bitmap>(
     warnings.push(
       `${label} shows image "${name}", which is not loaded (see the dashboard's warnings); a placeholder is drawn.`,
     );
-    drawPlaceholder(ctx, base, box, 'ImageItem');
+    mark(ctx, base, box, 'ImageItem');
     return;
   }
   ctx.drawImage(image.bitmap, box.left, box.top, box.width, box.height);

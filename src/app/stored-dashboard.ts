@@ -4,6 +4,7 @@ import { readDashboardFolder, type PackageFile } from '../model/dashboard-files'
 import { imageCopies, withImageCopies, type ImageCopy } from '../model/edit-images';
 import { writeDashboardFolder, zipImages } from '../model/export-package';
 import { parseDashboardFiles } from '../model/parse-package';
+import { fromStoredGuides, toStoredGuides, type Guides, type StoredGuides } from './guides';
 import type { TestState } from './test-state';
 
 const VERSION = 1;
@@ -17,6 +18,13 @@ export interface StoredDashboard {
   readonly testState: TestState;
   /** Missing from records saved before the editor copied images. */
   readonly imageCopies?: readonly ImageCopy[];
+  /** Missing from records saved before there were guides. */
+  readonly guides?: readonly StoredGuides[];
+  /**
+   * Whether the preview pictures show an earlier version. Missing from records saved before export
+   * drew them.
+   */
+  readonly oldPictures?: boolean;
 }
 
 export type RestoreResult =
@@ -25,7 +33,9 @@ export type RestoreResult =
       dashboardPackage: DashboardPackage;
       warnings: string[];
       unexported: boolean;
+      oldPictures: boolean;
       testState: TestState;
+      guides: Guides;
     }
   | { ok: false; error: string };
 
@@ -66,7 +76,9 @@ function wholeBuffer(bytes: Uint8Array): Uint8Array {
 export function toStored(
   dashboardPackage: DashboardPackage,
   unexported: boolean,
+  oldPictures: boolean,
   testState: TestState,
+  guides: Guides,
 ): StoredDashboard {
   return {
     version: VERSION,
@@ -75,6 +87,8 @@ export function toStored(
     unexported,
     testState,
     imageCopies: imageCopies(dashboardPackage),
+    guides: toStoredGuides(dashboardPackage, guides),
+    oldPictures,
   };
 }
 
@@ -95,7 +109,9 @@ export function fromStored(record: unknown): RestoreResult {
     dashboardPackage: withImageCopies(parsed.dashboardPackage, record.imageCopies ?? []),
     warnings: [...read.warnings, ...parsed.warnings],
     unexported: record.unexported,
+    oldPictures: record.oldPictures ?? record.unexported,
     testState: record.testState,
+    guides: fromStoredGuides(parsed.dashboardPackage, record.guides ?? []),
   };
 }
 

@@ -51,7 +51,7 @@ const positions = (
   axis: 'x' | 'y',
   excluded: string[] = [],
 ) => {
-  const targets = snapTargets(outlines, base, excluded);
+  const targets = snapTargets(outlines, base, excluded, []);
   return targets[axis].slice(3).map(({ at }) => Math.round(at * 100) / 100);
 };
 
