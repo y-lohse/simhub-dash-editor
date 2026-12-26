@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { strFromU8, unzipSync } from 'fflate';
-import { treeItem } from './editor';
+import { saved, treeItem } from './editor';
 
 // An 800 × 480 screen with the items "title", "speed" and "box"; see properties.spec.ts.
 const fixture = fileURLToPath(new URL('./fixtures/Properties', import.meta.url));
@@ -11,7 +11,6 @@ const original = readFileSync(`${fixture}/Properties.djson`, 'utf8');
 type Json = Record<string, unknown>;
 
 const title = (page: Page) => page.getByRole('heading', { level: 1 });
-const saved = (page: Page) => expect(page.getByRole('status')).toHaveText('Saved in this browser');
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'New dashboard' });
 const question = (page: Page) => page.getByRole('dialog', { name: 'Create a new dashboard?' });
 const dialogField = (page: Page, name: string) =>

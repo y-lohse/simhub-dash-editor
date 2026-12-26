@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page, type Route, type TestInfo } from '@playwright/test';
 import { strFromU8, unzipSync } from 'fflate';
-import { treeItem } from './editor';
+import { saved, treeItem } from './editor';
 
 // "Fonts" has the texts "lap" (Segoe UI) and "rpm" (Stint, which it bundles), and the widget file
 // "Panel" with a text whose Font a formula names.
@@ -94,7 +94,6 @@ const weight = (page: Page, name: string) =>
   page.getByRole('dialog').getByRole('checkbox', { name, exact: true });
 const fontField = (page: Page) =>
   page.getByLabel('Inspected item').getByLabel('Font', { exact: true });
-const saved = (page: Page) => expect(page.getByRole('status')).toHaveText('Saved in this browser');
 
 /** Opens the chooser in the tab and the weights of the family, by keyboard. */
 async function choose(page: Page, name: string) {

@@ -1,4 +1,8 @@
-import type { Locator, Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+
+/** Waits until all the page shows is saved in the browser. */
+export const saved = (page: Page) =>
+  expect(page.getByRole('status')).toHaveText('Saved in this browser');
 
 export const status = (page: Page) => page.getByRole('group', { name: 'Status' });
 

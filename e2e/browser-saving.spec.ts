@@ -2,12 +2,11 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { strFromU8, unzipSync } from 'fflate';
-import { openTestValues, treeItem } from './editor';
+import { openTestValues, saved, treeItem } from './editor';
 
 const editing = fileURLToPath(new URL('./fixtures/Editing', import.meta.url));
 const regression = fileURLToPath(new URL('../fixtures/regression', import.meta.url));
 
-const saved = (page: Page) => expect(page.getByRole('status')).toHaveText('Saved in this browser');
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Open another dashboard?' });
 const startPage = (page: Page) => page.getByRole('region', { name: 'Open a dashboard' });
 const speed = (page: Page) =>
@@ -108,7 +107,36 @@ test('a reload brings the dashboard back with its changes and test values', asyn
   await expect(treeItem(page, 'TextItem', 'velocity')).toBeVisible();
 });
 
-test('saving waits for a pause, except when the page is hidden', async ({ page }) => {
+test('a change is kept when the page is reloaded at once', async ({ page }) => {
+  test.slow();
+  await openFolder(page, editing);
+  await saved(page);
+  // Several times, as a write that is not committed before the page goes is lost only often.
+  let name = 'speed';
+  for (let round = 1; round <= 8; round++) {
+    const next = `speed${String(round)}`;
+    await rename(page, next, name);
+    name = next;
+    await page.reload();
+    await expect(treeItem(page, 'TextItem', name)).toBeVisible();
+  }
+});
+
+test('the status is not "saved" for a moment after a change', async ({ page }) => {
+  await openFolder(page, editing);
+  await saved(page);
+  await page.evaluate(`
+    new MutationObserver((records, observer) => {
+      if (!document.querySelector('[aria-label="Items"]').textContent.includes('velocity')) return;
+      window.statusWithChange = document.querySelector('[role="status"]').textContent;
+      observer.disconnect();
+    }).observe(document.body, { childList: true, characterData: true, subtree: true });
+  `);
+  await rename(page, 'velocity');
+  expect(await page.evaluate('window.statusWithChange')).toBe('Saving…');
+});
+
+test('saving waits for a pause, except when the page is hidden or left', async ({ page }) => {
   await openFolder(page, editing);
   await saved(page);
   await page.evaluate(`
@@ -136,6 +164,18 @@ test('saving waits for a pause, except when the page is hidden', async ({ page }
     return [waiting, window.puts];
   })()`);
   expect(written).toEqual([0, 1]);
+
+  const left = await page.evaluate<number[]>(`(async () => {
+    const tick = () => new Promise((done) => setTimeout(done, 0));
+    window.puts = 0;
+    [...document.querySelectorAll('label')].find((label) => label.textContent === 'Driving').click();
+    await tick();
+    const waiting = window.puts;
+    window.dispatchEvent(new Event('beforeunload'));
+    await tick();
+    return [waiting, window.puts];
+  })()`);
+  expect(left).toEqual([0, 1]);
 });
 
 test('opening another dashboard asks only about changes that were not exported', async ({

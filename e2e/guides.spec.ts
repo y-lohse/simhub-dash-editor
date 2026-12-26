@@ -15,7 +15,7 @@ import {
   press,
   selected,
 } from './canvas';
-import { openTestValues, status, treeItem } from './editor';
+import { openTestValues, saved, status, treeItem } from './editor';
 
 // See move-items.spec.ts: "box" is 40–160 × 40–120, "bound" is drawn at 240–360 × 40–120, and
 // "stack" is 440–680 × 40–240, on an 800 × 480 screen.
@@ -77,8 +77,6 @@ async function boxOf(page: Page, name: string) {
   const item = itemIn(await exported(page, 'Moving.djson'), name);
   return [item['Left'], item['Top'], item['Width'], item['Height']];
 }
-
-const saved = (page: Page) => expect(page.getByRole('status')).toHaveText('Saved in this browser');
 
 test('an item snaps to a guide dragged out; it is there after a reload and not in the export', async ({
   page,
