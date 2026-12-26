@@ -122,6 +122,7 @@ const slanted = rect('it', [300, 200, 120, 80], { SkewAngleX: 30, SkewAngleY: 10
 describe('resizing', () => {
   it.each([
     ['on the screen', open(slanted), '0'],
+    ['steeply slanted', open(rect('it', [300, 200, 120, 80], { SkewAngleX: 50 })), '0'],
     [
       'in a turned, slanted group',
       open(
@@ -164,6 +165,19 @@ describe('resizing', () => {
     const { after, lines } = drag(before, ['0'], HANDLES.se, { x: 0, y: 47 }, 6);
     expect(lines.map(({ axis, at }) => `${axis} ${String(at)}`)).toEqual(['y 330']);
     expect(cornersAt(after, '0')[2]?.y).toBeCloseTo(330);
+  });
+});
+
+describe('snapping a side that a skew and rotation leave level together', () => {
+  it('takes the slant of the direction it is dragged in into account', () => {
+    // Skewed by 30° and turned back by it, the top and bottom are level, and a pixel of height is
+    // cos 30° = 0.866 on screen: the bottom is at 240 + 0.866 × 40 = 274.6.
+    const target = rect('target', [600, 150, 100, 180]);
+    const it = rect('it', [300, 200, 120, 80], { SkewAngleY: 30, Rotation: -30 });
+    const { after, lines } = drag(open(it, target), ['0'], HANDLES.s, { x: 0, y: 40 }, 25);
+    expect(lines.map(({ axis, at }) => `${axis} ${String(at)}`)).toEqual(['y 330']);
+    // The nearest whole height.
+    expect(Math.abs((cornersAt(after, '0')[2]?.y ?? 0) - 330)).toBeLessThan(1);
   });
 });
 
