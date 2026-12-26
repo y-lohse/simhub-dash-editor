@@ -339,6 +339,13 @@ describe('distributing', () => {
     expect(arrange(arranging(once, paths), 'horizontally')).toEqual({ moves: [] });
   });
 
+  it('makes unequal gaps equal when the middle one is halfway between the ends of the outline', () => {
+    // Gaps of 30 and 10; from back to front, both steps are 50 back.
+    const items = [rectangle(0, 0, 10, 10), rectangle(40, 0, 10, 10), rectangle(60, 0, 30, 10)];
+    const moved = after(items, ['0', '1', '2'], 'horizontally');
+    expect(positions(moved, '0', '1', '2').map(([left]) => left)).toEqual([0, 30, 60]);
+  });
+
   it('keeps the items that make the outline, rotated and layered ones by their boxes', () => {
     const items = [
       // 10 × 40 at 15, -15.

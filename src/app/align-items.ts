@@ -229,14 +229,17 @@ function gaps(
 }
 
 /**
- * Whether the items stand at equal gaps already, in any order. Distributing items that overlap a
- * lot can leave another one starting first or ending last, so any two may be the ends.
+ * Whether the items stand at equal gaps already, whatever the order between the ends. Distributing
+ * items that overlap a lot can leave another one starting first or ending last, so any two may be
+ * the ends.
  */
 function spaced(measured: readonly Measured[], axis: Pick<Axis, 'start' | 'length'>): boolean {
   const { start, length } = axis;
   return measured.some((first) =>
     measured.some((last) => {
-      if (first === last) return false;
+      // Distributing keeps where the ends start. From back to front, steps can be equal where the
+      // gaps are not.
+      if (first === last || start(last.box) < start(first.box)) return false;
       const between = measured.filter((each) => each !== first && each !== last);
       const gapAt = gaps(first, between, last, axis);
       const follows = (rest: readonly Measured[], cursor: number, index: number): boolean => {
