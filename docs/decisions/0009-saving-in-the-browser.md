@@ -13,7 +13,7 @@
   - `guides`: the guides of each screen (decision 0031).
 - **A dashboard made in the editor counts as not exported** from the start, also before any edit: no file of the user holds it. Replacing it asks, like replacing any other with changes that were not exported.
 - **One record, written whole,** so the dashboard and its test values always belong together. With two tabs, the last write wins.
-- **When.** At once after opening or exporting, after a pause of half a second for other changes, and when the page is hidden.
+- **When.** At once after opening or exporting, after a pause of half a second for other changes, and when the page is hidden or left. A reload hides the page only as it goes, so the write starts at `beforeunload` and is committed by hand.
 - **The version** goes up with every change of the record that the previous code would misread, the shape of the test state included (`LeaderboardCar`, `TestValue`). A record of another version is not read: the start page says so, and the record stays until another dashboard replaces it.
 - **The open document holds the test values** (decision 0007 had them as state of `DashboardView`), so that everything saved is in one place. They still start over with each dashboard.
 
