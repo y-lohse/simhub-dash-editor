@@ -4,6 +4,7 @@ import type { Dashboard, Screen, WidgetItem } from '../model/dashboard';
 import { updateScreenItem } from '../model/edit-dashboard';
 import { withSetting } from '../model/item-settings';
 import { drawScreen } from '../renderer/draw-screen';
+import { newPictureMemory } from '../renderer/picture-memory';
 import { baseSize, type ScreenAssets } from '../renderer/render-screen';
 import { visiblePart } from './canvas-view';
 import type { Box } from '../renderer/geometry';
@@ -122,9 +123,10 @@ export function ScreenCanvas({
     [screen, editedPath],
   );
 
+  const [pictures] = useState(() => newPictureMemory<ImageBitmap | HTMLCanvasElement>());
   const held = useMemo(
-    () => (pressed === null ? assets : { ...assets, pressed }),
-    [assets, pressed],
+    () => ({ ...assets, pictures, ...(pressed === null ? {} : { pressed }) }),
+    [assets, pictures, pressed],
   );
 
   useEffect(() => {

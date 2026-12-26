@@ -9,7 +9,7 @@ import { effective, LAYER_DEFAULTS } from '../model/defaults';
 import type { Group } from '../model/containers';
 import { drawArcGaugeContent } from './arc-gauge-item';
 import { buttonLook, drawButtonImage } from './button-item';
-import { composite } from './composite';
+import { composite, type Keep } from './composite';
 import { cssColor } from './css-color';
 import { drawEllipseContent } from './ellipse-item';
 import {
@@ -46,6 +46,7 @@ import {
 } from './item-placement';
 import { itemLabel, sharedProperties, typeName } from './item-properties';
 import { drawGaugeContent } from './linear-gauge-item';
+import { keptPicture, startDrawing, type PictureMemory } from './picture-memory';
 import { drawPlaceholder, placeholderBounds } from './placeholder';
 import type { ImageDrawing, RenderContext } from './render-context';
 import { drawText, type TextFonts } from './text-item';
@@ -90,6 +91,8 @@ export interface ScreenAssets<Bitmap> {
   pressed?: string;
   /** Whether what cannot be drawn is marked; only the preview pictures leave the marks out. */
   placeholders?: boolean;
+  /** The blurred items of a screen that is drawn again and again; none for a single picture. */
+  pictures?: PictureMemory<Bitmap>;
 }
 
 export interface WidgetScreen {
@@ -133,6 +136,7 @@ export function renderScreen<Bitmap extends Size>(
 ): RenderResult {
   const warnings: string[] = [];
   const copyWarnings: string[] = [];
+  if (assets.pictures !== undefined) startDrawing(assets.pictures);
   ctx.clearRect(0, 0, base.width, base.height);
   fillBackground(ctx, base, dashboard.BackgroundColor, 'The dashboard', warnings);
   const { below, above } = assets.layerScreens;
@@ -286,6 +290,7 @@ function renderItem<Bitmap extends Size>(
     item,
     opacity,
     assets,
+    warnings,
     (target) => {
       drawItem(target, base, item, path, box, assets, warnings);
     },
@@ -321,12 +326,13 @@ function renderLayer<Bitmap extends Size>(
     const bounds = opacity === 1 ? null : layerChildrenBounds(children, copyPath, assets);
     ctx.save();
     if (i > 0) transform(ctx, copyOffset(repeated, i));
-    composite(ctx, { opacity, blur: 0 }, assets.createSurface, bounds, (target) => {
+    const paint = (target: ScreenContext<Bitmap>) => {
       for (const [index, child] of children.entries()) {
         renderItem(target, base, child, `${copyPath}.${String(index)}`, active, visitWarnings);
         if (active.inLayerCopy && active.copyBudget.remaining < 0) break;
       }
-    });
+    };
+    composite(ctx, { opacity, blur: 0 }, assets.createSurface, bounds, paint, () => null);
     ctx.restore();
   }
 }
@@ -397,13 +403,24 @@ function drawItemWithEffects<Bitmap extends Size>(
   item: Item,
   opacity: number,
   assets: ActiveAssets<Bitmap>,
+  warnings: string[],
   paint: (target: ScreenContext<Bitmap>) => void,
   bounds = box,
 ): void {
   const blur = drawnBlurRadius(item) * assets.scale;
+  const { pictures, fonts, images } = assets;
+  // What a button or a widget holds can change without the item itself.
+  const remembered =
+    item.kind === 'ButtonItem' || item.kind === 'WidgetItem' ? undefined : pictures;
+  const keep: Keep<Bitmap> = (place, draw) => {
+    if (remembered === undefined) return null;
+    const { left, top, width, height } = box;
+    const key = [...place, left, top, width, height, fonts, images];
+    return keptPicture(remembered, item, key, warnings, draw);
+  };
   ctx.save();
   transform(ctx, itemTransform(sharedProperties(item), box));
-  composite(ctx, { opacity, blur }, assets.createSurface, bounds, paint);
+  composite(ctx, { opacity, blur }, assets.createSurface, bounds, paint, keep);
   ctx.restore();
 }
 
@@ -494,7 +511,7 @@ function drawWidget<Bitmap extends Size>(
   const shown = shownWidget(item, path, assets, assets.activeScreens);
   if (!shown.ok) {
     warnings.push(`${label}: ${shown.reason}; a placeholder is drawn.`);
-    drawItemWithEffects(ctx, written, item, opacity, assets, (target) => {
+    drawItemWithEffects(ctx, written, item, opacity, assets, warnings, (target) => {
       drawItemBox(target, written, item.props, label, warnings, () => {
         placeholderFor(assets)(target, parentBase, written, item.kind);
       });
@@ -506,7 +523,7 @@ function drawWidget<Bitmap extends Size>(
     warnings.push(`${label} has no AutoSize; its written box is used.`);
   }
   const box = widgetBox(item, written, base);
-  drawItemWithEffects(ctx, box, item, opacity, assets, (target) => {
+  drawItemWithEffects(ctx, box, item, opacity, assets, warnings, (target) => {
     drawItemBox(target, box, item.props, label, warnings, () => {
       transform(target, widgetContents(box, base));
       target.beginPath();
