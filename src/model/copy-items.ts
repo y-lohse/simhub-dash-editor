@@ -111,21 +111,38 @@ export function widgetLoop(
   fileName: string,
   items: readonly Item[],
 ): string | null {
-  const files = new Map([main, ...widgets].map((file) => [file.fileName.toLowerCase(), file]));
-  const target = fileName.toLowerCase();
-  const reaches = (name: string, seen: Set<string>): boolean => {
-    const key = name.toLowerCase();
-    if (key === target) return true;
-    const file = files.get(key);
-    if (file === undefined || seen.has(key)) return false;
-    seen.add(key);
-    return shownByFile(file).some((shown) => reaches(shown, seen));
-  };
-  return shownWidgets(items).find((name) => reaches(name, new Set())) ?? null;
+  // The dashboard's own file too: items pasted or moved into it must not lead back to it.
+  const files = [...widgets, main];
+  return shownWidgets(items).find((name) => widgetCycle(files, fileName, name) !== null) ?? null;
 }
 
-function shownByFile({ dashboard }: DashboardFile): string[] {
-  return (dashboard.Screens ?? []).flatMap((screen) => shownWidgets(screen.Items ?? []));
+/**
+ * The file names from `chosen` to `holder` when an item of the file `holder` showing `chosen` would
+ * make `holder` contain itself, going through the widgets the `files` show, without regard to case;
+ * null when it would not.
+ */
+export function widgetCycle(
+  files: readonly DashboardFile[],
+  holder: string,
+  chosen: string,
+): string[] | null {
+  const target = holder.toLowerCase();
+  const seen = new Set<DashboardFile>();
+  const from = (name: string): string[] | null => {
+    const key = name.toLowerCase();
+    if (key === target) return [name];
+    const file = files.find((candidate) => candidate.fileName.toLowerCase() === key);
+    if (file === undefined || seen.has(file)) return null;
+    seen.add(file);
+    for (const screen of file.dashboard.Screens ?? []) {
+      for (const next of shownWidgets(screen.Items ?? [])) {
+        const rest = from(next);
+        if (rest !== null) return [file.fileName, ...rest];
+      }
+    }
+    return null;
+  };
+  return from(chosen);
 }
 
 /** The widget files the items show, at any depth. */

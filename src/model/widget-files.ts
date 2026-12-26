@@ -1,7 +1,9 @@
 // The widget files a `WidgetItem` can show, and the change of one for another.
-import { shownWidgets } from './copy-items';
+import { widgetCycle } from './copy-items';
 import type { DashboardFile, WidgetItem } from './dashboard';
 import { withSetting } from './item-settings';
+
+export { widgetCycle };
 
 /** The widget file `FileName` names, without regard to case. */
 export function widgetFileNamed(
@@ -10,30 +12,6 @@ export function widgetFileNamed(
 ): DashboardFile | undefined {
   const lower = name?.toLowerCase();
   return widgets.find((file) => file.fileName.toLowerCase() === lower);
-}
-
-/**
- * The file names from `chosen` to `holder` when an item of the file `holder` showing `chosen` would
- * make `holder` contain itself; null when it would not.
- */
-export function widgetCycle(
-  widgets: readonly DashboardFile[],
-  holder: string,
-  chosen: string,
-): string[] | null {
-  const seen = new Set<string>();
-  const chain = (name: string): string[] | null => {
-    if (name.toLowerCase() === holder.toLowerCase()) return [name];
-    const file = widgetFileNamed(widgets, name);
-    if (file === undefined || seen.has(file.fileName)) return null;
-    seen.add(file.fileName);
-    for (const next of shownFiles(file)) {
-      const rest = chain(next);
-      if (rest !== null) return [file.fileName, ...rest];
-    }
-    return null;
-  };
-  return chain(chosen);
 }
 
 /**
@@ -55,9 +33,4 @@ export function withWidgetFile(
   return index === undefined || screens === 0 || (index >= 0 && index < screens)
     ? named
     : withSetting(named, 'InitialScreenIndex', 0);
-}
-
-/** The `FileName`s the widgets of any screen of `file` show, at any depth. */
-function shownFiles(file: DashboardFile): string[] {
-  return (file.dashboard.Screens ?? []).flatMap((screen) => shownWidgets(screen.Items ?? []));
 }
