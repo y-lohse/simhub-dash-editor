@@ -112,8 +112,9 @@ test('one use of the colour picker is one step, and Esc takes it back', async ({
   expect(await text(page)).toBe(before);
 
   await pick.click();
-  await alpha.press('ArrowLeft');
-  await alpha.press('ArrowLeft');
+  await alpha.focus();
+  // Both wait before the page has drawn the first, as with a key held on a busy machine.
+  await Promise.all([page.keyboard.press('ArrowLeft'), page.keyboard.press('ArrowLeft')]);
   await expect(field(page, 'Text colour')).toHaveValue('#E6FF0000');
   await field(page, 'Left').click();
   await undo(page);
