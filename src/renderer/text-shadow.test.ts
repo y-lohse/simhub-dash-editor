@@ -2,6 +2,8 @@ import { fileURLToPath } from 'node:url';
 import { createCanvas, GlobalFonts } from '@napi-rs/canvas';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { TextItemProps } from '../model/dashboard';
+import { renderScreen } from './render-screen';
+import { NO_WIDGETS } from './test-fixtures/no-widgets';
 import { drawText, type TextFonts } from './text-item';
 
 const TEXT = 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models.TextItem, SimHub.Plugins';
@@ -220,6 +222,51 @@ describe('text shadow', () => {
       }
     }
     expect(cut.shadow().total).toBeGreaterThan(0);
+  });
+
+  it('fades and turns with the rest of the item', () => {
+    const render = (Opacity: number, Rotation: number) => {
+      const ctx = createCanvas(WIDTH, HEIGHT).getContext('2d');
+      renderScreen(
+        ctx,
+        { width: WIDTH, height: HEIGHT },
+        { BaseWidth: WIDTH, BaseHeight: HEIGHT, BackgroundColor: '#FF000000' },
+        {
+          BackgroundColor: '#FF000000',
+          Items: [
+            {
+              kind: 'TextItem',
+              props: {
+                $type: TEXT,
+                Left: 40,
+                Top: 0,
+                Width: 160,
+                Height: 160,
+                Visible: true,
+                Opacity,
+                Rotation,
+                Font: 'Turret Road',
+                Text: '█',
+                FontSize: 30,
+                HorizontalAlignment: 1,
+                VerticalAlignment: 1,
+                ShadowDepth: 50,
+                ShadowDirection: 0,
+                ShadowColor: '#FFFF0000',
+              },
+            },
+          ],
+        },
+        { ...NO_WIDGETS, images: new Map(), fonts: FONTS, createSurface },
+      );
+      return (x: number, y: number) => [...ctx.getImageData(x, y, 1, 1).data.slice(0, 3)];
+    };
+    expect(render(100, 0)(170, 80)).toEqual([255, 0, 0]);
+    expect(render(50, 0)(170, 80)).toEqual([128, 0, 0]);
+    // A quarter turn clockwise: the shadow to the right is now below.
+    const turned = render(100, 90);
+    expect(turned(120, 130)).toEqual([255, 0, 0]);
+    expect(turned(170, 80)).toEqual([0, 0, 0]);
   });
 
   it('warns about an invalid ShadowColor and draws the text alone', () => {
