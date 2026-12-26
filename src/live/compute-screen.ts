@@ -916,7 +916,7 @@ function applyBinding(
     report(
       site,
       property,
-      'a colour ramp (Mode 4) only applies to a colour property, so SimHub ignores this binding',
+      'a colour scale (Mode 4) only applies to a colour property, so SimHub ignores this binding',
     );
     return;
   }

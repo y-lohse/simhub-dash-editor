@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 import type { DashboardVariable } from '../model/dashboard';
 import type { InputUse } from '../model/input-finder';
 import { passedName } from '../model/received-values';
+import type { ScaleField } from './ColourScale';
 import type { FormatField } from './FormatCodeField';
 import { FormulaEditor } from './FormulaEditor';
 import { isColourSetting, takesFormat } from './formula-target';
@@ -68,9 +69,22 @@ export function SelectedFormula({
     },
     [onTestStateChange],
   );
-  if (property === null) return null;
   const { bindings } = inspected;
   const index = bindings.findIndex((one) => one.property === property);
+  const scale = binding?.kind === 'ColorGradient' ? binding.props : null;
+  // A formula that cannot be changed shows the scale it has, and offers none.
+  const scalable =
+    property !== null &&
+    isColourSetting(item.kind, property) &&
+    binding?.kind !== 'Opaque' &&
+    (locked === null || scale !== null);
+  const number = shown?.results[index]?.number ?? null;
+  const { rewrite } = session;
+  const scaleField = useMemo(
+    (): ScaleField | null => (scalable ? { state: formatState, scale, number, rewrite } : null),
+    [scalable, formatState, scale, number, rewrite],
+  );
+  if (property === null) return null;
   const setting = SETTINGS.find((one) => one.key === property);
   const passed = passedName(property);
   const settingName =
@@ -95,7 +109,8 @@ export function SelectedFormula({
       variableNames={variableNames}
       reveal={session.reveal}
       autoFocus
-      colourSetting={isColourSetting(item.kind, property)}
+      // A scale's formula gives a number, so a name in its result is no colour.
+      colourSetting={scale === null && isColourSetting(item.kind, property)}
       onChange={session.write}
       onRemove={binding === undefined || locked !== null ? null : session.remove}
       onClose={session.close}
@@ -108,6 +123,7 @@ export function SelectedFormula({
       values={values}
       onValuesChange={onValuesChange}
       format={format}
+      scale={scaleField}
     />
   );
 }

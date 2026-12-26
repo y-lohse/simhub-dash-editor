@@ -3,6 +3,7 @@ import { lazy, memo, Suspense, useCallback, useId, useMemo, useRef, useState } f
 import type { DashboardVariable } from '../model/dashboard';
 import type { InputUse } from '../model/input-finder';
 import type { CodeEditorHandle } from './CodeEditor';
+import { CHOICE_HEIGHT, ColourScale, SCALE_HEIGHT, type ScaleField } from './ColourScale';
 import { FormatCodeField, type FormatField } from './FormatCodeField';
 import { formulaInputs } from './formula-inputs';
 import { FormulaResult } from './FormulaResult';
@@ -61,6 +62,8 @@ interface Props {
   onValuesChange: (values: SetValues) => void;
   /** For a formula whose result is formatted by a code. */
   format?: FormatField | null;
+  /** For the formula of a colour, which can give a number for a colour scale instead. */
+  scale?: ScaleField | null;
 }
 
 /** One formula, with its result and the test values of the inputs it reads. */
@@ -84,8 +87,10 @@ export const FormulaEditor = memo(function FormulaEditor({
   values,
   onValuesChange,
   format = null,
+  scale = null,
 }: Props) {
   const [height, setHeight] = useState(240);
+  const added = scale === null ? 0 : CHOICE_HEIGHT + (scale.scale === null ? 0 : SCALE_HEIGHT);
   const drag = useRef<{ startY: number; startHeight: number } | null>(null);
   const clamp = (next: number) => Math.min(Math.max(next, MIN_HEIGHT), MAX_HEIGHT);
   const inputs = useMemo(() => formulaInputs(text), [text]);
@@ -153,7 +158,7 @@ export const FormulaEditor = memo(function FormulaEditor({
       style={{
         display: 'flex',
         flexDirection: 'column',
-        height,
+        height: height + added,
         maxHeight: '60%',
         flexShrink: 0,
         borderTop: '2px solid var(--mantine-primary-color-filled)',
@@ -203,7 +208,13 @@ export const FormulaEditor = memo(function FormulaEditor({
           </Button>
         </Group>
       </Group>
-      <Box style={{ display: 'flex', flex: 1, minHeight: 0 }}>
+      {scale !== null && (
+        // Scrolls in a low window, where the text keeps its room.
+        <Box style={{ minHeight: 0, overflow: 'auto', borderBottom: border }}>
+          <ColourScale key={formulaKey} field={scale} />
+        </Box>
+      )}
+      <Box style={{ display: 'flex', flex: '1 0 6rem', minHeight: 0 }}>
         <Box style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
           {locked !== null && (
             <Text size="xs" px="sm" py={4} c="yellow">
