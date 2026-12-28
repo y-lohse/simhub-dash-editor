@@ -96,33 +96,3 @@ export function bindingResult(
     ...(format !== undefined && { format }),
   };
 }
-
-/** The refresh limit keeping the item from computing on the last frame, outermost first. */
-export type RefreshHold = 'screen' | 'container' | 'item';
-
-export interface RefreshStatus {
-  /** Whether the item, a container of it or its screen has a refresh limit. */
-  readonly limited: boolean;
-  readonly keptBy: RefreshHold | null;
-}
-
-/** Whether a refresh limit applies to the item, and which one kept it on the last frame. */
-export function refreshStatus(state: LiveState, location: ItemLocation): RefreshStatus {
-  const screen = screenKey(location.fileName, location.screen);
-  const segments = location.path.split('.');
-  const keys: [RefreshHold, string][] = [
-    ['screen', screen],
-    ...segments.map((_, i): [RefreshHold, string] => [
-      i === segments.length - 1 ? 'item' : 'container',
-      itemKey(location.ids[i], screen, segments.slice(0, i + 1).join('.'), ''),
-    ]),
-  ];
-  const limits = keys.flatMap(([hold, key]) => {
-    const refresh = state.refreshes.get(key);
-    return refresh === undefined ? [] : [{ hold, skipped: refresh.skipped }];
-  });
-  return {
-    limited: limits.length > 0,
-    keptBy: limits.find((limit) => limit.skipped > 0)?.hold ?? null,
-  };
-}

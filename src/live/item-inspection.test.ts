@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { double } from '../formula/values';
 import type { Binding, DashboardFile, Item, Screen, TextItem } from '../model/dashboard';
 import { computeScreen } from './compute-screen';
-import { bindingResult, refreshStatus } from './item-inspection';
+import { bindingResult } from './item-inspection';
 import { createLiveState, type LiveState } from './live-state';
 
 const MODELS = 'SimHub.Plugins.OutputPlugins.GraphicalDash.Models';
@@ -117,40 +117,5 @@ describe('bindingResult', () => {
     frame(file([text({ Bindings: { Text: formula('1') } })]), state, 0);
     expect(bindingResult(state, at('0'), 'TextColor')).toBeNull();
     expect(bindingResult(state, { ...at('0'), screen: '0' }, 'Text')).toBeNull();
-  });
-});
-
-describe('refreshStatus', () => {
-  it('says there is no limit', () => {
-    const state = createLiveState();
-    frame(file([text()]), state, 0);
-    expect(refreshStatus(state, at('0'))).toEqual({ limited: false, keptBy: null });
-  });
-
-  it("names the item's own limit while it keeps the item", () => {
-    const state = createLiveState();
-    const dashboard = file([text({ MinimumRefreshIntervalMS: 500 })]);
-    frame(dashboard, state, 0);
-    expect(refreshStatus(state, at('0'))).toEqual({ limited: true, keptBy: null });
-    frame(dashboard, state, 100);
-    expect(refreshStatus(state, at('0'))).toEqual({ limited: true, keptBy: 'item' });
-    frame(dashboard, state, 600);
-    expect(refreshStatus(state, at('0'))).toEqual({ limited: true, keptBy: null });
-  });
-
-  it('names the outermost limit keeping it: a container, then the screen', () => {
-    const state = createLiveState();
-    const inContainer = file([
-      layer([text({ RenderingSkip: 5 })], { MinimumRefreshIntervalMS: 500 }),
-    ]);
-    frame(inContainer, state, 0);
-    frame(inContainer, state, 100);
-    expect(refreshStatus(state, at('0.0'))).toEqual({ limited: true, keptBy: 'container' });
-
-    const onScreen = createLiveState();
-    const limitedScreen = file([text()], { MinimumRefreshIntervalMS: 500 });
-    frame(limitedScreen, onScreen, 0);
-    frame(limitedScreen, onScreen, 100);
-    expect(refreshStatus(onScreen, at('0'))).toEqual({ limited: true, keptBy: 'screen' });
   });
 });

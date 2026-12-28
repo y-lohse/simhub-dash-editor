@@ -35,7 +35,6 @@ test('a selected item shows its formulas and their live results', async ({ page 
   await expect(border.getByLabel('Formula')).toHaveText("'Red'");
   await expect(border.getByLabel('Result')).toHaveText('"Red"');
   await expect(border.getByLabel('Value')).toHaveText('"#FFFF0000"');
-  await expect(panel(page).getByLabel('Refresh limit')).toHaveText('No refresh limit.');
 
   await openTestValues(page);
   await panel(page)
