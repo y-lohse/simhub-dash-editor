@@ -10,6 +10,11 @@ export function isTextField(target: EventTarget | null): boolean {
   );
 }
 
+/** Whether `target` is a control other than a text field that Esc takes back. */
+export function hasOwnEsc(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('[data-own-esc]') !== null;
+}
+
 /** Whether `target` is in a list with keys of its own, such as Delete, which are not the items'. */
 export function hasOwnKeys(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest('[data-own-keys]') !== null;

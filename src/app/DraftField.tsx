@@ -1,5 +1,6 @@
 import { TextInput, type TextInputProps } from '@mantine/core';
 import { useState } from 'react';
+import { flushSync } from 'react-dom';
 import type { SettingValue } from '../model/item-settings';
 
 interface Props {
@@ -14,6 +15,11 @@ interface Props {
   onStart: () => void;
   onAccept: (value: SettingValue) => void;
   onCancel: () => void;
+  /**
+   * For a number: makes Up and Down change it, by one step or with Shift by ten. `typed` is the
+   * value of text not yet accepted.
+   */
+  onStep?: (steps: number, typed: SettingValue | undefined) => void;
   input: Pick<
     TextInputProps,
     'placeholder' | 'styles' | 'title' | 'leftSection' | 'leftSectionPointerEvents'
@@ -34,6 +40,7 @@ export function DraftField({
   onStart,
   onAccept,
   onCancel,
+  onStep,
   input,
 }: Props) {
   const [draft, setDraft] = useState<{ typed: string; over: string } | null>(null);
@@ -75,7 +82,26 @@ export function DraftField({
         // Enter and Esc also end the composition of a character.
         if (event.nativeEvent.isComposing) return;
         if (event.key === 'Enter') accept();
-        else if (event.key === 'Escape') {
+        else if (
+          onStep !== undefined &&
+          (event.key === 'ArrowUp' || event.key === 'ArrowDown') &&
+          // Those are the browser's.
+          !event.altKey &&
+          !event.ctrlKey &&
+          !event.metaKey
+        ) {
+          // The caret stays where it is.
+          event.preventDefault();
+          const pending = typed === null || typed === text ? undefined : parse(typed);
+          if (pending === undefined && typed !== null && typed !== text) return;
+          const steps = event.shiftKey ? 10 : 1;
+          // Drawn before the next press is handled, which may already be waiting and would else
+          // step from the old value.
+          flushSync(() => {
+            setDraft(null);
+            onStep(event.key === 'ArrowUp' ? steps : -steps, pending);
+          });
+        } else if (event.key === 'Escape') {
           // The canvas has its own use for Esc.
           event.preventDefault();
           event.stopPropagation();

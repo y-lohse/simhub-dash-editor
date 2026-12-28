@@ -4,7 +4,7 @@ import { isLocked } from '../model/item-lock';
 import { currentContainer, itemsIn, SCREEN, type ItemSelection } from './item-selection';
 import { keptSelection, type ScreenSelection } from './kept-selection';
 import { sameScreen, type ScreenRef } from './shown-screen';
-import { isTextField } from './text-field';
+import { hasOwnEsc, isTextField } from './text-field';
 import { useKeyDown } from './use-key-down';
 
 export interface SelectionControl {
@@ -56,6 +56,7 @@ export function useItemSelection(
       if (event.defaultPrevented || event.altKey || event.shiftKey || isTextField(event.target)) {
         return;
       }
+      if (event.key === 'Escape' && hasOwnEsc(event.target)) return;
       // Its own Esc closes it.
       if (document.querySelector('[role="menu"], [role="dialog"]') !== null) return;
       const command = event.ctrlKey || event.metaKey;

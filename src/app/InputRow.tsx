@@ -3,7 +3,6 @@ import {
   Group,
   NativeSelect,
   NumberInput,
-  Slider,
   Stack,
   Switch,
   Text,
@@ -29,6 +28,7 @@ import {
   type ControlType,
   type TestValue,
 } from './test-values';
+import { WithSlider } from './WithSlider';
 
 interface Props {
   input: InputUse;
@@ -122,32 +122,39 @@ export function ValueControl({
           />
         );
       }
+      const field = (
+        <NumberInput
+          w={110}
+          size="xs"
+          aria-label={name}
+          allowDecimal={type !== 'integer'}
+          decimalSeparator="."
+          value={value.value}
+          onChange={(number) => {
+            if (typeof number === 'number') onChange({ type: 'number', value: number });
+          }}
+        />
+      );
+      if (control.kind !== 'slider') {
+        return (
+          <Group gap="sm" wrap="nowrap">
+            {field}
+          </Group>
+        );
+      }
       return (
-        <Group gap="sm" wrap="nowrap">
-          {control.kind === 'slider' && (
-            <Slider
-              style={{ flex: 1 }}
-              {...sliderRange(control, value.value)}
-              value={value.value}
-              label={null}
-              thumbLabel={`${name} slider`}
-              onChange={(number) => {
-                onChange({ type: 'number', value: number });
-              }}
-            />
-          )}
-          <NumberInput
-            w={110}
-            size="xs"
-            aria-label={name}
-            allowDecimal={type !== 'integer'}
-            decimalSeparator="."
-            value={value.value}
-            onChange={(number) => {
-              if (typeof number === 'number') onChange({ type: 'number', value: number });
-            }}
-          />
-        </Group>
+        <WithSlider
+          slider={{
+            ...sliderRange(control, value.value),
+            value: value.value,
+            thumbLabel: `${name} slider`,
+            onChange: (number) => {
+              onChange({ type: 'number', value: number });
+            },
+          }}
+        >
+          {field}
+        </WithSlider>
       );
     }
     case 'boolean':

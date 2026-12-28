@@ -251,7 +251,7 @@ test('one use of a picker is one step, and Esc takes it back; alpha shows', asyn
   await expect.poll(() => boxColour(page)).toBe('217,0,38');
   const written = await bindings(page);
   const pick = scale(page).getByRole('button', { name: 'Pick end colour' });
-  const opacity = page.getByRole('slider', { name: 'Opacity' });
+  const opacity = page.getByRole('slider', { name: 'Opacity', exact: true });
 
   await pick.click();
   await opacity.press('ArrowLeft');

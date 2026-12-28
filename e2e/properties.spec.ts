@@ -277,7 +277,7 @@ test('defaults are greyed, can be reset, and an unreadable value is replaced', a
 test('the colour picker writes #AARRGGBB, all of one opening as one step', async ({ page }) => {
   await select(page, 'RectangleItem', 'box');
   await panel(page).getByRole('button', { name: 'Pick background' }).click();
-  const alpha = page.getByRole('slider', { name: 'Opacity' });
+  const alpha = page.getByRole('slider', { name: 'Opacity', exact: true });
   await alpha.press('ArrowLeft');
   await alpha.press('ArrowLeft');
   await expect(field(page, 'Background')).toHaveValue('#E6808080');

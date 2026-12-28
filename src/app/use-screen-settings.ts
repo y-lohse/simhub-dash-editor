@@ -56,6 +56,12 @@ export interface InspectedScreen {
   readonly status: ScreenStatus | null;
 }
 
+interface Visit {
+  gesture: Gesture;
+  /** The file before the visit's first change; null until there is one. */
+  before: DashboardFile | null;
+}
+
 export interface ScreenSettingsActions {
   readonly setKind: (kind: ScreenKind) => void;
   readonly setRole: (role: ScreenRole, on: boolean) => void;
@@ -63,11 +69,16 @@ export interface ScreenSettingsActions {
   readonly setLayer: (layer: LayerKind, screenIndex: number | null) => void;
   /** `prepare` puts the image into the file first, in the same undo step. */
   readonly setImage: (name: string | null, prepare?: Edit) => void;
-  readonly setLimit: (key: ScreenLimitKey, value: number) => void;
   /** As `DashboardEdit`: the changes from `start` on are one undo step. */
   readonly colour: {
     readonly start: () => void;
     readonly write: (color: string) => void;
+    readonly restore: () => void;
+  };
+  /** As `colour`, for the two limits of the update rate. */
+  readonly limits: {
+    readonly start: () => void;
+    readonly write: (key: ScreenLimitKey, value: number) => void;
     readonly restore: () => void;
   };
   readonly openFormula: (key: ScreenFormulaKey) => void;
@@ -244,10 +255,9 @@ function useScreenSettingsActions({
   setNotice: (notice: { version: DashboardPackage; text: string } | null) => void;
   onEdit: OnEdit;
 }): ScreenSettingsActions {
-  const colour = useRef<{ gesture: Gesture; before: DashboardFile | null }>({
-    gesture: Symbol(),
-    before: null,
-  });
+  const colour = useRef<Visit>({ gesture: Symbol(), before: null });
+  // One for both limits: only one field has the focus.
+  const limit = useRef<Visit>({ gesture: Symbol(), before: null });
   // The same object until something it acts on changes, for the memoised panel.
   return useMemo((): ScreenSettingsActions => {
     const identity = opened?.identity ?? '';
@@ -265,6 +275,27 @@ function useScreenSettingsActions({
         return index < 0 ? current : change(current, index);
       }, gesture);
     };
+    /** An edit of the screen that is part of a visit to one of its fields. */
+    const visited = (
+      visit: Visit,
+      change: (current: DashboardPackage, index: number) => DashboardPackage,
+    ) => {
+      edit((current, index) => {
+        const next = change(current, index);
+        if (next !== current) {
+          visit.before ??=
+            [current.main, ...current.widgets].find((file) => file.fileName === fileName) ?? null;
+        }
+        return next;
+      }, visit.gesture);
+    };
+    const restored = (visit: Visit) => {
+      onEdit(
+        (current) => updateFile(current, fileName, (file) => visit.before ?? file),
+        visit.gesture,
+      );
+    };
+    const newVisit = (): Visit => ({ gesture: Symbol(), before: null });
     const writeFormula = (text: string, gesture?: Gesture) => {
       const formula = opened?.formula;
       if (formula === null || formula === undefined) return;
@@ -303,31 +334,30 @@ function useScreenSettingsActions({
           setScreenBackgroundImage(prepare?.(current) ?? current, fileName, index, name),
         );
       },
-      setLimit: (key, value) => {
-        edit((current, index) => setScreenLimit(current, fileName, index, key, value));
-      },
       colour: {
         start: () => {
-          colour.current = { gesture: Symbol(), before: null };
+          colour.current = newVisit();
         },
         write: (color) => {
-          const started = colour.current;
-          edit((current, index) => {
-            const next = setScreenBackgroundColor(current, fileName, index, color);
-            if (next !== current) {
-              started.before ??=
-                [current.main, ...current.widgets].find((file) => file.fileName === fileName) ??
-                null;
-            }
-            return next;
-          }, started.gesture);
+          visited(colour.current, (current, index) =>
+            setScreenBackgroundColor(current, fileName, index, color),
+          );
         },
         restore: () => {
-          const started = colour.current;
-          onEdit(
-            (current) => updateFile(current, fileName, (file) => started.before ?? file),
-            started.gesture,
+          restored(colour.current);
+        },
+      },
+      limits: {
+        start: () => {
+          limit.current = newVisit();
+        },
+        write: (key, value) => {
+          visited(limit.current, (current, index) =>
+            setScreenLimit(current, fileName, index, key, value),
           );
+        },
+        restore: () => {
+          restored(limit.current);
         },
       },
       openFormula: (key) => {

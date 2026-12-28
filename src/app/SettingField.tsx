@@ -16,12 +16,12 @@ import { GradientField } from './GradientField';
 import { ImageField } from './ImageField';
 import { withLineEndingsOf } from './line-endings';
 import { MultilineField } from './MultilineField';
+import { NumberSettingField } from './NumberSettingField';
 import { ScreenField } from './ScreenField';
-import { limited, type EditedItem } from './setting-step';
+import type { EditedItem } from './setting-step';
 import { WidgetFileField } from './WidgetFileField';
 import { WidgetFilesContext } from './widget-context';
 import type { Setting } from './setting-table';
-import { typedNumber } from './typed-number';
 import type { ActionPick } from './use-action-pick';
 import { useSettingEdit, type OnEdit, type SettingEdit } from './use-setting-edit';
 import type { Edit } from './open-document';
@@ -198,23 +198,14 @@ function Control({
   switch (setting.control) {
     case 'number':
       return (
-        <DraftField
-          {...field}
-          refusal="Not a number or a sum"
-          parse={(typed) => (typedNumber(typed, several) === undefined ? undefined : typed)}
-          onAccept={(typed) => {
-            const number = typedNumber(String(typed), several);
-            if (number === undefined) return;
-            if ('by' in number) edit.add(number.by, 'now');
-            else edit.write(limited(setting, number.to));
-          }}
-          input={{
-            placeholder: missing,
-            styles: { input: greyed },
-            ...(several
-              ? { title: 'Type +10 to add 10 to each item’s own value, +-10 to take 10 away' }
-              : {}),
-          }}
+        <NumberSettingField
+          id={id}
+          label={label}
+          setting={setting}
+          shown={shown}
+          several={several}
+          edit={edit}
+          input={{ placeholder: missing, styles: { input: greyed } }}
         />
       );
     case 'text': {
