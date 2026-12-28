@@ -1,18 +1,10 @@
-import {
-  Button,
-  Group,
-  NativeSelect,
-  NumberInput,
-  Stack,
-  Switch,
-  Text,
-  TextInput,
-} from '@mantine/core';
+import { Group, NativeSelect, NumberInput, Stack, Switch, Text, TextInput } from '@mantine/core';
 import { DateTimePicker } from '@mantine/dates';
 import { useState } from 'react';
 import { standardInputs } from '../formula/standard-inputs';
 import type { InputUse } from '../model/input-finder';
 import { inputLabel } from './input-groups';
+import { ResetButton } from './ResetButton';
 import {
   formatDateTime,
   formatDuration,
@@ -53,19 +45,11 @@ export function InputRow({ input, value, isSet, onChange, onReset }: Props) {
   const { name, type } = input;
   return (
     <Stack gap={4} role="group" aria-label={name}>
-      <Group justify="space-between" wrap="nowrap" gap="xs">
-        <Text size="sm" fw={500} title={name} style={{ overflowWrap: 'anywhere' }}>
+      <Group wrap="nowrap" gap={4}>
+        <Text size="sm" fw={500} title={name} miw={0} style={{ overflowWrap: 'anywhere' }}>
           {inputLabel(name)}
         </Text>
-        <Button
-          size="compact-xs"
-          variant="subtle"
-          disabled={!isSet}
-          aria-label={`Reset ${name}`}
-          onClick={onReset}
-        >
-          Reset
-        </Button>
+        <ResetButton name={name} onReset={isSet ? onReset : null} />
       </Group>
       {descriptions.has(name) && (
         <Text size="xs" c="dimmed">
