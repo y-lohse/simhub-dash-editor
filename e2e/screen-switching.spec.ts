@@ -109,6 +109,8 @@ test('a screen picked by hand stays until SimHub would show another one', async 
   // Moving, deleting and undoing are not the game, even when SimHub's own screen goes.
   await menu(page, 'Broken', 'Move up');
   await expect(screens(page).getByRole('button').nth(2)).toHaveText('Broken');
+  await menu(page, 'Race', 'Move down');
+  await expect(screens(page).getByRole('button').nth(1)).toHaveText('Race');
   await menu(page, 'Race', 'Delete');
   await expect(screen(page, 'Race')).toHaveCount(0);
   await someFrames(page);
