@@ -24,8 +24,10 @@ export type NumberControl = {
   readonly min: number;
   readonly max: number;
   readonly integer: boolean;
-  /** How much one pixel of dragging the label changes the value; 1 without. */
+  /** One step of the field, and of one pixel of dragging its label; 1 without. */
   readonly step?: number;
+  /** An opacity, with a slider beside its number: `min` and `max` are its ends. */
+  readonly slider?: true;
 };
 
 export interface Option {
@@ -94,6 +96,8 @@ const ALL = [...MODELLED, 'Opaque'] as const;
 const number = (min = -Infinity, max = Infinity) =>
   ({ control: 'number', min, max, integer: false }) as const;
 const whole = (min: number) => ({ control: 'number', min, max: Infinity, integer: true }) as const;
+const opacity = { ...number(0, 100), slider: true } as const;
+const wholeOpacity = { ...whole(0), max: 100, slider: true } as const;
 
 const position = { set: null, section: 'position', kinds: DRAWABLE } as const;
 // Also of an item of an unknown type.
@@ -165,7 +169,7 @@ export const SETTINGS: readonly Setting[] = [
     set: null,
     section: 'appearance',
     kinds: MODELLED,
-    ...number(0, 100),
+    ...opacity,
   },
   {
     key: 'BackgroundColor',
@@ -356,8 +360,8 @@ export const SETTINGS: readonly Setting[] = [
     control: 'choice',
     options: numbered('Momentary', 'Toggle'),
   },
-  { key: 'PressedOpacity', label: 'Pressed opacity', ...button, ...whole(0), max: 100 },
-  { key: 'DisabledOpacity', label: 'Disabled opacity', ...button, ...whole(0), max: 100 },
+  { key: 'PressedOpacity', label: 'Pressed opacity', ...button, ...wholeOpacity },
+  { key: 'DisabledOpacity', label: 'Disabled opacity', ...button, ...wholeOpacity },
   { key: 'Image', label: 'Image', ...buttonSizing, control: 'image' },
   { key: 'PressedImage', label: 'Pressed image', ...button, control: 'image' },
   { key: 'AutoSize', label: 'Automatic size', ...buttonSizing, control: 'switch' },

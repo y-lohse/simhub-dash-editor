@@ -3,7 +3,7 @@ import { useKeyDown } from './use-key-down';
 import { usePointerHeld } from './use-pointer-held';
 import type { SelectionControl } from './use-item-selection';
 import type { useScreenPick } from './use-screen-pick';
-import { isTextField } from './text-field';
+import { hasOwnEsc, isTextField } from './text-field';
 
 interface Options {
   screenPick: ReturnType<typeof useScreenPick>;
@@ -37,9 +37,8 @@ export function useWidgetBack({
     (event) => {
       if (event.key !== 'Escape' || event.repeat || event.defaultPrevented) return;
       if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-      if (above.length === 0 || !escGoesBack || pressed.current || isTextField(event.target)) {
-        return;
-      }
+      if (above.length === 0 || !escGoesBack || pressed.current) return;
+      if (isTextField(event.target) || hasOwnEsc(event.target)) return;
       // Its own Esc closes it.
       if (document.querySelector('[role="menu"], [role="dialog"]') !== null) return;
       event.preventDefault();

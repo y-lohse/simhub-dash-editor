@@ -19,6 +19,7 @@ import { ImageField } from './ImageField';
 import { evaluateMaths } from './maths';
 import { KIND_NAMES, ROLE_NAMES } from './screen-marks';
 import { screenLabel } from './ScreenList';
+import { limited } from './setting-step';
 import type { InspectedScreen, ScreenSettingsActions } from './use-screen-settings';
 import { formulaMode } from './variable-mode';
 
@@ -157,14 +158,21 @@ function Panel({ inspected, isMain, roles, ignoredHere, onCanvas, actions }: Pro
           parse={(typed) => {
             const number = evaluateMaths(typed);
             if (number === undefined) return undefined;
-            const limited = Math.max(0, number);
-            return integer ? Math.round(limited) : limited;
+            const within = Math.max(0, number);
+            return integer ? Math.round(within) : within;
           }}
-          onStart={nothing}
+          onStart={actions.limits.start}
           onAccept={(value) => {
-            actions.setLimit(key, Number(value));
+            actions.limits.write(key, Number(value));
           }}
-          onCancel={nothing}
+          onCancel={actions.limits.restore}
+          onStep={(steps, typed) => {
+            const from = Number(typed ?? screen[key] ?? 0);
+            actions.limits.write(
+              key,
+              limited({ control: 'number', min: 0, max: Infinity, integer }, from + steps),
+            );
+          }}
           input={{}}
         />
       )}
@@ -348,8 +356,6 @@ function Panel({ inspected, isMain, roles, ignoredHere, onCanvas, actions }: Pro
     </Stack>
   );
 }
-
-const nothing = () => undefined;
 
 function statusText(inspected: InspectedScreen, isMain: boolean, overlay: boolean): string {
   const { screen, status } = inspected;

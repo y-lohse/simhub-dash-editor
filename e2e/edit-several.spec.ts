@@ -101,7 +101,7 @@ test('one use of the colour picker is one step, and Esc takes it back', async ({
   await selectTexts(page);
   const pick = panel(page).getByRole('button', { name: 'Pick text colour' });
   await pick.click();
-  const alpha = page.getByRole('slider', { name: 'Opacity' });
+  const alpha = page.getByRole('slider', { name: 'Opacity', exact: true });
   // Starts from the first item's colour, not from a transparent one.
   await alpha.press('ArrowLeft');
   await expect(field(page, 'Text colour')).toHaveValue('#F2FF0000');
