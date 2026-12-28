@@ -292,6 +292,24 @@ test('undo that takes the opened widget away goes back to where it was', async (
   expect(copy).not.toBe('0');
 });
 
+test('Esc on the opacity slider takes its change back and stays on the item', async ({ page }) => {
+  await openFolder(page, fixture);
+  await openLeft(page);
+  const mark = treeItem(page, 'RectangleItem', 'mark');
+  await mark.click();
+  const slider = panel(page).getByRole('slider', { name: 'Opacity slider', exact: true });
+  const opacity = panel(page).getByRole('textbox', { name: 'Opacity', exact: true });
+  await slider.press('ArrowLeft');
+  await expect(opacity).toHaveValue('99');
+  await slider.press('Escape');
+  await expect(opacity).toHaveValue('100');
+  await expect(mark).toHaveAttribute('aria-selected', 'true');
+  // With the item no longer selected, Esc would leave the widget.
+  await slider.press('Escape');
+  await expect(mark).toHaveAttribute('aria-selected', 'true');
+  await expect(path(page)).toHaveText(/^Widgets›left/);
+});
+
 test('adding, grouping and dragging work in a widget, and their Esc stays in it', async ({
   page,
 }) => {

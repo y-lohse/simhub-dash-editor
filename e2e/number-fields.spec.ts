@@ -266,9 +266,8 @@ test('dragging the opacity slider fades the item live and is one undo step', asy
   await page.mouse.up();
   await picture(page, 'opacity-slider');
   const faded = Number(await value.inputValue());
-  expect((await box(page))['Opacity']).toBe(faded);
 
-  // Another drag is another step.
+  // Another drag is another step, also with the focus still on the slider: nothing comes between.
   const to = await thumb.boundingBox();
   if (to === null) throw new Error('No slider');
   await page.mouse.move(to.x + to.width / 2, y);
@@ -278,6 +277,7 @@ test('dragging the opacity slider fades the item live and is one undo step', asy
   await expect.poll(async () => Number(await value.inputValue())).toBeLessThan(faded);
   await undo(page);
   await expect(value).toHaveValue(String(faded));
+  expect((await box(page))['Opacity']).toBe(faded);
   await undo(page);
   await expect(value).toHaveValue('100');
   await expect.poll(() => colourAt(page, 550, 350)).toBe(GREY);
