@@ -3,13 +3,7 @@ import { formatProblem } from '../formula/format-fit';
 import { formatValue } from '../formula/format-value';
 import type { FormulaValue } from '../formula/values';
 import { formatFailure, type LiveValue } from '../live/convert-result';
-import {
-  bindingResult,
-  refreshStatus,
-  type BindingResult,
-  type ItemLocation,
-  type RefreshStatus,
-} from '../live/item-inspection';
+import { bindingResult, type BindingResult, type ItemLocation } from '../live/item-inspection';
 import type { LiveState } from '../live/live-state';
 import { passedState } from '../live/received-values';
 import type { Item, WidgetItem } from '../model/dashboard';
@@ -46,12 +40,11 @@ export interface ShownResult {
 export interface ShownInspection {
   /** By bound property, in the order asked. */
   readonly results: readonly (ShownResult | null)[];
-  readonly refresh: string;
 }
 
 /**
- * The item's formulas of `properties`, bound to a setting or passed to its widget, and its refresh
- * limit, as the live state holds them.
+ * The item's formulas of `properties`, bound to a setting or passed to its widget, as the live state
+ * holds them.
  */
 export function inspectItem(
   state: LiveState,
@@ -68,7 +61,6 @@ export function inspectItem(
       const found = bindingResult(state, location, property);
       return found === null ? null : shownResult(found);
     }),
-    refresh: refreshText(refreshStatus(state, location)),
   };
 }
 
@@ -130,20 +122,6 @@ export function formatLiveValue(value: LiveValue): string {
     if (typeof color === 'string') return JSON.stringify(color);
   }
   return JSON.stringify(value);
-}
-
-export function refreshText({ limited, keptBy }: RefreshStatus): string {
-  if (!limited) return 'No refresh limit.';
-  switch (keptBy) {
-    case null:
-      return 'Computed on the last frame (refresh limited).';
-    case 'item':
-      return 'Kept by its refresh limit on the last frame.';
-    case 'container':
-      return "Kept by a containing item's refresh limit on the last frame.";
-    case 'screen':
-      return "Kept by the screen's refresh limit on the last frame.";
-  }
 }
 
 export function sameInspection(a: ShownInspection, b: ShownInspection): boolean {

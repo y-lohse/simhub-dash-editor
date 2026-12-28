@@ -205,6 +205,8 @@ export function App() {
       h="100dvh"
       pos="relative"
       style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+      // For tests to wait on; absent while no dashboard is open, so that loading is not "saved".
+      data-save-state={opened === null ? undefined : saveStatus.kind}
       onDragOver={(event) => {
         if (!hasFiles(event)) return;
         event.preventDefault();

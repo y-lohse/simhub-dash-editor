@@ -1,0 +1,36 @@
+{
+  "Version": 2,
+  "BaseHeight": 200,
+  "BaseWidth": 400,
+  "BackgroundColor": "#FF000000",
+  "Screens": [
+    {
+      "Name": "Race",
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.WidgetItem, SimHub.Plugins",
+          "Name": "dial",
+          "FileName": "Gauge.djson",
+          "InitialScreenIndex": 0,
+          "AutoSize": false,
+          "Left": 20,
+          "Top": 20,
+          "Width": 200,
+          "Height": 100,
+          "MinimumRefreshIntervalMS": 100,
+          "Variables": {
+            "DashboardVariables": [
+              { "VariableName": "Value", "ValueExpression": { "Expression": "1" } },
+              { "VariableName": "Value", "ValueExpression": { "Expression": "2" } },
+              {
+                "VariableName": "TheWidgetKeepsThisVeryLongVariableNameToItself",
+                "ValueExpression": { "Expression": "3" }
+              },
+              { "VariableName": "Wear", "ValueExpression": { "Expression": "4" } }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

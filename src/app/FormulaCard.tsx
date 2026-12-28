@@ -13,8 +13,11 @@ export function FormulaCard({
   open,
   action,
   reset = null,
+  label = null,
 }: {
   name: string;
+  /** Stands beside the name. */
+  label?: ReactNode;
   binding: ItemBinding;
   result: ShownResult | null;
   /** The frame's problems for the binding, shown when it never computed. */
@@ -36,10 +39,18 @@ export function FormulaCard({
     <Group ref={card} align="flex-start" wrap="nowrap" gap={4}>
       <Stack gap={4} role="group" aria-label={name} style={{ flex: 1, minWidth: 0 }}>
         <Group justify="space-between" wrap="nowrap" gap="xs">
-          <Text size="xs" fw={600} style={{ overflowWrap: 'anywhere' }}>
-            {name}
-          </Text>
-          <Badge size="sm" variant="light" color={binding.mode === 'formula' ? 'blue' : 'gray'}>
+          <Group gap={6} wrap="nowrap" miw={0}>
+            <Text size="xs" fw={600} style={{ overflowWrap: 'anywhere' }}>
+              {name}
+            </Text>
+            {label}
+          </Group>
+          <Badge
+            size="sm"
+            variant="light"
+            color={binding.mode === 'formula' ? 'blue' : 'gray'}
+            style={{ flexShrink: 0 }}
+          >
             {binding.mode}
           </Badge>
         </Group>

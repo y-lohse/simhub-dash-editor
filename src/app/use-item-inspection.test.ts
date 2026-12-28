@@ -55,12 +55,11 @@ function inspect(dashboardPackage: DashboardPackage, path: string, state: LiveSt
   const inspected = inspectedItem(FILE, 0, '0', path, itemsOf(dashboardPackage));
   if (inspected === null) throw new Error('The test inspects an item that is not there');
   const inspection = inspectItem(state, inspected.location, inspected.item, ['Text']);
-  return { key: inspected.key, result: inspection.results[0]?.result, refresh: inspection.refresh };
+  return { key: inspected.key, result: inspection.results[0]?.result };
 }
 
 describe('the inspected item after a change of structure', () => {
-  const HOLD = { MinimumRefreshIntervalMS: 500 };
-  const before = open(text('1'), layer([text('2')], HOLD), text('3'));
+  const before = open(text('1'), layer([text('2')]), text('3'));
 
   it('shows the results of the same item, before the next frame too', () => {
     const state = createLiveState();
@@ -68,7 +67,6 @@ describe('the inspected item after a change of structure', () => {
     play(before, state, 100);
     const first = inspect(before, '1.0', state);
     expect(first.result).toBe('2');
-    expect(first.refresh).toContain('containing');
 
     const after = insertItems(before, place('', 0), [text('4')]);
     expect(inspect(after, '2.0', state)).toEqual(first);
@@ -78,11 +76,7 @@ describe('the inspected item after a change of structure', () => {
     expect(inspect(after, '0', state).key).not.toBe(inspect(before, '0', state).key);
 
     const out = moveItems(before, FILE, 0, ['1.0'], place('', 0));
-    expect(inspect(out, '0', state)).toEqual({
-      key: first.key,
-      result: '2',
-      refresh: 'No refresh limit.',
-    });
+    expect(inspect(out, '0', state)).toEqual({ key: first.key, result: '2' });
   });
 });
 

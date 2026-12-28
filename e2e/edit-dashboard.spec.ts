@@ -42,7 +42,7 @@ const instrument = `
     if (document.querySelector('[aria-label="Canvas"]')?.textContent.includes('Loading')) {
       window.sawLoading = true;
     }
-    if (document.querySelector('[aria-label="Refresh limit"]')?.textContent.includes('Not computed')) {
+    if (document.querySelector('[aria-label="Inspected item"]')?.textContent.includes('Not computed')) {
       window.sawUncomputed = true;
     }
   }).observe(document, { childList: true, subtree: true, characterData: true });
@@ -186,7 +186,7 @@ test('a renamed item is in the export, and nothing else changed', async ({ page 
 
   await toggle(treeItem(page, 'Layer', 'back'));
   await treeItem(page, 'TextItem', 'count').dblclick();
-  await expect(page.getByLabel('Refresh limit')).toHaveText('No refresh limit.');
+  await expect(page.getByLabel('Inspected item').getByLabel('Result')).toBeVisible();
   await page.evaluate('window.sawUncomputed = false');
   await page.keyboard.type('frame counter');
   await page.keyboard.press('Enter');

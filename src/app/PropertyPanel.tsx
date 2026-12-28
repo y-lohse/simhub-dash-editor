@@ -220,13 +220,7 @@ function Panel({
         <Title order={2} fz="md" style={{ overflowWrap: 'anywhere' }}>
           {typeLabel(item)}
         </Title>
-        {item.kind === 'Opaque' ? (
-          <UnsupportedNotice item={item} />
-        ) : (
-          <Text size="xs" c="dimmed" aria-label="Refresh limit">
-            {shown === null ? 'Not computed yet.' : shown.refresh}
-          </Text>
-        )}
+        {item.kind === 'Opaque' && <UnsupportedNotice item={item} />}
       </div>
       <SettingSections
         settings={settings}
