@@ -1,7 +1,7 @@
 // The Variables tab: which variable is selected, what the list shows and what the user does with
 // the variables.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { computedValue } from '../live/dashboard-variables';
+import { computedValue, type VariableProblem } from '../live/dashboard-variables';
 import type { LiveState } from '../live/live-state';
 import type { DashboardFile, DashboardPackage, DashboardVariable } from '../model/dashboard';
 import {
@@ -20,7 +20,7 @@ import { shownResult, type ShownResult } from './item-inspection';
 import { isTextField } from './text-field';
 import { useKeyDown } from './use-key-down';
 import type { OnEdit } from './use-setting-edit';
-import { formatVariableValue, type VariableGroup } from './variable-display';
+import { formatVariableValue } from './variable-display';
 import type { VariableRow } from './VariableList';
 import { renameNotice } from './rename-notice';
 
@@ -71,8 +71,8 @@ interface Options {
   dashboardPackage: DashboardPackage;
   /** The file of the screen shown, whose variables the tab lists. */
   file: DashboardFile | undefined;
-  /** What the live frame says about the variables. */
-  groups: readonly VariableGroup[] | null;
+  /** The problems of the shown file's variables in the live frame. */
+  problems: readonly VariableProblem[];
   /** Whether items are selected, which leaves the variable. */
   itemsSelected: boolean;
   preview: boolean;
@@ -95,7 +95,7 @@ const NOTHING_SAMPLED: Sampled = { values: {}, results: {} };
 export function useVariables({
   dashboardPackage,
   file,
-  groups,
+  problems: fileProblems,
   itemsSelected,
   preview,
   clearItems,
@@ -248,10 +248,10 @@ export function useVariables({
     // Deleted: undo brings it back.
     if (variable === undefined) return null;
     const name = (variable.VariableName ?? '').toLowerCase();
-    const problems =
-      groups
-        ?.find((group) => group.key === '' && group.title === fileName)
-        ?.variables.find((each) => each.name.toLowerCase() === name)?.problems ?? [];
+    // The frame may still be of another file.
+    const problems = fileProblems
+      .filter((problem) => problem.file === fileName && problem.variable.toLowerCase() === name)
+      .map((problem) => problem.reason);
     const computed = sampled.results[selection.identity];
     const result =
       computed === undefined
@@ -273,7 +273,7 @@ export function useVariables({
       focusFormula,
       focusName,
     };
-  }, [selection, fileName, variables, groups, sampled]);
+  }, [selection, fileName, variables, fileProblems, sampled]);
 
   return {
     fileName,

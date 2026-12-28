@@ -25,9 +25,12 @@ const wheelTextInk = async (page: Page) =>
 const panel = (page: Page) =>
   page.getByRole('complementary', { name: 'Properties and test values' });
 const hardware = (page: Page) => panel(page).getByRole('region', { name: 'Hardware values' });
-const variables = (page: Page) => panel(page).getByRole('region', { name: 'Variables' });
+/** A variable's row in the Variables tab on the left. */
 const variable = (page: Page, name: string) =>
-  variables(page).getByRole('group', { name, exact: true });
+  page.getByRole('list', { name: 'Variables of OtherValues.djson' }).getByRole('button', {
+    name: new RegExp(`${name}\\b`),
+  });
+const valueOf = (page: Page, name: string) => variable(page, name).getByTestId('variable-value');
 
 async function openOtherTab(page: Page) {
   await page.goto('/');
@@ -73,29 +76,47 @@ test("setting a hardware call's value changes the canvas", async ({ page }) => {
   await expect(problems).toContainText(noValue);
 });
 
-test("a variable's shown value follows its inputs, a failing one shows its problem", async ({
-  page,
-}) => {
+test('the Test values tab shows no variables', async ({ page }) => {
   await openOtherTab(page);
-  await expect(variables(page).getByRole('region', { name: 'OtherValues.djson' })).toBeVisible();
-  const doubled = variable(page, 'Doubled');
-  await expect(doubled.locator('code')).toHaveText('0');
+  const tab = page.getByRole('tabpanel', { name: 'Test values' });
+  await expect(hardware(page)).toBeVisible();
+  await expect(tab.getByRole('region', { name: 'Variables' })).toHaveCount(0);
+  await expect(tab.getByRole('heading')).toHaveText(['Hardware values']);
+  await expect(tab).not.toContainText('Doubled');
+});
+
+test("a variable's value in the Variables tab follows the test values", async ({ page }) => {
+  await openOtherTab(page);
+  await page.getByRole('tab', { name: 'Variables', exact: true }).click();
+  await expect(valueOf(page, 'Doubled')).toHaveText('0');
   await panel(page).getByRole('tab', { name: 'Inputs' }).click();
   await panel(page)
     .getByRole('group', { name: 'DataCorePlugin.GameData.SpeedKmh', exact: true })
     .getByRole('textbox', { name: 'DataCorePlugin.GameData.SpeedKmh' })
     .fill('60.25');
-  await panel(page).getByRole('tab', { name: 'Other' }).click();
-  await expect(doubled.locator('code')).toHaveText('120.5');
+  await expect(valueOf(page, 'Doubled')).toHaveText('120.5');
 
-  const wheel4 = variable(page, 'Wheel4');
-  await expect(wheel4.locator('code')).toHaveText('null');
-  await expect(wheel4).toContainText('no test value for getcontrollerbuttonstate("Wheel", 4)');
+  await panel(page).getByRole('tab', { name: 'Other' }).click();
+  await expect(valueOf(page, 'Wheel4')).toHaveText('null');
   const field = hardware(page).getByRole('group', {
     name: "getcontrollerbuttonstate('Wheel', 4)",
   });
   await field.getByRole('combobox').selectOption('text');
   await field.getByRole('textbox').fill('pressed');
-  await expect(wheel4.locator('code')).toHaveText('"pressed"');
-  await expect(wheel4).not.toContainText('no test value');
+  await expect(valueOf(page, 'Wheel4')).toHaveText('"pressed"');
+});
+
+test('a failing variable shows its problem when selected, until it computes', async ({ page }) => {
+  await openOtherTab(page);
+  await page.getByRole('tab', { name: 'Variables', exact: true }).click();
+  await variable(page, 'Wheel4').click();
+  const problem = page.getByText('no test value for getcontrollerbuttonstate("Wheel", 4)');
+  await expect(problem.first()).toBeVisible();
+  await page.getByRole('tab', { name: 'Test values' }).click();
+  await panel(page).getByRole('tab', { name: 'Other' }).click();
+  await hardware(page)
+    .getByRole('group', { name: "getcontrollerbuttonstate('Wheel', 4)" })
+    .getByRole('combobox')
+    .selectOption('boolean');
+  await expect(problem).toHaveCount(0);
 });

@@ -23,7 +23,8 @@ import {
 } from './temporal-text';
 import {
   CONTROL_TYPES,
-  sliderSettings,
+  numberControl,
+  sliderRange,
   startingValue,
   type ControlType,
   type TestValue,
@@ -106,21 +107,35 @@ export function ValueControl({
 }) {
   switch (value.type) {
     case 'number': {
-      const slider = sliderSettings(name, type, value.value);
-      return (
-        <Group gap="sm" wrap="nowrap">
-          <Slider
-            style={{ flex: 1 }}
-            min={slider.min}
-            max={slider.max}
-            step={slider.step}
-            value={value.value}
-            label={null}
-            thumbLabel={`${name} slider`}
-            onChange={(number) => {
-              onChange({ type: 'number', value: number });
+      const control = numberControl(name);
+      if (control.kind === 'switch') {
+        // A value saved from another control is shown as it is until the switch is used.
+        const other = value.value !== 0 && value.value !== 1;
+        return (
+          <Switch
+            aria-label={name}
+            label={other ? `${String(value.value)} (not 0 or 1)` : value.value === 1 ? 'On' : 'Off'}
+            checked={value.value === 1}
+            onChange={(event) => {
+              onChange({ type: 'number', value: event.currentTarget.checked ? 1 : 0 });
             }}
           />
+        );
+      }
+      return (
+        <Group gap="sm" wrap="nowrap">
+          {control.kind === 'slider' && (
+            <Slider
+              style={{ flex: 1 }}
+              {...sliderRange(control, value.value)}
+              value={value.value}
+              label={null}
+              thumbLabel={`${name} slider`}
+              onChange={(number) => {
+                onChange({ type: 'number', value: number });
+              }}
+            />
+          )}
           <NumberInput
             w={110}
             size="xs"

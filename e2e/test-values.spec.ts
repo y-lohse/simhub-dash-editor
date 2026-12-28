@@ -174,3 +174,62 @@ test('a duration is typed as m:ss.fff', async ({ page }) => {
   await flag.getByRole('button', { name: 'Reset GameRawData.FlagShown' }).click();
   await expect(flag.getByRole('combobox')).toHaveValue('number');
 });
+
+async function openControls(page: Page) {
+  await page.goto('/');
+  await page
+    .getByLabel('Open a dashboard folder')
+    .setInputFiles(fileURLToPath(new URL('./fixtures/Controls', import.meta.url)));
+  await page.getByRole('tab', { name: 'Variables', exact: true }).click();
+  await openTestValues(page);
+}
+
+/** The value of a variable in the Variables tab, as a formula reads it. */
+const variableValue = (page: Page, name: string) =>
+  page
+    .getByRole('list', { name: 'Variables of Controls.djson' })
+    .getByRole('button', { name: new RegExp(`${name}\\b`) })
+    .getByTestId('variable-value');
+
+test('a 0/1 input is a switch that gives formulas the numbers 1 and 0', async ({ page }) => {
+  await openControls(page);
+  const abs = row(page, 'DataCorePlugin.GameData.ABSActive');
+  await expect(abs.getByRole('slider')).toHaveCount(0);
+  await expect(abs.getByRole('textbox')).toHaveCount(0);
+  await expect(variableValue(page, 'Abs')).toHaveText('0');
+  await abs.getByRole('switch').check();
+  await expect(variableValue(page, 'Abs')).toHaveText('1');
+  await expect(abs).toContainText('On');
+  await abs.getByRole('switch').uncheck();
+  await expect(variableValue(page, 'Abs')).toHaveText('0');
+});
+
+test('a brake temperature slider reaches several hundred degrees', async ({ page }) => {
+  await openControls(page);
+  const brake = row(page, 'DataCorePlugin.GameData.BrakeTemperatureFrontLeft');
+  const slider = brake.getByRole('slider');
+  const box = await brake.locator('.mantine-Slider-root').boundingBox();
+  if (box === null) throw new Error('No slider');
+  // Half way along the track.
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect
+    .poll(async () => Number(await slider.getAttribute('aria-valuenow')))
+    .toBeGreaterThan(500);
+  await expect
+    .poll(async () => Number(await variableValue(page, 'Brake').textContent()))
+    .toBeGreaterThan(500);
+  await slider.press('End');
+  await expect(variableValue(page, 'Brake')).toHaveText('1200');
+
+  // A typed value outside the slider's range is kept.
+  await brake.getByRole('textbox').fill('1500');
+  await expect(variableValue(page, 'Brake')).toHaveText('1500');
+  await expect(slider).toHaveAttribute('aria-valuemax', '1500');
+});
+
+test('a number without a sensible range has a field and no slider', async ({ page }) => {
+  await openFixture(page);
+  const flag = row(page, 'GameRawData.FlagShown');
+  await expect(flag.getByRole('textbox', { name: 'GameRawData.FlagShown' })).toBeVisible();
+  await expect(flag.getByRole('slider')).toHaveCount(0);
+});

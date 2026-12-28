@@ -2,7 +2,12 @@ import type { StandardInputType } from '../formula/standard-inputs';
 import { double, int32, type FormulaValue } from '../formula/values';
 import type { TestValues } from '../live/compute-screen';
 import type { InputUse } from '../model/input-finder';
-import { DEFAULT_NUMBER_RANGE, INPUT_DEFAULTS, type NumberRange } from './input-defaults';
+import {
+  INPUT_CONTROLS,
+  INPUT_STARTS,
+  type NumberControl,
+  type SliderRange,
+} from './input-defaults';
 
 /** Every input missing, no cars and no hardware. */
 export const NO_TEST_VALUES: TestValues = { inputs: new Map(), field: [], hardware: new Map() };
@@ -46,7 +51,7 @@ export function controlType(type: StandardInputType | 'unknown'): ControlType {
 
 /** The value an input shows before the user sets it, or after a reset. */
 export function startingValue(name: string, control: ControlType): TestValue {
-  const start = INPUT_DEFAULTS.get(name)?.start;
+  const start = INPUT_STARTS.get(name);
   switch (control) {
     case 'number':
       return { type: 'number', value: typeof start === 'number' ? start : 0 };
@@ -118,22 +123,16 @@ export function resetTestValue(set: SetValues, name: string): SetValues {
   return next;
 }
 
-export interface SliderSettings extends NumberRange {
-  readonly step: number;
+/** The control of a number named `name`; one the editor knows no range for has only its field. */
+export function numberControl(name: string): NumberControl {
+  return INPUT_CONTROLS.get(name) ?? { kind: 'field' };
 }
 
-/**
- * The slider of a number input: its known range (else the default one) widened to take `value`,
- * so typing a value outside the range widens it, and a step of about a hundredth of the range.
- */
-export function sliderSettings(
-  name: string,
-  type: StandardInputType | 'unknown',
-  value: number,
-): SliderSettings {
-  const range = INPUT_DEFAULTS.get(name)?.range ?? DEFAULT_NUMBER_RANGE;
-  const min = Math.min(range.min, value);
-  const max = Math.max(range.max, value);
-  const step = 10 ** Math.floor(Math.log10((max - min) / 100));
-  return { min, max, step: type === 'integer' ? Math.max(1, step) : step };
+/** `range` widened to take `value`, by whole steps so that the slider's values stay round. */
+export function sliderRange({ min, max, step }: SliderRange, value: number): SliderRange {
+  return {
+    min: Math.min(min, Math.floor(value / step) * step),
+    max: Math.max(max, Math.ceil(value / step) * step),
+    step,
+  };
 }
