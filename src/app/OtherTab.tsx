@@ -1,4 +1,4 @@
-import { Code, Group, NativeSelect, Stack, Text, Title } from '@mantine/core';
+import { NativeSelect, Stack, Text, Title } from '@mantine/core';
 import type { HardwareField } from './hardware-values';
 import { CONTROL_LABELS, ValueControl } from './InputRow';
 import {
@@ -8,20 +8,18 @@ import {
   startingValue,
   type SetValues,
 } from './test-values';
-import type { VariableGroup } from './variable-display';
 
 interface Props {
   hardware: readonly HardwareField[];
   /** By hardware call key. */
   values: SetValues;
   onChange: (values: SetValues) => void;
-  variables: readonly VariableGroup[] | null;
 }
 
 const NO_TEST_VALUE = '';
 
-/** The hardware and system calls' test values, and the dashboard variables' live values. */
-export function OtherTab({ hardware, values, onChange, variables }: Props) {
+/** The hardware and system calls' test values. */
+export function OtherTab({ hardware, values, onChange }: Props) {
   return (
     <Stack gap="lg">
       <section aria-label="Hardware values">
@@ -39,43 +37,6 @@ export function OtherTab({ hardware, values, onChange, variables }: Props) {
                 values={values}
                 onChange={onChange}
               />
-            ))}
-          </Stack>
-        )}
-      </section>
-      <section aria-label="Variables">
-        <Title order={4} mb="xs">
-          Variables
-        </Title>
-        {variables === null ? (
-          <Text size="sm">Not computed yet.</Text>
-        ) : variables.length === 0 ? (
-          <Text size="sm">This screen has no dashboard variables.</Text>
-        ) : (
-          <Stack gap="md">
-            {variables.map((group) => (
-              <section key={group.key} aria-label={group.title}>
-                <Text size="sm" fw={600} mb={4} style={{ overflowWrap: 'anywhere' }}>
-                  {group.title}
-                </Text>
-                <Stack gap={6}>
-                  {group.variables.map((variable, index) => (
-                    <Stack key={index} gap={2} role="group" aria-label={variable.name}>
-                      <Group justify="space-between" wrap="nowrap" gap="xs" align="flex-start">
-                        <Text size="sm" style={{ overflowWrap: 'anywhere' }}>
-                          {variable.name}
-                        </Text>
-                        <Code style={{ overflowWrap: 'anywhere' }}>{variable.value}</Code>
-                      </Group>
-                      {variable.problems.map((problem) => (
-                        <Text key={problem} size="xs" c="red">
-                          {problem}
-                        </Text>
-                      ))}
-                    </Stack>
-                  ))}
-                </Stack>
-              </section>
             ))}
           </Stack>
         )}

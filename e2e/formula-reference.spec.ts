@@ -277,8 +277,8 @@ test('an input shows its test value as it is now; groups can be browsed', async 
   await insert(page).click();
   await page
     .getByRole('tabpanel', { name: 'Test values' })
-    .getByRole('textbox', { name: 'DataCorePlugin.GameData.Flag_Yellow' })
-    .fill('1');
+    .getByRole('switch', { name: 'DataCorePlugin.GameData.Flag_Yellow' })
+    .check();
   await expect(value).toHaveText('1');
 
   await editor(page).getByRole('button', { name: '‹ Back' }).click();

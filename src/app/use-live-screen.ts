@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { computeDashboardFrame, type LiveLayers } from '../live/compute-frame';
 import type { TestValues } from '../live/compute-screen';
+import type { VariableProblem } from '../live/dashboard-variables';
 import type { GameState } from '../live/screen-choice';
 import type { DashboardPackage } from '../model/dashboard';
 import { createLiveState, type LiveState } from '../live/live-state';
@@ -9,16 +10,13 @@ import { computeFrameAndMoment, type LiveMoment } from '../live/still-frame';
 import type { LivePick } from './opened-widgets';
 import { createFrameThrottle, nextShownFrame, nextShownLayers, type ShownFrame } from './live-loop';
 import { nextAutoChoice, sameScreen, type AutoChoice, type ScreenRef } from './shown-screen';
-import {
-  sameVariableGroups,
-  variableGroups,
-  withLayerVariables,
-  type VariableGroup,
-} from './variable-display';
+import { sameProblems, shownFileProblems } from './variable-display';
 import type { TakeMoment } from './use-export';
 
-/** How often the shown variable values and `onSample` follow the live loop, which computes at 60 Hz. */
+/** How often the variable problems and `onSample` follow the live loop, which computes at 60 Hz. */
 const VARIABLES_INTERVAL_MS = 100;
+
+const NO_PROBLEMS: readonly VariableProblem[] = [];
 
 export interface LiveView {
   /** Null until the first frame. */
@@ -29,8 +27,8 @@ export interface LiveView {
   readonly source: DashboardPackage | null;
   /** The layer screens drawn with `frame`; null until the first frame. */
   readonly layers: LiveLayers | null;
-  /** The frame's variables, at most ten times a second; null until the first frame. */
-  readonly variables: readonly VariableGroup[] | null;
+  /** The problems of the shown file's variables, at most ten times a second. */
+  readonly variableProblems: readonly VariableProblem[];
   /** The main file's automatic screen choice; null until the first frame. */
   readonly choice: AutoChoice | null;
   /** The widget `frame` is of; null for a screen of the dashboard, and until the first frame. */
@@ -55,7 +53,7 @@ const NO_LAYERS: LiveLayers = { below: [], above: [] };
  * Computes the open dashboard, as last edited, at 60 Hz while the page is visible: the screen `pick` (chosen by hand), or
  * with null the one the main file chooses for `gameState`, with the test values `testValuesAt`
  * gives for the frame's wall-clock time. With a widget opened, the frame is the widget's. Re-renders
- * only when the shown frame, the automatic choice or the shown variables change.
+ * only when the shown frame, the automatic choice or the variable problems change.
  * `onSample` gets the live state after a frame ten times a second, the opened widget's own with one.
  * The live state lives as long as the component: mount another one for another dashboard.
  */
@@ -75,7 +73,7 @@ export function useLiveScreen(
     opened: ShownWidget | null;
   } | null>(null);
   const [choice, setChoice] = useState<AutoChoice | null>(null);
-  const [variables, setVariables] = useState<readonly VariableGroup[] | null>(null);
+  const [variableProblems, setVariableProblems] = useState(NO_PROBLEMS);
   // Read by the running loop, so that an edit or a changed value doesn't restart it.
   const current = useRef({ dashboardPackage, testValuesAt, pick, gameState });
   useEffect(() => {
@@ -109,8 +107,8 @@ export function useLiveScreen(
     let lastRef: ScreenRef | null = null;
     let lastOpened: ShownWidget | null = null;
     let lastChoice: AutoChoice | null = null;
-    let lastGroups: readonly VariableGroup[] | null = null;
-    let groupsAtMs = -Infinity;
+    let lastProblems = NO_PROBLEMS;
+    let sampledAtMs = -Infinity;
     let handle: number | null = null;
     const due = createFrameThrottle();
 
@@ -160,13 +158,14 @@ export function useLiveScreen(
       const ref = { fileName: file.fileName, screenIndex };
       const nextOpened = nextShownWidget(lastOpened, widget, picked?.key ?? '');
       const moved = !sameScreen(lastRef, ref) || nextOpened?.key !== lastOpened?.key;
-      if (moved || nowMs - groupsAtMs >= VARIABLES_INTERVAL_MS) {
-        groupsAtMs = nowMs;
+      if (moved || nowMs - sampledAtMs >= VARIABLES_INTERVAL_MS) {
+        sampledAtMs = nowMs;
         currentOnSample.current(widget?.state ?? state);
-        const groups = variableGroups(ref.fileName, withLayerVariables(live.variables, layers));
-        if (lastGroups === null || !sameVariableGroups(lastGroups, groups)) {
-          lastGroups = groups;
-          setVariables(groups);
+        const layerVariables = [...layers.below, ...layers.above].map((layer) => layer.variables);
+        const problems = shownFileProblems(live.variables, layerVariables);
+        if (!sameProblems(lastProblems, problems)) {
+          lastProblems = problems;
+          setVariableProblems(problems);
         }
       }
       const next = nextShownFrame(last, live);
@@ -216,7 +215,7 @@ export function useLiveScreen(
     shown: shown?.ref ?? null,
     source: shown?.source ?? null,
     layers: shown?.layers ?? null,
-    variables,
+    variableProblems,
     choice,
     opened: shown?.opened ?? null,
     takeMoment,

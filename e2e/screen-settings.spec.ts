@@ -87,12 +87,9 @@ test('a pit warning overlay with a formula shows over the screen, and undo takes
   await expect(screen(page, 'Race')).toHaveAttribute('aria-pressed', 'true');
   await expect(settings(page)).toContainText('The canvas shows “Race”.');
   await expect.poll(() => centre(page)).toBe(RED);
-  const inPits = editor(page).getByRole('textbox', {
-    name: 'DataCorePlugin.GameData.IsInPitLane',
-    exact: true,
-  });
-  await inPits.fill('1');
-  await inPits.press('Enter');
+  await editor(page)
+    .getByRole('switch', { name: 'DataCorePlugin.GameData.IsInPitLane', exact: true })
+    .check();
   await expect(status(page)).toHaveText('On now: yes. Showing now: yes.');
   await expect.poll(() => centre(page)).toBe(YELLOW);
   await expect.poll(() => boxOnly(page)).toBe(RED);

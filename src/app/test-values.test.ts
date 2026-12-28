@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import type { StandardInputType } from '../formula/standard-inputs';
+import { standardInputs, type StandardInputType } from '../formula/standard-inputs';
 import { double } from '../formula/values';
 import type { InputUse } from '../model/input-finder';
+import { INPUT_CONTROLS } from './input-defaults';
 import {
   controlType,
   currentValue,
   NO_SET_VALUES,
   resetTestValue,
+  numberControl,
   setTestValue,
-  sliderSettings,
+  sliderRange,
   startingValue,
   testValuesFor,
   toFormulaValue,
@@ -200,46 +202,59 @@ describe('an input that leaves the dashboard and comes back', () => {
   });
 });
 
-describe('sliderSettings', () => {
-  it('uses the known range of a common input', () => {
-    expect(sliderSettings('DataCorePlugin.GameData.SpeedKmh', 'decimal', 0)).toEqual({
-      min: 0,
-      max: 400,
-      step: 1,
-    });
-    expect(
-      sliderSettings('DataCorePlugin.GameData.CarSettings_RPMShiftLight1', 'decimal', 0),
-    ).toEqual({ min: 0, max: 1, step: 0.01 });
+const numberInputs = standardInputs.filter(({ type }) => type === 'integer' || type === 'decimal');
+const zeroOrOne = standardInputs.filter(({ description }) => description.includes('(0/1)'));
+
+describe('number controls', () => {
+  it('has a control chosen for every standard number input', () => {
+    const missing = numberInputs.filter(({ fullName }) => !INPUT_CONTROLS.has(fullName));
+    expect(missing.map(({ name }) => name)).toEqual([]);
   });
 
-  it('defaults to 0–100', () => {
-    expect(sliderSettings('GameRawData.Flag', 'unknown', 50)).toEqual({
-      min: 0,
-      max: 100,
-      step: 1,
-    });
+  it('chooses controls only for standard number inputs', () => {
+    const names = new Set(numberInputs.map(({ fullName }) => fullName));
+    expect([...INPUT_CONTROLS.keys()].filter((name) => !names.has(name))).toEqual([]);
   });
 
-  it('widens the range to take a typed value', () => {
-    expect(sliderSettings('GameRawData.Flag', 'unknown', 2500)).toEqual({
-      min: 0,
-      max: 2500,
-      step: 10,
-    });
-    expect(sliderSettings('GameRawData.Flag', 'unknown', -100)).toEqual({
-      min: -100,
-      max: 100,
-      step: 1,
-    });
+  it('gives every input described as 0/1 a switch', () => {
+    expect(zeroOrOne.length).toBeGreaterThan(20);
+    const others = zeroOrOne.filter(({ fullName }) => numberControl(fullName).kind !== 'switch');
+    expect(others.map(({ name }) => name)).toEqual([]);
   });
 
-  it('steps whole numbers by at least 1', () => {
-    expect(sliderSettings('DataCorePlugin.GameData.Position', 'integer', 1)).toEqual({
-      min: 1,
-      max: 60,
-      step: 1,
+  it('starts every slider within its range and on one of its steps', () => {
+    for (const { fullName } of numberInputs) {
+      const control = numberControl(fullName);
+      if (control.kind !== 'slider') continue;
+      const start = startingValue(fullName, 'number');
+      expect(start.type).toBe('number');
+      if (start.type !== 'number') continue;
+      expect(start.value, fullName).toBeGreaterThanOrEqual(control.min);
+      expect(start.value, fullName).toBeLessThanOrEqual(control.max);
+      const steps = (start.value - control.min) / control.step;
+      expect(steps, fullName).toBeCloseTo(Math.round(steps), 6);
+    }
+  });
+
+  it('gives an input it does not know only the number field', () => {
+    expect(numberControl('GameRawData.Flag')).toEqual({ kind: 'field' });
+  });
+});
+
+describe('sliderRange', () => {
+  const brake = { min: 0, max: 1200, step: 1 };
+
+  it('is the range itself for a value within it', () => {
+    expect(sliderRange(brake, 600)).toEqual(brake);
+  });
+
+  it('widens to take a value outside it, by whole steps', () => {
+    expect(sliderRange(brake, 2500)).toEqual({ min: 0, max: 2500, step: 1 });
+    expect(sliderRange({ min: 0, max: 20000, step: 50 }, -120)).toEqual({
+      min: -150,
+      max: 20000,
+      step: 50,
     });
-    expect(sliderSettings('GameRawData.Ratio', 'decimal', 0).step).toBe(1);
-    expect(sliderSettings('GameRawData.Count', 'integer', 0.5).step).toBe(1);
+    expect(sliderRange({ min: 0, max: 20000, step: 50 }, 20010).max).toBe(20050);
   });
 });

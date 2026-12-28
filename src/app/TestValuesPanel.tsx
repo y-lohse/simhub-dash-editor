@@ -13,7 +13,6 @@ import {
   setTestValue,
   type SetValues,
 } from './test-values';
-import type { VariableGroup } from './variable-display';
 
 interface Props {
   inputs: readonly InputUse[];
@@ -23,7 +22,6 @@ interface Props {
   /** By hardware call key. */
   hardwareValues: SetValues;
   onHardwareChange: (values: SetValues) => void;
-  variables: readonly VariableGroup[] | null;
   field: readonly LeaderboardCar[];
   onFieldChange: (field: readonly LeaderboardCar[]) => void;
 }
@@ -36,7 +34,6 @@ export function TestValuesPanel({
   hardware,
   hardwareValues,
   onHardwareChange,
-  variables,
   field,
   onFieldChange,
 }: Props) {
@@ -94,12 +91,7 @@ export function TestValuesPanel({
         <CarsTab field={field} onChange={onFieldChange} />
       </Tabs.Panel>
       <Tabs.Panel value="other" pt="sm">
-        <OtherTab
-          hardware={hardware}
-          values={hardwareValues}
-          onChange={onHardwareChange}
-          variables={variables}
-        />
+        <OtherTab hardware={hardware} values={hardwareValues} onChange={onHardwareChange} />
       </Tabs.Panel>
     </Tabs>
   );

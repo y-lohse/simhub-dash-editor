@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { double, int32, int64, single, type FormulaValue } from '../formula/values';
-import { formatVariableValue, sameVariableGroups, variableGroups } from './variable-display';
+import type { ScreenVariables } from '../live/compute-screen';
+import type { VariableProblem } from '../live/dashboard-variables';
+import { formatVariableValue, sameProblems, shownFileProblems } from './variable-display';
 
 describe('formatVariableValue', () => {
   it.each<[FormulaValue, string]>([
@@ -24,70 +26,33 @@ describe('formatVariableValue', () => {
   });
 });
 
-describe('variableGroups', () => {
-  const outer = 'Main.djson › Race › WidgetItem "outer"';
-  const inner = `${outer} › Outer.djson › screen 1 › WidgetItem "inner"`;
+const problem = (reason: string, widget?: string): VariableProblem => ({
+  file: 'Main.djson',
+  variable: 'A',
+  reason,
+  ...(widget !== undefined && { widget }),
+});
+const variables = (...problems: VariableProblem[]): ScreenVariables => ({
+  values: new Map(),
+  problems,
+  widgets: new Map(),
+});
 
-  it("lists the file's variables, then each widget instance's, each with its problems", () => {
+describe('shownFileProblems', () => {
+  it("lists the file's problems, the layer screens' included, without the widgets'", () => {
     expect(
-      variableGroups('Main.djson', {
-        values: new Map<string, FormulaValue>([
-          ['Doubled', int32(6)],
-          ['Broken', null],
-        ]),
-        problems: [
-          { file: 'Main.djson', variable: 'broken', reason: 'syntax error' },
-          { file: 'Main.djson', variable: 'Broken', reason: 'second' },
-          { file: 'Outer.djson', variable: 'Level', reason: 'in outer', widget: outer },
-        ],
-        widgets: new Map([
-          ['0', { label: outer, values: new Map([['Level', int32(3)]]) }],
-          ['0/1', { label: inner, values: new Map([['Deep', 'x']]) }],
-        ]),
-      }),
-    ).toEqual([
-      {
-        key: '',
-        title: 'Main.djson',
-        variables: [
-          { name: 'Doubled', value: '6', problems: [] },
-          { name: 'Broken', value: 'null', problems: ['syntax error', 'second'] },
-        ],
-      },
-      {
-        key: '0',
-        title: outer,
-        variables: [{ name: 'Level', value: '3', problems: ['in outer'] }],
-      },
-      { key: '0/1', title: inner, variables: [{ name: 'Deep', value: '"x"', problems: [] }] },
-    ]);
-  });
-
-  it('leaves out files and instances without variables', () => {
-    expect(
-      variableGroups('Main.djson', {
-        values: new Map(),
-        problems: [],
-        widgets: new Map([
-          ['0', { label: outer, values: new Map() }],
-          ['1', { label: inner, values: new Map([['Deep', true]]) }],
-        ]),
-      }),
-    ).toEqual([
-      { key: '1', title: inner, variables: [{ name: 'Deep', value: 'true', problems: [] }] },
-    ]);
+      shownFileProblems(variables(problem('own'), problem('in a widget', 'widget')), [
+        variables(problem('below')),
+        variables(problem('above'), problem('in a layer widget', 'widget')),
+      ]),
+    ).toEqual([problem('own'), problem('below'), problem('above')]);
   });
 });
 
-describe('sameVariableGroups', () => {
-  const groups = (value: string, problems: string[] = []) => [
-    { key: '', title: 'Main.djson', variables: [{ name: 'A', value, problems }] },
-  ];
-
-  it('tells whether anything shown changed', () => {
-    expect(sameVariableGroups(groups('1'), groups('1'))).toBe(true);
-    expect(sameVariableGroups(groups('1'), groups('2'))).toBe(false);
-    expect(sameVariableGroups(groups('1'), groups('1', ['failed']))).toBe(false);
-    expect(sameVariableGroups(groups('1'), [])).toBe(false);
+describe('sameProblems', () => {
+  it('tells whether a problem changed', () => {
+    expect(sameProblems([problem('a')], [problem('a')])).toBe(true);
+    expect(sameProblems([problem('a')], [problem('b')])).toBe(false);
+    expect(sameProblems([problem('a')], [])).toBe(false);
   });
 });

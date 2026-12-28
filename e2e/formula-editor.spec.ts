@@ -238,21 +238,11 @@ test('the test values of the inputs are those of the Test values tab', async ({ 
   const own = editor(page).getByRole('switch', { name: 'DataCorePlugin.GameData.Flag_Yellow' });
   const other = page
     .getByRole('tabpanel', { name: 'Test values' })
-    .getByRole('spinbutton', { name: 'DataCorePlugin.GameData.Flag_Yellow' })
-    .or(
-      page
-        .getByRole('tabpanel', { name: 'Test values' })
-        .getByRole('switch', { name: 'DataCorePlugin.GameData.Flag_Yellow' }),
-    )
-    .or(
-      page
-        .getByRole('tabpanel', { name: 'Test values' })
-        .getByRole('textbox', { name: 'DataCorePlugin.GameData.Flag_Yellow' }),
-    );
+    .getByRole('switch', { name: 'DataCorePlugin.GameData.Flag_Yellow' });
   await openTestValues(page);
-  await expect(other).toHaveValue('0');
-  await own.or(editor(page).getByRole('textbox', { name: /Flag_Yellow/ })).fill('1');
-  await expect(other).toHaveValue('1');
+  await expect(other).not.toBeChecked();
+  await own.check();
+  await expect(other).toBeChecked();
   await expect(result(page)).toHaveText('"yellow"');
 });
 

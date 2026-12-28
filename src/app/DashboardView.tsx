@@ -209,7 +209,7 @@ export function DashboardView({
     shown: liveShown,
     source,
     layers,
-    variables,
+    variableProblems,
     choice,
     opened,
     takeMoment,
@@ -333,7 +333,7 @@ export function DashboardView({
   const dashboardVariables = useVariables({
     dashboardPackage,
     file: selectedFile,
-    groups: variables,
+    problems: variableProblems,
     // The screen's settings take the variable's place too.
     itemsSelected: selectedPaths.length > 0 || screenSettings.inspected !== null,
     preview,
@@ -982,7 +982,6 @@ export function DashboardView({
                   onHardwareChange={(values) => {
                     onTestStateChange({ setHardware: values });
                   }}
-                  variables={variables}
                   field={field}
                   onFieldChange={(cars) => {
                     onTestStateChange({ field: cars });
