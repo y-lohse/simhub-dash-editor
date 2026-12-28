@@ -11,7 +11,7 @@ import {
 import type { ButtonItem, SimulatedKey } from '../model/dashboard';
 import { ChoiceField } from './ChoiceField';
 import { keyCombination, pressedSimulatedKey } from './key-names';
-import { FieldRow } from './FieldRow';
+import { CONTROL_OFFSET, FieldRow } from './FieldRow';
 import type { Option } from './setting-table';
 import type { ActionPick } from './use-action-pick';
 import type { SettingEdit } from './use-setting-edit';
@@ -181,7 +181,7 @@ function KeyRow({
       extra={null}
       reset={null}
     >
-      <Group gap={4} ml={116} mt={4}>
+      <Group gap={4} ml={CONTROL_OFFSET} mt={4}>
         <Chip.Group
           multiple
           value={held}
