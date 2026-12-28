@@ -1,10 +1,11 @@
-import { ActionIcon, Badge, Box, Group, Stack, Text } from '@mantine/core';
+import { ActionIcon, Box, Group, Stack, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { passedProperty, type PassedValue, type UnusedValue } from '../model/received-values';
 import { FormulaButton } from './FormulaButton';
 import { FormulaCard } from './FormulaCard';
 import { FormulaResult } from './FormulaResult';
 import type { ShownResult } from './item-inspection';
+import { UnusedLabel } from './UnusedLabel';
 import type { ShownReceivedValues } from './use-received-values';
 import { variableMode } from './variable-mode';
 
@@ -20,10 +21,10 @@ interface Props {
   onRemove: (index: number) => void;
 }
 
-const WHY: Record<UnusedValue['why'], string> = {
+const WHY: Record<UnusedValue['why'], string | null> = {
   repeated: 'Only the first value of this name counts.',
   'not taken': 'The widget uses its own value for this variable.',
-  'not read': 'The widget never reads it.',
+  'not read': null,
 };
 
 /** What a widget item gives its widget: a line for each value the widget takes from its dashboard. */
@@ -47,13 +48,15 @@ export function ReceivedValues({
     />
   );
   // Of several with one name only the first is computed for the widget, and can be edited.
-  const passedCard = ({ index, variable }: PassedValue, repeated: boolean) => {
+  const passedCard = ({ index, variable }: PassedValue, why: UnusedValue['why'] | null = null) => {
+    const repeated = why === 'repeated';
     const name = variable.VariableName ?? '';
     const property = passedProperty(name);
     const label = `Stop passing ${name}`;
     return (
       <FormulaCard
         name={name === '' ? '(no name)' : name}
+        label={why === null ? null : <UnusedLabel reason={WHY[why]} />}
         binding={{
           property,
           mode: variableMode(variable),
@@ -102,21 +105,11 @@ export function ReceivedValues({
             action={formulaButton(name, false)}
           />
         ) : (
-          <div key={`passed ${String(passed.index)}`}>{passedCard(passed, false)}</div>
+          <div key={`passed ${String(passed.index)}`}>{passedCard(passed)}</div>
         ),
       )}
       {unused.map(({ why, ...passed }) => (
-        <Stack key={`passed ${String(passed.index)}`} gap={2}>
-          {passedCard(passed, why === 'repeated')}
-          <Group gap={6} wrap="nowrap" align="flex-start">
-            <Badge size="xs" color="yellow" variant="light" style={{ flexShrink: 0 }}>
-              Unused
-            </Badge>
-            <Text size="xs" c="dimmed">
-              {WHY[why]}
-            </Text>
-          </Group>
-        </Stack>
+        <div key={`passed ${String(passed.index)}`}>{passedCard(passed, why)}</div>
       ))}
     </Stack>
   );

@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 /** Waits until all the page shows is saved in the browser. */
 export const saved = (page: Page) =>
-  expect(page.getByRole('status')).toHaveText('Saved in this browser');
+  expect(page.locator('[data-save-state]')).toHaveAttribute('data-save-state', 'saved');
 
 export const status = (page: Page) => page.getByRole('group', { name: 'Status' });
 

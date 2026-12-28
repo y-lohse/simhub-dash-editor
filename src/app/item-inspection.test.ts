@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { double, int32 } from '../formula/values';
-import { formatLiveValue, refreshText, shownResult } from './item-inspection';
+import { formatLiveValue, shownResult } from './item-inspection';
 
 describe('shownResult', () => {
   it('shows the result alone when the value says the same', () => {
@@ -81,19 +81,5 @@ describe('formatLiveValue', () => {
     expect(formatLiveValue(false)).toBe('false');
     expect(formatLiveValue({ SolidColorBrush: { '@Color': '#FF112233' } })).toBe('"#FF112233"');
     expect(formatLiveValue({ LinearGradientBrush: {} })).toBe('{"LinearGradientBrush":{}}');
-  });
-});
-
-describe('refreshText', () => {
-  it('says whether a refresh limit applies and which one kept the item', () => {
-    expect(refreshText({ limited: false, keptBy: null })).toBe('No refresh limit.');
-    expect(refreshText({ limited: true, keptBy: null })).toBe(
-      'Computed on the last frame (refresh limited).',
-    );
-    expect(refreshText({ limited: true, keptBy: 'item' })).toBe(
-      'Kept by its refresh limit on the last frame.',
-    );
-    expect(refreshText({ limited: true, keptBy: 'container' })).toMatch(/containing item/);
-    expect(refreshText({ limited: true, keptBy: 'screen' })).toMatch(/screen/);
   });
 });

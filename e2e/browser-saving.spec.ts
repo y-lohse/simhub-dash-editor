@@ -128,12 +128,32 @@ test('the status is not "saved" for a moment after a change', async ({ page }) =
   await page.evaluate(`
     new MutationObserver((records, observer) => {
       if (!document.querySelector('[aria-label="Items"]').textContent.includes('velocity')) return;
-      window.statusWithChange = document.querySelector('[role="status"]').textContent;
+      window.statusWithChange = document.querySelector('[data-save-state]').dataset.saveState;
       observer.disconnect();
     }).observe(document.body, { childList: true, characterData: true, subtree: true });
   `);
   await rename(page, 'velocity');
-  expect(await page.evaluate('window.statusWithChange')).toBe('Saving…');
+  expect(await page.evaluate('window.statusWithChange')).toBe('saving');
+});
+
+test('saving says nothing', async ({ page }) => {
+  await openFolder(page, editing);
+  await saved(page);
+  // Everything the top bar ever holds while the change is saved.
+  await page.evaluate(`
+    window.said = [];
+    const header = document.querySelector('header');
+    new MutationObserver(() => window.said.push(header.textContent)).observe(header, {
+      childList: true, characterData: true, subtree: true,
+    });
+  `);
+  await rename(page, 'velocity');
+  await saved(page);
+  const said = await page.evaluate<string[]>(
+    `[...window.said, document.querySelector('header').textContent]`,
+  );
+  expect(said.join()).not.toMatch(/saved|saving/i);
+  await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
 test('saving waits for a pause, except when the page is hidden or left', async ({ page }) => {
@@ -311,15 +331,18 @@ test('a failing save shows its reason, editing goes on and the next change tries
     };
   `);
   await openFolder(page, editing);
-  await expect(page.getByRole('status')).toHaveText(
-    "Not saved in this browser: the browser's storage is full",
-  );
+  const failure = page
+    .getByRole('alert')
+    .filter({ hasText: "Not saved in this browser: the browser's storage is full" });
+  await expect(failure).toBeVisible();
   await rename(page, 'velocity');
+  await expect(failure).toBeVisible();
 
   await page.evaluate('window.full = false');
   await rename(page, 'pace', 'velocity');
 
   await saved(page);
+  await expect(page.getByRole('alert')).toHaveCount(0);
   await page.reload();
   await expect(treeItem(page, 'TextItem', 'pace')).toBeVisible();
 });
