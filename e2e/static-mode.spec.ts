@@ -168,6 +168,7 @@ test('the shown screen stays in static mode, and live follows the game', async (
   await screen(page, 'Popup').click();
   await expect.poll(() => drawnText(page)).toBe('written popup');
   // Picked by hand, it stays in live too, whatever the game did meanwhile.
+  await openTestValues(page);
   await speed(page).fill('0');
   await speed(page).blur();
   await page.evaluate(`new Promise((resolve) => {
