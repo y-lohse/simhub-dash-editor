@@ -373,10 +373,11 @@ test('a text field keeps the arrows; a value typed there counts before a drag', 
   await click(page, 100, 80);
   const left = page.getByLabel('Inspected item').getByRole('textbox', { name: 'Left' });
   await left.fill('50');
+  // Up steps the number; the canvas does not move the item up as well, as Top below shows.
   await keys(page, 'ArrowLeft', 'ArrowUp');
-  await expect(left).toHaveValue('50');
+  await expect(left).toHaveValue('51');
   await drag(page, [100, 80], [110, 90]);
-  await expectPosition(page, 'box', 60, 50);
+  await expectPosition(page, 'box', 61, 50);
 });
 
 const lock = (page: Page, name: string) =>
