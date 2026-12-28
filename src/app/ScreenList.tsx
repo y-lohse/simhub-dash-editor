@@ -1,4 +1,4 @@
-import { ActionIcon, Badge, Box, Group, Text, UnstyledButton } from '@mantine/core';
+import { ActionIcon, Box, Group, Text, UnstyledButton } from '@mantine/core';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { DashboardFile } from '../model/dashboard';
 import { screenIdentity } from '../model/screen-identity';
@@ -17,8 +17,6 @@ interface Props {
   roles: boolean;
   /** The screen on the canvas. */
   shown: ScreenRef;
-  /** The main file's screen the automatic choice picks; null for a widget file or none. */
-  autoScreenIndex: number | null;
   onSelect: (screen: ScreenRef) => void;
   onRename: (screenIndex: number, name: string) => void;
   /** What takes the items being dragged for a screen; null when it takes none. */
@@ -40,7 +38,6 @@ export function ScreenList({
   heading,
   roles,
   shown,
-  autoScreenIndex,
   onSelect,
   onRename,
   itemDrop,
@@ -87,7 +84,6 @@ export function ScreenList({
               name={screen.Name ?? ''}
               label={screenLabel(screen.Name, screenIndex)}
               isShown={shown.fileName === file.fileName && shown.screenIndex === screenIndex}
-              isAuto={autoScreenIndex === screenIndex}
               marks={screenMarks(screen, roles)}
               onSelect={() => {
                 onSelect({ fileName: file.fileName, screenIndex });
@@ -125,7 +121,6 @@ interface RowProps {
   name: string;
   label: string;
   isShown: boolean;
-  isAuto: boolean;
   marks: ReturnType<typeof screenMarks>;
   onSelect: () => void;
   onRename: (name: string) => void;
@@ -140,7 +135,6 @@ function ScreenRow({
   name,
   label,
   isShown,
-  isAuto,
   marks,
   onSelect,
   onRename,
@@ -252,11 +246,6 @@ function ScreenRow({
               </Text>
             )}
           </Group>
-        )}
-        {isAuto && (
-          <Badge size="xs" variant="light" title="The screen Auto screen choice shows">
-            Auto
-          </Badge>
         )}
         {dropLine !== null && (
           <Box

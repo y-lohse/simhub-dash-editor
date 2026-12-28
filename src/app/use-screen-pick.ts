@@ -1,6 +1,6 @@
 // Which screen is picked by hand, opened through a widget or shown in static mode, as screens and
 // items are added, removed and moved.
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DashboardPackage, WidgetItem } from '../model/dashboard';
 import {
   backTo,
@@ -8,6 +8,7 @@ import {
   keptPick,
   openItem,
   pickScreen,
+  stayOn,
   type Followed,
   type ScreenPick,
 } from './opened-widgets';
@@ -26,7 +27,7 @@ export function useScreenPick(dashboardPackage: DashboardPackage) {
       fileName: dashboardPackage.main.fileName,
       screenIndex: 0,
     }),
-    auto: true,
+    follows: true,
     above: [],
   }));
   const pick = keptPick(dashboardPackage, stored);
@@ -45,6 +46,13 @@ export function useScreenPick(dashboardPackage: DashboardPackage) {
     else if (redone?.before === from) setPick(redone.shownAfter);
   }, [dashboardPackage, steps]);
 
+  const follow = useCallback(() => {
+    setPick(followed);
+  }, []);
+  const stay = useCallback((of: DashboardPackage, shown: ScreenRef) => {
+    setPick((current) => stayOn(current, holdScreen(of, shown)));
+  }, []);
+
   return {
     pick,
     /** Shows `screen`, chosen by hand while `from` is shown. */
@@ -56,9 +64,9 @@ export function useScreenPick(dashboardPackage: DashboardPackage) {
       if (shown.fileName !== pick.held.fileName) return;
       setPick((current) => ({ ...current, held: holdScreen(dashboardPackage, shown) }));
     },
-    setAuto: (auto: boolean) => {
-      setPick((current) => (auto ? followed(current) : { ...current, auto }));
-    },
+    follow,
+    /** Keeps the canvas on `shown`, which it may have been following the game to. */
+    stay,
     /** Opens a widget item of the canvas showing `from`, which shows its screen `screenIndex`. */
     open: (item: WidgetItem, screenIndex: number, from: ScreenRef) => {
       setPick(openItem(dashboardPackage, pick, from, item, screenIndex) ?? pick);
@@ -75,8 +83,8 @@ export function useScreenPick(dashboardPackage: DashboardPackage) {
       setPick(next);
     },
     /** Shows `screen`, chosen while `from` is shown, with the edit that makes `after`. */
-    showAfter: (after: DashboardPackage, screen: ScreenRef, from: ScreenRef, auto: boolean) => {
-      const next = { ...pickScreen(after, pick, from, screen), auto };
+    showAfter: (after: DashboardPackage, screen: ScreenRef, from: ScreenRef, follows: boolean) => {
+      const next = { ...pickScreen(after, pick, from, screen), follows };
       steps.set(after, { before: dashboardPackage, shownBefore: pick, shownAfter: next });
       setPick(next);
     },

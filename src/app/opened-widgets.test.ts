@@ -52,9 +52,9 @@ const open: DashboardPackage = {
 
 const at = (fileName: string, screenIndex: number): ScreenRef => ({ fileName, screenIndex });
 const RACE = at('Main.djson', 1);
-const dashboard = (auto: boolean): ScreenPick => ({
+const dashboard = (follows: boolean): ScreenPick => ({
   held: holdScreen(open, RACE),
-  auto,
+  follows,
   above: [],
 });
 
@@ -71,13 +71,13 @@ function opened(pick: ScreenPick, from: ScreenRef, path: string, screenIndex = 0
 }
 
 /** The canvases as text, `*` for one that follows by itself: `Main.djson 1* [0.0] › Dial.djson 0`. */
-const shown = ({ above, held, auto }: ScreenPick) =>
+const shown = ({ above, held, follows }: ScreenPick) =>
   [
     ...above.map(
       (canvas) =>
-        `${canvas.held.fileName} ${String(canvas.held.screenIndex)}${canvas.auto ? '*' : ''} [${canvas.opened?.path ?? ''}]`,
+        `${canvas.held.fileName} ${String(canvas.held.screenIndex)}${canvas.follows ? '*' : ''} [${canvas.opened?.path ?? ''}]`,
     ),
-    `${held.fileName} ${String(held.screenIndex)}${auto ? '*' : ''}`,
+    `${held.fileName} ${String(held.screenIndex)}${follows ? '*' : ''}`,
   ].join(' › ');
 
 const inLayer = opened(dashboard(true), RACE, '0.0');
@@ -101,7 +101,7 @@ describe('opening and leaving', () => {
     expect(livePick(open, dashboard(true), true)).toMatchObject({ screen: RACE, opened: [] });
   });
 
-  it('goes back to any level, following by itself again only when that shows the item', () => {
+  it('goes back to any level, following the game again only when that shows the item', () => {
     const shows = { choice: 1, pages: [1, 0] };
     expect(shown(backTo(nested, 1, shows))).toBe('Main.djson 1* [1] › Outer.djson 1*');
     expect(shown(backTo(nested, 0, shows))).toBe('Main.djson 1*');

@@ -78,7 +78,7 @@ export function useScreenActions({
       const change = deleteScreen(dashboardPackage, fileName, screenIndex);
       if (sameScreen(screen, shown)) {
         const neighbour = { fileName, screenIndex: change.screenIndex };
-        pick.showAfter(change.dashboardPackage, neighbour, shown, pick.pick.auto);
+        pick.showAfter(change.dashboardPackage, neighbour, shown, pick.pick.follows);
       }
       apply(change);
     },
