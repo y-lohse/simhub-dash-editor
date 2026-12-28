@@ -5,7 +5,7 @@ import { settingState } from '../model/item-settings';
 import { hasFormula, writtenPosition } from '../model/move-items';
 import { whyNotWritable, type BoxKey } from '../model/unsupported-item';
 import { typeName } from '../renderer/item-properties';
-import { FieldRow } from './FieldRow';
+import { CONTROL_OFFSET, FieldRow } from './FieldRow';
 import { FormulaCard } from './FormulaCard';
 import { unsupportedBinding } from './unsupported-binding';
 
@@ -62,7 +62,7 @@ export function UnsupportedField({
       <Stack gap={0}>
         {children}
         {formula && (
-          <Text size="xs" c="dimmed" ml={116}>
+          <Text size="xs" c="dimmed" ml={CONTROL_OFFSET}>
             Has a formula, shown in live mode.
           </Text>
         )}

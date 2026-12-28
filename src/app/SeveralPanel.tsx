@@ -1,7 +1,7 @@
 import { Box, Stack, Text, Title } from '@mantine/core';
 import { memo, type ReactNode } from 'react';
 import { settingState } from '../model/item-settings';
-import { FieldRow } from './FieldRow';
+import { CONTROL_OFFSET, FieldRow } from './FieldRow';
 import { SettingField } from './SettingField';
 import { settingName, SettingSections } from './SettingSections';
 import type { Setting } from './setting-table';
@@ -73,7 +73,7 @@ export const SeveralPanel = memo(function SeveralPanel({
           {...(setting.control === 'action' ? { action } : {})}
         />
         {bound > 0 && (
-          <Text size="xs" c="dimmed" ml={116}>
+          <Text size="xs" c="dimmed" ml={CONTROL_OFFSET}>
             {`${String(bound)} of ${count} items ${bound === 1 ? 'has' : 'have'} a formula, shown in live mode.`}
           </Text>
         )}

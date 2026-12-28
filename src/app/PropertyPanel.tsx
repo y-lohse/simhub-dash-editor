@@ -6,6 +6,7 @@ import { setActions } from '../model/button-item';
 import { updateItem } from '../model/edit-dashboard';
 import { settingDefault, settingState } from '../model/item-settings';
 import { passedName, withoutPassedValue } from '../model/received-values';
+import { CONTROL_OFFSET } from './FieldRow';
 import { FormulaButton } from './FormulaButton';
 import { FormulaCard } from './FormulaCard';
 import { isBindable } from './formula-target';
@@ -202,7 +203,7 @@ function Panel({
       <Stack key={setting.key} gap={0}>
         {input}
         {formula && (
-          <Text size="xs" c="dimmed" ml={116}>
+          <Text size="xs" c="dimmed" ml={CONTROL_OFFSET}>
             Has a formula, shown in live mode.
           </Text>
         )}

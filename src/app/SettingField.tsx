@@ -1,4 +1,4 @@
-import { ActionIcon, Switch, Text } from '@mantine/core';
+import { Switch, Text } from '@mantine/core';
 import { memo, useContext, useId, type ReactNode } from 'react';
 import type { Item } from '../model/dashboard';
 import { withBrush } from '../model/gradient';
@@ -17,6 +17,7 @@ import { ImageField } from './ImageField';
 import { withLineEndingsOf } from './line-endings';
 import { MultilineField } from './MultilineField';
 import { NumberSettingField } from './NumberSettingField';
+import { ResetButton } from './ResetButton';
 import { ScreenField } from './ScreenField';
 import type { EditedItem } from './setting-step';
 import { WidgetFileField } from './WidgetFileField';
@@ -36,7 +37,7 @@ interface Props {
   label: string;
   shortLabel: string;
   onEdit: OnEdit;
-  /** Shown before the reset button. */
+  /** Shown after the control. */
   extra: ReactNode;
   /** The action chosen, for the row that chooses a button's. */
   action?: ActionPick;
@@ -144,18 +145,10 @@ function Field({ targets, settings, label, shortLabel, onEdit, extra, action }: 
       }
       extra={extra}
       reset={
-        shown.resettable && setting.control !== 'image' ? (
-          <ActionIcon
-            variant="subtle"
-            color="gray"
-            size="sm"
-            aria-label={`Reset ${label.toLowerCase()}`}
-            title="Reset"
-            onClick={edit.reset}
-          >
-            ↺
-          </ActionIcon>
-        ) : null
+        <ResetButton
+          name={label.toLowerCase()}
+          onReset={shown.resettable && setting.control !== 'image' ? edit.reset : null}
+        />
       }
     />
   );

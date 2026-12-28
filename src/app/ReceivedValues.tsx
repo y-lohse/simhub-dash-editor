@@ -66,7 +66,7 @@ export function ReceivedValues({
         problems={repeated ? [] : problemsOf(property)}
         open={!repeated && openFormula === property}
         action={repeated ? null : formulaButton(name, true)}
-        reset={
+        remove={
           <ActionIcon
             variant="subtle"
             color="gray"
@@ -145,7 +145,6 @@ function OwnValue({
       <Box w={22} style={{ flexShrink: 0 }}>
         {action}
       </Box>
-      <Box w={22} style={{ flexShrink: 0 }} />
     </Group>
   );
 }
