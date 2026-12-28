@@ -208,6 +208,19 @@ export function stayOn(pick: ScreenPick, held: HeldScreen): ScreenPick {
 }
 
 /**
+ * The pick to compute during a drag or while typing, `began` being the screen on the canvas when it
+ * started: a canvas that follows the game shows it meanwhile. What static mode holds is left alone.
+ */
+export function pinnedPick(
+  dashboardPackage: DashboardPackage,
+  pick: ScreenPick,
+  began: HeldScreen,
+): ScreenPick {
+  const held = heldPlace(dashboardPackage, began);
+  return pick.follows && held.fileName === pick.held.fileName ? { ...pick, held } : pick;
+}
+
+/**
  * The screen SimHub would show on the canvas of `pick`, `shows` being computed from
  * `dashboardPackage`: the opened copy's, or the dashboard's for one that has no copy. Null until it
  * is computed for this canvas.

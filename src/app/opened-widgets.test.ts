@@ -12,10 +12,14 @@ import { asNewScreen } from '../model/screen-identity';
 import {
   backTo,
   followed,
+  gameScreen,
   keptPick,
   livePick,
+  openedKey,
   openItem,
   pickScreen,
+  pinnedPick,
+  stayOn,
   type ScreenPick,
 } from './opened-widgets';
 import { holdScreen, type ScreenRef } from './shown-screen';
@@ -139,6 +143,42 @@ describe('opening and leaving', () => {
     });
     expect(shown(followed(spare))).toBe('Main.djson 0*');
     expect(shown(backTo(spare, 0, { choice: 1, pages: [] }))).toBe('Main.djson 0*');
+  });
+});
+
+describe('the screen SimHub would show', () => {
+  const pages = (key: string, ...list: number[]) => ({ key, pages: list });
+
+  it('is the choice on the dashboard and the opened copy’s on a widget, by identity', () => {
+    const main = gameScreen(open, dashboard(true), 1, null);
+    expect(main?.canvas).toBe('');
+    const { dashboardPackage } = moveScreen(open, 'Main.djson', 1, 0);
+    expect(gameScreen(dashboardPackage, dashboard(true), 0, null)).toEqual(main);
+    const copy = gameScreen(open, nested, 1, pages(openedKey(nested), 1, 0));
+    expect(copy?.canvas).not.toBe('');
+    expect(gameScreen(open, nested, 0, pages(openedKey(nested), 1, 0))).toEqual(copy);
+    expect(gameScreen(open, nested, 1, pages(openedKey(nested), 1, 1))).not.toEqual(copy);
+    // Not computed for this copy yet.
+    expect(gameScreen(open, nested, 1, pages(openedKey(outer), 1))).toBeNull();
+  });
+
+  it('is the dashboard’s for a widget file opened by itself', () => {
+    const first = at('Main.djson', 0);
+    const main = { ...dashboard(true), held: holdScreen(open, first) };
+    const spare = pickScreen(open, main, first, at('Spare.djson', 0));
+    expect(gameScreen(open, spare, 1, null)).toEqual(gameScreen(open, main, 1, null));
+  });
+
+  it('pins a following canvas to the screen it showed, and leaves a held one', () => {
+    const began = holdScreen(open, at('Main.djson', 0));
+    expect(shown(pinnedPick(open, dashboard(true), began))).toBe('Main.djson 0*');
+    expect(shown(pinnedPick(open, dashboard(false), began))).toBe('Main.djson 1');
+  });
+
+  it('holds a following canvas where it is, and leaves a held one', () => {
+    const here = holdScreen(open, at('Main.djson', 0));
+    expect(shown(stayOn(dashboard(true), here))).toBe('Main.djson 0');
+    expect(shown(stayOn(dashboard(false), here))).toBe('Main.djson 1');
   });
 });
 

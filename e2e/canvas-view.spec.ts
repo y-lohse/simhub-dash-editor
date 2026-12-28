@@ -243,7 +243,7 @@ test('another shown screen fits; live frames do not move the view', async ({ pag
   await page.waitForTimeout(500);
   await expect(level(page)).toHaveText('100%');
 
-  // With Auto on, the game state changes the shown screen by itself.
+  // In live mode the game state changes the shown screen by itself.
   await page.getByRole('group', { name: 'Game state' }).getByText('In pits').click();
   await expect(level(page)).toHaveText(fitted);
   await button(page, 'Zoom to 100%').click();

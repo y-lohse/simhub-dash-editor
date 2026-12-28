@@ -40,6 +40,10 @@ export function GameStateControl({ gameState, onGameStateChange, onPick, disable
           onClick={({ target }) => {
             if (target instanceof HTMLInputElement) onPick();
           }}
+          // Nor does Space click a radio that is already checked.
+          onKeyDown={({ key, target }) => {
+            if ((key === ' ' || key === 'Enter') && target instanceof HTMLInputElement) onPick();
+          }}
         />
       </Group>
     </Tooltip>

@@ -44,7 +44,7 @@ import { withLiveFrame } from './live-screen-assets';
 import type { Guides } from './guides';
 import { NewDashboardDialog } from './NewDashboardDialog';
 import type { Edit, GuideEdit } from './open-document';
-import { gameScreen, livePick } from './opened-widgets';
+import { gameScreen, livePick, pinnedPick } from './opened-widgets';
 import type { CanvasMode } from './ModeControl';
 import { itemProblems, problemItemPath } from './problem-item';
 import { ScreenCanvas } from './ScreenCanvas';
@@ -60,7 +60,7 @@ import { useArrange } from './use-arrange';
 import { useBusy } from './use-busy';
 import { useFollowGame } from './use-follow-game';
 import { WidgetFilesContext } from './widget-context';
-import { placeIn, sameScreen, type ScreenRef } from './shown-screen';
+import { holdScreen, placeIn, sameScreen, type HeldScreen, type ScreenRef } from './shown-screen';
 import { hardwareFields, hardwareTestValues } from './hardware-values';
 import { SidePanel } from './SidePanel';
 import { localDateTicks } from './temporal-text';
@@ -207,11 +207,15 @@ export function DashboardView({
     onCanvas.current();
   }, []);
   const busy = useBusy(holdShown);
+  const [began, setBegan] = useState<HeldScreen | null>(null);
   // Static mode holds the screen that was shown when it was entered, a drag or typing the one
   // shown when it began.
   const computedPick = useMemo(
-    () => livePick(dashboardPackage, pick, drawsStatic || busy !== null),
-    [dashboardPackage, pick, drawsStatic, busy],
+    () =>
+      drawsStatic || busy === null || began === null
+        ? livePick(dashboardPackage, pick, drawsStatic)
+        : livePick(dashboardPackage, pinnedPick(dashboardPackage, pick, began), true),
+    [dashboardPackage, pick, drawsStatic, busy, began],
   );
   const {
     frame: live,
@@ -243,7 +247,7 @@ export function DashboardView({
   );
   useEffect(() => {
     onCanvas.current = () => {
-      screenPick.hold(shown);
+      setBegan(holdScreen(dashboardPackage, shown));
     };
   });
   const game = useMemo(
