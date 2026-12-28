@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { openProblems, openTestValues } from './editor';
+import { openProblems, openTestValues, saved } from './editor';
 
 const fixture = fileURLToPath(new URL('./fixtures/TestValues', import.meta.url));
 
@@ -202,6 +202,38 @@ test('a 0/1 input is a switch that gives formulas the numbers 1 and 0', async ({
   await expect(abs).toContainText('On');
   await abs.getByRole('switch').uncheck();
   await expect(variableValue(page, 'Abs')).toHaveText('0');
+});
+
+test('a saved value a switch cannot show is kept until the switch is used', async ({ page }) => {
+  await openControls(page);
+  const abs = () => row(page, 'DataCorePlugin.GameData.ABSActive');
+  await abs().getByRole('switch').check();
+  await saved(page);
+  // As saved when the input still had a slider.
+  await page.evaluate(`new Promise((resolve, reject) => {
+    const open = indexedDB.open('simhub-dash-editor');
+    open.onsuccess = () => {
+      const transaction = open.result.transaction('dashboard', 'readwrite');
+      const store = transaction.objectStore('dashboard');
+      const read = store.get('open');
+      read.onsuccess = () => {
+        const record = read.result;
+        record.testState.setValues.set('DataCorePlugin.GameData.ABSActive', { type: 'number', value: 57 });
+        store.put(record, 'open');
+      };
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+    };
+  })`);
+  await page.reload();
+  await page.getByRole('tab', { name: 'Variables', exact: true }).click();
+  await openTestValues(page);
+
+  await expect(abs()).toContainText('57 (not 0 or 1)');
+  await expect(abs().getByRole('switch')).not.toBeChecked();
+  await expect(variableValue(page, 'Abs')).toHaveText('57');
+  await abs().getByRole('switch').check();
+  await expect(variableValue(page, 'Abs')).toHaveText('1');
 });
 
 test('a brake temperature slider reaches several hundred degrees', async ({ page }) => {
