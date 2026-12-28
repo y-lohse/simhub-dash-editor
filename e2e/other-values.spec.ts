@@ -110,7 +110,9 @@ test('a failing variable shows its problem when selected, until it computes', as
   await openOtherTab(page);
   await page.getByRole('tab', { name: 'Variables', exact: true }).click();
   await variable(page, 'Wheel4').click();
-  const problem = page.getByText('no test value for getcontrollerbuttonstate("Wheel", 4)');
+  // Only there: the page has the same text elsewhere.
+  const settings = page.getByRole('region', { name: 'Variable settings' });
+  const problem = settings.getByText('no test value for getcontrollerbuttonstate("Wheel", 4)');
   await expect(problem.first()).toBeVisible();
   await page.getByRole('tab', { name: 'Test values' }).click();
   await panel(page).getByRole('tab', { name: 'Other' }).click();
@@ -118,5 +120,7 @@ test('a failing variable shows its problem when selected, until it computes', as
     .getByRole('group', { name: "getcontrollerbuttonstate('Wheel', 4)" })
     .getByRole('combobox')
     .selectOption('boolean');
+  await panel(page).getByRole('tab', { name: 'Properties' }).click();
+  await expect(settings).toBeVisible();
   await expect(problem).toHaveCount(0);
 });
