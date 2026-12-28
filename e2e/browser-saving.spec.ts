@@ -88,8 +88,7 @@ test('a reload brings the dashboard back with its changes and test values', asyn
 
   await expect(page.getByRole('radio', { name: 'Idle' })).toBeChecked();
   expect(await page.evaluate('window.sawStartPage')).toBe(false);
-  await expect(page.getByRole('switch', { name: 'Auto screen choice' })).toBeChecked();
-  // The first screen follows the automatic choice: "Garage" is the idle one.
+  // The canvas follows the game: "Garage" is the idle one.
   await expect(
     page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Garage' }),
   ).toHaveAttribute('aria-pressed', 'true');

@@ -31,7 +31,6 @@ const back = (page: Page, name: string) =>
 const note = (page: Page) => path(page).getByRole('note');
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Screens' });
 const screen = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
-const auto = (page: Page) => page.getByRole('switch', { name: 'Auto screen choice' });
 const zoom = (page: Page) => page.getByLabel('Zoom level');
 const panel = (page: Page) => page.getByLabel('Inspected item');
 const undo = async (page: Page) => {
@@ -222,32 +221,26 @@ test('a widget in a widget: the path goes back to any level, and the views come 
   await expect(path(page)).toHaveCount(0);
   await expect(treeItem(page, 'WidgetItem', 'outer')).toHaveAttribute('aria-selected', 'true');
   await expect(zoom(page)).toHaveText(zoomed ?? '');
-  await expect(auto(page)).toBeChecked();
 });
 
-test('a screen of the widget picked by hand is shown for the same copy, until Auto', async ({
+test('a screen of the widget picked by hand is shown for the same copy, until the game is', async ({
   page,
 }) => {
   await openFolder(page, fixture);
   await expectColour(page, 800, 120, 275, GREEN);
   await doubleClick(page, 800, 120, 275);
-  await expect(auto(page)).toBeChecked();
   await screen(page, 'Closed').click();
   await expectColour(page, 300, 150, 75, MAGENTA);
-  await expect(auto(page)).not.toBeChecked();
   await expect(path(page)).toHaveText(/^Widgets›outer/);
-  await expect(nav(page).getByRole('listitem').filter({ hasText: 'Open' })).toContainText('Auto');
-  await auto(page).click();
+  await page.getByRole('group', { name: 'Game state' }).getByText('Driving').click();
   await expect(screen(page, 'Open')).toHaveAttribute('aria-pressed', 'true');
 
   // The dashboard goes on with the screen the widget is on, whatever the game does.
   await page.getByRole('group', { name: 'Game state' }).getByText('In pits').click();
-  await expect(nav(page).getByRole('listitem').filter({ hasText: 'Pits' })).toContainText('Auto');
   await expect(path(page)).toHaveText(/^Widgets›outer/);
   await back(page, 'Widgets');
   await expect(screen(page, 'Race')).toHaveAttribute('aria-pressed', 'true');
   await expect(treeItem(page, 'WidgetItem', 'outer')).toHaveAttribute('aria-selected', 'true');
-  await expect(auto(page)).not.toBeChecked();
 });
 
 test('opened from the list: the first copy, a hidden one, or none', async ({ page }) => {

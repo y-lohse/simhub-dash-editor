@@ -1,0 +1,29 @@
+{
+  "Version": 2,
+  "Id": "6f0c1a52-6c33-4d5e-9b1a-1d3b9f0e0274",
+  "BaseWidth": 800,
+  "BaseHeight": 480,
+  "BackgroundColor": "#FF000000",
+  "Screens": [
+    {
+      "Name": "Race",
+      "InGameScreen": true,
+      "IdleScreen": true,
+      "Items": [
+        {
+          "$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Models.WidgetItem, SimHub.Plugins",
+          "Name": "lamp",
+          "FileName": "Lamp.djson",
+          "InitialScreenIndex": 0,
+          "AutoSize": false,
+          "EnableScreenRolesAndActivation": true,
+          "Visible": true,
+          "Left": 200,
+          "Top": 120,
+          "Width": 400,
+          "Height": 240
+        }
+      ]
+    }
+  ]
+}

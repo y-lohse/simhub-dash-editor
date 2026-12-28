@@ -10,17 +10,19 @@ import {
   type WidgetItem,
 } from '../model/dashboard';
 import { fileWithIdentity } from '../model/file-identity';
+import { screenIdentity } from '../model/screen-identity';
 import { widgetFileNamed } from '../model/widget-files';
 import { canShow, wayToWidget } from '../model/widget-uses';
 import { heldPlace, holdScreen, type HeldScreen, type ScreenRef } from './shown-screen';
+import type { GameScreen } from './watch-game';
 
 interface Canvas {
   readonly held: HeldScreen;
   /**
-   * Whether the screen follows by itself instead: the automatic choice on the dashboard, the screen
-   * the item shows for an opened widget.
+   * Whether the screen follows the game instead: the one SimHub would show on the dashboard, the one
+   * the item shows for an opened widget. False for one picked by hand.
    */
-  readonly auto: boolean;
+  readonly follows: boolean;
 }
 
 /** A canvas something was opened from, showing `held` meanwhile. */
@@ -42,9 +44,9 @@ export interface LivePick {
   readonly key: string;
 }
 
-/** What each canvas shows when it follows by itself, as of the last frame. */
+/** What each canvas shows when it follows the game, as of the last frame. */
 export interface Followed {
-  /** The dashboard's automatic choice. */
+  /** The screen SimHub would show of the dashboard. */
   readonly choice: number | null;
   /** The screen each opened item shows, the outermost first. */
   readonly pages: readonly number[];
@@ -58,7 +60,7 @@ export function openedKey({ above }: ScreenPick): string {
 const firstComputed = ({ above }: ScreenPick) =>
   above.findLastIndex(({ opened }) => opened === null) + 1;
 
-/** What to compute for `pick`; with `still`, a screen that follows by itself stays as held. */
+/** What to compute for `pick`; with `still`, a screen that follows the game stays as held. */
 export function livePick(
   dashboardPackage: DashboardPackage,
   pick: ScreenPick,
@@ -66,12 +68,12 @@ export function livePick(
 ): LivePick | null {
   const from = firstComputed(pick);
   const [root, ...others] = [...pick.above.slice(from), pick];
-  if (others.length === 0 && root.auto && !still) return null;
+  if (others.length === 0 && root.follows && !still) return null;
   const opened = pick.above.slice(from).flatMap(({ opened: item }, index): OpenedStep[] => {
     const next = others[index];
     const file = next && fileNamed(dashboardPackage, next.held.fileName);
     if (item === null || next === undefined || file === undefined) return [];
-    const follows = next === pick && pick.auto && !still;
+    const follows = next === pick && pick.follows && !still;
     return [{ path: item.path, file, screenIndex: follows ? null : next.held.screenIndex }];
   });
   return { screen: root.held, opened, key: openedKey(pick) };
@@ -87,7 +89,7 @@ export function keptPick(dashboardPackage: DashboardPackage, pick: ScreenPick): 
     const next = (pick.above[index + 1] ?? pick).held.file;
     const kept = keptAbove(dashboardPackage, canvas, next);
     if (kept === null) {
-      return { held: heldPlace(dashboardPackage, canvas.held), auto: canvas.auto, above };
+      return { held: heldPlace(dashboardPackage, canvas.held), follows: canvas.follows, above };
     }
     above.push(kept);
   }
@@ -146,8 +148,11 @@ export function openItem(
   const opened = { id, path: place.path };
   return {
     held: holdScreen(dashboardPackage, { fileName: file.fileName, screenIndex }),
-    auto: true,
-    above: [...pick.above, { held: holdScreen(dashboardPackage, from), auto: pick.auto, opened }],
+    follows: true,
+    above: [
+      ...pick.above,
+      { held: holdScreen(dashboardPackage, from), follows: pick.follows, opened },
+    ],
   };
 }
 
@@ -164,49 +169,92 @@ export function pickScreen(
 ): ScreenPick {
   const held = holdScreen(dashboardPackage, screen);
   const { fileName } = screen;
-  if (fileName === pick.held.fileName) return { held, auto: false, above: pick.above };
+  if (fileName === pick.held.fileName) return { held, follows: false, above: pick.above };
   const level = pick.above.findIndex((canvas) => canvas.held.fileName === fileName);
   if (level >= 0 || fileName === dashboardPackage.main.fileName) {
-    return { held, auto: false, above: pick.above.slice(0, Math.max(level, 0)) };
+    return { held, follows: false, above: pick.above.slice(0, Math.max(level, 0)) };
   }
-  const dashboard = pick.above[0] ?? { held: holdScreen(dashboardPackage, from), auto: pick.auto };
+  const dashboard = pick.above[0] ?? {
+    held: holdScreen(dashboardPackage, from),
+    follows: pick.follows,
+  };
   const way = wayToWidget(dashboardPackage, fileName);
   const fromMain = way[0]?.fileName === dashboardPackage.main.fileName;
   const items = way.map((use, index): CanvasAbove => ({
     held: holdScreen(dashboardPackage, use),
     // A widget file by itself has nothing to follow.
-    auto: index > 0 || (fromMain && dashboard.auto),
+    follows: index > 0 || (fromMain && dashboard.follows),
     opened: { id: use.id, path: use.path },
   }));
   return {
     held,
-    auto: false,
+    follows: false,
     above: fromMain ? items : [{ ...dashboard, opened: null }, ...items],
   };
 }
 
-/** Lets the canvas follow by itself again. A widget file without an item leaves for the dashboard. */
+/** Lets the canvas follow the game again. A widget file without an item leaves for the dashboard. */
 export function followed(pick: ScreenPick): ScreenPick {
   const [dashboard] = pick.above;
   const alone = pick.above.at(-1)?.opened === null;
-  return alone && dashboard !== undefined
-    ? { held: dashboard.held, auto: true, above: [] }
-    : { ...pick, auto: true };
+  if (alone && dashboard !== undefined) return { held: dashboard.held, follows: true, above: [] };
+  return pick.follows ? pick : { ...pick, follows: true };
+}
+
+/** Keeps the canvas on `held`, as if it had been picked by hand. */
+export function stayOn(pick: ScreenPick, held: HeldScreen): ScreenPick {
+  if (!pick.follows || held.fileName !== pick.held.fileName) return pick;
+  return { ...pick, held, follows: false };
 }
 
 /**
- * Goes back to `pick.above[level]`, on the screen with the opened item. It follows by itself again
- * if it did and that shows this screen now.
+ * The pick to compute during a drag or while typing, `began` being the screen on the canvas when it
+ * started: a canvas that follows the game shows it meanwhile. What static mode holds is left alone.
+ */
+export function pinnedPick(
+  dashboardPackage: DashboardPackage,
+  pick: ScreenPick,
+  began: HeldScreen,
+): ScreenPick {
+  const held = heldPlace(dashboardPackage, began);
+  return pick.follows && held.fileName === pick.held.fileName ? { ...pick, held } : pick;
+}
+
+/**
+ * The screen SimHub would show on the canvas of `pick`, `shows` being computed from
+ * `dashboardPackage`: the opened copy's, or the dashboard's for one that has no copy. Null until it
+ * is computed for this canvas.
+ */
+export function gameScreen(
+  dashboardPackage: DashboardPackage,
+  pick: ScreenPick,
+  choice: number | null,
+  opened: { readonly key: string; readonly pages: readonly number[] } | null,
+): GameScreen | null {
+  const copy = (pick.above.at(-1)?.opened ?? null) !== null;
+  if (copy && opened?.key !== openedKey(pick)) return null;
+  const file = copy ? fileWithIdentity(dashboardPackage, pick.held.file) : dashboardPackage.main;
+  const screenIndex = copy ? (opened?.pages.at(-1) ?? null) : choice;
+  if (file === undefined || screenIndex === null) return null;
+  return {
+    canvas: copy ? `${openedKey(pick)}/${pick.held.file}` : '',
+    screen: screenIdentity(file.dashboard.Screens?.[screenIndex], screenIndex),
+  };
+}
+
+/**
+ * Goes back to `pick.above[level]`, on the screen with the opened item. It follows the game again if
+ * it did and that shows this screen now.
  */
 export function backTo(pick: ScreenPick, level: number, { choice, pages }: Followed): ScreenPick {
   const canvas = pick.above[level];
   if (canvas === undefined) return pick;
-  const { held, auto, opened } = canvas;
+  const { held, follows, opened } = canvas;
   const first = firstComputed(pick);
   const shows = level === 0 ? choice : pages[level - first - 1];
   return {
     held,
-    auto: auto && (opened === null || shows === held.screenIndex),
+    follows: follows && (opened === null || shows === held.screenIndex),
     above: pick.above.slice(0, level),
   };
 }

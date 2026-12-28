@@ -63,11 +63,17 @@ test('the shown screen and the game state stay through Preview', async ({ page }
   const garage = page.getByRole('button', { name: 'Garage', exact: true });
   await garage.click();
   await preview(page).click();
-  await page.getByRole('group', { name: 'Game state' }).getByText('In pits').click();
   await page.keyboard.press('Escape');
   await expect(garage).toHaveAttribute('aria-pressed', 'true');
+
+  await preview(page).click();
+  await page.getByRole('group', { name: 'Game state' }).getByText('In pits').click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Pit lane', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(page.getByRole('radio', { name: 'In pits' })).toBeChecked();
-  await expect(page.getByRole('switch', { name: 'Auto screen choice' })).not.toBeChecked();
 });
 
 test('Esc leaves Preview, but closes an open menu first', async ({ page }) => {
@@ -101,7 +107,7 @@ test('the tree lists the front item first and selects the right item', async ({ 
   await expect(inspected.getByRole('textbox', { name: 'Name' })).toHaveValue('broken');
 });
 
-test('selecting under Auto acts on the screen Auto shows', async ({ page }) => {
+test('selecting acts on the screen the game shows', async ({ page }) => {
   await open(page, switching);
   await page.getByRole('group', { name: 'Game state' }).getByText('In pits').click();
   await expect(page.getByRole('button', { name: 'Pit lane', exact: true })).toHaveAttribute(
@@ -112,7 +118,6 @@ test('selecting under Auto acts on the screen Auto shows', async ({ page }) => {
   await item.click();
   await expect(item).toHaveAttribute('aria-selected', 'true');
   await expect(right(page).getByLabel('Inspected item')).toBeVisible();
-  await expect(page.getByRole('switch', { name: 'Auto screen choice' })).toBeChecked();
 });
 
 test('a problem click reveals and selects its item and shows Properties', async ({ page }) => {

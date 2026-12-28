@@ -39,7 +39,6 @@ const dashboardSettings = (page: Page) => page.getByRole('region', { name: 'Dash
 const field = (page: Page, name: string) => settings(page).getByLabel(name, { exact: true });
 const status = (page: Page) => settings(page).getByRole('status', { name: 'Screen status' });
 const editor = (page: Page) => page.getByRole('region', { name: 'Formula editor' });
-const auto = (page: Page) => page.getByRole('switch', { name: 'Auto screen choice' });
 const undo = async (page: Page) => {
   await page.evaluate('document.activeElement.blur()');
   await keys(page, 'ControlOrMeta+z');
@@ -82,8 +81,8 @@ test('a pit warning overlay with a formula shows over the screen, and undo takes
   await formula.pressSequentially('[IsInPitLane]');
   await expect(status(page)).toHaveText('On now: yes. Showing now: no.');
 
-  // Back to the automatic choice, which shows "Race"; the overlay's settings stay.
-  await auto(page).check();
+  // Back to the game, which shows "Race"; the overlay's settings stay.
+  await page.getByRole('group', { name: 'Game state' }).getByText('Driving').click();
   await expect(screen(page, 'Race')).toHaveAttribute('aria-pressed', 'true');
   await expect(settings(page)).toContainText('The canvas shows “Race”.');
   await expect.poll(() => centre(page)).toBe(RED);
@@ -141,14 +140,19 @@ test('one background screen is shared by two screens', async ({ page }) => {
   await expect(notice).toHaveCount(0);
 });
 
-test('roles and the on/off formula move the automatic choice and the metadata', async ({
+test('roles and the on/off formula change what the game shows, not the edited screen', async ({
   page,
 }) => {
   await select(page, 'Race');
-  await auto(page).check();
+  await page.getByRole('group', { name: 'Game state' }).getByText('Driving').click();
   await expect.poll(() => centre(page)).toBe(RED);
 
+  // The canvas followed the game; editing the screen's settings keeps it there.
   await settings(page).getByRole('checkbox', { name: 'Driving' }).uncheck();
+  await expect(screen(page, 'Race')).toHaveAccessibleDescription('Shows when: Pits');
+  await expect(screen(page, 'Race')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => centre(page)).toBe(RED);
+  await page.getByRole('group', { name: 'Game state' }).getByText('Driving').click();
   await expect(screen(page, 'Practice')).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => centre(page)).toBe(GREEN);
   await expect(screen(page, 'Race')).toHaveAccessibleDescription('Shows when: Pits');

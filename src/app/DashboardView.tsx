@@ -44,7 +44,7 @@ import { withLiveFrame } from './live-screen-assets';
 import type { Guides } from './guides';
 import { NewDashboardDialog } from './NewDashboardDialog';
 import type { Edit, GuideEdit } from './open-document';
-import { livePick } from './opened-widgets';
+import { gameScreen, livePick, pinnedPick } from './opened-widgets';
 import type { CanvasMode } from './ModeControl';
 import { itemProblems, problemItemPath } from './problem-item';
 import { ScreenCanvas } from './ScreenCanvas';
@@ -57,8 +57,10 @@ import type { SaveStatus } from './saver';
 import { ProblemSection, StatusLine } from './StatusLine';
 import { TopBar } from './TopBar';
 import { useArrange } from './use-arrange';
+import { useBusy } from './use-busy';
+import { useFollowGame } from './use-follow-game';
 import { WidgetFilesContext } from './widget-context';
-import { placeIn, sameScreen, type ScreenRef } from './shown-screen';
+import { holdScreen, placeIn, sameScreen, type HeldScreen, type ScreenRef } from './shown-screen';
 import { hardwareFields, hardwareTestValues } from './hardware-values';
 import { SidePanel } from './SidePanel';
 import { localDateTicks } from './temporal-text';
@@ -148,7 +150,7 @@ export function DashboardView({
   const files = [main, ...widgets];
   const screenPick = useScreenPick(dashboardPackage);
   const { pick } = screenPick;
-  const { held: selected, auto, above } = pick;
+  const { held: selected, above } = pick;
   const { setValues, field, setHardware, gameState } = testState;
   const fonts = useDashboardFonts(dashboardPackage.fonts);
   const images = useDashboardImages(dashboardPackage);
@@ -199,10 +201,21 @@ export function DashboardView({
   const onSample = useCallback((state: LiveState) => {
     sampleInspection.current(state);
   }, []);
-  // Static mode holds the screen that was shown when it was entered.
+  // The screen on the canvas, for handlers that must keep it; known only further down.
+  const onCanvas = useRef<() => void>(() => undefined);
+  const holdShown = useCallback(() => {
+    onCanvas.current();
+  }, []);
+  const busy = useBusy(holdShown);
+  const [began, setBegan] = useState<HeldScreen | null>(null);
+  // Static mode holds the screen that was shown when it was entered, a drag or typing the one
+  // shown when it began.
   const computedPick = useMemo(
-    () => livePick(dashboardPackage, pick, drawsStatic),
-    [dashboardPackage, pick, drawsStatic],
+    () =>
+      drawsStatic || busy === null || began === null
+        ? livePick(dashboardPackage, pick, drawsStatic)
+        : livePick(dashboardPackage, pinnedPick(dashboardPackage, pick, began), true),
+    [dashboardPackage, pick, drawsStatic, busy, began],
   );
   const {
     frame: live,
@@ -232,6 +245,16 @@ export function DashboardView({
     () => (source === null ? null : placeIn(source, dashboardPackage, shown)) ?? shown,
     [dashboardPackage, source, shown],
   );
+  useEffect(() => {
+    onCanvas.current = () => {
+      setBegan(holdScreen(dashboardPackage, shown));
+    };
+  });
+  const game = useMemo(
+    () => (source === null ? null : gameScreen(source, pick, choice?.screenIndex ?? null, opened)),
+    [source, pick, choice, opened],
+  );
+  useFollowGame(game, source, mode === 'static' && !preview ? 'static' : busy, screenPick.follow);
   const selectedFile = files.find((file) => file.fileName === shown.fileName);
   const selectedScreen = selectedFile?.dashboard.Screens?.[shown.screenIndex];
   const shownFileName = shown.fileName;
@@ -306,12 +329,27 @@ export function DashboardView({
     setTab('properties');
     setRightCollapsed(false);
   }, [setTab, setRightCollapsed]);
+  // Settings choose screens: the canvas must not leave the screen as they are edited.
+  const { stay } = screenPick;
+  const stayShown = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    stayShown.current = () => {
+      if (!drawsStatic) stay(dashboardPackage, shown);
+    };
+  });
+  const editScreenSettings = useCallback<typeof onEdit>(
+    (edit, gesture) => {
+      stayShown.current();
+      onEdit(edit, gesture);
+    },
+    [onEdit],
+  );
   const screenSettings = useScreenSettings({
     dashboardPackage,
     shownFileName,
     itemPicks: itemSelection.picks,
     preview,
-    onEdit,
+    onEdit: editScreenSettings,
   });
   const { close: closeScreenSettings, sample: sampleScreen } = screenSettings;
   const showVariable = useCallback(() => {
@@ -546,11 +584,7 @@ export function DashboardView({
         onGameStateChange={(next) => {
           onTestStateChange({ gameState: next });
         }}
-        auto={auto}
-        onAutoChange={(on) => {
-          if (!on) screenPick.hold(shown);
-          screenPick.setAuto(on);
-        }}
+        onGameStatePick={screenPick.follow}
         preview={preview}
         onPreviewChange={setPreview}
         onExport={onExport}
@@ -643,13 +677,6 @@ export function DashboardView({
                     )
                   }
                   shown={shown}
-                  autoScreenIndex={
-                    file === main
-                      ? (choice?.screenIndex ?? null)
-                      : file === selectedFile
-                        ? (opened?.pages.at(-1) ?? null)
-                        : null
-                  }
                   roles={rolesApply.has(file.fileName)}
                   onSelect={(screen) => {
                     showScreen(screen);

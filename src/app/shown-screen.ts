@@ -11,7 +11,7 @@ export interface ScreenRef {
 
 /** What the app shows of the main file's automatic screen choice. */
 export interface AutoChoice {
-  /** The screen Auto shows, in the main file; null when it has no screens. */
+  /** The screen SimHub would show of the main file; null when it has no screens. */
   readonly screenIndex: number | null;
   readonly problems: readonly ScreenProblem[];
 }

@@ -17,8 +17,7 @@ interface Props {
   onModeChange: (mode: CanvasMode) => void;
   gameState: GameState;
   onGameStateChange: (gameState: GameState) => void;
-  auto: boolean;
-  onAutoChange: (auto: boolean) => void;
+  onGameStatePick: () => void;
   preview: boolean;
   onPreviewChange: (preview: boolean) => void;
   onExport: () => void;
@@ -34,8 +33,7 @@ export function TopBar({
   onModeChange,
   gameState,
   onGameStateChange,
-  auto,
-  onAutoChange,
+  onGameStatePick,
   preview,
   onPreviewChange,
   onExport,
@@ -89,8 +87,7 @@ export function TopBar({
           disabled={mode === 'static' && !preview}
           gameState={gameState}
           onGameStateChange={onGameStateChange}
-          auto={auto}
-          onAutoChange={onAutoChange}
+          onPick={onGameStatePick}
         />
         <Button
           size="xs"

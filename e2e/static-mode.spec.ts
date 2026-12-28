@@ -38,16 +38,9 @@ const mode = (page: Page) => page.getByRole('radiogroup', { name: 'Canvas mode' 
 const modeRadio = (page: Page, name: 'Live' | 'Static') => mode(page).getByRole('radio', { name });
 const chooseMode = (page: Page, name: 'Live' | 'Static') =>
   mode(page).getByText(name, { exact: true }).click();
-const auto = (page: Page) => page.getByRole('switch', { name: 'Auto screen choice' });
 const screen = (page: Page, name: string) =>
   page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name, exact: true });
-const autoBadgeRow = (page: Page) =>
-  page
-    .getByRole('navigation', { name: 'Screens' })
-    .getByRole('listitem')
-    .filter({
-      has: page.getByTitle('The screen Auto screen choice shows'),
-    });
+const idle = (page: Page) => page.getByRole('radio', { name: 'Idle' });
 const speed = (page: Page) =>
   page.getByRole('textbox', { name: 'DataCorePlugin.GameData.SpeedKmh' });
 // A formula with no row of its own, so its result also shows in static mode.
@@ -125,7 +118,7 @@ test('Preview from static mode shows the live dashboard and returns to static', 
   await preview(page).click();
   await expect.poll(() => drawnText(page)).toMatch(/frames \d+/);
   await expect(modeRadio(page, 'Static')).toBeDisabled();
-  await expect(auto(page)).toBeEnabled();
+  await expect(idle(page)).toBeEnabled();
   await page.keyboard.press('s');
   await expect(modeRadio(page, 'Static')).toBeChecked();
 
@@ -136,29 +129,27 @@ test('Preview from static mode shows the live dashboard and returns to static', 
   await expect(treeItem(page, 'TextItem', 'count')).toHaveAttribute('aria-selected', 'true');
 });
 
-test('the shown screen stays in static mode, and Auto goes on in live', async ({ page }) => {
+test('the shown screen stays in static mode, and live follows the game', async ({ page }) => {
   await openTestValues(page);
   await chooseMode(page, 'Static');
-  await expect(auto(page)).toBeDisabled();
-  await expect(auto(page)).toBeChecked();
-  await expect(page.getByRole('radio', { name: 'Idle' })).toBeDisabled();
+  await expect(idle(page)).toBeDisabled();
   await page.getByRole('group', { name: 'Game state' }).hover();
   await expect(page.getByRole('tooltip', { name: 'Static mode keeps this screen' })).toBeVisible();
 
   await speed(page).fill('200');
-  // The automatic choice moves on; the canvas and the list's selection do not.
-  await expect(autoBadgeRow(page)).toContainText('Fast');
+  // The game moves on; the canvas and the list's selection do not, also once the field is left.
+  await speed(page).blur();
   await expect(screen(page, 'Slow')).toHaveAttribute('aria-pressed', 'true');
   expect(await drawnText(page)).toContain('written count');
 
-  // The panel's results go on for the screen static mode holds, not for Auto's.
+  // The panel's results go on for the screen static mode holds, not for the game's.
   await treeItem(page, 'TextItem', 'count').click();
   await page.getByRole('tab', { name: 'Properties' }).click();
   await expect.poll(() => frames(page)).toBeGreaterThan(0);
   const counted = await frames(page);
   await expect.poll(() => frames(page)).toBeGreaterThan(counted + 30);
 
-  // Preview is live, so it follows Auto; static mode is back on the screen it held, as zoomed.
+  // Preview is live, so it follows the game; static mode is back on the screen it held, as zoomed.
   await page.getByRole('button', { name: 'Zoom to 100%' }).click();
   await preview(page).click();
   await expect.poll(() => drawnText(page)).toContain('live fast');
@@ -168,7 +159,6 @@ test('the shown screen stays in static mode, and Auto goes on in live', async ({
 
   await chooseMode(page, 'Live');
   await expect.poll(() => drawnText(page)).toContain('live fast');
-  await expect(auto(page)).toBeChecked();
   await chooseMode(page, 'Static');
   await expect.poll(() => drawnText(page)).toBe('written fast');
 
@@ -177,7 +167,43 @@ test('the shown screen stays in static mode, and Auto goes on in live', async ({
   await expect.poll(() => drawnText(page)).toContain('written below');
   await screen(page, 'Popup').click();
   await expect.poll(() => drawnText(page)).toBe('written popup');
-  await expect(auto(page)).not.toBeChecked();
+  // Picked by hand, it stays in live too, whatever the game did meanwhile.
+  await openTestValues(page);
+  await speed(page).fill('0');
+  await speed(page).blur();
+  await page.evaluate(`new Promise((resolve) => {
+    let left = 10;
+    const next = () => (left-- > 0 ? requestAnimationFrame(next) : resolve());
+    next();
+  })`);
+  await chooseMode(page, 'Live');
+  await expect.poll(() => drawnText(page)).toContain('live popup');
+  await expect.poll(() => drawnText(page)).not.toContain('live fast');
+  await expect(screen(page, 'Popup')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a test value switches the screen at once, typed or dragged', async ({ page }) => {
+  await openTestValues(page);
+  await speed(page).fill('200');
+  await expect.poll(() => drawnText(page)).toContain('live fast');
+  await expect(speed(page)).toBeFocused();
+  await speed(page).fill('0');
+  await expect(screen(page, 'Slow')).toHaveAttribute('aria-pressed', 'true');
+
+  // Also to let go of a screen picked by hand.
+  await screen(page, 'Popup').click();
+  await expect(screen(page, 'Popup')).toHaveAttribute('aria-pressed', 'true');
+  const thumb = page
+    .getByRole('group', { name: 'DataCorePlugin.GameData.SpeedKmh', exact: true })
+    .getByRole('slider');
+  const box = await thumb.boundingBox();
+  if (box === null) throw new Error('Not laid out');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 150, box.y + box.height / 2, { steps: 5 });
+  await expect(screen(page, 'Fast')).toHaveAttribute('aria-pressed', 'true');
+  await page.mouse.up();
+  await expect(screen(page, 'Fast')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('S switches the mode, except while typing or with a modifier', async ({ page }) => {

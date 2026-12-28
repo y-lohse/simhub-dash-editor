@@ -1,12 +1,11 @@
-import { Group, SegmentedControl, Switch, Tooltip } from '@mantine/core';
+import { Group, SegmentedControl, Tooltip } from '@mantine/core';
 import type { GameState } from '../live/screen-choice';
 
 interface Props {
   gameState: GameState;
   onGameStateChange: (gameState: GameState) => void;
-  /** Whether the shown screen follows the automatic choice. */
-  auto: boolean;
-  onAutoChange: (auto: boolean) => void;
+  /** A state was clicked or chosen by key, also the one already chosen. */
+  onPick: () => void;
   /** In static mode, where the shown screen does not change by itself. */
   disabled: boolean;
 }
@@ -21,14 +20,8 @@ function isGameState(value: string): value is GameState {
   return GAME_STATES.some((state) => state.value === value);
 }
 
-/** The game state the dashboard is shown in, and whether the screen is chosen automatically. */
-export function GameStateControl({
-  gameState,
-  onGameStateChange,
-  auto,
-  onAutoChange,
-  disabled,
-}: Props) {
+/** The game state the dashboard is shown in. */
+export function GameStateControl({ gameState, onGameStateChange, onPick, disabled }: Props) {
   return (
     <Tooltip
       label="Static mode keeps this screen: switch to Live to use these"
@@ -43,14 +36,13 @@ export function GameStateControl({
           onChange={(value) => {
             if (isGameState(value)) onGameStateChange(value);
           }}
-        />
-        <Switch
-          size="xs"
-          label="Auto screen choice"
-          checked={auto}
-          disabled={disabled}
-          onChange={(event) => {
-            onAutoChange(event.currentTarget.checked);
+          // The chosen one reports no change. Its label's click reaches the radio too.
+          onClick={({ target }) => {
+            if (target instanceof HTMLInputElement) onPick();
+          }}
+          // Nor does Space click a radio that is already checked.
+          onKeyDown={({ key, target }) => {
+            if ((key === ' ' || key === 'Enter') && target instanceof HTMLInputElement) onPick();
           }}
         />
       </Group>

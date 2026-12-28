@@ -23,7 +23,6 @@ const row = (page: Page, name: string) =>
 const add = (page: Page, nth = 0) => nav(page).getByRole('button', { name: 'Add screen' }).nth(nth);
 const entry = (page: Page, name: string) => page.getByRole('menuitem', { name, exact: true });
 const line = (page: Page) => page.getByTestId('screen-drop-line');
-const auto = (page: Page) => page.getByRole('switch', { name: 'Auto screen choice' });
 const notice = (page: Page) => page.getByRole('region', { name: 'Canvas' }).getByRole('alert');
 const undo = (page: Page) => keys(page, 'ControlOrMeta+z');
 const redo = (page: Page) => keys(page, 'ControlOrMeta+Shift+z');
@@ -74,17 +73,14 @@ test('a new screen and a duplicate are shown at once, and undo brings back what 
   test.slow();
   await open(page);
   const before = await startClock(page);
-  await expect(auto(page)).toBeChecked();
 
   await add(page).click();
   await expect(screens(page)).toHaveText(['Race', 'Pits', 'Back', 'Screen 4']);
   await expect(screen(page, 'Screen 4')).toHaveAttribute('aria-pressed', 'true');
-  await expect(auto(page)).not.toBeChecked();
 
   await undo(page);
   await expect(screens(page)).toHaveText(['Race', 'Pits', 'Back']);
   await expect(screen(page, 'Race')).toHaveAttribute('aria-pressed', 'true');
-  await expect(auto(page)).toBeChecked();
   await redo(page);
   await expect(screen(page, 'Screen 4')).toHaveAttribute('aria-pressed', 'true');
   await undo(page);
@@ -131,11 +127,10 @@ test('deleting removes the references, shows a neighbour and undo brings all bac
   await expect(screens(page)).toHaveText(['Race', 'Pits', 'Back']);
   await expect(screen(page, 'Pits')).toHaveAttribute('aria-pressed', 'true');
 
-  // Auto stays on, and goes back to the screen it was on.
-  await auto(page).click();
+  // Following the game again, deleting its screen shows the one SimHub shows next.
+  await page.getByRole('group', { name: 'Game state' }).getByText('Driving').click();
   await expect(screen(page, 'Race')).toHaveAttribute('aria-pressed', 'true');
   await choose(page, 'Race', 'Delete');
-  await expect(auto(page)).toBeChecked();
   await expect(screen(page, 'Pits')).toHaveAttribute('aria-pressed', 'true');
   await undo(page);
   await expect(screen(page, 'Race')).toHaveAttribute('aria-pressed', 'true');
