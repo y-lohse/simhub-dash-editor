@@ -24,7 +24,7 @@ export function useBusy(onStart: () => void): Busy {
     const press = (event: PointerEvent) => {
       // A drag whose source is gone never says that it ended.
       carried = false;
-      if (event.button === 0 || event.button === 1) pressed = true;
+      if ((event.button === 0 || event.button === 1) && !playsGame(event.target)) pressed = true;
       update();
     };
     const release = () => {
@@ -76,5 +76,11 @@ export function useBusy(onStart: () => void): Busy {
 
 function isTyping(target: EventTarget | null): boolean {
   // A read-only input is a list to pick from.
-  return isTextField(target) && !(target instanceof HTMLInputElement && target.readOnly);
+  const picks = target instanceof HTMLInputElement && target.readOnly;
+  return isTextField(target) && !picks && !playsGame(target);
+}
+
+/** Whether `target` sets what the game sends, where the screen is to follow at once. */
+function playsGame(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('[data-plays-game]') !== null;
 }

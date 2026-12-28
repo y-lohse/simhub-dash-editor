@@ -182,20 +182,28 @@ test('the shown screen stays in static mode, and live follows the game', async (
   await expect(screen(page, 'Popup')).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('the screen does not change while a field is being typed in', async ({ page }) => {
+test('a test value switches the screen at once, typed or dragged', async ({ page }) => {
   await openTestValues(page);
-  const counted = async () => Number(/frames (\d+)/.exec(await drawnText(page))?.[1]);
   await speed(page).fill('200');
-  const before = await counted();
-  await expect.poll(counted).toBeGreaterThan(before + 20);
-  await expect(screen(page, 'Slow')).toHaveAttribute('aria-pressed', 'true');
-  await speed(page).blur();
   await expect.poll(() => drawnText(page)).toContain('live fast');
-
-  // A click on a game state leaves the field by itself.
+  await expect(speed(page)).toBeFocused();
   await speed(page).fill('0');
-  await page.getByRole('group', { name: 'Game state' }).getByText('Driving').click();
   await expect(screen(page, 'Slow')).toHaveAttribute('aria-pressed', 'true');
+
+  // Also to let go of a screen picked by hand.
+  await screen(page, 'Popup').click();
+  await expect(screen(page, 'Popup')).toHaveAttribute('aria-pressed', 'true');
+  const thumb = page
+    .getByRole('group', { name: 'DataCorePlugin.GameData.SpeedKmh', exact: true })
+    .getByRole('slider');
+  const box = await thumb.boundingBox();
+  if (box === null) throw new Error('Not laid out');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 150, box.y + box.height / 2, { steps: 5 });
+  await expect(screen(page, 'Fast')).toHaveAttribute('aria-pressed', 'true');
+  await page.mouse.up();
+  await expect(screen(page, 'Fast')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('S switches the mode, except while typing or with a modifier', async ({ page }) => {

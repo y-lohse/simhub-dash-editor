@@ -38,7 +38,7 @@ export function TestValuesPanel({
   onFieldChange,
 }: Props) {
   return (
-    <Tabs defaultValue="inputs" keepMounted={false} variant="pills">
+    <Tabs defaultValue="inputs" keepMounted={false} variant="pills" data-plays-game>
       <Tabs.List>
         <Tabs.Tab value="inputs">Inputs</Tabs.Tab>
         <Tabs.Tab value="cars">Cars</Tabs.Tab>

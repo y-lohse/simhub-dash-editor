@@ -183,6 +183,22 @@ test('the screen does not change while the mouse button is down', async ({ page 
   await expectShown(page, 'Garage');
 });
 
+test('the screen does not change while a field is being typed in', async ({ page }) => {
+  await expectShown(page, 'Race');
+  await openTestValues(page);
+  await screen(page, 'Race').press('F2');
+  const field = nav(page).getByRole('textbox');
+  await expect(field).toBeFocused();
+  // The game moves on by itself: this leaves the focus where it is.
+  await lapInvalidated(page).dispatchEvent('click');
+  await expect(lapInvalidated(page)).toBeChecked();
+  await someFrames(page);
+  await expect(field).toBeFocused();
+  await expect.poll(() => centreRed(page)).toBe(RED.Race);
+  await page.keyboard.press('Escape');
+  await expectShown(page, 'Garage');
+});
+
 test('the screen does not change during a native drag', async ({ page }) => {
   await expectShown(page, 'Race');
   await openTestValues(page);
