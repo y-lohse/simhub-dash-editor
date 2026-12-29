@@ -20,7 +20,7 @@ import { shownResult, type ShownResult } from './item-inspection';
 import { isTextField } from './text-field';
 import { useKeyDown } from './use-key-down';
 import type { OnEdit } from './use-setting-edit';
-import { formatVariableValue } from './variable-display';
+import { formatVariableValue, variableReasons } from './variable-display';
 import type { VariableRow } from './VariableList';
 import { renameNotice } from './rename-notice';
 
@@ -141,9 +141,11 @@ export function useVariables({
           identity,
           name: variable.VariableName ?? '',
           value: sampled.values[identity] ?? '',
+          // The frame may still be of another file.
+          problems: variableReasons(fileProblems, fileName, variable.VariableName ?? ''),
         };
       }),
-    [variables, sampled],
+    [fileName, variables, fileProblems, sampled],
   );
 
   const commit = useCallback(
@@ -245,11 +247,7 @@ export function useVariables({
     const variable = variables[index];
     // Deleted: undo brings it back.
     if (variable === undefined) return null;
-    const name = (variable.VariableName ?? '').toLowerCase();
-    // The frame may still be of another file.
-    const problems = fileProblems
-      .filter((problem) => problem.file === fileName && problem.variable.toLowerCase() === name)
-      .map((problem) => problem.reason);
+    const problems = variableReasons(fileProblems, fileName, variable.VariableName ?? '');
     const computed = sampled.results[selection.identity];
     const result =
       computed === undefined

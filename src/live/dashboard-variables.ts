@@ -85,10 +85,15 @@ export function computeVariables(frame: FormulaFrame, beforeScreenRoles: boolean
       current.computed = false;
       current.value = null;
     }
-    if (keepsOnlyValue(variable, current)) return;
+    if (keepsOnlyValue(variable, current)) {
+      // It is not computed again, so what made it fail stays true.
+      for (const reason of current.problems) report(variable, reason);
+      return;
+    }
     current.computed = true;
     current.formula = beforeRenames(variable.ValueExpression);
     current.failure = undefined;
+    current.problems = [];
     const result = computeVariable(
       variable,
       frame,
@@ -101,7 +106,10 @@ export function computeVariables(frame: FormulaFrame, beforeScreenRoles: boolean
       },
     );
     if ('value' in result) current.value = result.value;
-    else report(variable, result.reason);
+    else {
+      current.problems = [result.reason];
+      report(variable, result.reason);
+    }
   });
   return { values: variableValues(file, state), problems: [...problems.values()] };
 }

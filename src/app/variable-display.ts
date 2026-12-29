@@ -32,6 +32,21 @@ export function shownFileProblems(
   );
 }
 
+/**
+ * Why the variable `name` of the file `fileName` fails. Problems go by name, so variables of one
+ * name share them.
+ */
+export function variableReasons(
+  problems: readonly VariableProblem[],
+  fileName: string,
+  name: string,
+): string[] {
+  const lower = name.toLowerCase();
+  return problems
+    .filter((problem) => problem.file === fileName && problem.variable.toLowerCase() === lower)
+    .map((problem) => problem.reason);
+}
+
 export function sameProblems(
   a: readonly VariableProblem[],
   b: readonly VariableProblem[],

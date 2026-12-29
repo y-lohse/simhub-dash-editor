@@ -172,6 +172,20 @@ describe('dashboard variables', () => {
     expect(two && values(two)).toEqual({ Start: null });
   });
 
+  it('reports why an EvaluateOnlyOnce variable failed on every frame, until its formula changes', () => {
+    const state = createLiveState();
+    const start = (expression: string) =>
+      dashboardFile([variable('Start', expression, { EvaluateOnlyOnce: true })]);
+    const failing = frames(start('[Speed] * 2'), [{}, { inputs: { Speed: int32(3) } }], state);
+    const reason = variableProblem(
+      'Start',
+      'formula error: Null operand for *: a value is empty. Give it a default with isnull().',
+    );
+    expect(failing.map((result) => result.variables.problems)).toEqual([[reason], [reason]]);
+    const [fixed] = frames(start('[Speed] * 3'), [{ inputs: { Speed: int32(3) } }], state);
+    expect(fixed?.variables.problems).toEqual([]);
+  });
+
   it('keeps its last value, and reports a problem, when its formula fails', () => {
     const file = dashboardFile([variable('Double', '[Speed] * 2')]);
     const [one, two, three] = frames(file, [

@@ -48,8 +48,8 @@ export interface VariableState {
   /** For a variable a `WidgetItem` passes: whether its last computation gave nothing. */
   failed?: boolean;
   /**
-   * For a variable a `WidgetItem` passes: what its last computation reported, listed again while
-   * the item is not recomputed.
+   * Listed again while the variable is not computed: all a variable a `WidgetItem` passes
+   * reported, and why an `EvaluateOnlyOnce` one failed.
    */
   problems: readonly string[];
 }
