@@ -257,8 +257,6 @@ test('the corner button works by keyboard and goes with the rulers', async ({ pa
   await expect(corner(page)).toHaveCount(0);
   await keys(page, 'Shift+R');
   await expect(corner(page)).toBeVisible();
-  await page.getByRole('button', { name: 'Preview' }).click();
-  await expect(corner(page)).toHaveCount(0);
 });
 
 test('an opened widget gets a grid of its own size', async ({ page }) => {

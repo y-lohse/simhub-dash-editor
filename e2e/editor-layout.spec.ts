@@ -1,15 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import {
-  items,
-  openProblems,
-  openTestValues,
-  status,
-  toggle,
-  topLevelItems,
-  treeItem,
-} from './editor';
+import { items, openProblems, openTestValues, toggle, topLevelItems, treeItem } from './editor';
 
 // Items in file order: a layer "back" holding a broken text "broken" and a text "fine", then a
 // text "front".
@@ -19,11 +11,9 @@ const revisionEndurance = fileURLToPath(
   new URL('../fixtures/revision-endurance/Revision Endurance.simhubdash', import.meta.url),
 );
 
-const left = (page: Page) => page.getByRole('complementary', { name: 'Screens and items' });
 const right = (page: Page) =>
   page.getByRole('complementary', { name: 'Properties and test values' });
 const canvas = (page: Page) => page.getByRole('img', { name: 'Screen preview' });
-const preview = (page: Page) => page.getByRole('button', { name: 'Preview' });
 const title = (page: Page) => page.getByRole('banner').getByRole('heading');
 const speed = (page: Page) =>
   right(page).getByRole('textbox', { name: 'DataCorePlugin.GameData.SpeedKmh' });
@@ -33,60 +23,6 @@ async function open(page: Page, path = fixture) {
   await page.getByLabel('Open a dashboard folder').setInputFiles(path);
   await expect(canvas(page)).toBeVisible();
 }
-
-test('Preview leaves the top bar and the dashboard, and back finds everything as it was', async ({
-  page,
-}) => {
-  await open(page);
-  await toggle(treeItem(page, 'Layer', 'back'));
-  await treeItem(page, 'TextItem', 'fine').click();
-  await openTestValues(page);
-  await speed(page).fill('42');
-  await openProblems(page);
-
-  await preview(page).click();
-  await expect(left(page)).toBeHidden();
-  await expect(right(page)).toBeHidden();
-  await expect(status(page)).toBeHidden();
-  await expect(page.getByRole('region', { name: 'Problem list' })).toBeHidden();
-  await expect(canvas(page)).toBeVisible();
-  await expect(title(page)).toBeVisible();
-
-  await preview(page).click();
-  await expect(speed(page)).toHaveValue('42');
-  await expect(treeItem(page, 'TextItem', 'fine')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('region', { name: 'Problem list' })).toBeVisible();
-});
-
-test('the shown screen and the game state stay through Preview', async ({ page }) => {
-  await open(page, switching);
-  const garage = page.getByRole('button', { name: 'Garage', exact: true });
-  await garage.click();
-  await preview(page).click();
-  await page.keyboard.press('Escape');
-  await expect(garage).toHaveAttribute('aria-pressed', 'true');
-
-  await preview(page).click();
-  await page.getByRole('group', { name: 'Game state' }).getByText('In pits').click();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Pit lane', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
-  await expect(page.getByRole('radio', { name: 'In pits' })).toBeChecked();
-});
-
-test('Esc leaves Preview, but closes an open menu first', async ({ page }) => {
-  await open(page);
-  await preview(page).click();
-  await page.getByRole('button', { name: 'File' }).click();
-  await expect(page.getByRole('menu').locator(':focus')).toHaveCount(1);
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('menu')).toBeHidden();
-  await expect(left(page)).toBeHidden();
-  await page.keyboard.press('Escape');
-  await expect(left(page)).toBeVisible();
-});
 
 test('the tree lists the front item first and selects the right item', async ({ page }) => {
   await open(page);

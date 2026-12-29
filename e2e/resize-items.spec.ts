@@ -160,8 +160,11 @@ test('a formula or a group takes handles away; a tiny item can still be moved', 
   await page.mouse.up();
   expect(await boxOf(page, 'box')).toEqual([90, 40, 6, 6]);
 
-  await page.getByRole('button', { name: 'Preview' }).click();
+  // While B is held the pointer presses buttons only.
+  await page.keyboard.down('b');
   await expect(handles(page)).toHaveCount(0);
+  await page.keyboard.up('b');
+  await expect(handles(page)).toHaveCount(8);
 });
 
 test('a turned item in a turned group keeps its opposite corner, zoomed', async ({ page }) => {

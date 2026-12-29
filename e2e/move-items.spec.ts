@@ -131,7 +131,7 @@ test('the arrows move by 1 px, with Shift by 10, and a run of them is one step',
   await expectPosition(page, 'box', 41, 40);
 });
 
-test('the arrows leave the list, menus, sliders and Preview alone', async ({ page }) => {
+test('the arrows leave the list, menus and sliders alone', async ({ page }) => {
   await open(page, moving);
   await treeItem(page, 'RectangleItem', 'box').click();
   await keys(page, 'ArrowDown', 'ArrowUp', 'ArrowRight');
@@ -142,9 +142,6 @@ test('the arrows leave the list, menus, sliders and Preview alone', async ({ pag
   await page.getByRole('button', { name: 'File' }).click();
   await expect(page.getByRole('menu').locator(':focus')).toHaveCount(1);
   await keys(page, 'ArrowDown', 'ArrowRight', 'Escape');
-  await page.getByRole('button', { name: 'Preview' }).click();
-  await keys(page, 'ArrowRight');
-  await page.getByRole('button', { name: 'Preview' }).click();
   await expectPosition(page, 'box', 40, 40);
 });
 

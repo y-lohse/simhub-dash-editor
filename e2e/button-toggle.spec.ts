@@ -6,6 +6,7 @@ import { at, expectNoConsoleErrors, exported, keys, open, press } from './canvas
 // "first" at 20,20 and "second" at 140,20, "momentary" at 260,20, a toggle repeated at 20,140 and
 // 140,140, and a widget holding one at 20,260 and again at 140,260.
 const fixture = fileURLToPath(new URL('./fixtures/Toggle', import.meta.url));
+const other = fileURLToPath(new URL('./fixtures/Button', import.meta.url));
 
 const OFF = 'ffffff';
 const ON = '0000ff';
@@ -40,8 +41,8 @@ const clickOn = async (page: Page, [x, y]: readonly [number, number]) => {
   await page.mouse.up();
 };
 
-const preview = async (page: Page) => {
-  await page.getByRole('button', { name: 'Preview' }).click();
+const holdB = async (page: Page) => {
+  await page.keyboard.down('b');
   await expect(page.getByTestId('press-layer')).toBeVisible();
 };
 
@@ -55,7 +56,7 @@ test.beforeEach(async ({ page }) => {
 test('a toggle button stays pressed until it is clicked again, each on its own', async ({
   page,
 }) => {
-  await preview(page);
+  await holdB(page);
   await clickOn(page, FIRST);
   await shows(page, [FIRST, SECOND], [ON, OFF]);
   await clickOn(page, SECOND);
@@ -82,7 +83,7 @@ test('a toggle button stays pressed until it is clicked again, each on its own',
 });
 
 test('copies of a layer and instances of a widget toggle apart', async ({ page }) => {
-  await preview(page);
+  await holdB(page);
   await clickOn(page, COPIES[1]);
   await shows(page, COPIES, [OFF, ON]);
   await clickOn(page, WIDGETS[0]);
@@ -92,20 +93,33 @@ test('copies of a layer and instances of a widget toggle apart', async ({ page }
   await shows(page, [...COPIES, ...WIDGETS], [ON, ON, ON, ON]);
 });
 
-test('leaving Preview releases every toggle, and nothing of it is written', async ({ page }) => {
+test('a toggle stays on after B, until another dashboard is opened', async ({ page }) => {
   const before = await exported(page, 'Toggle.djson');
-  await preview(page);
+  await holdB(page);
   await clickOn(page, FIRST);
   await clickOn(page, WIDGETS[0]);
-  await shows(page, [FIRST, WIDGETS[0]], [ON, ON]);
-
-  await keys(page, 'Escape');
+  await page.keyboard.up('b');
   await expect(page.getByTestId('press-layer')).toHaveCount(0);
-  await shows(page, [FIRST, WIDGETS[0]], [OFF, OFF]);
+  await shows(page, [FIRST, WIDGETS[0]], [ON, ON]);
   // Nothing to undo, and nothing of it in the dashboard.
   await keys(page, 'Control+z');
   expect(await exported(page, 'Toggle.djson')).toBe(before);
 
-  await preview(page);
+  // Static mode draws the file, and going back finds them as they were.
+  await keys(page, 's');
+  await shows(page, [FIRST, WIDGETS[0]], [OFF, OFF]);
+  await keys(page, 's');
+  await shows(page, [FIRST, WIDGETS[0]], [ON, ON]);
+
+  await page.getByRole('button', { name: 'File' }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('menuitem', { name: 'Open folder…' }).click();
+  await (await chooser).setFiles(other);
+  await expect(page.getByRole('banner').getByRole('heading')).toHaveText('Button');
+  await page.getByRole('button', { name: 'File' }).click();
+  const back = page.waitForEvent('filechooser');
+  await page.getByRole('menuitem', { name: 'Open folder…' }).click();
+  await (await back).setFiles(fixture);
+  await expect(page.getByRole('banner').getByRole('heading')).toHaveText('Toggle');
   await shows(page, [FIRST, WIDGETS[0]], [OFF, OFF]);
 });

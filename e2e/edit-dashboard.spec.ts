@@ -336,7 +336,7 @@ test('undo and redo take renames back and forth, on the canvas too', async ({ pa
   await expect(speedItem(page)).toHaveAttribute('aria-selected', 'true');
 });
 
-test('in a text field and in Preview the shortcut leaves the dashboard alone', async ({ page }) => {
+test('in a text field the shortcut leaves the dashboard alone', async ({ page }) => {
   await openFolder(page);
   await expect.poll(() => drawnText(page)).toContain('on Race');
   await renameScreenTo(page, 'Race', 'first');
@@ -356,10 +356,7 @@ test('in a text field and in Preview the shortcut leaves the dashboard alone', a
   await speed(page).press('Control+z');
   await expect(screen(page, 'first')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Preview' }).click();
-  await page.keyboard.press('Control+z');
-  await page.keyboard.press('Escape');
-  await expect(screen(page, 'first')).toBeVisible();
+  await speed(page).blur();
   await page.keyboard.press('Control+z');
   await expect(screen(page, 'Race')).toBeVisible();
 });

@@ -14,7 +14,6 @@ const area = (page: Page) => page.getByRole('region', { name: 'Canvas' });
 const level = (page: Page) => page.getByLabel('Zoom level');
 const button = (page: Page, name: string) =>
   page.getByRole('group', { name: 'Zoom' }).getByRole('button', { name, exact: true });
-const preview = (page: Page) => page.getByRole('button', { name: 'Preview' });
 
 async function boxOf(target: ReturnType<typeof canvas>) {
   const box = await target.boundingBox();
@@ -197,7 +196,7 @@ test('Space presses a focused button, unless it is used to drag', async ({ page 
   await expect(level(page)).toHaveText('67%');
 });
 
-test('resizing keeps the zoom; Preview fits and gives the view back', async ({ page }) => {
+test('resizing keeps the zoom', async ({ page }) => {
   await open(page);
   await button(page, 'Zoom to 100%').click();
   await button(page, 'Zoom out').click();
@@ -211,26 +210,6 @@ test('resizing keeps the zoom; Preview fits and gives the view back', async ({ p
   await expect(level(page)).toHaveText('67%');
   await page.getByRole('button', { name: 'Expand screens and items' }).click();
   await expect.poll(async () => drawn(page)).toEqual(zoomed);
-
-  await preview(page).click();
-  const room = () => boxOf(area(page));
-  await expect
-    .poll(async () => {
-      const box = await drawn(page);
-      const { width, height } = await room();
-      return Math.round(Math.min(width - box.width, height - box.height));
-    })
-    .toBe(32);
-  const shown = await drawn(page);
-  await page.mouse.move(700, 450);
-  await page.mouse.wheel(40, 30);
-  await zoomWheel(page, 700, 450, -100);
-  await page.keyboard.press('Control+0');
-  expect(await drawn(page)).toEqual(shown);
-
-  await preview(page).click();
-  await expect.poll(async () => drawn(page)).toEqual(zoomed);
-  await expect(level(page)).toHaveText('67%');
 });
 
 test('another shown screen fits; live frames do not move the view', async ({ page }) => {

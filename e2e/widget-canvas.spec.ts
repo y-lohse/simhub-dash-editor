@@ -378,7 +378,7 @@ test('a formula error in a widget is marked, and its problem leads to it', async
   await expect(path(page)).toHaveCount(1);
 });
 
-test('static mode, Preview and the variables are those of the opened widget', async ({ page }) => {
+test('static mode and the variables are those of the opened widget', async ({ page }) => {
   await openFolder(page, fixture);
   await openLeft(page);
   await page.getByText('Static', { exact: true }).click();
@@ -392,12 +392,6 @@ test('static mode, Preview and the variables are those of the opened widget', as
   await expect(path(page)).toHaveText(/^Widgets›left/);
   await page.getByText('Live', { exact: true }).click();
   await expectColour(page, 200, 50, 50, GREEN);
-
-  await page.getByRole('button', { name: 'Preview' }).click();
-  await expect(path(page)).toBeHidden();
-  await expectColour(page, 200, 50, 50, GREEN);
-  await keys(page, 'Escape');
-  await expect(path(page)).toBeVisible();
 
   await page.getByRole('tab', { name: 'Variables', exact: true }).click();
   const variable = page

@@ -218,9 +218,7 @@ test('Shift + Cmd/Ctrl + L locks all the selected items, or unlocks them all', a
   await expectSelected(page, '0', '1');
 });
 
-test('the shortcut does nothing in a text field, in Preview or with a menu or dialog', async ({
-  page,
-}) => {
+test('the shortcut does nothing in a text field or with a menu or dialog', async ({ page }) => {
   await open(page);
   await rectangle(page, 'front').click();
   const unchanged = async () => {
@@ -231,11 +229,6 @@ test('the shortcut does nothing in a text field, in Preview or with a menu or di
   await rectangle(page, 'front').dblclick();
   await press();
   await items(page).getByRole('textbox').press('Escape');
-  await unchanged();
-
-  await page.getByRole('button', { name: 'Preview' }).click();
-  await press();
-  await page.keyboard.press('Escape');
   await unchanged();
 
   await page.getByRole('banner').getByRole('button', { name: 'File' }).click();

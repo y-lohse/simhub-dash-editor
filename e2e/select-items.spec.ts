@@ -371,20 +371,18 @@ test('an item of an unsupported type can be selected', async ({ page }) => {
   await expectSelected(page, '6');
 });
 
-test('Preview selects nothing and keeps the selection', async ({ page }) => {
+test('with B held a click selects nothing and keeps the selection', async ({ page }) => {
   await open(page);
   await click(page, 60, 60);
-  await page.getByRole('button', { name: 'Preview' }).click();
-  await expect(page.getByTestId('selection-layer')).toHaveCount(0);
+  await page.keyboard.down('b');
+  await expect(page.getByTestId('press-layer')).toBeVisible();
   await click(page, 270, 190);
-  await page.keyboard.press('ControlOrMeta+a');
-  await page.getByRole('button', { name: 'Preview' }).click();
   await expectSelected(page, '0');
-  // Esc leaves Preview, and only that.
-  await page.getByRole('button', { name: 'Preview' }).click();
-  await expect(page.getByTestId('selection-layer')).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await expectSelected(page, '0');
+  await expect(hovered(page)).toHaveCount(0);
+  await page.keyboard.up('b');
+  await expect(page.getByTestId('press-layer')).toHaveCount(0);
+  await click(page, 270, 190);
+  await expect(selected(page)).not.toHaveAttribute('data-path', '0');
 });
 
 test('the shortcuts listen once, however often the screen renders', async ({ page }) => {
