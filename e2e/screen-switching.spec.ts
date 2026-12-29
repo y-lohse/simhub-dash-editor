@@ -18,8 +18,7 @@ const centreRed = async (page: Page) =>
 
 const RED = { Race: 0xff, 'Pit lane': 0x80, Garage: 0x20, Broken: 0xc0 };
 
-const screens = (page: Page) =>
-  page.getByRole('list', { name: 'Screens of ScreenSwitching.djson' });
+const screens = (page: Page) => page.getByRole('list', { name: 'Screens of ScreenSwitching' });
 const gameState = (page: Page) => page.getByRole('group', { name: 'Game state' });
 
 async function expectShown(page: Page, name: keyof typeof RED) {

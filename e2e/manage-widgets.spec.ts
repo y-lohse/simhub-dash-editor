@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import { canvas, exported, expectNoConsoleErrors, frame, itemIn, keys } from './canvas';
-import { items, treeItem } from './editor';
+import { fileAction, fileRow, items, screenNav as nav, screensOf, treeItem } from './editor';
 
 // The dashboard of widget-canvas.spec.ts: Dial.djson is shown by "left", passed 1 and drawn green, by
 // "right" in the group "box", passed 2 and drawn blue, and by "inner" in Outer.djson. Its fill is red
@@ -17,10 +17,7 @@ const RED = '255,0,0';
 expectNoConsoleErrors();
 test.slow();
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Screens' });
 const path = (page: Page) => page.getByRole('navigation', { name: 'Opened widget' });
-const heading = (page: Page, file: string) =>
-  nav(page).getByRole('button', { name: file, exact: true });
 const files = (page: Page) => nav(page).getByRole('heading', { level: 3 });
 const received = (page: Page) => page.getByRole('group', { name: 'Values received' });
 const line = (page: Page, name: string) => received(page).getByRole('group', { name, exact: true });
@@ -75,13 +72,6 @@ async function draw(
   await expect(items(page).getByRole('treeitem', { selected: true })).toHaveCount(1);
 }
 
-async function action(page: Page, file: string, name: string) {
-  await nav(page)
-    .getByRole('button', { name: `Actions for ${file}` })
-    .click();
-  await page.getByRole('menuitem', { name }).click();
-}
-
 /** Sets the open formula to `text` by typing. */
 async function type(page: Page, text: string) {
   await expect(formula(page)).toBeFocused();
@@ -124,7 +114,7 @@ test('a new widget with a bound text, placed twice with two values, and undone',
   await dialog.getByRole('textbox', { name: 'Width' }).fill('800');
   await dialog.getByRole('textbox', { name: 'Height' }).fill('480');
   await dialog.getByRole('button', { name: 'Create' }).click();
-  await expect(files(page)).toHaveText(['Mine.djson (main)']);
+  await expect(files(page)).toHaveText(['Mine']);
   await expect(dialog).toHaveCount(0);
 
   await nav(page).getByRole('button', { name: 'New widget…' }).click();
@@ -229,19 +219,19 @@ test('values received: set, shown as unused, taken away, and undone', async ({ p
 test('renames the opened widget, which stays open with its values', async ({ page }) => {
   await open(page);
   await expectColour(page, 800, 70, 70, GREEN);
-  await heading(page, 'Dial.djson').click();
+  await fileRow(page, 'Dial').click();
   await expect(path(page)).toHaveText(/^Widgets›left/);
   await expectColour(page, 200, 50, 50, GREEN);
-  await heading(page, 'Dial.djson').focus();
+  await fileRow(page, 'Dial').focus();
   await keys(page, 'F2');
-  const field = page.getByRole('textbox', { name: 'Name of Dial.djson' });
+  const field = page.getByRole('textbox', { name: 'Name of Dial' });
   await expect(field).toBeFocused();
   await field.fill('SPARE');
   await field.press('Enter');
   await expect(nav(page)).toContainText('already a widget called');
   await field.fill('Clock');
   await field.press('Enter');
-  await expect(heading(page, 'Clock.djson')).toBeFocused();
+  await expect(fileRow(page, 'Clock')).toBeFocused();
   await expect(path(page)).toHaveText(/^Widgets›left/);
   await expectColour(page, 200, 50, 50, GREEN);
   await treeItem(page, 'TextItem', 'count').click();
@@ -259,42 +249,42 @@ test('renames the opened widget, which stays open with its values', async ({ pag
   await path(page).getByRole('button', { name: 'Widgets', exact: true }).click();
   await expectColour(page, 800, 350, 70, BLUE);
   await undo(page);
-  await expect(heading(page, 'Dial.djson')).toBeVisible();
+  await expect(fileRow(page, 'Dial')).toBeVisible();
   await expectColour(page, 800, 350, 70, BLUE);
 });
 
 test('renames the opened widget in its settings', async ({ page }) => {
   await open(page);
-  await heading(page, 'Spare.djson').click();
-  const settings = page.getByRole('region', { name: 'Dashboard settings' });
+  await fileRow(page, 'Spare').click();
+  const settings = page.getByRole('region', { name: 'Widget settings' });
   const name = settings.getByRole('textbox', { name: 'Name' });
   await expect(name).toHaveValue('Spare');
   await name.fill('Extra');
   await name.press('Enter');
-  await expect(heading(page, 'Extra.djson')).toBeVisible();
+  await expect(fileRow(page, 'Extra')).toBeVisible();
   await expect(name).toHaveValue('Extra');
   await undo(page);
-  await expect(heading(page, 'Spare.djson')).toBeVisible();
+  await expect(fileRow(page, 'Spare')).toBeVisible();
   await expect(name).toHaveValue('Spare');
 });
 
 test('duplicates a widget, opens the copy, and undoes it', async ({ page }) => {
   await open(page);
-  await action(page, 'Dial.djson', 'Duplicate');
+  await fileAction(page, 'Dial', 'Duplicate');
   await expect(path(page)).toHaveText(/^Widgets›Dial 2\.djson/);
   await expectColour(page, 200, 50, 50, RED);
   await undo(page);
   await expect(path(page)).toHaveCount(0);
-  await expect(heading(page, 'Dial 2.djson')).toHaveCount(0);
+  await expect(fileRow(page, 'Dial 2')).toHaveCount(0);
   await expectColour(page, 800, 70, 70, GREEN);
 });
 
 test('asks before deleting a widget in use, and undo brings all of it back', async ({ page }) => {
   await open(page);
   await expectColour(page, 800, 70, 70, GREEN);
-  await heading(page, 'Dial.djson').click();
+  await fileRow(page, 'Dial').click();
   await expect(path(page)).toHaveText(/^Widgets›left/);
-  await action(page, 'Dial.djson', 'Delete');
+  await fileAction(page, 'Dial', 'Delete');
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('3 items use this widget');
   await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
@@ -302,11 +292,11 @@ test('asks before deleting a widget in use, and undo brings all of it back', asy
   await expect(dialog).toHaveCount(0);
   await expect(path(page)).toHaveText(/^Widgets›left/);
 
-  await action(page, 'Dial.djson', 'Delete');
+  await fileAction(page, 'Dial', 'Delete');
   await dialog.getByRole('button', { name: 'Delete' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(path(page)).toHaveCount(0);
-  await expect(heading(page, 'Dial.djson')).toHaveCount(0);
+  await expect(fileRow(page, 'Dial')).toHaveCount(0);
   await treeItem(page, 'WidgetItem', 'left').click();
   await expect(page.getByLabel('Inspected item')).toContainText(
     'This dashboard has no widget file Dial.djson.',
@@ -317,13 +307,13 @@ test('asks before deleting a widget in use, and undo brings all of it back', asy
   expect(names.filter((name) => name.includes('Dial'))).toEqual([]);
 
   await undo(page);
-  await expect(heading(page, 'Dial.djson')).toBeVisible();
+  await expect(fileRow(page, 'Dial')).toBeVisible();
   await expect(path(page)).toHaveText(/^Widgets›left/);
   await expectColour(page, 200, 50, 50, GREEN);
 
   // One that no item shows goes at once.
-  await action(page, 'Spare.djson', 'Delete');
-  await expect(heading(page, 'Spare.djson')).toHaveCount(0);
+  await fileAction(page, 'Spare', 'Delete');
+  await expect(fileRow(page, 'Spare')).toHaveCount(0);
   await expect(dialog).toHaveCount(0);
 });
 
@@ -332,13 +322,13 @@ test('a copied widget item cannot be pasted into its own renamed widget', async 
   await expectColour(page, 800, 70, 70, GREEN);
   await treeItem(page, 'WidgetItem', 'left').click();
   await keys(page, 'Control+c');
-  await heading(page, 'Dial.djson').click();
+  await fileRow(page, 'Dial').click();
   await expect(path(page)).toHaveText(/^Widgets›left/);
-  await heading(page, 'Dial.djson').dblclick();
-  const field = page.getByRole('textbox', { name: 'Name of Dial.djson' });
+  await fileRow(page, 'Dial').dblclick();
+  const field = page.getByRole('textbox', { name: 'Name of Dial' });
   await field.fill('Clock');
   await field.press('Enter');
-  await expect(heading(page, 'Clock.djson')).toBeVisible();
+  await expect(fileRow(page, 'Clock')).toBeVisible();
   await page.evaluate('document.activeElement.blur()');
   await keys(page, 'Control+v');
   await expect(page.getByText(/A widget cannot contain itself/)).toBeVisible();
@@ -348,17 +338,17 @@ test('a widget screen’s settings follow a rename and close with a delete', asy
   await page.setViewportSize({ width: 1024, height: 700 });
   await open(page);
   const settings = page.getByRole('region', { name: 'Screen settings' });
-  const widgetSettings = page.getByRole('region', { name: 'Dashboard settings' });
-  const screen = nav(page).getByRole('list', { name: 'Screens of Outer.djson' });
+  const widgetSettings = page.getByRole('region', { name: 'Widget settings' });
+  const screen = screensOf(page, 'Outer');
   await screen.getByRole('button', { name: 'Closed', exact: true }).click();
   await expect(settings.getByRole('heading', { name: 'Closed', exact: true })).toBeVisible();
 
-  await heading(page, 'Outer.djson').focus();
+  await fileRow(page, 'Outer').focus();
   await keys(page, 'F2');
-  const field = page.getByRole('textbox', { name: 'Name of Outer.djson' });
+  const field = page.getByRole('textbox', { name: 'Name of Outer' });
   await field.fill('Round');
   await field.press('Enter');
-  await expect(heading(page, 'Round.djson')).toBeVisible();
+  await expect(fileRow(page, 'Round')).toBeVisible();
   await expect(settings.getByRole('heading', { name: 'Closed', exact: true })).toBeVisible();
   // They still change that file.
   const colour = settings.getByLabel('Background', { exact: true });
@@ -373,32 +363,31 @@ test('a widget screen’s settings follow a rename and close with a delete', asy
   })()`);
   expect(overflow).toBe(0);
 
-  await action(page, 'Round.djson', 'Delete');
+  await fileAction(page, 'Round', 'Delete');
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
-  await expect(heading(page, 'Round.djson')).toHaveCount(0);
-  await expect(settings).toHaveCount(0);
-  await expect(widgetSettings).toContainText('Widgets.djson');
+  await expect(fileRow(page, 'Round')).toHaveCount(0);
+  await expect(settings).toContainText('Screen of Widgets.djson');
 
   // Opening a widget shows its own settings, whatever screen's were open.
   await nav(page).getByRole('button', { name: 'Pits', exact: true }).click();
-  await expect(settings).toBeVisible();
-  await heading(page, 'Spare.djson').click();
-  await expect(settings).toHaveCount(0);
+  await expect(settings.getByRole('heading', { name: 'Pits' })).toBeVisible();
+  await fileRow(page, 'Spare').click();
+  await expect(settings).toContainText('The only screen of Spare.djson');
   await expect(widgetSettings).toContainText('Spare.djson');
 });
 
 test('manages widgets by keyboard in a narrow window', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 700 });
   await open(page);
-  const button = nav(page).getByRole('button', { name: 'Actions for Dial.djson' });
+  const button = nav(page).getByRole('button', { name: 'Actions for Dial' });
   await expect(button).toBeInViewport({ ratio: 1 });
   await button.focus();
   await keys(page, 'Enter');
   await expect(page.getByRole('menuitem', { name: 'Open' })).toBeVisible();
   await page.getByRole('menuitem', { name: 'Rename' }).focus();
   await keys(page, 'Enter');
-  await expect(page.getByRole('textbox', { name: 'Name of Dial.djson' })).toBeFocused();
+  await expect(page.getByRole('textbox', { name: 'Name of Dial' })).toBeFocused();
   await keys(page, 'Escape');
-  await expect(heading(page, 'Dial.djson')).toBeFocused();
+  await expect(fileRow(page, 'Dial')).toBeFocused();
   await expect(nav(page).getByRole('button', { name: 'New widget…' })).toBeInViewport({ ratio: 1 });
 });

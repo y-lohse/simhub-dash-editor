@@ -4,7 +4,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { jpgHeaders, png } from '../src/model/test-fixtures/pictures';
 import { at, corners, expectNoConsoleErrors, itemIn, open, selected } from './canvas';
-import { items, saved, topLevelItems, treeItem } from './editor';
+import { fileRow, items, saved, topLevelItems, treeItem } from './editor';
 
 // An 800 × 480 screen with the widget "panel" (560–760 × 280–440) of "Panel.djson", whose one
 // screen holds the image item "slot" (20–120 × 20–120) with no picture. Neither file has images.
@@ -162,7 +162,7 @@ test('an image is dropped, renamed, replaced, used in a widget and deleted, each
 
   // In the widget, picked from the one list: a copy goes there.
   await showItems(page);
-  await openScreen(page, 'Panel screen');
+  await fileRow(page, 'Panel').click();
   await treeItem(page, 'ImageItem', 'slot').click();
   await picker(page).click();
   await page.getByRole('option', { name: 'mark', exact: true }).click();
@@ -315,7 +315,7 @@ test('a new image can be added from the list of an image item of a widget', asyn
   page,
 }, testInfo) => {
   await open(page, fixture);
-  await openScreen(page, 'Panel screen');
+  await fileRow(page, 'Panel').click();
   await treeItem(page, 'ImageItem', 'slot').click();
   await picker(page).click();
   const chooser = page.waitForEvent('filechooser');
@@ -348,7 +348,7 @@ test('an item takes its picture to another file, pasted or moved in the list', a
   const added = treeItem(page, 'ImageItem', 'Image 1');
   await expect(added).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Control+c');
-  await openScreen(page, 'Panel screen');
+  await fileRow(page, 'Panel').click();
   await expect(treeItem(page, 'ImageItem', 'slot')).toBeVisible();
   await page.keyboard.press('Control+v');
   await expect(topLevelItems(page)).toHaveCount(2);
@@ -358,9 +358,7 @@ test('an item takes its picture to another file, pasted or moved in the list', a
   await expect(topLevelItems(page)).toHaveCount(1);
 
   await openScreen(page, 'Main');
-  await added.dragTo(
-    page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Panel screen' }),
-  );
+  await added.dragTo(fileRow(page, 'Panel'));
   await expect(added).toHaveCount(0);
   exported = await download(page, testInfo, 'moved.simhubdash');
   expect(exported.images('Panel.djson')?.['logo.png']).toEqual(RED);

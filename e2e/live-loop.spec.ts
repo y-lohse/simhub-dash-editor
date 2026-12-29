@@ -40,7 +40,7 @@ async function openLive(page: Page, screen: string) {
   await page.goto('/');
   await page.getByLabel('Open a dashboard folder').setInputFiles(live);
   await page
-    .getByRole('list', { name: 'Screens of Live.djson' })
+    .getByRole('list', { name: 'Screens of Live' })
     .getByRole('button', { name: screen })
     .click();
 }
@@ -84,7 +84,7 @@ test('a static screen is not redrawn while idle, a live one is', async ({ page }
   expect(await draws(page)).toBe(settled);
 
   await page
-    .getByRole('list', { name: 'Screens of Live.djson' })
+    .getByRole('list', { name: 'Screens of Live' })
     .getByRole('button', { name: 'Blinking' })
     .click();
   const before = await draws(page);
@@ -110,7 +110,7 @@ test('a screen bound to constant formulas is not redrawn while idle, a blinking 
   expect(await draws(page)).toBe(settled);
 
   await page
-    .getByRole('list', { name: 'Screens of Live.djson' })
+    .getByRole('list', { name: 'Screens of Live' })
     .getByRole('button', { name: 'Blinking' })
     .click();
   const before = await draws(page);
@@ -145,7 +145,7 @@ test('a broken formula is listed with its location', async ({ page }) => {
   ]);
 
   await page
-    .getByRole('list', { name: 'Screens of Live.djson' })
+    .getByRole('list', { name: 'Screens of Live' })
     .getByRole('button', { name: 'Static' })
     .click();
   await expect(problems.getByRole('heading')).toHaveText('Formula problems (0)');

@@ -73,7 +73,7 @@ test('lists what the renderer could not draw', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('Open a dashboard folder').setInputFiles(problems);
   await page
-    .getByRole('list', { name: 'Screens of Problems.djson' })
+    .getByRole('list', { name: 'Screens of Problems' })
     .getByRole('button', { name: 'Main' })
     .click();
   await openProblems(page);

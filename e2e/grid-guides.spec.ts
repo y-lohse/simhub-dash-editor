@@ -266,7 +266,7 @@ test('an opened widget gets a grid of its own size', async ({ page }) => {
   await page.getByLabel('Open a dashboard folder').setInputFiles(widgets);
   await expect(treeItem(page, 'WidgetItem', 'left')).toBeVisible({ timeout: 20_000 });
   const nav = page.getByRole('navigation', { name: 'Screens' });
-  await nav.getByRole('button', { name: 'Dial.djson', exact: true }).click();
+  await nav.getByRole('button', { name: 'Dial', exact: true }).click();
   await expect(page.getByRole('navigation', { name: 'Opened widget' })).toBeVisible();
   await openDialog(page);
   await expect(dialog(page)).toContainText('200 × 100');

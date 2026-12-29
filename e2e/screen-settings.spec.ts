@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { exported, expectNoConsoleErrors, keys, open as openFolder } from './canvas';
-import { treeItem } from './editor';
+import { fileRow, treeItem } from './editor';
 
 // "Race" (red box; driving and pits) and "Practice" (green box; driving and idle) over a black
 // dashboard, "Frame" (blue bar on top) and "Pit warning" (yellow box in the middle), and the widget
@@ -181,20 +181,18 @@ test('roles and the on/off formula change what the game shows, not the edited sc
 });
 
 test('the screen settings give way to items, the dashboard and the buttons', async ({ page }) => {
-  await expect(dashboardSettings(page)).toBeVisible();
-  await page.getByRole('button', { name: 'Settings of screen Race' }).click();
-  await expect(settings(page)).toBeVisible();
+  // Those of the shown screen, with nothing picked.
+  await expect(settings(page).getByRole('heading', { name: 'Race', exact: true })).toBeVisible();
   await expect(dashboardSettings(page)).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Dashboard settings' }).click();
+  await fileRow(page, 'ScreenSettings').click();
   await expect(dashboardSettings(page)).toBeVisible();
   await expect(settings(page)).toHaveCount(0);
 
   // A press on the canvas where there is no item, beside the rulers.
-  await select(page, 'Race');
   await page.getByRole('region', { name: 'Canvas' }).click({ position: { x: 20, y: 20 } });
-  await expect(dashboardSettings(page)).toBeVisible();
-  await expect(settings(page)).toHaveCount(0);
+  await expect(settings(page).getByRole('heading', { name: 'Race', exact: true })).toBeVisible();
+  await expect(dashboardSettings(page)).toHaveCount(0);
 
   await select(page, 'Race');
   await treeItem(page, 'RectangleItem', 'race box').click();
@@ -222,15 +220,13 @@ test('the screen settings give way to items, the dashboard and the buttons', asy
   await keys(page, 'Escape');
   await expect(tool).toHaveAttribute('aria-pressed', 'false');
   await expect(settings(page)).toBeVisible();
-  // Then the selection under the settings, then the settings.
+  // Then the selection under the settings.
   await keys(page, 'Escape');
   await expect(treeItem(page, 'RectangleItem', 'race box')).toHaveAttribute(
     'aria-selected',
     'false',
   );
   await expect(settings(page)).toBeVisible();
-  await keys(page, 'Escape');
-  await expect(dashboardSettings(page)).toBeVisible();
 
   await select(page, 'Race');
   await page.getByRole('tab', { name: 'Variables' }).click();
@@ -240,7 +236,7 @@ test('the screen settings give way to items, the dashboard and the buttons', asy
 });
 
 test('a widget file no item gives roles offers none', async ({ page }) => {
-  await select(page, 'Page one');
+  await fileRow(page, 'Page').click();
   await expect(settings(page)).toContainText('No item showing this file does.');
   await expect(settings(page).getByRole('checkbox')).toHaveCount(0);
   for (const name of ['Kind', 'Background screen']) await expect(field(page, name)).toHaveCount(0);

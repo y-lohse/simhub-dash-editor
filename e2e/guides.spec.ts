@@ -15,7 +15,7 @@ import {
   press,
   selected,
 } from './canvas';
-import { openTestValues, saved, status, treeItem } from './editor';
+import { fileRow, openTestValues, saved, status, treeItem } from './editor';
 
 // See move-items.spec.ts: "box" is 40–160 × 40–120, "bound" is drawn at 240–360 × 40–120, and
 // "stack" is 440–680 × 40–240, on an 800 × 480 screen.
@@ -604,14 +604,14 @@ test('each screen has its own guides, a copy those of its original, a widget too
   await expect(guide(page, 'Vertical guide at 11')).toBeVisible();
 
   // The widget's screen has its own, whichever copy of the widget is opened.
-  const dial = nav(page).getByRole('list', { name: 'Screens of Dial.djson' });
-  await dial.getByRole('listitem').first().getByRole('button').first().click();
+  const dial = fileRow(page, 'Dial');
+  await dial.click();
   await expect(guides(page)).toHaveCount(0);
   await addTyped('22');
   await saved(page);
   await page.reload();
   await expect(guide(page, 'Vertical guide at 11')).toBeVisible({ timeout: 20_000 });
-  await dial.getByRole('listitem').first().getByRole('button').first().click();
+  await dial.click();
   await expect(guide(page, 'Vertical guide at 22')).toBeVisible();
   await expect(guides(page)).toHaveCount(1);
 });
