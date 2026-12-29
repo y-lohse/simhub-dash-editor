@@ -204,6 +204,7 @@ test('a widget with one screen shows both settings, and its row renames the widg
 });
 
 test('items dropped on the row of a widget go to its only screen', async ({ page }) => {
+  await fileRow(page, 'Spare').scrollIntoViewIfNeeded();
   const from = await items(page).getByText('left', { exact: true }).boundingBox();
   const to = await fileRow(page, 'Spare').boundingBox();
   if (from === null || to === null) throw new Error('Not in view');
@@ -272,10 +273,10 @@ test('long names stay within a narrow panel, with their buttons', async ({ page 
   await field.fill(long);
   await field.press('Enter');
   await expect(fileRow(page, long)).toBeFocused();
-  const handle = page.getByRole('separator', { name: /left|screens/i }).first();
-  if ((await handle.count()) > 0) {
-    await handle.focus();
-    for (let i = 0; i < 30; i++) await keys(page, 'ArrowLeft');
+  const edge = page.getByRole('separator', { name: 'Resize screens and items' });
+  for (const width of ['240', '220', '200']) {
+    await edge.press('ArrowLeft');
+    await expect(edge).toHaveAttribute('aria-valuenow', width);
   }
   const overflow = () =>
     page.evaluate<number>(`(() => {
