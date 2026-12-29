@@ -16,7 +16,8 @@ export async function fileAction(page: Page, name: string, action: string) {
   await screenNav(page)
     .getByRole('button', { name: `Actions for ${name}`, exact: true })
     .click();
-  await page.getByRole('menuitem', { name: action, exact: true }).click();
+  // With its shortcut, if it has one.
+  await page.getByRole('menuitem', { name: new RegExp(`^${action}( F2)?$`) }).click();
   // Until it has faded out, the shortcuts are off.
   await expect(page.getByRole('menu')).toHaveCount(0);
 }

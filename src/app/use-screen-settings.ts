@@ -243,6 +243,7 @@ export function useScreenSettings({
     file,
     identity,
     formula,
+    picked,
     setOpened,
     setNotice,
     onEdit,
@@ -284,6 +285,7 @@ function useScreenSettingsActions({
   file,
   identity: screen,
   formula,
+  picked,
   setOpened,
   setNotice,
   onEdit,
@@ -293,6 +295,8 @@ function useScreenSettingsActions({
   file: DashboardFile | undefined;
   identity: string | null;
   formula: OpenFormula | null;
+  /** Whether the settings stay with the screen already. */
+  picked: boolean;
   setOpened: (update: (previous: Opened | null) => Opened | null) => void;
   setNotice: (notice: { version: DashboardPackage; text: string } | null) => void;
   onEdit: OnEdit;
@@ -309,11 +313,16 @@ function useScreenSettingsActions({
       const file = [current.main, ...current.widgets].find((one) => one.fileName === fileName);
       return indexOfScreen(file?.dashboard.Screens ?? [], identity);
     };
+    // From the first change on they stay with the screen, whatever the canvas shows.
+    const pick = () => {
+      if (!picked) setOpened(() => ({ file: fileKey, identity, formula: null }));
+    };
     /** An edit of the screen, wherever it is by the time the edit applies. */
     const edit = (
       change: (current: DashboardPackage, index: number) => DashboardPackage,
       gesture?: Gesture,
     ) => {
+      pick();
       onEdit((current) => {
         const index = indexIn(current);
         return index < 0 ? current : change(current, index);
@@ -356,6 +365,7 @@ function useScreenSettingsActions({
       setKind: (kind) => {
         const index = indexIn(dashboardPackage);
         if (index < 0) return;
+        pick();
         const change = setScreenKind(dashboardPackage, fileName, index, kind);
         const after = change.dashboardPackage;
         // Worked out once, so that the notice names the version the edit makes.
@@ -426,7 +436,7 @@ function useScreenSettingsActions({
         setOpened((previous) => (previous === null ? previous : { ...previous, formula: null }));
       },
     };
-  }, [dashboardPackage, fileName, fileKey, screen, formula, setOpened, setNotice, onEdit]);
+  }, [dashboardPackage, fileName, fileKey, screen, formula, picked, setOpened, setNotice, onEdit]);
 }
 
 /** The screens that no longer use the screen whose kind changed. */

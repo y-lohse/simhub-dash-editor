@@ -220,6 +220,21 @@ test('items dropped on the row of a widget go to its only screen', async ({ page
   await expect(treeItem(page, 'WidgetItem', 'left')).toHaveCount(1);
 });
 
+test('the settings follow the canvas until one is changed, then stay with their screen', async ({
+  page,
+}) => {
+  const game = page.getByRole('group', { name: 'Game state' });
+  await expect(screenSettings(page).getByRole('heading', { name: 'Race' })).toBeVisible();
+  await game.getByText('In pits').click();
+  await expectRows(page, { canvas: 'Pits', settings: 'Pits' });
+  await expect(screenSettings(page).getByRole('heading', { name: 'Pits' })).toBeVisible();
+
+  await screenSettings(page).getByRole('checkbox', { name: 'Idle' }).check();
+  await game.getByText('Driving').click();
+  await expectRows(page, { canvas: 'Race', settings: 'Pits' });
+  await expect(screenSettings(page)).toContainText('The canvas shows “Race”.');
+});
+
 test('a formula of the shown screen can be opened with nothing picked', async ({ page }) => {
   await screenSettings(page).getByRole('button', { name: 'Add formula to on/off formula' }).click();
   const editor = region(page, 'Formula editor');
