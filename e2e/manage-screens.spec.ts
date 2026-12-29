@@ -18,7 +18,8 @@ const row = (page: Page, name: string) =>
   nav(page)
     .getByRole('listitem')
     .filter({ has: page.getByRole('button', { name, exact: true }) });
-const add = (page: Page, nth = 0) => nav(page).getByRole('button', { name: 'Add screen' }).nth(nth);
+const add = (page: Page, file = 'ScreenList') =>
+  nav(page).getByRole('button', { name: `Add a screen to ${file}`, exact: true });
 const entry = (page: Page, name: string) => page.getByRole('menuitem', { name, exact: true });
 const line = (page: Page) => page.getByTestId('screen-drop-line');
 const notice = (page: Page) => page.getByRole('region', { name: 'Canvas' }).getByRole('alert');
@@ -260,8 +261,8 @@ test('many screens stay within reach in a small window', async ({ page }) => {
     await add(page).click();
     await expect(screen(page, `Screen ${String(number)}`)).toBeInViewport();
   }
-  await add(page, 1).scrollIntoViewIfNeeded();
-  await add(page, 1).click();
+  await add(page, 'Inner').scrollIntoViewIfNeeded();
+  await add(page, 'Inner').click();
   await expect(screen(page, 'Screen 3')).toBeInViewport();
   await expect(treeItem(page, 'TextItem', 'clock')).toHaveCount(0);
 });

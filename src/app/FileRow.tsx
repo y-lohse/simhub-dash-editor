@@ -1,6 +1,7 @@
 import { ActionIcon, Group, Menu, Text } from '@mantine/core';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { widgetName } from '../model/edit-widgets';
+import { AddButton } from './AddButton';
 import { RenameField } from './RenameField';
 import { RowName, rowStyle } from './RowName';
 import type { screenMarks } from './screen-marks';
@@ -107,17 +108,7 @@ export function FileRow({
           onRename={widget === null ? null : rename.start}
         />
       )}
-      <ActionIcon
-        size="sm"
-        variant="subtle"
-        color="gray"
-        aria-label="Add screen"
-        aria-description={label}
-        title={`Add a screen to ${label}`}
-        onClick={onAddScreen}
-      >
-        +
-      </ActionIcon>
+      <AddButton label={`Add a screen to ${label}`} onClick={onAddScreen} />
       {/* The name's field takes the focus, so the menu does not take it back. */}
       <Menu opened={menu} onChange={setMenu} position="bottom-end" returnFocus={false}>
         <Menu.Target>

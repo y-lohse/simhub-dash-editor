@@ -90,7 +90,7 @@ test('making another car the player changes the position text', async ({ page })
 
 test('adds, removes and regenerates cars', async ({ page }) => {
   await openCars(page);
-  await panel(page).getByRole('button', { name: 'Add car' }).click();
+  await panel(page).getByRole('button', { name: 'Add a car' }).click();
   await expect(cars(page).getByRole('row')).toHaveCount(8);
   await expect(carFields(page).getByRole('heading')).toHaveText('Car 7: Car 7');
 

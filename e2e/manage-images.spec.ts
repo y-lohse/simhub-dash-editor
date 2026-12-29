@@ -230,7 +230,13 @@ test('an unedited dashboard exports the files it had', async ({ page }, testInfo
 test('the list takes files by button and drop, and says why it refuses one', async ({ page }) => {
   await open(page, fixture);
   await showImages(page);
-  await page.getByLabel('Add image files').setInputFiles([
+  const add = page.getByRole('button', { name: 'Add an image' });
+  await expect(add).toHaveAttribute('title', 'Add an image');
+  const picking = page.waitForEvent('filechooser');
+  await add.click();
+  await (
+    await picking
+  ).setFiles([
     file({ name: 'logo.png', bytes: RED }),
     file({ name: 'Logo.png', bytes: BLUE }),
     file({ name: 'empty.png', bytes: new Uint8Array() }),
@@ -241,6 +247,7 @@ test('the list takes files by button and drop, and says why it refuses one', asy
     file({ name: 'wide.png', bytes: png(4097, 1) }),
   ]);
   await expect(rows(page)).toHaveCount(3);
+  await expect(add).toBeFocused();
   await expect(rows(page).nth(1)).toContainText('Logo 2');
   const alert = page.getByRole('alert');
   await expect(alert).toContainText('“empty.png” is empty.');

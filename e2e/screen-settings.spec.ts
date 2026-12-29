@@ -230,7 +230,7 @@ test('the screen settings give way to items, the dashboard and the buttons', asy
 
   await select(page, 'Race');
   await page.getByRole('tab', { name: 'Variables' }).click();
-  await page.getByRole('button', { name: 'Add variable' }).click();
+  await page.getByRole('button', { name: /^Add a variable to / }).click();
   await expect(page.getByRole('region', { name: 'Variable settings' })).toBeVisible();
   await expect(settings(page)).toHaveCount(0);
 });

@@ -97,7 +97,7 @@ const fontField = (page: Page) =>
 
 /** Opens the chooser in the tab and the weights of the family, by keyboard. */
 async function choose(page: Page, name: string) {
-  await page.getByRole('button', { name: 'Add font…' }).click();
+  await page.getByRole('button', { name: 'Add a font' }).click();
   await expect(search(page)).toBeFocused();
   await search(page).fill(name);
   await expect(options(page)).toHaveCount(1);
@@ -352,7 +352,7 @@ test('the list of 2,000 is searched, filtered and scrolled, and loads what is in
   page,
 }) => {
   await showFonts(page);
-  await page.getByRole('button', { name: 'Add font…' }).click();
+  await page.getByRole('button', { name: 'Add a font' }).click();
   const list = chooser(page).getByRole('listbox', { name: 'Fonts' });
   const loaded = list.locator('[data-sample="loaded"]');
   await expect(chooser(page)).toContainText('2,000 fonts');
@@ -402,7 +402,7 @@ test('the list of 2,000 is searched, filtered and scrolled, and loads what is in
 test('without a connection the chooser says so, and all else works', async ({ page }) => {
   await showFonts(page);
   answer = (route) => route.abort('internetdisconnected');
-  await page.getByRole('button', { name: 'Add font…' }).click();
+  await page.getByRole('button', { name: 'Add a font' }).click();
   await expect(chooser(page)).toContainText(
     'Google Fonts cannot be reached. Check the connection.',
   );
@@ -476,6 +476,22 @@ test('a file that fails, or a chooser closed meanwhile, adds nothing', async ({ 
   expect(await page.evaluate('window.hacked')).toBeUndefined();
 });
 
+test('a font is added from its own section, which gets the focus back', async ({ page }) => {
+  await showFonts(page);
+  const plus = page.getByRole('button', { name: 'Add a font' });
+  await expect(plus).toHaveAttribute('title', 'Add a font');
+  await plus.click();
+  await expect(search(page)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(plus).toBeFocused();
+
+  await choose(page, 'turret');
+  await add(page);
+  await expect(rows(page)).toHaveCount(2);
+  await expect(plus).toBeFocused();
+});
+
 test('an unedited dashboard exports its fonts as they were', async ({ page }, testInfo) => {
   await showFonts(page);
   const exported = await download(page, testInfo, 'untouched.simhubdash');
@@ -483,11 +499,11 @@ test('an unedited dashboard exports its fonts as they were', async ({ page }, te
   expect(exported.text('Fonts.djson')).not.toContain('Turret');
   expect(asked).toEqual([]);
 
-  // At its narrowest the panel still shows both buttons and the actions.
+  // At its narrowest the panel still shows the “+” and the actions.
   const panel = page.getByRole('separator', { name: 'Resize screens and items' });
   await panel.focus();
   for (let step = 0; step < 20; step++) await page.keyboard.press('ArrowLeft');
-  await expect(page.getByRole('button', { name: 'Add font…' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Add a font' })).toBeInViewport({ ratio: 1 });
   await expect(
     page.getByRole('button', { name: 'Actions for Stint Ultra Condensed' }),
   ).toBeInViewport({ ratio: 1 });

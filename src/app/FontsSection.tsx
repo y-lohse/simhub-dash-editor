@@ -7,6 +7,7 @@ import { DeleteInUseDialog } from './DeleteInUseDialog';
 import { fileSize, usesLabel } from './file-summary';
 import { FontChooser } from './FontChooser';
 import { weightsLabel } from './font-options';
+import { SectionHeader } from './SectionHeader';
 import type { OnEdit } from './use-setting-edit';
 
 /** From here on a font is said to be large. */
@@ -15,13 +16,12 @@ const LARGE = 5 * 1024 * 1024;
 interface Props {
   dashboardPackage: DashboardPackage;
   onEdit: OnEdit;
-  adding: boolean;
-  onAdded: () => void;
 }
 
 /** The dashboard's fonts, and what can be done with them. */
-export function FontsSection({ dashboardPackage, onEdit, adding, onAdded }: Props) {
+export function FontsSection({ dashboardPackage, onEdit }: Props) {
   const fonts = useMemo(() => listFonts(dashboardPackage), [dashboardPackage]);
+  const [adding, setAdding] = useState(false);
   const [changing, setChanging] = useState<string | null>(null);
   // The family stays on the dialog while it closes.
   const [weightsOf, setWeightsOf] = useState<string | null>(null);
@@ -30,9 +30,13 @@ export function FontsSection({ dashboardPackage, onEdit, adding, onAdded }: Prop
 
   return (
     <>
-      <Text component="h3" size="xs" fw={600} mt="md" mb={4}>
-        Fonts
-      </Text>
+      <SectionHeader
+        title="Fonts"
+        addLabel="Add a font"
+        onAdd={() => {
+          setAdding(true);
+        }}
+      />
       {fonts.length === 0 && (
         <Text size="xs" c="dimmed">
           No fonts yet. Texts use the fonts of the PC.
@@ -121,7 +125,9 @@ export function FontsSection({ dashboardPackage, onEdit, adding, onAdded }: Prop
         files={dashboardPackage.fonts}
         family={null}
         applies={false}
-        onClose={onAdded}
+        onClose={() => {
+          setAdding(false);
+        }}
         onChoose={(edit) => {
           onEdit(edit);
         }}

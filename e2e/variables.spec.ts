@@ -74,7 +74,9 @@ test('adds, uses, renames, reorders and deletes a variable, undoing each', async
   await open(page);
 
   // Add.
-  await list(page).getByRole('button', { name: 'Add variable' }).click();
+  await list(page)
+    .getByRole('button', { name: /^Add a variable to / })
+    .click();
   await expect(nameField(page)).toHaveValue('Variable1');
   await expect.poll(() => names(page)).toEqual(['Speed', 'Held', 'Script', 'Variable1']);
   await undo(page);

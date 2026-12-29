@@ -1,6 +1,7 @@
-import { ActionIcon, Box, Group, Text, Title, UnstyledButton, VisuallyHidden } from '@mantine/core';
+import { Box, Group, Text, UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { memo, useId, useState, type KeyboardEvent } from 'react';
 import { ItemMenu, type ItemMenuEntry } from './ItemMenu';
+import { SectionHeader } from './SectionHeader';
 import { useVariableDrag, type DropLine } from './use-variable-drag';
 
 export interface VariableRow {
@@ -44,21 +45,11 @@ export const VariableList = memo(function VariableList({
   );
   return (
     <Box component="section" aria-label="Dashboard variables" px="xs" pb="xs">
-      <Group wrap="nowrap" gap={4} mt="xs">
-        <Title order={2} fz="sm" style={{ flex: 1 }}>
-          Dashboard variables
-        </Title>
-        <ActionIcon
-          size="sm"
-          variant="subtle"
-          color="gray"
-          aria-label="Add variable"
-          title={`Add a variable to ${fileName}`}
-          onClick={onAdd}
-        >
-          +
-        </ActionIcon>
-      </Group>
+      <SectionHeader
+        title="Dashboard variables"
+        addLabel={`Add a variable to ${fileName}`}
+        onAdd={onAdd}
+      />
       <Text size="xs" c="dimmed" mb={4} style={{ overflowWrap: 'anywhere' }}>
         {fileName}, the file of the shown screen
       </Text>
