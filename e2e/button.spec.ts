@@ -218,6 +218,16 @@ test('B does nothing in static mode, a text field or a menu, or with a modifier'
 });
 
 test('B during a drag leaves the drag to go on', async ({ page }) => {
+  // A box that selects, drawn from an empty place.
+  await press(page, 780, 460);
+  await moveTo(page, 700, 300);
+  await page.keyboard.down('b');
+  await expect(pressLayer(page)).toHaveCount(0);
+  await moveTo(page, 580, 60);
+  await page.mouse.up();
+  await page.keyboard.up('b');
+  await onlyLooseSelected(page);
+
   await press(page, 590, 70);
   await moveTo(page, 590, 150);
   await page.keyboard.down('b');
