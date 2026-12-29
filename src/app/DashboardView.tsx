@@ -1,4 +1,4 @@
-import { Box, Button, Group, Stack, Tabs, Text, Title } from '@mantine/core';
+import { Box, Stack, Tabs, Text, Title } from '@mantine/core';
 import {
   useCallback,
   useEffect,
@@ -18,6 +18,7 @@ import {
   type DashboardVariable,
 } from '../model/dashboard';
 import { renameItem, renameScreen } from '../model/edit-dashboard';
+import { widgetName } from '../model/edit-widgets';
 import { fileIdentity } from '../model/file-identity';
 import { screenIdentity } from '../model/screen-identity';
 import { findDashboardInputs, readableVariables } from '../model/input-finder';
@@ -54,6 +55,7 @@ import { ScreenCanvas } from './ScreenCanvas';
 import { ScreenList, screenLabel } from './ScreenList';
 import { ScreenProblems } from './ScreenProblems';
 import { ScreenSettingsSection } from './ScreenSettingsSection';
+import { SectionHeader } from './SectionHeader';
 import { SelectedScreenFormula } from './SelectedScreenFormula';
 import { isOneScreenWidget } from './settings-target';
 import { PropertyPanel } from './PropertyPanel';
@@ -632,14 +634,7 @@ export function DashboardView({
               borderBottom: '1px solid var(--mantine-color-default-border)',
             }}
           >
-            <Group justify="space-between" wrap="nowrap" gap="xs" mt="xs">
-              <Title order={2} fz="sm">
-                Screens
-              </Title>
-              <Button size="compact-xs" variant="subtle" onClick={widgetActions.askNew}>
-                New widget…
-              </Button>
-            </Group>
+            <SectionHeader title="Screens" addLabel="Add a widget" onAdd={widgetActions.askNew} />
             {files.map((file) => (
               <ScreenList
                 key={fileIdentity(file)}
@@ -708,7 +703,10 @@ export function DashboardView({
               title={shown.fileName}
               style={{ flexShrink: 0 }}
             >
-              Items on {screenLabel(selectedScreen?.Name, shown.screenIndex)}
+              Items on{' '}
+              {selectedFile !== undefined && isOneScreenWidget(dashboardPackage, selectedFile)
+                ? widgetName(shown.fileName)
+                : screenLabel(selectedScreen?.Name, shown.screenIndex)}
             </Title>
             <ContainerButtons onWrap={itemActions.wrap} />
             <ItemMenu {...menuOf('list')}>

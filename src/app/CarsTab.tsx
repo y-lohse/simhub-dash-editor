@@ -4,6 +4,7 @@ import { createDefaultLeaderboardField, type LeaderboardCar } from '../formula/l
 import { formatOptionalDuration } from './car-fields';
 import { CarEditor } from './CarEditor';
 import { addCar, makePlayer, moveCar, removeCar, updateCar } from './field-of-cars';
+import { SectionHeader } from './SectionHeader';
 
 interface Props {
   field: readonly LeaderboardCar[];
@@ -16,17 +17,15 @@ export function CarsTab({ field, onChange }: Props) {
   const car = selected === null ? undefined : field[selected];
   return (
     <Stack gap="sm">
-      <Group gap="xs" justify="flex-end">
-        <Button
-          size="xs"
-          variant="light"
-          onClick={() => {
-            onChange(addCar(field));
-            setSelected(field.length);
-          }}
-        >
-          Add car
-        </Button>
+      <SectionHeader
+        title="Cars"
+        addLabel="Add a car"
+        onAdd={() => {
+          onChange(addCar(field));
+          setSelected(field.length);
+        }}
+      />
+      <Group justify="flex-end">
         <Button
           size="xs"
           variant="light"

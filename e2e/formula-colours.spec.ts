@@ -334,7 +334,7 @@ test('a variable’s formula has swatches too', async ({ page }) => {
   await open(page, variables);
   await page.getByRole('tab', { name: 'Variables', exact: true }).click();
   const list = page.getByRole('region', { name: 'Dashboard variables' });
-  await list.getByRole('button', { name: 'Add variable' }).click();
+  await list.getByRole('button', { name: /^Add a variable to / }).click();
   await formula(page).focus();
   await page.keyboard.insertText("'#336699'");
   await swatch(page, '#336699').click();

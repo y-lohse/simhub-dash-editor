@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { exported, expectNoConsoleErrors, keys, open as openFolder } from './canvas';
+import { at, exported, expectNoConsoleErrors, keys, open as openFolder } from './canvas';
 import { fileAction, fileRow, items, screenNav, screensOf, treeItem } from './editor';
 
 // See widget-canvas.spec.ts: "Race" and "Pits" of the dashboard Widgets, Outer.djson with the screens
@@ -53,7 +53,7 @@ test('a widget with one screen is one row, and its screens show under it from th
 
   await fileRow(page, 'Spare').click();
   await expect(path(page)).toHaveText(/Spare\.djson/);
-  await itemsOn(page, 'Lonely');
+  await itemsOn(page, 'Spare');
   await expectRows(page, { canvas: 'Spare', settings: 'Spare' });
 
   await fileAction(page, 'Spare', 'Add screen');
@@ -65,7 +65,7 @@ test('a widget with one screen is one row, and its screens show under it from th
   // From the row, which had the focus.
   await keys(page, 'ControlOrMeta+z');
   await expect(screensOf(page, 'Spare')).toHaveCount(0);
-  await itemsOn(page, 'Lonely');
+  await itemsOn(page, 'Spare');
   await expectRows(page, { canvas: 'Spare', settings: 'Spare' });
   await expect(fileRow(page, 'Spare')).toBeFocused();
   await keys(page, 'ControlOrMeta+Shift+z');
@@ -75,7 +75,7 @@ test('a widget with one screen is one row, and its screens show under it from th
   await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
   await expect(screensOf(page, 'Spare')).toHaveCount(0);
   await expect(fileRow(page, 'Spare')).toBeFocused();
-  await itemsOn(page, 'Screen 2');
+  await itemsOn(page, 'Spare');
   // The row still renames the widget.
   await keys(page, 'F2');
   await expect(page.getByRole('textbox', { name: 'Name of Spare' })).toBeFocused();
@@ -166,6 +166,22 @@ test('a widget with several screens has settings of its own, apart from its scre
   await expectRows(page, { canvas: 'Race', settings: 'Widgets' });
 });
 
+test('the dashboard’s row goes back to a screen neither first nor the game’s', async ({ page }) => {
+  // "Pits" has no item of its own to open.
+  await treeItem(page, 'WidgetItem', 'left').click();
+  await keys(page, 'ControlOrMeta+c');
+  await screen(page, 'Widgets', 'Pits').click();
+  await itemsOn(page, 'Pits');
+  await keys(page, 'ControlOrMeta+v');
+  await expect(treeItem(page, 'WidgetItem', 'left')).toHaveCount(1);
+  await page.mouse.dblclick(...(await at(page, 70, 70)));
+  await expect(path(page)).toHaveText(/Dial\.djson/);
+
+  await fileRow(page, 'Widgets').click();
+  await expect(path(page)).toHaveCount(0);
+  await expectRows(page, { canvas: 'Pits', settings: 'Widgets' });
+});
+
 test('a widget with one screen shows both settings, and its row renames the widget', async ({
   page,
 }) => {
@@ -193,11 +209,12 @@ test('a widget with one screen shows both settings, and its row renames the widg
   await expect(screenSettings(page)).toContainText('A screen needs a name.');
   await only.fill('Alone');
   await only.press('Enter');
-  await itemsOn(page, 'Alone');
+  // Over the items, the widget's name still.
+  await itemsOn(page, 'Extra');
   await expect(fileRow(page, 'Extra')).toBeVisible();
   expect(await exported(page, 'Extra.djson')).toContain('"Name":"Alone"');
   await undo(page);
-  await itemsOn(page, 'Lonely');
+  await expect(only).toHaveValue('Lonely');
   await expect(fileRow(page, 'Extra')).toBeVisible();
   await undo(page);
   await expect(fileRow(page, 'Spare')).toBeVisible();
@@ -216,7 +233,7 @@ test('items dropped on the row of a widget go to its only screen', async ({ page
   await page.mouse.up();
   await expect(treeItem(page, 'WidgetItem', 'left')).toHaveCount(0);
   await fileRow(page, 'Spare').click();
-  await itemsOn(page, 'Lonely');
+  await itemsOn(page, 'Spare');
   await expect(treeItem(page, 'WidgetItem', 'left')).toHaveCount(1);
 });
 
