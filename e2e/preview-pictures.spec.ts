@@ -3,7 +3,7 @@ import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { expect, test, type Download, type Page } from '@playwright/test';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import { canvas, expectNoConsoleErrors } from './canvas';
-import { openTestValues, saved, treeItem } from './editor';
+import { fileAction, fileRow, openTestValues, saved, treeItem } from './editor';
 
 const T = (name: string) =>
   `SimHub.Plugins.OutputPlugins.GraphicalDash.Models.${name}, SimHub.Plugins`;
@@ -346,27 +346,21 @@ test('pictures show a renamed widget, and a deleted one leaves none behind', asy
     'Dial.djson.png': strToU8('dial'),
     'Dial.djson.00.png': strToU8('dial'),
   });
-  const action = async (file: string, name: string) => {
-    await screens(page)
-      .getByRole('button', { name: `Actions for ${file}` })
-      .click();
-    await page.getByRole('menuitem', { name }).click();
-  };
-  const widget = (name: string) => screens(page).getByRole('button', { name, exact: true });
+  const widget = (name: string) => fileRow(page, name);
   const pictures = (files: Record<string, Uint8Array>) =>
     Object.keys(files)
       .filter((name) => name.endsWith('.png'))
       .sort();
 
-  await action('Dial.djson', 'Rename');
-  const field = page.getByRole('textbox', { name: 'Name of Dial.djson' });
+  await fileAction(page, 'Dial', 'Rename');
+  const field = page.getByRole('textbox', { name: 'Name of Dial' });
   await expect(field).toBeFocused();
   await field.fill('Clock');
   await field.press('Enter');
-  await expect(widget('Clock.djson')).toBeVisible();
+  await expect(widget('Clock')).toBeVisible();
   // Opens the copy, so the canvas shows no screen of the dashboard.
-  await action('Clock.djson', 'Duplicate');
-  await expect(widget('Clock 2.djson')).toBeVisible();
+  await fileAction(page, 'Clock', 'Duplicate');
+  await expect(widget('Clock 2')).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Opened widget' })).toBeVisible();
 
   let files = await exportFiles(page);
@@ -377,9 +371,9 @@ test('pictures show a renamed widget, and a deleted one leaves none behind', asy
     RGB.blue,
   ]);
 
-  await action('Clock.djson', 'Delete');
+  await fileAction(page, 'Clock', 'Delete');
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
-  await expect(widget('Clock.djson')).toHaveCount(0);
+  await expect(widget('Clock')).toHaveCount(0);
   files = await exportFiles(page);
   expect(pictures(files)).toEqual(PICTURES.toSorted());
   expect((await look(files['Previews.djson.png'], [100, 240], [700, 240])).colours).toEqual([

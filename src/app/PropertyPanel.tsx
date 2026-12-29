@@ -105,7 +105,7 @@ function Panel({
     [inspected, openFormula, onOpenFormula],
   );
   if (inspected === null || targets === null) {
-    // With nothing selected the dashboard's settings stand here.
+    // With nothing selected the shown screen's settings stand here.
     return several === null ? null : (
       <SeveralPanel
         inspected={several}

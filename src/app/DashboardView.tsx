@@ -11,9 +11,13 @@ import {
 import { screenKey } from '../live/item-inspection';
 import type { LiveState } from '../live/live-state';
 import { containerOf, SCREEN } from '../model/containers';
-import { ITEM_ID, type DashboardPackage, type DashboardVariable } from '../model/dashboard';
+import {
+  ITEM_ID,
+  type DashboardFile,
+  type DashboardPackage,
+  type DashboardVariable,
+} from '../model/dashboard';
 import { renameItem, renameScreen } from '../model/edit-dashboard';
-import { parseColor } from '../model/color';
 import { fileIdentity } from '../model/file-identity';
 import { screenIdentity } from '../model/screen-identity';
 import { findDashboardInputs, readableVariables } from '../model/input-finder';
@@ -26,7 +30,6 @@ import { baseSize } from '../renderer/render-screen';
 import { AddBar } from './AddBar';
 import { ArrangeButtons } from './ArrangeButtons';
 import { ContainerButtons } from './ContainerButtons';
-import { DashboardSettingsPanel } from './DashboardSettingsPanel';
 import { DeleteWidgetDialog } from './DeleteWidgetDialog';
 import { FontFilesContext, FontsContext } from './font-context';
 import { ImagesContext } from './images-context';
@@ -52,6 +55,7 @@ import { ScreenList, screenLabel } from './ScreenList';
 import { ScreenProblems } from './ScreenProblems';
 import { ScreenSettingsSection } from './ScreenSettingsSection';
 import { SelectedScreenFormula } from './SelectedScreenFormula';
+import { isOneScreenWidget } from './settings-target';
 import { PropertyPanel } from './PropertyPanel';
 import type { SaveStatus } from './saver';
 import { ProblemSection, StatusLine } from './StatusLine';
@@ -98,7 +102,6 @@ import { useTool } from './use-tool';
 import { useVariables } from './use-variables';
 import { useWidgetActions } from './use-widget-actions';
 import { useWidgetBack } from './use-widget-back';
-import { WidgetHeading } from './WidgetHeading';
 import { VariableList } from './VariableList';
 import { VariableSettingsPanel } from './VariableSettingsPanel';
 import { WidgetPath } from './WidgetPath';
@@ -345,7 +348,7 @@ export function DashboardView({
   );
   const screenSettings = useScreenSettings({
     dashboardPackage,
-    shownFileName,
+    shown,
     itemPicks: itemSelection.picks,
     onEdit: editScreenSettings,
   });
@@ -370,8 +373,8 @@ export function DashboardView({
     dashboardPackage,
     file: selectedFile,
     problems: variableProblems,
-    // The screen's settings take the variable's place too.
-    itemsSelected: selectedPaths.length > 0 || screenSettings.inspected !== null,
+    // The settings picked in the list of screens take the variable's place too.
+    itemsSelected: selectedPaths.length > 0 || screenSettings.picked,
     clearItems,
     onSelected: showVariable,
     onEdit,
@@ -422,16 +425,30 @@ export function DashboardView({
     drawsStatic ||
     (shown.fileName === selected.fileName &&
       (opened?.key ?? null) === (computedPick?.opened.length ? computedPick.key : null));
+  const follows = { choice: choice?.screenIndex ?? null, pages: opened?.pages ?? [] };
   const goBack = useWidgetBack({
     screenPick,
-    shows: { choice: choice?.screenIndex ?? null, pages: opened?.pages ?? [] },
+    shows: follows,
     select: selectItems,
     escGoesBack:
       showsPick &&
       selectedPaths.length === 0 &&
       selectedVariable === null &&
-      screenSettings.inspected === null,
+      !screenSettings.escCloses,
   });
+  const openFile = (file: DashboardFile) => {
+    const level = above.findIndex(({ held }) => held.fileName === file.fileName);
+    // A file above the canvas shows what it was left with.
+    if (level >= 0) screenPick.back(level, follows);
+    else widgetActions.open(file.fileName);
+    if (isOneScreenWidget(dashboardPackage, file)) {
+      screenSettings.open(file.fileName, 0);
+      return;
+    }
+    // Its canvas may be shown already, so the settings are what the click is for.
+    screenSettings.open(file.fileName, null);
+    showProperties();
+  };
   const widgetScreens = live?.widgets;
   const layerCopies = live?.layerCopies;
   const assets = useMemo(
@@ -503,19 +520,8 @@ export function DashboardView({
     dragging: dragged !== null,
     onEdit,
   });
-  const { nameProblem: widgetNameProblem, rename: renameWidget } = widgetActions;
-  const widgetNaming = useMemo(
-    () =>
-      shownFileName === main.fileName
-        ? null
-        : {
-            nameProblem: (name: string) => widgetNameProblem(name, shownFileName),
-            onRename: (name: string) => {
-              renameWidget(shownFileName, name);
-            },
-          },
-    [main.fileName, shownFileName, widgetNameProblem, renameWidget],
-  );
+  const nothingSelected = selectedPaths.length === 0 && selectedVariable === null;
+  const showsSettings = screenSettings.picked || nothingSelected;
   const screenActions = useScreenActions({
     dashboardPackage,
     shown,
@@ -638,40 +644,43 @@ export function DashboardView({
               <ScreenList
                 key={fileIdentity(file)}
                 file={file}
-                heading={
-                  file === main ? null : (
-                    <WidgetHeading
-                      fileName={file.fileName}
-                      onOpen={() => {
-                        // The widget's own settings, not those of the screen before.
-                        closeScreenSettings();
-                        widgetActions.open(file.fileName);
-                      }}
-                      nameProblem={(name) => widgetActions.nameProblem(name, file.fileName)}
-                      onRename={(name) => {
-                        widgetActions.rename(file.fileName, name);
-                      }}
-                      onDuplicate={() => {
-                        closeScreenSettings();
-                        widgetActions.duplicate(file.fileName);
-                      }}
-                      onDelete={() => {
-                        widgetActions.remove(file.fileName);
-                      }}
-                    />
-                  )
-                }
+                oneRow={isOneScreenWidget(dashboardPackage, file)}
+                fileActions={{
+                  onOpen: () => {
+                    openFile(file);
+                  },
+                  onAddScreen: () => {
+                    // The new screen's settings, not those of the one before.
+                    closeScreenSettings();
+                    screenActions.add(file.fileName);
+                  },
+                  widget:
+                    file === main
+                      ? null
+                      : {
+                          nameProblem: (name) => widgetActions.nameProblem(name, file.fileName),
+                          onRename: (name) => {
+                            widgetActions.rename(file.fileName, name);
+                          },
+                          onDuplicate: () => {
+                            closeScreenSettings();
+                            widgetActions.duplicate(file.fileName);
+                          },
+                          onDelete: () => {
+                            widgetActions.remove(file.fileName);
+                          },
+                        },
+                }}
                 shown={shown}
+                settings={showsSettings ? screenSettings.target : null}
                 roles={rolesApply.has(file.fileName)}
                 onSelect={(screen) => {
                   showScreen(screen);
-                  screenSettings.open(screen);
+                  screenSettings.open(screen.fileName, screen.screenIndex);
                 }}
                 itemDrop={itemDrop}
-                onAdd={() => {
-                  screenActions.add(file.fileName);
-                }}
                 onDuplicate={(screenIndex) => {
+                  closeScreenSettings();
                   screenActions.duplicate({ fileName: file.fileName, screenIndex });
                 }}
                 onDelete={(screenIndex) => {
@@ -822,7 +831,7 @@ export function DashboardView({
               </Stack>
             </section>
           </ItemMenu>
-          {screenSettings.inspected === null && inspection.inspected !== null && (
+          {!screenSettings.picked && inspection.inspected !== null && (
             <SelectedFormula
               inspected={inspection.inspected}
               shown={inspection.shown}
@@ -920,7 +929,7 @@ export function DashboardView({
               <Tabs.Tab value="values">Test values</Tabs.Tab>
             </Tabs.List>
             <Tabs.Panel value="properties" p="sm">
-              {screenSettings.inspected === null && arranging.refusals !== null && (
+              {!screenSettings.picked && arranging.refusals !== null && (
                 <ArrangeButtons refusals={arranging.refusals} onArrange={arranging.run} />
               )}
               {selectedVariable !== null && (
@@ -930,32 +939,21 @@ export function DashboardView({
                   actions={dashboardVariables.actions}
                 />
               )}
-              <ImagesContext value={imagesSource}>
-                <ScreenSettingsSection
-                  dashboardPackage={dashboardPackage}
-                  settings={screenSettings}
-                  shown={shown}
-                  nothingSelected={selectedPaths.length === 0 && selectedVariable === null}
-                  rolesApply={rolesApply}
-                  rolesIgnoredHere={above.length > 0 && opened?.roles === false}
-                />
-              </ImagesContext>
-              {selectedPaths.length === 0 &&
-                selectedVariable === null &&
-                screenSettings.inspected === null &&
-                selectedFile !== undefined && (
-                  <DashboardSettingsPanel
-                    key={fileIdentity(selectedFile)}
-                    file={selectedFile}
-                    widget={widgetNaming}
-                    covered={
-                      (parseColor(selectedScreen?.BackgroundColor ?? '')?.a ?? 0) > 0 ||
-                      !['', 'None'].includes(selectedScreen?.Background ?? '')
-                    }
+              {showsSettings && (
+                <ImagesContext value={imagesSource}>
+                  <ScreenSettingsSection
+                    dashboardPackage={dashboardPackage}
+                    settings={screenSettings}
+                    shown={shown}
+                    rolesApply={rolesApply}
+                    rolesIgnoredHere={above.length > 0 && opened?.roles === false}
+                    widgetNameProblem={widgetActions.nameProblem}
+                    onRenameWidget={widgetActions.rename}
                     onEdit={onEdit}
                   />
-                )}
-              {screenSettings.inspected === null && (
+                </ImagesContext>
+              )}
+              {!screenSettings.picked && (
                 <ImagesContext value={imagesSource}>
                   <FontsContext value={fonts}>
                     <FontFilesContext value={dashboardPackage.fonts}>

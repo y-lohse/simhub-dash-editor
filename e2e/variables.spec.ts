@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { strFromU8, unzipSync } from 'fflate';
-import { status, treeItem } from './editor';
+import { fileRow, status, treeItem } from './editor';
 
 // A main screen with the text "shown" (no formula), a widget item "row" passing `Value` to
 // Row.djson, and the variables Speed, Held and a JavaScript one.
@@ -153,7 +153,7 @@ test('adds, uses, renames, reorders and deletes a variable, undoing each', async
 test('renames in a widget file and in what is passed to it', async ({ page }) => {
   await open(page);
   await tab(page, 'Items');
-  await page.getByRole('list', { name: 'Screens of Row.djson' }).getByRole('button').click();
+  await fileRow(page, 'Row').click();
   await tab(page, 'Variables');
   // What the item "row" passes, as the first one showing the file.
   await expect(value(page, 'Value')).toHaveText('12');
@@ -214,7 +214,7 @@ test('drags a variable to another place, and Esc leaves the selection', async ({
   await page.keyboard.press('Escape');
   await expect(settings(page)).toBeHidden();
   await expect(editor(page)).toBeHidden();
-  await expect(page.getByRole('region', { name: 'Dashboard settings' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Screen settings' })).toBeVisible();
 });
 
 test('leaves an unedited dashboard as it was', async ({ page }) => {

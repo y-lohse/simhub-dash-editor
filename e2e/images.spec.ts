@@ -8,7 +8,7 @@ async function openImagesScreen(page: Page) {
   await page.goto('/');
   await page.getByLabel('Open a dashboard folder').setInputFiles(regression);
   await page
-    .getByRole('list', { name: 'Screens of regression.djson' })
+    .getByRole('list', { name: 'Screens of regression' })
     .getByRole('button', { name: 'Images', exact: true })
     .click();
 }

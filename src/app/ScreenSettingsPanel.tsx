@@ -1,4 +1,4 @@
-import { Button, Checkbox, Stack, Text, Title } from '@mantine/core';
+import { Checkbox, Stack, Text, Title } from '@mantine/core';
 import { memo, useId, type ReactNode } from 'react';
 import { INVALID_VALUES, type Screen } from '../model/dashboard';
 import {
@@ -34,10 +34,14 @@ export function screenFormulaName(key: ScreenFormulaKey): string {
   return FORMULAS[key].name;
 }
 
+const nothing = () => undefined;
+
 interface Props {
   inspected: InspectedScreen;
   /** Whether the file is the main one; a widget file has no layer screens drawn. */
   isMain: boolean;
+  /** Whether it stands under the settings of the widget whose only screen it is. */
+  underWidget: boolean;
   /** Whether roles and the on/off formula have an effect. */
   roles: boolean;
   /** Whether the widget item opened on the canvas ignores them. */
@@ -48,12 +52,12 @@ interface Props {
 }
 
 /**
- * The settings of the screen picked in the list: those that act on a screen of its kind. Memoised,
- * as the live loop renders the app at 60 Hz.
+ * A screen's settings: those that act on a screen of its kind. Memoised, as the live loop renders the
+ * app at 60 Hz.
  */
 export const ScreenSettingsPanel = memo(Panel);
 
-function Panel({ inspected, isMain, roles, ignoredHere, onCanvas, actions }: Props) {
+function Panel({ inspected, isMain, underWidget, roles, ignoredHere, onCanvas, actions }: Props) {
   const { file, screen, screenIndex, status, formula } = inspected;
   const kind = screenKind(screen);
   const screens = file.dashboard.Screens ?? [];
@@ -221,11 +225,11 @@ function Panel({ inspected, isMain, roles, ignoredHere, onCanvas, actions }: Pro
   return (
     <Stack gap={6} component="section" aria-label="Screen settings">
       <div>
-        <Title order={2} fz="md" style={{ overflowWrap: 'anywhere' }}>
+        <Title order={underWidget ? 3 : 2} fz="md" style={{ overflowWrap: 'anywhere' }}>
           {screenLabel(screen.Name, screenIndex)}
         </Title>
         <Text size="xs" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
-          Screen of {file.fileName}
+          {underWidget ? 'The only screen of' : 'Screen of'} {file.fileName}
         </Text>
       </div>
       {onCanvas !== null && (
@@ -243,6 +247,24 @@ function Panel({ inspected, isMain, roles, ignoredHere, onCanvas, actions }: Pro
           The widget item opened here ignores roles and the on/off formula.
         </Text>
       )}
+      <Row label="Name" note={null}>
+        {(id) => (
+          <DraftField
+            id={id}
+            label="Name"
+            text={screen.Name ?? ''}
+            refusal="A screen needs a name."
+            parse={(typed) => (typed.trim() === '' ? undefined : typed)}
+            onStart={nothing}
+            onAccept={(value) => {
+              actions.rename(String(value));
+            }}
+            // Written once, on leaving the field, so there is nothing to take back.
+            onCancel={nothing}
+            input={{ placeholder: screenLabel(undefined, screenIndex) }}
+          />
+        )}
+      </Row>
       {(isMain || roles || !normal) && (
         <Row label="Kind" note={null}>
           {(id) => (
@@ -348,7 +370,7 @@ function Panel({ inspected, isMain, roles, ignoredHere, onCanvas, actions }: Pro
           />
         </>
       )}
-      <Title order={3} fz="xs" c="dimmed">
+      <Title order={underWidget ? 4 : 3} fz="xs" c="dimmed">
         Update rate
       </Title>
       {limit('Skipped frames', 'RenderingSkip', true)}
@@ -366,15 +388,6 @@ function statusText(inspected: InspectedScreen, isMain: boolean, overlay: boolea
   const on = blank || status.enabled?.held === true;
   const text = `On now: ${on ? 'yes' : 'no'}.`;
   return overlay && isMain ? `${text} Showing now: ${on && status.showing ? 'yes' : 'no'}.` : text;
-}
-
-/** A button between the two sets of settings the tab can show without a selection. */
-export function SettingsSwitch({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <Button size="compact-xs" variant="default" mb={8} maw="100%" onClick={onClick}>
-      {label}
-    </Button>
-  );
 }
 
 function Row({

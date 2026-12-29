@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { strFromU8, unzipSync } from 'fflate';
-import { saved, treeItem } from './editor';
+import { fileRow, saved, treeItem } from './editor';
 
 // An 800 × 480 screen with the items "title", "speed" and "box"; see properties.spec.ts.
 const fixture = fileURLToPath(new URL('./fixtures/Properties', import.meta.url));
@@ -119,12 +119,14 @@ test('a new dashboard: create, reload, change its settings, export, undo', async
   const screens = page.getByRole('navigation', { name: 'Screens' });
   await expect(screens.getByRole('button', { name: 'Main' })).toBeVisible();
   await expect(size(page)).toContainText('800 × 480');
+  await fileRow(page, 'Écran d’été').click();
   await expect(setting(page, 'Name')).toHaveValue('Écran d’été');
   await expect(setting(page, 'Background')).toHaveValue('#FF000000');
   await saved(page);
 
   await page.reload();
   await expect(title(page)).toHaveText('Écran d’été');
+  await fileRow(page, 'Écran d’été').click();
   await expect(setting(page, 'Width')).toHaveValue('800');
   const untouched = await exported(page);
   expect([...untouched.keys()]).toEqual([
@@ -182,9 +184,10 @@ test('a new dashboard: create, reload, change its settings, export, undo', async
 
 test('changing the size leaves the items where they are', async ({ page }) => {
   await page.getByLabel('Open a dashboard folder').setInputFiles(fixture);
-  await expect(setting(page, 'Width')).toHaveValue('800');
+  await expect(size(page)).toContainText('800 × 480');
   await saved(page);
   await page.reload();
+  await fileRow(page, 'Properties').click();
   const untouched = await exported(page);
   expect(parse(entry(untouched, 'Properties\\Properties.djson'))).toEqual(parse(original));
   const drawn = async () => (await canvas(page).boundingBox())?.width ?? 0;
@@ -211,6 +214,7 @@ test('changing the size leaves the items where they are', async ({ page }) => {
 
 test('Esc restores a setting and leaves no undo step', async ({ page }) => {
   await create(page, 'Dash');
+  await fileRow(page, 'Dash').click();
   await set(page, 'Author', 'Me');
   await setting(page, 'Width').fill('300');
   await setting(page, 'Width').press('Enter');
@@ -226,14 +230,17 @@ test('Esc restores a setting and leaves no undo step', async ({ page }) => {
 
 test('an item selection replaces the dashboard settings', async ({ page }) => {
   await page.getByLabel('Open a dashboard folder').setInputFiles(fixture);
+  await fileRow(page, 'Properties').click();
   await expect(settings(page)).toBeVisible();
 
   await treeItem(page, 'RectangleItem', 'box').click();
   await expect(page.getByLabel('Inspected item')).toBeVisible();
   await expect(settings(page)).toHaveCount(0);
 
+  // Nothing selected: the settings of the shown screen.
   await page.keyboard.press('Escape');
-  await expect(settings(page)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Screen settings' })).toBeVisible();
+  await expect(settings(page)).toHaveCount(0);
 });
 
 test('creating over changes that were not exported asks first', async ({ page }) => {
@@ -290,6 +297,7 @@ test('creating over changes that were not exported asks first', async ({ page })
 
 test('the canvas shortcuts stay quiet while the dialog is open', async ({ page }) => {
   await page.getByLabel('Open a dashboard folder').setInputFiles(fixture);
+  await fileRow(page, 'Properties').click();
   await set(page, 'Author', 'Me');
   await treeItem(page, 'RectangleItem', 'box').click();
   const zoom = () => size(page).textContent();

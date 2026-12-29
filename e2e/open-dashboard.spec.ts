@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { items, openProblems, status, toggle, topLevelItems, treeItem } from './editor';
+import { fileRow, items, openProblems, status, toggle, topLevelItems, treeItem } from './editor';
 
 const problems = fileURLToPath(new URL('./fixtures/Problems', import.meta.url));
 const fixture = fileURLToPath(new URL('../fixtures/revision-endurance/', import.meta.url));
@@ -13,7 +13,7 @@ async function expectRevisionEndurance(page: Page) {
   ).toBeVisible();
   await expect(status(page)).toContainText('1024 × 768');
 
-  const mainScreens = page.getByRole('list', { name: 'Screens of Revision Endurance.djson' });
+  const mainScreens = page.getByRole('list', { name: 'Screens of Revision Endurance' });
   await expect(mainScreens.getByRole('button')).toHaveText(['Main', 'Garage']);
   await expect(mainScreens.getByRole('button', { name: 'Main' })).toHaveAttribute(
     'aria-pressed',
@@ -41,14 +41,10 @@ async function expectRevisionEnduranceWidgets(page: Page) {
   const navigation = page.getByRole('navigation', { name: 'Screens' });
   for (const widget of ['Brake Indicator', 'Setting', 'Timing Row', 'Tyre Indicator']) {
     await expect(
-      navigation.getByRole('heading', { name: `${widget}.djson (widget)` }),
+      navigation.getByRole('heading', { level: 3, name: widget, exact: true }),
     ).toBeVisible();
   }
-  await page
-    .getByRole('list', { name: 'Screens of Timing Row.djson' })
-    .getByRole('button')
-    .first()
-    .click();
+  await fileRow(page, 'Timing Row').click();
   await expect(topLevelItems(page)).toHaveCount(5);
   await expect(items(page)).toContainText('best');
 }
@@ -117,7 +113,7 @@ test('shows warnings and unsupported items', async ({ page }) => {
   ]);
 
   await expect(
-    page.getByRole('list', { name: 'Screens of Problems.djson' }).getByRole('button').first(),
+    page.getByRole('list', { name: 'Screens of Problems' }).getByRole('button').first(),
   ).toHaveText('Main');
   const unsupported = items(page)
     .getByRole('treeitem')

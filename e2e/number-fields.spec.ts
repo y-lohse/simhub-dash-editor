@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoConsoleErrors, exported, itemIn, open } from './canvas';
-import { treeItem } from './editor';
+import { fileRow, treeItem } from './editor';
 
 // Properties: an 800 × 480 screen with the grey rectangle "box" at 500,300 (100 × 100), the texts
 // "title" and "speed". Several: the texts "first", "second" (Opacity 95) and "third"; its screen
@@ -193,6 +193,7 @@ test('two items keep their distance, and take a sum with +', async ({ page }) =>
 
 test('the arrows work on the dashboard’s size, one visit being one step', async ({ page }) => {
   await open(page, properties);
+  await fileRow(page, 'Properties').click();
   const settings = page.getByRole('region', { name: 'Dashboard settings' });
   const width = settings.getByRole('textbox', { name: 'Width', exact: true });
   const djson = () => exported(page, 'Properties.djson');

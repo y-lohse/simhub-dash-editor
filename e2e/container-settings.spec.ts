@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { strFromU8, unzipSync } from 'fflate';
-import { treeItem } from './editor';
+import { fileRow, treeItem } from './editor';
 
 // A 400 × 300 screen with a layer "rows" holding a white mark, a group "stack" with two boxes at
 // their own places, and a widget "panel" showing the first of the two screens of One.djson (blue,
@@ -173,7 +173,7 @@ test('a widget’s screen and file change the canvas, undo and export', async ({
 });
 
 test('a widget that would contain itself cannot be chosen', async ({ page }) => {
-  await page.getByRole('navigation', { name: 'Screens' }).getByText('Green').click();
+  await fileRow(page, 'Two').click();
   await treeItem(page, 'WidgetItem', 'inner').click();
   await expect(panel(page)).toContainText('Two.djson cannot be chosen: it would contain itself.');
   await expect(list(page, 'Widget file').locator('option[disabled]')).toHaveText(['Two.djson']);

@@ -1,10 +1,11 @@
-// Whose settings the Properties tab shows when a screen was picked in the list, what the user
-// changes there and what the live frame says about that screen.
+// Whose settings the Properties tab shows when no item or variable has it: those of the row picked
+// in the list of screens, else of the shown screen. What the user changes in a screen's, and what the
+// live frame says about it.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LiveState } from '../live/live-state';
 import { overlayShowing, screenFormulaResult } from '../live/screen-choice';
 import type { DashboardFile, DashboardPackage, Screen } from '../model/dashboard';
-import { updateFile } from '../model/edit-dashboard';
+import { renameScreen, updateFile } from '../model/edit-dashboard';
 import { fileIdentity, fileWithIdentity } from '../model/file-identity';
 import { indexOfScreen, screenIdentity } from '../model/screen-identity';
 import {
@@ -26,6 +27,7 @@ import type { Gesture } from './history';
 import { shownResult, type ShownResult } from './item-inspection';
 import type { Edit } from './open-document';
 import { screenLabel } from './ScreenList';
+import { sameTarget, settingsTarget, type SettingsTarget } from './settings-target';
 import type { ScreenRef } from './shown-screen';
 import { isTextField } from './text-field';
 import { useKeyDown } from './use-key-down';
@@ -63,6 +65,7 @@ interface Visit {
 }
 
 export interface ScreenSettingsActions {
+  readonly rename: (name: string) => void;
   readonly setKind: (kind: ScreenKind) => void;
   readonly setRole: (role: ScreenRole, on: boolean) => void;
   readonly setAllowOverlays: (on: boolean) => void;
@@ -87,40 +90,59 @@ export interface ScreenSettingsActions {
   readonly closeFormula: () => void;
 }
 
+interface OpenFormula {
+  readonly key: ScreenFormulaKey;
+  /** Every change typed in one opening of the formula is one undo step. */
+  readonly gesture: Gesture;
+  /** The screen had no such key when it opened. */
+  readonly added: boolean;
+}
+
 interface Opened {
   /** The file, as `fileIdentity` gives it, so that the settings stay when it is renamed. */
   readonly file: string;
-  readonly identity: string;
-  readonly formula: {
-    readonly key: ScreenFormulaKey;
-    /** Every change typed in one opening of the formula is one undo step. */
-    readonly gesture: Gesture;
-    /** The screen had no such key when it opened. */
-    readonly added: boolean;
-  } | null;
+  /** The screen, as `screenIdentity` gives it; null for the file's own settings. */
+  readonly identity: string | null;
+  readonly formula: OpenFormula | null;
 }
 
 interface Options {
   dashboardPackage: DashboardPackage;
-  /** The file of the screen on the canvas. */
-  shownFileName: string;
-  /** `SelectionControl.picks`: selecting an item leaves the screen. */
+  /** The screen on the canvas. */
+  shown: ScreenRef;
+  /** `SelectionControl.picks`: selecting an item leaves the settings. */
   itemPicks: number;
   onEdit: OnEdit;
 }
 
-export function useScreenSettings({ dashboardPackage, shownFileName, itemPicks, onEdit }: Options) {
+export function useScreenSettings({
+  dashboardPackage,
+  shown: { fileName: shownFileName, screenIndex: shownIndex },
+  itemPicks,
+  onEdit,
+}: Options) {
   const [opened, setOpened] = useState<Opened | null>(null);
   const [seenPicks, setSeenPicks] = useState(itemPicks);
   if (seenPicks !== itemPicks) {
     setSeenPicks(itemPicks);
     setOpened(null);
   }
-  const file = opened === null ? undefined : fileWithIdentity(dashboardPackage, opened.file);
-  const screens = file?.dashboard.Screens ?? [];
-  const screenIndex = opened === null ? -1 : indexOfScreen(screens, opened.identity);
-  // A deleted screen's settings come back with undo.
-  const screen = screens[screenIndex];
+  const openedTarget = useMemo(
+    () => (opened === null ? null : targetOf(dashboardPackage, opened)),
+    [dashboardPackage, opened],
+  );
+  const shownTarget = useMemo(() => {
+    const of = fileNamed(dashboardPackage, shownFileName);
+    return of === undefined ? null : settingsTarget(dashboardPackage, of, shownIndex);
+  }, [dashboardPackage, shownFileName, shownIndex]);
+  // The settings of what was deleted come back with undo; meanwhile the shown screen's stand there.
+  const picked = openedTarget !== null;
+  const target = openedTarget ?? shownTarget;
+  const file = target?.file;
+  const screenIndex = target?.screenIndex ?? -1;
+  const screen = file?.dashboard.Screens?.[screenIndex];
+  const identity = screen === undefined ? null : screenIdentity(screen, screenIndex);
+  const formula = picked ? (opened?.formula ?? null) : null;
   // Shown until the next action, edit or undo.
   const [notice, setNotice] = useState<{ version: DashboardPackage; text: string } | null>(null);
 
@@ -130,51 +152,52 @@ export function useScreenSettings({ dashboardPackage, shownFileName, itemPicks, 
     (file === dashboardPackage.main || file.fileName === shownFileName) &&
     screen !== undefined;
   // Read by the live loop's sample, so that an edit doesn't restart it.
-  const current = useRef({ file, screenIndex, computed });
+  const current = useRef({ file, screenIndex, identity, computed });
   useEffect(() => {
-    current.current = { file, screenIndex, computed };
-  }, [file, screenIndex, computed]);
+    current.current = { file, screenIndex, identity, computed };
+  }, [file, screenIndex, identity, computed]);
   const [sampled, setSampled] = useState<{ identity: string; status: ScreenStatus } | null>(null);
-  const identity = opened?.identity;
-  const sample = useCallback(
-    (state: LiveState) => {
-      const { file: of, screenIndex: index, computed: live } = current.current;
-      if (of === undefined || !live || identity === undefined) return;
-      const value = (key: ScreenFormulaKey): ScreenFormulaValue | null => {
-        const found = screenFormulaResult(state, of, index, key);
-        return found === null
-          ? null // A screen formula sets no property, so only its result is shown.
-          : {
-              shown: shownResult({ ...found, value: undefined }),
-              held: found.value === true,
-            };
-      };
-      const status = {
+  const sample = useCallback((state: LiveState) => {
+    const {
+      file: of,
+      screenIndex: index,
+      identity: sampledScreen,
+      computed: live,
+    } = current.current;
+    if (of === undefined || !live || sampledScreen === null) return;
+    const value = (key: ScreenFormulaKey): ScreenFormulaValue | null => {
+      const found = screenFormulaResult(state, of, index, key);
+      return found === null
+        ? null // A screen formula sets no property, so only its result is shown.
+        : {
+            shown: shownResult({ ...found, value: undefined }),
+            held: found.value === true,
+          };
+    };
+    const next = {
+      identity: sampledScreen,
+      status: {
         enabled: value('ScreenEnabledExpression'),
         trigger: value('OverlayTriggerExpression'),
         showing: overlayShowing(state, of, index),
-      };
-      setSampled((previous) =>
-        previous !== null && JSON.stringify(previous) === JSON.stringify({ identity, status })
-          ? previous
-          : { identity, status },
-      );
-    },
-    [identity],
-  );
+      },
+    };
+    setSampled((previous) =>
+      previous !== null && JSON.stringify(previous) === JSON.stringify(next) ? previous : next,
+    );
+  }, []);
 
   const close = useCallback(() => {
     setOpened(null);
   }, []);
+  /** Shows the settings of a screen, or with `screenIndex` null those of the file. */
   const open = useCallback(
-    ({ fileName, screenIndex: index }: ScreenRef) => {
-      const of = [dashboardPackage.main, ...dashboardPackage.widgets].find(
-        (candidate) => candidate.fileName === fileName,
-      );
+    (fileName: string, index: number | null) => {
+      const of = fileNamed(dashboardPackage, fileName);
       if (of === undefined) return;
       const next = {
         file: fileIdentity(of),
-        identity: screenIdentity(of.dashboard.Screens?.[index], index),
+        identity: index === null ? null : screenIdentity(of.dashboard.Screens?.[index], index),
       };
       setOpened((previous) =>
         previous?.file === next.file && previous.identity === next.identity
@@ -185,42 +208,54 @@ export function useScreenSettings({ dashboardPackage, shownFileName, itemPicks, 
     [dashboardPackage],
   );
 
+  // Without them the shown screen's settings stand there, so closing those would change nothing.
+  const escCloses = picked && (formula !== null || !sameTarget(openedTarget, shownTarget));
   useKeyDown(
     (event) => {
-      if (screen === undefined || event.key !== 'Escape') return;
+      if (!picked || event.key !== 'Escape') return;
       if (event.defaultPrevented || isTextField(event.target)) return;
       // Its own Esc closes it.
       if (document.querySelector('[role="menu"], [role="dialog"]') !== null) return;
       // One Esc, one level: it must not leave the opened widget too.
-      event.preventDefault();
+      if (escCloses) event.preventDefault();
       setOpened(null);
     },
     { capture: true },
   );
 
+  const formulaKey = formula?.key ?? null;
   const inspected = useMemo((): InspectedScreen | null => {
-    if (opened === null || file === undefined || screen === undefined) return null;
+    if (file === undefined || screen === undefined || identity === null) return null;
     return {
       file,
       screenIndex,
       screen,
-      identity: opened.identity,
-      formula: opened.formula?.key ?? null,
-      status: computed && sampled?.identity === opened.identity ? sampled.status : null,
+      identity,
+      formula: formulaKey,
+      status: computed && sampled?.identity === identity ? sampled.status : null,
     };
-  }, [opened, file, screenIndex, screen, computed, sampled]);
+  }, [file, screenIndex, screen, identity, formulaKey, computed, sampled]);
 
   const actions = useScreenSettingsActions({
     dashboardPackage,
-    fileName: file?.fileName ?? '',
-    opened,
+    file,
+    identity,
+    formula,
+    picked,
     setOpened,
     setNotice,
     onEdit,
   });
 
   return {
+    /** Whose settings to show: what was picked in the list, else the shown screen. */
+    target,
+    /** The screen among them; null for a file's settings alone. */
     inspected,
+    /** Whether they were picked, so that they take the place of what is selected. */
+    picked,
+    /** Whether Esc closes them, rather than going on to its next use. */
+    escCloses,
     actions,
     open,
     close,
@@ -232,18 +267,34 @@ export function useScreenSettings({ dashboardPackage, shownFileName, itemPicks, 
   };
 }
 
+function targetOf(dashboardPackage: DashboardPackage, opened: Opened): SettingsTarget | null {
+  const file = fileWithIdentity(dashboardPackage, opened.file);
+  if (file === undefined) return null;
+  if (opened.identity === null) return settingsTarget(dashboardPackage, file, null);
+  const index = indexOfScreen(file.dashboard.Screens ?? [], opened.identity);
+  return index < 0 ? null : settingsTarget(dashboardPackage, file, index);
+}
+
+const fileNamed = ({ main, widgets }: DashboardPackage, fileName: string) =>
+  [main, ...widgets].find((file) => file.fileName === fileName);
+
 function useScreenSettingsActions({
   dashboardPackage,
-  fileName,
-  opened,
+  file,
+  identity: screen,
+  formula,
+  picked,
   setOpened,
   setNotice,
   onEdit,
 }: {
   dashboardPackage: DashboardPackage;
-  /** What the opened screen's file is called now. */
-  fileName: string;
-  opened: Opened | null;
+  /** The screen's file, and the screen's identity; both missing without a screen. */
+  file: DashboardFile | undefined;
+  identity: string | null;
+  formula: OpenFormula | null;
+  /** Whether the settings stay with the screen already. */
+  picked: boolean;
   setOpened: (update: (previous: Opened | null) => Opened | null) => void;
   setNotice: (notice: { version: DashboardPackage; text: string } | null) => void;
   onEdit: OnEdit;
@@ -251,18 +302,25 @@ function useScreenSettingsActions({
   const colour = useRef<Visit>({ gesture: Symbol(), before: null });
   // One for both limits: only one field has the focus.
   const limit = useRef<Visit>({ gesture: Symbol(), before: null });
+  const fileName = file?.fileName ?? '';
+  const fileKey = file === undefined ? '' : fileIdentity(file);
   // The same object until something it acts on changes, for the memoised panel.
   return useMemo((): ScreenSettingsActions => {
-    const identity = opened?.identity ?? '';
+    const identity = screen ?? '';
     const indexIn = (current: DashboardPackage) => {
       const file = [current.main, ...current.widgets].find((one) => one.fileName === fileName);
       return indexOfScreen(file?.dashboard.Screens ?? [], identity);
+    };
+    // From the first change on they stay with the screen, whatever the canvas shows.
+    const pick = () => {
+      if (!picked) setOpened(() => ({ file: fileKey, identity, formula: null }));
     };
     /** An edit of the screen, wherever it is by the time the edit applies. */
     const edit = (
       change: (current: DashboardPackage, index: number) => DashboardPackage,
       gesture?: Gesture,
     ) => {
+      pick();
       onEdit((current) => {
         const index = indexIn(current);
         return index < 0 ? current : change(current, index);
@@ -290,8 +348,7 @@ function useScreenSettingsActions({
     };
     const newVisit = (): Visit => ({ gesture: Symbol(), before: null });
     const writeFormula = (text: string, gesture?: Gesture) => {
-      const formula = opened?.formula;
-      if (formula === null || formula === undefined) return;
+      if (formula === null) return;
       // A formula added and emptied again leaves nothing behind.
       const value = formula.added && text === '' ? null : text;
       edit((current, index) => {
@@ -300,9 +357,13 @@ function useScreenSettingsActions({
     };
 
     return {
+      rename: (name) => {
+        edit((current, index) => renameScreen(current, fileName, index, name));
+      },
       setKind: (kind) => {
         const index = indexIn(dashboardPackage);
         if (index < 0) return;
+        pick();
         const change = setScreenKind(dashboardPackage, fileName, index, kind);
         const after = change.dashboardPackage;
         // Worked out once, so that the notice names the version the edit makes.
@@ -354,15 +415,15 @@ function useScreenSettingsActions({
         },
       },
       openFormula: (key) => {
-        const file = [dashboardPackage.main, ...dashboardPackage.widgets].find(
-          (one) => one.fileName === fileName,
-        );
-        const added = file?.dashboard.Screens?.[indexIn(dashboardPackage)]?.[key] === undefined;
-        setOpened((previous) =>
-          previous === null || previous.formula?.key === key
-            ? previous
-            : { ...previous, formula: { key, gesture: Symbol(), added } },
-        );
+        if (formula?.key === key) return;
+        const screens = fileNamed(dashboardPackage, fileName)?.dashboard.Screens;
+        const added = screens?.[indexIn(dashboardPackage)]?.[key] === undefined;
+        // The settings stay with the screen from here on, also those not picked in the list.
+        setOpened(() => ({
+          file: fileKey,
+          identity,
+          formula: { key, gesture: Symbol(), added },
+        }));
       },
       write: writeFormula,
       removeFormula: () => {
@@ -373,7 +434,7 @@ function useScreenSettingsActions({
         setOpened((previous) => (previous === null ? previous : { ...previous, formula: null }));
       },
     };
-  }, [dashboardPackage, fileName, opened, setOpened, setNotice, onEdit]);
+  }, [dashboardPackage, fileName, fileKey, screen, formula, picked, setOpened, setNotice, onEdit]);
 }
 
 /** The screens that no longer use the screen whose kind changed. */

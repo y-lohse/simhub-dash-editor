@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { exported, expectNoConsoleErrors, keys, open as openFolder } from './canvas';
-import { treeItem } from './editor';
+import { screensOf, treeItem } from './editor';
 
 // Screens "Race" (shown with "Back" as its background layer), "Pits" and "Back"; the widgets "page"
 // and "bound" of "Race" show the second screen of Inner.djson ("Speed", "Laps"), "bound" by a
@@ -12,9 +12,7 @@ expectNoConsoleErrors();
 
 const open = (page: Page) => openFolder(page, fixture);
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Screens' });
-const list = (page: Page, file = 'ScreenList.djson') =>
-  nav(page).getByRole('list', { name: `Screens of ${file}` });
-const screens = (page: Page, file?: string) => list(page, file).getByRole('button');
+const screens = (page: Page, file = 'ScreenList') => screensOf(page, file).getByRole('button');
 const screen = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
 const row = (page: Page, name: string) =>
   nav(page)
@@ -140,9 +138,10 @@ test('deleting removes the references, shows a neighbour and undo brings all bac
 
 test('the last screen of a file cannot be deleted', async ({ page }) => {
   await open(page);
-  await choose(page, 'Speed', 'Delete');
-  await expect(screens(page, 'Inner.djson')).toHaveText(['Laps']);
-  await row(page, 'Laps').click({ button: 'right' });
+  await choose(page, 'Back', 'Delete');
+  await choose(page, 'Pits', 'Delete');
+  await expect(screens(page)).toHaveText(['Race']);
+  await row(page, 'Race').click({ button: 'right' });
   await expect(entry(page, 'Delete')).toBeDisabled();
   await expect(page.getByRole('menu')).toContainText(
     'The last screen of a file cannot be deleted.',
@@ -185,13 +184,13 @@ test('screens are reordered by dragging, widget numbers following', async ({ pag
   await dragScreen(page, 'Laps', 'Speed', 'upper');
   await expect(line(page)).toHaveAttribute('data-edge', 'top');
   await page.mouse.up();
-  await expect(screens(page, 'Inner.djson')).toHaveText(['Laps', 'Speed']);
+  await expect(screens(page, 'Inner')).toHaveText(['Laps', 'Speed']);
   await expect(notice(page)).toContainText('“bound” (ScreenList.djson, Race)');
   await expect(notice(page)).not.toContainText('“page”');
   const items = (await written(page)).Screens[0]?.Items ?? [];
   expect(items.map((item) => item.InitialScreenIndex)).toEqual([undefined, 0, 1]);
   await undo(page);
-  await expect(screens(page, 'Inner.djson')).toHaveText(['Speed', 'Laps']);
+  await expect(screens(page, 'Inner')).toHaveText(['Speed', 'Laps']);
   await expect(notice(page)).toHaveCount(0);
 });
 
@@ -219,7 +218,7 @@ test('Esc leaves a screen drag, and screen and item drags stay apart', async ({ 
     await page.mouse.up();
   }
   await expect(screens(page)).toHaveText(['Race', 'Pits', 'Back']);
-  await expect(screens(page, 'Inner.djson')).toHaveText(['Speed', 'Laps']);
+  await expect(screens(page, 'Inner')).toHaveText(['Speed', 'Laps']);
 
   // Items dragged onto a screen still go there, with no line between the screens.
   await page.mouse.move(item.x + 60, item.y + 8);

@@ -84,7 +84,7 @@ test('the gear block of Revision Endurance looks the same, live and static', asy
 
   const made = treeItem(page, 'WidgetItem', 'Gear Block');
   await expect(made).toHaveAttribute('aria-selected', 'true');
-  await expect(files(page).filter({ hasText: 'Gear Block.djson' })).toHaveCount(1);
+  await expect(files(page).filter({ hasText: 'Gear Block' })).toHaveCount(1);
   await expectSame(page);
   const main = await exported(page, 'Revision Endurance.djson');
   expect(itemIn(main, 'Gear Block')).toMatchObject({ Left: 522, Top: 1, Width: 153, Height: 242 });
@@ -97,7 +97,7 @@ test('the gear block of Revision Endurance looks the same, live and static', asy
   await remember(page);
   await keys(page, 'ControlOrMeta+z');
   await expect(treeItem(page, 'GroupItem', 'Gear')).toHaveAttribute('aria-selected', 'true');
-  await expect(files(page).filter({ hasText: 'Gear Block.djson' })).toHaveCount(0);
+  await expect(files(page).filter({ hasText: 'Gear Block' })).toHaveCount(0);
   await expectSame(page);
   expect(await exported(page, 'Revision Endurance.djson')).toBe(original);
   await keys(page, 'ControlOrMeta+Shift+z');
