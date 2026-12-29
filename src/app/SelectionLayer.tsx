@@ -54,8 +54,8 @@ interface Props {
   live: boolean;
   /** Whether drags snap, unless Cmd/Ctrl is held. */
   snapping: boolean;
-  /** While an item is being placed, which highlights nothing. */
-  placing: boolean;
+  /** While a layer over this one has the pointer, to place an item or press a button. */
+  covered: boolean;
   /** Opens the widget item as drawn, which shows that screen of its file. */
   onOpenWidget: (item: WidgetItem, screenIndex: number) => void;
   /** A double-click on the selected item, which may be a text. */
@@ -95,7 +95,7 @@ export function SelectionLayer({
   rotate,
   live,
   snapping,
-  placing,
+  covered,
   onOpenWidget,
   onEditText,
 }: Props) {
@@ -205,7 +205,7 @@ export function SelectionLayer({
   /** Whether a handle, a corner or a guide is being dragged. */
   const handled = resize.dragging || rotate.dragging || guideDrag.dragged !== null;
   const hovered =
-    pointer === null || placing || panning || dragging || handled || drawnBox !== null
+    pointer === null || covered || panning || dragging || handled || drawnBox !== null
       ? null
       : itemUnder(pointer.at);
   const hoverTarget = pointer === null || hovered === null ? null : targetOf(hovered, pointer.deep);
@@ -396,7 +396,7 @@ export function SelectionLayer({
       </svg>
       <PositionMarkers
         marked={marked}
-        pointer={placing || dragging || handled ? null : (pointer?.at ?? null)}
+        pointer={covered || dragging || handled ? null : (pointer?.at ?? null)}
       />
       {/* Before the handles, which win where the two meet. */}
       <RotateZones
@@ -404,7 +404,7 @@ export function SelectionLayer({
         paths={paths}
         placement={placement}
         rotate={rotate}
-        hidden={placing || dragging || resize.dragging || drawnBox !== null}
+        hidden={covered || dragging || resize.dragging || drawnBox !== null}
         panning={panning}
         onClick={(click) => {
           lastDragged.current = false;
@@ -416,7 +416,7 @@ export function SelectionLayer({
         paths={paths}
         placement={placement}
         resize={resize}
-        hidden={placing || dragging || rotate.dragging || drawnBox !== null}
+        hidden={covered || dragging || rotate.dragging || drawnBox !== null}
         panning={panning}
         snapping={snapping}
       />

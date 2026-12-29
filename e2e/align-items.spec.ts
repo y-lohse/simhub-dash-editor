@@ -76,7 +76,7 @@ test('align three items, distribute them, undo both', async ({ page }) => {
   await expect(selected(page)).toHaveCount(3);
 });
 
-test('the shortcuts align, but not from a text field, a menu or Preview', async ({ page }) => {
+test('the shortcuts align, but not from a text field or a menu', async ({ page }) => {
   await open(page, fixture);
   await select(page, 'speed');
   const width = page.getByLabel('Inspected item').getByRole('textbox', { name: 'Width' });
@@ -87,9 +87,6 @@ test('the shortcuts align, but not from a text field, a menu or Preview', async 
   await expect(page.getByRole('menu').locator(':focus')).toHaveCount(1);
   await keys(page, 'Alt+d', 'Escape');
   await expect(page.getByRole('menu')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Preview' }).click();
-  await keys(page, 'Alt+d');
-  await page.getByRole('button', { name: 'Preview' }).click();
   await expectPositions(page, ...START);
 
   // One item goes to the screen's edges and middle. Not while the mouse button is down.

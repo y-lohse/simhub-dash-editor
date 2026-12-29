@@ -287,19 +287,9 @@ test('several files dropped on the canvas make several items in one step', async
   await expect(topLevelItems(page)).toHaveCount(1);
 });
 
-test('nothing is added in Preview, and a dashboard dropped on the canvas opens', async ({
-  page,
-}, testInfo) => {
+test('a dashboard dropped on the canvas opens', async ({ page }, testInfo) => {
   await open(page, fixture);
   const { path } = await download(page, testInfo, 'whole.simhubdash');
-  await page.getByRole('button', { name: 'Preview' }).click();
-  await dropOnCanvas(page, 100, 100, { name: 'logo.png', bytes: RED });
-  await expect(page.getByRole('alert')).toContainText('Leave Preview to add images.');
-  await page.getByRole('button', { name: 'Preview' }).click();
-  await showImages(page);
-  await expect(rows(page)).toHaveCount(0);
-
-  await showItems(page);
   await items(page).getByRole('treeitem').first().dblclick();
   await page.keyboard.type('renamed');
   await page.keyboard.press('Enter');

@@ -26,10 +26,9 @@ const MODIFIERS = ['Shift', 'Control', 'Meta', 'Alt'];
  * The floating bar's choice and its keys. Call it before the other hooks that read keys: while an
  * item is being drawn it keeps every key from them, and its Esc from the selection.
  */
-export function useTool(preview: boolean): Tool {
+export function useTool(): Tool {
   const [picked, pick] = useState<NewItemKind | null>(null);
   const drawingRef = useRef<(() => void) | null>(null);
-  if (preview && picked !== null) pick(null);
 
   useKeyDown(
     (event) => {
@@ -42,7 +41,7 @@ export function useTool(preview: boolean): Tool {
         pick(null);
         return;
       }
-      if (preview || modalOpen() || event.defaultPrevented || event.repeat) return;
+      if (modalOpen() || event.defaultPrevented || event.repeat) return;
       if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
       if (isTextField(event.target)) return;
       if (document.querySelector('[role="menu"], [role="dialog"]') !== null) return;

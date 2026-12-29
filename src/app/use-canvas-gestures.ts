@@ -21,7 +21,7 @@ function isSafariGesture(event: Event): event is SafariGestureEvent {
  */
 export function useCanvasGestures(
   areaRef: RefObject<HTMLElement | null>,
-  { preview, zoomBy, panBy }: CanvasView,
+  { zoomBy, panBy }: CanvasView,
 ): 'grab' | 'grabbing' | undefined {
   const [spaceHeld, setSpaceHeld] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -99,7 +99,7 @@ export function useCanvasGestures(
     const element = areaRef.current;
     if (element === null) return;
     const onDown = (event: PointerEvent) => {
-      if (!spaceHeld || preview || event.button !== 0) return;
+      if (!spaceHeld || event.button !== 0) return;
       event.preventDefault();
       // A button still focused would be pressed when Space is released.
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -125,9 +125,8 @@ export function useCanvasGestures(
       element.removeEventListener('pointermove', onMove);
       element.removeEventListener('lostpointercapture', onEnd);
     };
-  }, [areaRef, spaceHeld, preview, panBy]);
+  }, [areaRef, spaceHeld, panBy]);
 
-  if (preview) return undefined;
   if (dragging) return 'grabbing';
   return spaceHeld ? 'grab' : undefined;
 }

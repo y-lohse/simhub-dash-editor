@@ -11,10 +11,10 @@ import type { Box } from '../renderer/geometry';
 import type { NewItemKind } from '../model/new-items';
 import { AddLayer } from './AddLayer';
 import type { AddTarget } from './add-target';
-import { PreviewPressLayer } from './PreviewPressLayer';
-import { usePreviewPresses } from './use-preview-presses';
+import { ButtonPressLayer } from './ButtonPressLayer';
 import { SelectionLayer } from './SelectionLayer';
 import { TextEditor } from './TextEditor';
+import type { ButtonTries } from './use-button-tries';
 import { useCanvasGestures } from './use-canvas-gestures';
 import type { CanvasView } from './use-canvas-view';
 import type { GuideControl } from './use-guides';
@@ -36,6 +36,7 @@ interface Props {
   rotate: ItemRotate;
   textEdit: TextEdit;
   tool: Tool;
+  buttons: ButtonTries;
   guides: GuideControl;
   onPlace: (kind: NewItemKind, target: AddTarget, box: Box, drawn: boolean) => void;
   /** Whether `screen` is computed, not as the file writes it. */
@@ -63,6 +64,7 @@ export function ScreenCanvas({
   rotate,
   textEdit,
   tool,
+  buttons,
   guides,
   onPlace,
   live,
@@ -74,7 +76,8 @@ export function ScreenCanvas({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { placement, area, setArea } = view;
   const cursor = useCanvasGestures(containerRef, view);
-  const { pressed, setHeld, toggle } = usePreviewPresses(view.preview);
+  // Static mode draws what the file writes, in which nothing is pressed.
+  const pressed = live && buttons.pressed.size > 0 ? buttons.pressed : undefined;
 
   useEffect(
     () => () => {
@@ -125,7 +128,7 @@ export function ScreenCanvas({
 
   const [pictures] = useState(() => newPictureMemory<ImageBitmap | HTMLCanvasElement>());
   const shown = useMemo(
-    () => ({ ...assets, pictures, ...(pressed.size === 0 ? {} : { pressed }) }),
+    () => ({ ...assets, pictures, ...(pressed === undefined ? {} : { pressed }) }),
     [assets, pictures, pressed],
   );
 
@@ -165,17 +168,7 @@ export function ScreenCanvas({
         aria-label="Screen preview"
         style={{ position: 'absolute' }}
       />
-      {view.preview && placement !== null && placement.scale > 0 && (
-        <PreviewPressLayer
-          dashboard={dashboard}
-          screen={screen}
-          assets={assets}
-          placement={placement}
-          onPress={setHeld}
-          onToggle={toggle}
-        />
-      )}
-      {!view.preview && area !== null && placement !== null && placement.scale > 0 && (
+      {area !== null && placement !== null && placement.scale > 0 && (
         <SelectionLayer
           key={selection.screenKey}
           dashboard={dashboard}
@@ -191,14 +184,14 @@ export function ScreenCanvas({
           rotate={rotate}
           live={live}
           snapping={snapping}
-          placing={tool.picked !== null}
+          covered={tool.picked !== null || buttons.trying}
           onOpenWidget={onOpenWidget}
           onEditText={(path) => {
             textEdit.open(path, Symbol());
           }}
         />
       )}
-      {!view.preview && tool.picked !== null && placement !== null && placement.scale > 0 && (
+      {tool.picked !== null && placement !== null && placement.scale > 0 && (
         <AddLayer
           key={`add ${selection.screenKey}`}
           dashboard={dashboard}
@@ -217,7 +210,18 @@ export function ScreenCanvas({
           }}
         />
       )}
-      {!view.preview && placement !== null && placement.scale > 0 && (
+      {buttons.trying && placement !== null && placement.scale > 0 && (
+        <ButtonPressLayer
+          dashboard={dashboard}
+          screen={screen}
+          assets={assets}
+          placement={placement}
+          panning={cursor !== undefined}
+          onPress={buttons.setHeld}
+          onToggle={buttons.toggle}
+        />
+      )}
+      {placement !== null && placement.scale > 0 && (
         <TextEditor
           dashboard={dashboard}
           screen={screen}

@@ -4,10 +4,12 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   at,
   click,
+  drag,
   expectNoConsoleErrors,
   exported,
   itemIn,
   keys,
+  moveTo,
   open,
   press,
   selected,
@@ -72,13 +74,23 @@ test.beforeEach(async ({ page }) => {
   await held(page, WHITE);
 });
 
-const preview = async (page: Page) => {
-  await page.getByRole('button', { name: 'Preview' }).click();
-  await expect(page.getByTestId('press-layer')).toBeVisible();
+const pressLayer = (page: Page) => page.getByTestId('press-layer');
+const holdB = async (page: Page) => {
+  await page.keyboard.down('b');
+  await expect(pressLayer(page)).toBeVisible();
+};
+const releaseB = async (page: Page) => {
+  await page.keyboard.up('b');
+  await expect(pressLayer(page)).toHaveCount(0);
+};
+const loose = (page: Page) => treeItem(page, 'RectangleItem', 'loose');
+const onlyLooseSelected = async (page: Page) => {
+  await expect(loose(page)).toHaveAttribute('aria-selected', 'true');
+  await expect(selected(page)).toHaveCount(1);
 };
 
-test('Preview shows the pressed look while a button is held', async ({ page }) => {
-  await preview(page);
+test('with B held, a button shows its pressed look while it is held', async ({ page }) => {
+  await holdB(page);
   await held(page, WHITE);
   await press(page, 140, 120);
   await held(page, BROWN);
@@ -95,30 +107,160 @@ test('Preview shows the pressed look while a button is held', async ({ page }) =
   await page.mouse.up();
   await held(page, WHITE);
 
-  // The window loses the pointer without a release.
+  // The window loses the focus without any release.
   await press(page, 140, 120);
   await held(page, BROWN);
   await page.evaluate("window.dispatchEvent(new Event('blur'))");
+  await expect(pressLayer(page)).toHaveCount(0);
   await held(page, WHITE);
   await page.mouse.up();
+  await page.keyboard.up('b');
 
-  // Leaving Preview lets go too.
+  // Static mode ends it too, and nothing is left held on the way back.
+  await holdB(page);
   await press(page, 140, 120);
   await held(page, BROWN);
-  await keys(page, 'Escape');
-  await expect(page.getByTestId('press-layer')).toHaveCount(0);
+  await keys(page, 's');
+  await expect(pressLayer(page)).toHaveCount(0);
+  await keys(page, 's');
+  await expect(page.getByRole('radio', { name: 'Live' })).toBeChecked();
+  await expect(pressLayer(page)).toHaveCount(0);
   await held(page, WHITE);
   await page.mouse.up();
+  await page.keyboard.up('b');
+
+  // Cmd and the like can swallow the release of B.
+  for (const modifier of ['Control', 'Meta', 'Alt']) {
+    await holdB(page);
+    await keys(page, modifier);
+    await expect(pressLayer(page)).toHaveCount(0);
+    await page.keyboard.up('b');
+  }
 
   await undo(page, 1);
   expect(await item(page, 'held')).toBe(changed('held', {}));
+});
+
+test('with B held the pointer selects, moves and outlines nothing', async ({ page }) => {
+  const before = await exported(page, 'Button.djson');
+  await loose(page).click();
+  await onlyLooseSelected(page);
+  await holdB(page);
+  await page.mouse.move(...(await at(page, 140, 120)));
+  await expect(pressLayer(page)).toHaveCSS('cursor', 'pointer');
+  await expect(page.getByTestId('hover-outline')).toHaveCount(0);
+  await click(page, 140, 120);
+  await click(page, 700, 400);
+  await expect(pressLayer(page)).toHaveCSS('cursor', 'default');
+  await drag(page, [140, 120], [300, 400]);
+  // The selected rectangle itself, and from nothing across everything.
+  await drag(page, [590, 70], [700, 300]);
+  await drag(page, [780, 460], [20, 20]);
+  await page.mouse.click(...(await at(page, 140, 120)), { button: 'right' });
+  await onlyLooseSelected(page);
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await releaseB(page);
+  await onlyLooseSelected(page);
+  expect(await exported(page, 'Button.djson')).toBe(before);
+});
+
+test('B let go with the button still down selects and drags nothing', async ({ page }) => {
+  const before = await exported(page, 'Button.djson');
+  await loose(page).click();
+  // On a button, and on an empty place.
+  for (const [x, y] of [
+    [140, 120],
+    [780, 460],
+  ] as const) {
+    await holdB(page);
+    await press(page, x, y);
+    await releaseB(page);
+    await held(page, WHITE);
+    await moveTo(page, 20, 20);
+    await expect(page.getByTestId('selection-box')).toHaveCount(0);
+    await page.mouse.up();
+    await onlyLooseSelected(page);
+  }
+  expect(await exported(page, 'Button.djson')).toBe(before);
+});
+
+test('B does nothing in static mode, a text field or a menu, or with a modifier', async ({
+  page,
+}) => {
+  const down = async () => {
+    await page.keyboard.down('b');
+    await expect(pressLayer(page)).toHaveCount(0);
+    await page.keyboard.up('b');
+  };
+  await keys(page, 's');
+  await expect(page.getByRole('radio', { name: 'Static' })).toBeChecked();
+  await down();
+  await keys(page, 's');
+  await expect(page.getByRole('radio', { name: 'Live' })).toBeChecked();
+  // Not held over from static mode.
+  await page.keyboard.down('b');
+  await expect(pressLayer(page)).toBeVisible();
+  await releaseB(page);
+
+  for (const modifier of ['Shift', 'Control', 'Meta', 'Alt']) {
+    await page.keyboard.down(modifier);
+    await down();
+    await page.keyboard.up(modifier);
+  }
+
+  await loose(page).click();
+  await field(page, 'Left').focus();
+  await down();
+
+  await page.getByRole('button', { name: 'File' }).click();
+  await expect(page.getByRole('menu').locator(':focus')).toHaveCount(1);
+  await down();
+});
+
+test('B during a drag leaves the drag to go on', async ({ page }) => {
+  // A box that selects, drawn from an empty place.
+  await press(page, 780, 460);
+  await moveTo(page, 700, 300);
+  await page.keyboard.down('b');
+  await expect(pressLayer(page)).toHaveCount(0);
+  await moveTo(page, 580, 60);
+  await page.mouse.up();
+  await page.keyboard.up('b');
+  await onlyLooseSelected(page);
+
+  await press(page, 590, 70);
+  await moveTo(page, 590, 150);
+  await page.keyboard.down('b');
+  await expect(pressLayer(page)).toHaveCount(0);
+  await moveTo(page, 590, 250);
+  await page.mouse.up();
+  // The key repeating after the drag does not start it either.
+  await page.keyboard.down('b');
+  await expect(pressLayer(page)).toHaveCount(0);
+  await page.keyboard.up('b');
+  await expect
+    .poll(async () => itemIn(await exported(page, 'Button.djson'), 'loose'))
+    .toMatchObject({ Left: 560, Top: 220 });
+});
+
+test('the properties of a button say how to try it, in live mode', async ({ page }) => {
+  const hint = panel(page).getByText('Hold B and click to try the button.');
+  await treeItem(page, 'ButtonItem', 'held').click();
+  await expect(hint).toBeVisible();
+  await keys(page, 's');
+  await expect(page.getByRole('radio', { name: 'Static' })).toBeChecked();
+  await expect(hint).toHaveCount(0);
+  await keys(page, 's');
+  await loose(page).click();
+  await expect(field(page, 'Left')).toHaveValue('560');
+  await expect(hint).toHaveCount(0);
 });
 
 test('a disabled or hidden button does not react, and a click elsewhere neither', async ({
   page,
 }) => {
   await shows(page, 400, 120, disabledColour);
-  await preview(page);
+  await holdB(page);
   await press(page, 400, 120);
   // The press is let through: the next one shows that the canvas has been drawn since.
   await shows(page, 400, 120, disabledColour);
@@ -132,9 +274,7 @@ test('a disabled or hidden button does not react, and a click elsewhere neither'
   await page.mouse.up();
 });
 
-test('outside Preview a click selects the button, and what it holds is reached', async ({
-  page,
-}) => {
+test('without B a click selects the button, and what it holds is reached', async ({ page }) => {
   await click(page, 140, 120);
   await expect(selected(page)).toHaveCount(1);
   await expect(treeItem(page, 'ButtonItem', 'held')).toHaveAttribute('aria-selected', 'true');

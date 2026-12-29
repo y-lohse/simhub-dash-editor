@@ -152,7 +152,6 @@ function Row({
       hint={null}
       opened={menu}
       onOpenChange={setMenu}
-      disabled={false}
     >
       <Box
         component="li"

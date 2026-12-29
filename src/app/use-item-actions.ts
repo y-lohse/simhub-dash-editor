@@ -47,7 +47,6 @@ interface Options {
   /** Those items with where they are drawn now; asked for by an action only. */
   drawn: () => ShownItems;
   selection: SelectionControl;
-  preview: boolean;
   /** Whether items are being dragged. */
   dragging: boolean;
   onEdit: OnEdit;
@@ -80,7 +79,6 @@ export function useItemActions({
   items,
   drawn,
   selection: { screenKey, selection, select },
-  preview,
   dragging,
   onEdit,
   memory,
@@ -222,7 +220,7 @@ export function useItemActions({
       ) {
         event.preventDefault();
       }
-      if (preview || dragging || pressed.current) return;
+      if (dragging || pressed.current) return;
       if (document.querySelector('[role="menu"], [role="dialog"]') !== null) return;
       const needsItems = action !== 'paste' && action !== 'group' && action !== 'layer';
       if (action === 'paste' ? clipboard === null : needsItems && paths.length === 0) return;
@@ -276,9 +274,7 @@ export function useItemActions({
     wrap: run,
     hint: joined(hints),
     notice:
-      notice?.screenKey === screenKey && notice.version === dashboardPackage && !preview
-        ? notice.text
-        : null,
+      notice?.screenKey === screenKey && notice.version === dashboardPackage ? notice.text : null,
     dismiss: () => {
       setNotice(null);
     },

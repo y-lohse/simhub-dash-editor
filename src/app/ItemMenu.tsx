@@ -17,14 +17,12 @@ interface Props {
   hint: string | null;
   opened: boolean;
   onOpenChange: (opened: boolean) => void;
-  /** Whether the browser's own menu is left to show. */
-  disabled: boolean;
   /** What a right-click opens the menu on. */
   children: ReactElement;
 }
 
 /** The right-click menu of the items, on the canvas and in the list, and of the screens. */
-export function ItemMenu({ entries, hint, opened, onOpenChange, disabled, children }: Props) {
+export function ItemMenu({ entries, hint, opened, onOpenChange, children }: Props) {
   return (
     <Menu
       opened={opened}
@@ -37,7 +35,7 @@ export function ItemMenu({ entries, hint, opened, onOpenChange, disabled, childr
       middlewares={{ flip: true, shift: { crossAxis: true, padding: 4 } }}
       transitionProps={{ duration: 0 }}
     >
-      <Menu.ContextMenu disabled={disabled}>{children}</Menu.ContextMenu>
+      <Menu.ContextMenu>{children}</Menu.ContextMenu>
       {/* A right-click on the menu itself is not one on what is under it. */}
       <Menu.Dropdown
         onContextMenu={(event) => {

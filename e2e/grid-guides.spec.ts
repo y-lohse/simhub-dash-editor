@@ -143,10 +143,14 @@ test('what is typed is only shown: Cancel, Esc, Close and a click beside leave n
   // The canvas is beside the dialog, also in a small window.
   await page.setViewportSize({ width: 1280, height: 720 });
   await expect.poll(async () => (await dialog(page).boundingBox())?.x).toBeLessThan(1000);
-  const beside = await dialog(page).boundingBox();
-  const right = await page.getByRole('img', { name: 'Screen preview' }).boundingBox();
-  if (beside === null || right === null) throw new Error('Not laid out');
-  expect(beside.x).toBeGreaterThan(right.x + right.width);
+  // The canvas is laid out again after the dialog has moved.
+  await expect
+    .poll(async () => {
+      const beside = await dialog(page).boundingBox();
+      const drawn = await page.getByRole('img', { name: 'Screen preview' }).boundingBox();
+      return beside === null || drawn === null ? null : beside.x - (drawn.x + drawn.width);
+    })
+    .toBeGreaterThan(0);
   await saved(page);
   await page.reload();
   await shows(page, ['x 123']);
@@ -257,8 +261,6 @@ test('the corner button works by keyboard and goes with the rulers', async ({ pa
   await expect(corner(page)).toHaveCount(0);
   await keys(page, 'Shift+R');
   await expect(corner(page)).toBeVisible();
-  await page.getByRole('button', { name: 'Preview' }).click();
-  await expect(corner(page)).toHaveCount(0);
 });
 
 test('an opened widget gets a grid of its own size', async ({ page }) => {
