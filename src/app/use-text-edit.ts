@@ -42,7 +42,6 @@ interface Options {
   /** The shown screen's items. */
   items: readonly Item[];
   selected: readonly string[];
-  preview: boolean;
   /** Whether formulas set what is drawn. */
   live: boolean;
   onEdit: OnEdit;
@@ -54,7 +53,6 @@ export function useTextEdit({
   screen: { fileName, screenIndex },
   items,
   selected,
-  preview,
   live,
   onEdit,
   onOpenFormula,
@@ -63,7 +61,7 @@ export function useTextEdit({
   const screenKey = `${fileName}/${String(screenIndex)}`;
   const editable = (path: string) => {
     const item = itemAtPath(items, path);
-    return !preview && item?.kind === 'TextItem' && !isLocked(items, path) ? item : null;
+    return item?.kind === 'TextItem' && !isLocked(items, path) ? item : null;
   };
   const byFormula = (item: Item) => live && formulaBinding(item, 'Text') !== undefined;
 

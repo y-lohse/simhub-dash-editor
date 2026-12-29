@@ -163,7 +163,7 @@ function ScreenRow({
   }, [renaming]);
 
   return (
-    <ItemMenu entries={entries} hint={hint} opened={menu} onOpenChange={setMenu} disabled={false}>
+    <ItemMenu entries={entries} hint={hint} opened={menu} onOpenChange={setMenu}>
       <Group
         ref={row}
         component="li"

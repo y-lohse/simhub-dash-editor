@@ -32,7 +32,6 @@ interface Options {
   } | null;
   base: Size | null;
   placement: Placement | null;
-  preview: boolean;
   select: (paths: readonly string[]) => void;
   onEdit: OnEdit;
   /** Brings the settings into view. */
@@ -86,10 +85,6 @@ export function useImageDrop(options: Options): ImageDrop {
     onDrop: (event) => {
       const files = droppedImages(event);
       if (files === null) return;
-      if (options.preview) {
-        setNotice('Leave Preview to add images.');
-        return;
-      }
       const { left, top } = event.currentTarget.getBoundingClientRect();
       void drop(files, { x: event.clientX - left, y: event.clientY - top });
     },

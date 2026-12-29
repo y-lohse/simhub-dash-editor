@@ -58,6 +58,7 @@ import { ProblemSection, StatusLine } from './StatusLine';
 import { TopBar } from './TopBar';
 import { useArrange } from './use-arrange';
 import { useBusy } from './use-busy';
+import { useButtonTries } from './use-button-tries';
 import { useFollowGame } from './use-follow-game';
 import { WidgetFilesContext } from './widget-context';
 import { holdScreen, placeIn, sameScreen, type HeldScreen, type ScreenRef } from './shown-screen';
@@ -177,10 +178,8 @@ export function DashboardView({
     [inputs, setValues, setHardware, field],
   );
   const [tab, setTab] = useState<string | null>('properties');
-  const [preview, setPreview] = useState(false);
   const [mode, setMode] = useState<CanvasMode>('live');
-  // Preview is always live.
-  const drawsStatic = mode === 'static' && !preview;
+  const drawsStatic = mode === 'static';
   const [leftCollapsed, setLeftCollapsed] = useState(false);
   const [rightCollapsed, setRightCollapsed] = useState(false);
   const [drawWarnings, setDrawWarnings] = useState<readonly string[]>([]);
@@ -254,7 +253,7 @@ export function DashboardView({
     () => (source === null ? null : gameScreen(source, pick, choice?.screenIndex ?? null, opened)),
     [source, pick, choice, opened],
   );
-  useFollowGame(game, source, mode === 'static' && !preview ? 'static' : busy, screenPick.follow);
+  useFollowGame(game, source, drawsStatic ? 'static' : busy, screenPick.follow);
   const selectedFile = files.find((file) => file.fileName === shown.fileName);
   const selectedScreen = selectedFile?.dashboard.Screens?.[shown.screenIndex];
   const shownFileName = shown.fileName;
@@ -271,7 +270,6 @@ export function DashboardView({
     drawnFile?.dashboard,
     screenKey(shownFileName, shownIdentity),
     above.map(({ held }) => screenKey(held.fileName, held.identity)),
-    preview,
   );
   const loadedAssets = useMemo(
     () =>
@@ -283,7 +281,7 @@ export function DashboardView({
   const screenItems = selectedScreen?.Items ?? [];
   // Before the other hooks that read keys (see `useGuides` and `useTool`).
   const guideControl = useGuides(guides, shownIdentity, canvasView, onEditGuides);
-  const tool = useTool(preview);
+  const tool = useTool();
   const [selectionMemory] = useState<SelectionMemory>(() => new WeakMap());
   const itemMove = useItemMove(dashboardPackage, shown, !drawsStatic, onEdit, selectionMemory);
   const itemResize = useItemResize(dashboardPackage, shown, !drawsStatic, onEdit);
@@ -299,13 +297,14 @@ export function DashboardView({
   const asksAboutWidget = widgetActions.creating || widgetActions.deleting !== null;
   // After `useItemMove`, `useItemResize` and `useItemRotate`, which keep the keys from these while
   // dragging.
-  useHistoryKeys(preview || asksAboutWidget, onHistory);
-  const itemSelection = useItemSelection(dashboardPackage, shown, screenItems, preview);
+  useHistoryKeys(asksAboutWidget, onHistory);
+  const buttons = useButtonTries(!drawsStatic);
+  const itemSelection = useItemSelection(dashboardPackage, shown, screenItems);
   const selectedPaths = itemSelection.selection?.paths ?? [];
   const lockItems = (paths: readonly string[], locked: boolean) => {
     onEdit((current) => setItemLocks(current, shown.fileName, shown.screenIndex, paths, locked));
   };
-  useLockKeys(preview, screenItems, selectedPaths, lockItems);
+  useLockKeys(screenItems, selectedPaths, lockItems);
   const selectedPath = selectedPaths.length === 1 ? (selectedPaths[0] ?? null) : null;
   const inspection = useItemInspection(
     shown.fileName,
@@ -348,7 +347,6 @@ export function DashboardView({
     dashboardPackage,
     shownFileName,
     itemPicks: itemSelection.picks,
-    preview,
     onEdit: editScreenSettings,
   });
   const { close: closeScreenSettings, sample: sampleScreen } = screenSettings;
@@ -374,7 +372,6 @@ export function DashboardView({
     problems: variableProblems,
     // The screen's settings take the variable's place too.
     itemsSelected: selectedPaths.length > 0 || screenSettings.inspected !== null,
-    preview,
     clearItems,
     onSelected: showVariable,
     onEdit,
@@ -400,7 +397,6 @@ export function DashboardView({
     screen: shown,
     items: screenItems,
     selected: selectedPaths,
-    preview,
     live: !drawsStatic,
     onEdit,
     onOpenFormula: () => {
@@ -432,7 +428,6 @@ export function DashboardView({
     select: selectItems,
     escGoesBack:
       showsPick &&
-      !preview &&
       selectedPaths.length === 0 &&
       selectedVariable === null &&
       screenSettings.inspected === null,
@@ -492,7 +487,6 @@ export function DashboardView({
       };
     },
     selection: itemSelection,
-    preview,
     dragging: itemMove.dragging || itemResize.dragging || itemRotate.dragging || dragged !== null,
     onEdit,
     memory: selectionMemory,
@@ -506,7 +500,6 @@ export function DashboardView({
     current: source === dashboardPackage,
     paths: selectedPaths,
     live: !drawsStatic,
-    preview,
     dragging: dragged !== null,
     onEdit,
   });
@@ -538,7 +531,6 @@ export function DashboardView({
     onOpenChange: (opened: boolean) => {
       setOpenMenu((previous) => (opened ? where : previous === where ? null : previous));
     },
-    disabled: preview,
   });
   const imageDrop = useImageDrop({
     dashboardPackage,
@@ -548,7 +540,6 @@ export function DashboardView({
     drawing,
     base: drawnFile === undefined ? null : baseSize(drawnFile.dashboard),
     placement: canvasView.placement,
-    preview,
     select: itemSelection.select,
     onEdit,
     onPlaced: showProperties,
@@ -565,9 +556,6 @@ export function DashboardView({
       itemActions.move(dragged, { ...screen, container: SCREEN, index });
     };
   };
-  // Hidden rather than unmounted, so that leaving Preview finds everything as it was.
-  const editing = { display: preview ? 'none' : 'contents' };
-
   return (
     <>
       <TopBar
@@ -585,8 +573,6 @@ export function DashboardView({
           onTestStateChange({ gameState: next });
         }}
         onGameStatePick={screenPick.follow}
-        preview={preview}
-        onPreviewChange={setPreview}
         onExport={onExport}
         saveStatus={saveStatus}
       />
@@ -611,142 +597,140 @@ export function DashboardView({
         onDelete={widgetActions.confirmDelete}
       />
       <Box style={{ display: 'flex', flex: 1, minHeight: 0 }}>
-        <div style={editing}>
-          <LeftPanel
-            collapsed={leftCollapsed}
-            onCollapsedChange={setLeftCollapsed}
-            images={<ImagesTab dashboardPackage={dashboardPackage} onEdit={onEdit} />}
-            variables={
-              <VariableList
-                fileName={dashboardVariables.fileName}
-                rows={dashboardVariables.rows}
-                selected={selectedVariable?.identity ?? null}
-                onAdd={dashboardVariables.actions.add}
-                onSelect={dashboardVariables.actions.select}
-                onRename={dashboardVariables.actions.startRename}
-                onDelete={dashboardVariables.actions.remove}
-                onMove={dashboardVariables.actions.move}
-              />
-            }
+        <LeftPanel
+          collapsed={leftCollapsed}
+          onCollapsedChange={setLeftCollapsed}
+          images={<ImagesTab dashboardPackage={dashboardPackage} onEdit={onEdit} />}
+          variables={
+            <VariableList
+              fileName={dashboardVariables.fileName}
+              rows={dashboardVariables.rows}
+              selected={selectedVariable?.identity ?? null}
+              onAdd={dashboardVariables.actions.add}
+              onSelect={dashboardVariables.actions.select}
+              onRename={dashboardVariables.actions.startRename}
+              onDelete={dashboardVariables.actions.remove}
+              onMove={dashboardVariables.actions.move}
+            />
+          }
+        >
+          <Box
+            component="nav"
+            aria-label="Screens"
+            px="xs"
+            pb="xs"
+            mah="35%"
+            style={{
+              flexShrink: 0,
+              overflow: 'auto',
+              borderBottom: '1px solid var(--mantine-color-default-border)',
+            }}
           >
-            <Box
-              component="nav"
-              aria-label="Screens"
-              px="xs"
-              pb="xs"
-              mah="35%"
-              style={{
-                flexShrink: 0,
-                overflow: 'auto',
-                borderBottom: '1px solid var(--mantine-color-default-border)',
-              }}
+            <Group justify="space-between" wrap="nowrap" gap="xs" mt="xs">
+              <Title order={2} fz="sm">
+                Screens
+              </Title>
+              <Button size="compact-xs" variant="subtle" onClick={widgetActions.askNew}>
+                New widget…
+              </Button>
+            </Group>
+            {files.map((file) => (
+              <ScreenList
+                key={fileIdentity(file)}
+                file={file}
+                heading={
+                  file === main ? null : (
+                    <WidgetHeading
+                      fileName={file.fileName}
+                      onOpen={() => {
+                        // The widget's own settings, not those of the screen before.
+                        closeScreenSettings();
+                        widgetActions.open(file.fileName);
+                      }}
+                      nameProblem={(name) => widgetActions.nameProblem(name, file.fileName)}
+                      onRename={(name) => {
+                        widgetActions.rename(file.fileName, name);
+                      }}
+                      onDuplicate={() => {
+                        closeScreenSettings();
+                        widgetActions.duplicate(file.fileName);
+                      }}
+                      onDelete={() => {
+                        widgetActions.remove(file.fileName);
+                      }}
+                    />
+                  )
+                }
+                shown={shown}
+                roles={rolesApply.has(file.fileName)}
+                onSelect={(screen) => {
+                  showScreen(screen);
+                  screenSettings.open(screen);
+                }}
+                itemDrop={itemDrop}
+                onAdd={() => {
+                  screenActions.add(file.fileName);
+                }}
+                onDuplicate={(screenIndex) => {
+                  screenActions.duplicate({ fileName: file.fileName, screenIndex });
+                }}
+                onDelete={(screenIndex) => {
+                  screenActions.remove({ fileName: file.fileName, screenIndex });
+                }}
+                onMove={(screenIndex, to) => {
+                  screenActions.move({ fileName: file.fileName, screenIndex }, to);
+                }}
+                onRename={(screenIndex, name) => {
+                  onEdit((current) => renameScreen(current, file.fileName, screenIndex, name));
+                }}
+              />
+            ))}
+          </Box>
+          <Box
+            component="section"
+            aria-label="Item tree"
+            style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}
+          >
+            <Title
+              order={2}
+              fz="sm"
+              m="xs"
+              lineClamp={1}
+              title={shown.fileName}
+              style={{ flexShrink: 0 }}
             >
-              <Group justify="space-between" wrap="nowrap" gap="xs" mt="xs">
-                <Title order={2} fz="sm">
-                  Screens
-                </Title>
-                <Button size="compact-xs" variant="subtle" onClick={widgetActions.askNew}>
-                  New widget…
-                </Button>
-              </Group>
-              {files.map((file) => (
-                <ScreenList
-                  key={fileIdentity(file)}
-                  file={file}
-                  heading={
-                    file === main ? null : (
-                      <WidgetHeading
-                        fileName={file.fileName}
-                        onOpen={() => {
-                          // The widget's own settings, not those of the screen before.
-                          closeScreenSettings();
-                          widgetActions.open(file.fileName);
-                        }}
-                        nameProblem={(name) => widgetActions.nameProblem(name, file.fileName)}
-                        onRename={(name) => {
-                          widgetActions.rename(file.fileName, name);
-                        }}
-                        onDuplicate={() => {
-                          closeScreenSettings();
-                          widgetActions.duplicate(file.fileName);
-                        }}
-                        onDelete={() => {
-                          widgetActions.remove(file.fileName);
-                        }}
-                      />
-                    )
-                  }
-                  shown={shown}
-                  roles={rolesApply.has(file.fileName)}
-                  onSelect={(screen) => {
-                    showScreen(screen);
-                    screenSettings.open(screen);
+              Items on {screenLabel(selectedScreen?.Name, shown.screenIndex)}
+            </Title>
+            <ContainerButtons onWrap={itemActions.wrap} />
+            <ItemMenu {...menuOf('list')}>
+              <Box px="xs" pb="xs" style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
+                <ItemTree
+                  key={screenKey(shown.fileName, shownIdentity)}
+                  items={screenItems}
+                  label="Items"
+                  selection={itemSelection.selection}
+                  onSelect={itemSelection.select}
+                  onLock={lockItems}
+                  dragged={dragged}
+                  onDrag={(paths) => {
+                    setListDrag(
+                      paths === null ? null : { screenKey: itemSelection.screenKey, paths },
+                    );
                   }}
-                  itemDrop={itemDrop}
-                  onAdd={() => {
-                    screenActions.add(file.fileName);
+                  onMove={(paths, container, index) => {
+                    const { fileName, screenIndex } = shown;
+                    itemActions.move(paths, { fileName, screenIndex, container, index });
                   }}
-                  onDuplicate={(screenIndex) => {
-                    screenActions.duplicate({ fileName: file.fileName, screenIndex });
-                  }}
-                  onDelete={(screenIndex) => {
-                    screenActions.remove({ fileName: file.fileName, screenIndex });
-                  }}
-                  onMove={(screenIndex, to) => {
-                    screenActions.move({ fileName: file.fileName, screenIndex }, to);
-                  }}
-                  onRename={(screenIndex, name) => {
-                    onEdit((current) => renameScreen(current, file.fileName, screenIndex, name));
+                  onRename={(path, name) => {
+                    onEdit((current) =>
+                      renameItem(current, shown.fileName, shown.screenIndex, path, name),
+                    );
                   }}
                 />
-              ))}
-            </Box>
-            <Box
-              component="section"
-              aria-label="Item tree"
-              style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}
-            >
-              <Title
-                order={2}
-                fz="sm"
-                m="xs"
-                lineClamp={1}
-                title={shown.fileName}
-                style={{ flexShrink: 0 }}
-              >
-                Items on {screenLabel(selectedScreen?.Name, shown.screenIndex)}
-              </Title>
-              <ContainerButtons onWrap={itemActions.wrap} />
-              <ItemMenu {...menuOf('list')}>
-                <Box px="xs" pb="xs" style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
-                  <ItemTree
-                    key={screenKey(shown.fileName, shownIdentity)}
-                    items={screenItems}
-                    label="Items"
-                    selection={itemSelection.selection}
-                    onSelect={itemSelection.select}
-                    onLock={lockItems}
-                    dragged={dragged}
-                    onDrag={(paths) => {
-                      setListDrag(
-                        paths === null ? null : { screenKey: itemSelection.screenKey, paths },
-                      );
-                    }}
-                    onMove={(paths, container, index) => {
-                      const { fileName, screenIndex } = shown;
-                      itemActions.move(paths, { fileName, screenIndex, container, index });
-                    }}
-                    onRename={(path, name) => {
-                      onEdit((current) =>
-                        renameItem(current, shown.fileName, shown.screenIndex, path, name),
-                      );
-                    }}
-                  />
-                </Box>
-              </ItemMenu>
-            </Box>
-          </LeftPanel>
-        </div>
+              </Box>
+            </ItemMenu>
+          </Box>
+        </LeftPanel>
 
         <Box
           component="main"
@@ -754,15 +738,13 @@ export function DashboardView({
           style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 320, minHeight: 0 }}
         >
           {above.length > 0 && (
-            <div style={editing}>
-              <WidgetPath
-                dashboardPackage={dashboardPackage}
-                title={title ?? dashboardPackage.folderName}
-                pick={pick}
-                hidden={opened?.hidden ?? false}
-                onBack={goBack}
-              />
-            </div>
+            <WidgetPath
+              dashboardPackage={dashboardPackage}
+              title={title ?? dashboardPackage.folderName}
+              pick={pick}
+              hidden={opened?.hidden ?? false}
+              onBack={goBack}
+            />
           )}
           <ItemMenu {...menuOf('canvas')}>
             <section
@@ -794,6 +776,7 @@ export function DashboardView({
                     rotate={itemRotate}
                     textEdit={textEdit}
                     tool={tool}
+                    buttons={buttons}
                     guides={guideControl}
                     onPlace={adding.place}
                     live={!drawsStatic}
@@ -835,189 +818,185 @@ export function DashboardView({
                 <ItemNotice text={adding.notice} onClose={adding.dismiss} />
                 <ItemNotice text={widgetActions.notice} onClose={widgetActions.dismiss} />
                 <ItemNotice text={imageDrop.notice} onClose={imageDrop.dismiss} />
-                {!preview && <AddBar picked={tool.picked} onPick={tool.pick} />}
+                <AddBar picked={tool.picked} onPick={tool.pick} />
               </Stack>
             </section>
           </ItemMenu>
-          <div style={editing}>
-            {screenSettings.inspected === null && inspection.inspected !== null && (
-              <SelectedFormula
-                inspected={inspection.inspected}
-                shown={inspection.shown}
-                session={formula}
-                variables={selectedFile?.dashboard.Variables?.DashboardVariables ?? NO_VARIABLES}
-                variableNames={variableNames}
-                dashboardInputs={inputs}
-                problems={itemProblems(formulaProblems, inspection.inspected.item)
-                  .filter((problem) => problem.property === formula.property)
-                  .map((problem) => problem.reason)
-                  .join('\n')}
-                values={setValues}
-                onTestStateChange={onTestStateChange}
-              />
-            )}
-            {screenSettings.inspected !== null && (
-              <SelectedScreenFormula
-                dashboardPackage={dashboardPackage}
-                inspected={screenSettings.inspected}
-                actions={screenSettings.actions}
-                dashboardInputs={inputs}
-                values={setValues}
-                onTestStateChange={onTestStateChange}
-              />
-            )}
-            {selectedVariable?.formulaOpen === true && (
-              <SelectedVariableFormula
-                selected={selectedVariable}
-                actions={dashboardVariables.actions}
-                dashboardInputs={inputs}
-                variableNames={variableNames}
-                values={setValues}
-                onTestStateChange={onTestStateChange}
-              />
-            )}
-            <StatusLine
-              baseSize={`${String(BaseWidth ?? '?')} × ${String(BaseHeight ?? '?')}`}
-              view={canvasView}
-              position={itemMove.position ?? itemResize.size}
-              snapping={snapping}
-              onSnappingChange={setSnapping}
-              problemCount={
-                formulaProblems.length +
-                screenProblems.length +
-                drawWarnings.length +
-                allWarnings.length
+          {screenSettings.inspected === null && inspection.inspected !== null && (
+            <SelectedFormula
+              inspected={inspection.inspected}
+              shown={inspection.shown}
+              session={formula}
+              variables={selectedFile?.dashboard.Variables?.DashboardVariables ?? NO_VARIABLES}
+              variableNames={variableNames}
+              dashboardInputs={inputs}
+              problems={itemProblems(formulaProblems, inspection.inspected.item)
+                .filter((problem) => problem.property === formula.property)
+                .map((problem) => problem.reason)
+                .join('\n')}
+              values={setValues}
+              onTestStateChange={onTestStateChange}
+            />
+          )}
+          {screenSettings.inspected !== null && (
+            <SelectedScreenFormula
+              dashboardPackage={dashboardPackage}
+              inspected={screenSettings.inspected}
+              actions={screenSettings.actions}
+              dashboardInputs={inputs}
+              values={setValues}
+              onTestStateChange={onTestStateChange}
+            />
+          )}
+          {selectedVariable?.formulaOpen === true && (
+            <SelectedVariableFormula
+              selected={selectedVariable}
+              actions={dashboardVariables.actions}
+              dashboardInputs={inputs}
+              variableNames={variableNames}
+              values={setValues}
+              onTestStateChange={onTestStateChange}
+            />
+          )}
+          <StatusLine
+            baseSize={`${String(BaseWidth ?? '?')} × ${String(BaseHeight ?? '?')}`}
+            view={canvasView}
+            position={itemMove.position ?? itemResize.size}
+            snapping={snapping}
+            onSnappingChange={setSnapping}
+            problemCount={
+              formulaProblems.length +
+              screenProblems.length +
+              drawWarnings.length +
+              allWarnings.length
+            }
+          >
+            <FormulaProblems
+              problems={formulaProblems}
+              itemPathOf={(problem) =>
+                layerProblems.includes(problem) ? null : problemItemPath(screenItems, problem)
               }
-            >
-              <FormulaProblems
-                problems={formulaProblems}
-                itemPathOf={(problem) =>
-                  layerProblems.includes(problem) ? null : problemItemPath(screenItems, problem)
-                }
-                onSelect={(path, { property, position }) => {
-                  itemSelection.select([path]);
-                  jumpToProblem({ path, property, position });
-                  setTab('properties');
-                  setRightCollapsed(false);
-                }}
-              />
-              <ScreenProblems problems={screenProblems} />
-              {drawWarnings.length > 0 && (
-                <ProblemSection label="Drawing warnings" count={drawWarnings.length}>
-                  <ul aria-label="Rendering warnings">
-                    {drawWarnings.map((warning, index) => (
-                      <li key={index}>{warning}</li>
-                    ))}
-                  </ul>
-                </ProblemSection>
-              )}
-              <ProblemSection label="Warnings" count={allWarnings.length}>
-                {allWarnings.length > 0 && (
-                  <ul>
-                    {allWarnings.map((warning, index) => (
-                      <li key={index}>{warning}</li>
-                    ))}
-                  </ul>
-                )}
+              onSelect={(path, { property, position }) => {
+                itemSelection.select([path]);
+                jumpToProblem({ path, property, position });
+                setTab('properties');
+                setRightCollapsed(false);
+              }}
+            />
+            <ScreenProblems problems={screenProblems} />
+            {drawWarnings.length > 0 && (
+              <ProblemSection label="Drawing warnings" count={drawWarnings.length}>
+                <ul aria-label="Rendering warnings">
+                  {drawWarnings.map((warning, index) => (
+                    <li key={index}>{warning}</li>
+                  ))}
+                </ul>
               </ProblemSection>
-            </StatusLine>
-          </div>
+            )}
+            <ProblemSection label="Warnings" count={allWarnings.length}>
+              {allWarnings.length > 0 && (
+                <ul>
+                  {allWarnings.map((warning, index) => (
+                    <li key={index}>{warning}</li>
+                  ))}
+                </ul>
+              )}
+            </ProblemSection>
+          </StatusLine>
         </Box>
 
-        <div style={editing}>
-          <SidePanel
-            side="right"
-            label="Properties and test values"
-            defaultWidth={380}
-            minWidth={380}
-            maxWidth={900}
-            collapsed={rightCollapsed}
-            onCollapsedChange={setRightCollapsed}
-          >
-            <Tabs value={tab} onChange={setTab} style={{ overflow: 'auto', minHeight: 0 }}>
-              <Tabs.List pos="sticky" top={0} bg="var(--mantine-color-body)" style={{ zIndex: 2 }}>
-                <Tabs.Tab value="properties">Properties</Tabs.Tab>
-                <Tabs.Tab value="values">Test values</Tabs.Tab>
-              </Tabs.List>
-              <Tabs.Panel value="properties" p="sm">
-                {screenSettings.inspected === null && arranging.refusals !== null && (
-                  <ArrangeButtons refusals={arranging.refusals} onArrange={arranging.run} />
-                )}
-                {selectedVariable !== null && (
-                  <VariableSettingsPanel
-                    selected={selectedVariable}
-                    widget={selectedVariable.fileName !== main.fileName}
-                    actions={dashboardVariables.actions}
-                  />
-                )}
-                <ImagesContext value={imagesSource}>
-                  <ScreenSettingsSection
-                    dashboardPackage={dashboardPackage}
-                    settings={screenSettings}
-                    shown={shown}
-                    nothingSelected={selectedPaths.length === 0 && selectedVariable === null}
-                    rolesApply={rolesApply}
-                    rolesIgnoredHere={above.length > 0 && opened?.roles === false}
-                  />
-                </ImagesContext>
-                {selectedPaths.length === 0 &&
-                  selectedVariable === null &&
-                  screenSettings.inspected === null &&
-                  selectedFile !== undefined && (
-                    <DashboardSettingsPanel
-                      key={fileIdentity(selectedFile)}
-                      file={selectedFile}
-                      widget={widgetNaming}
-                      covered={
-                        (parseColor(selectedScreen?.BackgroundColor ?? '')?.a ?? 0) > 0 ||
-                        !['', 'None'].includes(selectedScreen?.Background ?? '')
-                      }
-                      onEdit={onEdit}
-                    />
-                  )}
-                {screenSettings.inspected === null && (
-                  <ImagesContext value={imagesSource}>
-                    <FontsContext value={fonts}>
-                      <FontFilesContext value={dashboardPackage.fonts}>
-                        <WidgetFilesContext value={widgets}>
-                          <PropertyPanel
-                            several={severalItems}
-                            inspected={inspection.inspected}
-                            shown={inspection.shown}
-                            received={received}
-                            problems={live?.problems ?? []}
-                            live={!drawsStatic}
-                            onEdit={onEdit}
-                            openFormula={formula.property}
-                            onOpenFormula={formula.open}
-                          />
-                        </WidgetFilesContext>
-                      </FontFilesContext>
-                    </FontsContext>
-                  </ImagesContext>
-                )}
-              </Tabs.Panel>
-              <Tabs.Panel value="values" p="sm">
-                <TestValuesPanel
-                  inputs={inputs}
-                  values={setValues}
-                  onChange={(values) => {
-                    onTestStateChange({ setValues: values });
-                  }}
-                  hardware={hardwareList}
-                  hardwareValues={setHardware}
-                  onHardwareChange={(values) => {
-                    onTestStateChange({ setHardware: values });
-                  }}
-                  field={field}
-                  onFieldChange={(cars) => {
-                    onTestStateChange({ field: cars });
-                  }}
+        <SidePanel
+          side="right"
+          label="Properties and test values"
+          defaultWidth={380}
+          minWidth={380}
+          maxWidth={900}
+          collapsed={rightCollapsed}
+          onCollapsedChange={setRightCollapsed}
+        >
+          <Tabs value={tab} onChange={setTab} style={{ overflow: 'auto', minHeight: 0 }}>
+            <Tabs.List pos="sticky" top={0} bg="var(--mantine-color-body)" style={{ zIndex: 2 }}>
+              <Tabs.Tab value="properties">Properties</Tabs.Tab>
+              <Tabs.Tab value="values">Test values</Tabs.Tab>
+            </Tabs.List>
+            <Tabs.Panel value="properties" p="sm">
+              {screenSettings.inspected === null && arranging.refusals !== null && (
+                <ArrangeButtons refusals={arranging.refusals} onArrange={arranging.run} />
+              )}
+              {selectedVariable !== null && (
+                <VariableSettingsPanel
+                  selected={selectedVariable}
+                  widget={selectedVariable.fileName !== main.fileName}
+                  actions={dashboardVariables.actions}
                 />
-              </Tabs.Panel>
-            </Tabs>
-          </SidePanel>
-        </div>
+              )}
+              <ImagesContext value={imagesSource}>
+                <ScreenSettingsSection
+                  dashboardPackage={dashboardPackage}
+                  settings={screenSettings}
+                  shown={shown}
+                  nothingSelected={selectedPaths.length === 0 && selectedVariable === null}
+                  rolesApply={rolesApply}
+                  rolesIgnoredHere={above.length > 0 && opened?.roles === false}
+                />
+              </ImagesContext>
+              {selectedPaths.length === 0 &&
+                selectedVariable === null &&
+                screenSettings.inspected === null &&
+                selectedFile !== undefined && (
+                  <DashboardSettingsPanel
+                    key={fileIdentity(selectedFile)}
+                    file={selectedFile}
+                    widget={widgetNaming}
+                    covered={
+                      (parseColor(selectedScreen?.BackgroundColor ?? '')?.a ?? 0) > 0 ||
+                      !['', 'None'].includes(selectedScreen?.Background ?? '')
+                    }
+                    onEdit={onEdit}
+                  />
+                )}
+              {screenSettings.inspected === null && (
+                <ImagesContext value={imagesSource}>
+                  <FontsContext value={fonts}>
+                    <FontFilesContext value={dashboardPackage.fonts}>
+                      <WidgetFilesContext value={widgets}>
+                        <PropertyPanel
+                          several={severalItems}
+                          inspected={inspection.inspected}
+                          shown={inspection.shown}
+                          received={received}
+                          problems={live?.problems ?? []}
+                          live={!drawsStatic}
+                          onEdit={onEdit}
+                          openFormula={formula.property}
+                          onOpenFormula={formula.open}
+                        />
+                      </WidgetFilesContext>
+                    </FontFilesContext>
+                  </FontsContext>
+                </ImagesContext>
+              )}
+            </Tabs.Panel>
+            <Tabs.Panel value="values" p="sm">
+              <TestValuesPanel
+                inputs={inputs}
+                values={setValues}
+                onChange={(values) => {
+                  onTestStateChange({ setValues: values });
+                }}
+                hardware={hardwareList}
+                hardwareValues={setHardware}
+                onHardwareChange={(values) => {
+                  onTestStateChange({ setHardware: values });
+                }}
+                field={field}
+                onFieldChange={(cars) => {
+                  onTestStateChange({ field: cars });
+                }}
+              />
+            </Tabs.Panel>
+          </Tabs>
+        </SidePanel>
       </Box>
     </>
   );

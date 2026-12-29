@@ -25,7 +25,6 @@ interface Options {
   current: boolean;
   paths: readonly string[];
   live: boolean;
-  preview: boolean;
   /** Whether items are being dragged in the list. */
   dragging: boolean;
   onEdit: OnEdit;
@@ -39,7 +38,7 @@ export interface Arrange {
 
 /** Aligning and distributing the selected items, by the buttons and by keyboard. */
 export function useArrange(options: Options): Arrange {
-  const { items, drawing, paths, live, preview } = options;
+  const { items, drawing, paths, live } = options;
   const screen = drawing?.screen;
   const assets = drawing?.assets;
   const selected = paths.length > 0;
@@ -104,7 +103,7 @@ export function useArrange(options: Options): Arrange {
   useKeyDown(
     (event) => {
       const arrangement = arrangeShortcut(event);
-      if (arrangement === null || preview || !selected || isTextField(event.target)) return;
+      if (arrangement === null || !selected || isTextField(event.target)) return;
       if (document.querySelector('[role="menu"], [role="dialog"]') !== null) return;
       // Also when nothing moves: Chrome on Windows would go to the address bar for Alt + D.
       event.preventDefault();

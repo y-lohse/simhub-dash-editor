@@ -17,8 +17,6 @@ export interface CanvasView {
   /** Null until the area is measured, and for a dashboard without a base size. */
   readonly placement: Placement | null;
   readonly area: Area | null;
-  /** Preview shows the fitted screen, and nothing moves it. */
-  readonly preview: boolean;
   readonly setArea: (area: Area) => void;
   /** Zooms by `factor`, keeping the dashboard point under `pointer`; the centre's without one. */
   readonly zoomBy: (factor: number, pointer?: Point) => void;
@@ -38,7 +36,6 @@ export function useCanvasView(
   dashboard: Dashboard | undefined,
   screenKey: string,
   keep: readonly string[],
-  preview: boolean,
 ): CanvasView {
   const [area, setAreaState] = useState<Area | null>(null);
   const [stored, setStored] = useState<ScreenView>({
@@ -46,14 +43,12 @@ export function useCanvasView(
     zoomed: null,
     kept: new Map(),
   });
-  // Not in Preview, which may show another screen for a while.
-  if (!preview && stored.key !== screenKey) setStored(viewOfScreen(stored, screenKey, keep));
+  if (stored.key !== screenKey) setStored(viewOfScreen(stored, screenKey, keep));
   const zoomed = stored.key === screenKey ? stored.zoomed : null;
   const base = useMemo(() => (dashboard === undefined ? null : baseSize(dashboard)), [dashboard]);
   const placement = useMemo(
-    () =>
-      base === null || area === null ? null : placementOf(preview ? null : zoomed, base, area),
-    [base, area, zoomed, preview],
+    () => (base === null || area === null ? null : placementOf(zoomed, base, area)),
+    [base, area, zoomed],
   );
 
   const setArea = useCallback((next: Area) => {
@@ -68,7 +63,7 @@ export function useCanvasView(
   // An updater, as several wheel events can arrive between two renders.
   const move = useCallback(
     (next: (from: Placement, base: Size, area: Size) => Placement) => {
-      if (preview || base === null || area === null) return;
+      if (base === null || area === null) return;
       setStored((view) => {
         const from = placementOf(view.zoomed, base, area);
         // An area without room fits at scale 0, which gives no dashboard point to keep.
@@ -76,7 +71,7 @@ export function useCanvasView(
         return { ...view, zoomed: zoomedOf(next(from, base, area), area) };
       });
     },
-    [preview, base, area],
+    [base, area],
   );
   const zoomTo = useCallback(
     (scale: (from: number) => number, pointer?: Point) => {
@@ -102,8 +97,8 @@ export function useCanvasView(
     zoomTo(() => 1);
   }, [zoomTo]);
   const fit = useCallback(() => {
-    if (!preview) setStored((view) => ({ ...view, zoomed: null }));
-  }, [preview]);
+    setStored((view) => ({ ...view, zoomed: null }));
+  }, []);
   const pan = useCallback(
     (dx: number, dy: number) => {
       move((from, base, area) => panBy(from, base, area, dx, dy));
@@ -120,7 +115,7 @@ export function useCanvasView(
       if (event.ctrlKey || event.metaKey) {
         const action = zoomShortcut(event);
         if (action === null) return;
-        // Also in a text field, a dialog and Preview: the browser must not zoom the page.
+        // Also in a text field and a dialog: the browser must not zoom the page.
         event.preventDefault();
         if (typing || modalOpen()) return;
         if (action === 'actual') actualSize();
@@ -134,7 +129,7 @@ export function useCanvasView(
     { capture: true },
   );
 
-  return { placement, area, preview, setArea, zoomBy, actualSize, fit, panBy: pan };
+  return { placement, area, setArea, zoomBy, actualSize, fit, panBy: pan };
 }
 
 function zoomShortcut({ key, code }: KeyboardEvent): 'in' | 'out' | 'actual' | null {

@@ -106,17 +106,10 @@ interface Options {
   shownFileName: string;
   /** `SelectionControl.picks`: selecting an item leaves the screen. */
   itemPicks: number;
-  preview: boolean;
   onEdit: OnEdit;
 }
 
-export function useScreenSettings({
-  dashboardPackage,
-  shownFileName,
-  itemPicks,
-  preview,
-  onEdit,
-}: Options) {
+export function useScreenSettings({ dashboardPackage, shownFileName, itemPicks, onEdit }: Options) {
   const [opened, setOpened] = useState<Opened | null>(null);
   const [seenPicks, setSeenPicks] = useState(itemPicks);
   if (seenPicks !== itemPicks) {
@@ -194,7 +187,7 @@ export function useScreenSettings({
 
   useKeyDown(
     (event) => {
-      if (screen === undefined || preview || event.key !== 'Escape') return;
+      if (screen === undefined || event.key !== 'Escape') return;
       if (event.defaultPrevented || isTextField(event.target)) return;
       // Its own Esc closes it.
       if (document.querySelector('[role="menu"], [role="dialog"]') !== null) return;
@@ -232,7 +225,7 @@ export function useScreenSettings({
     open,
     close,
     sample,
-    notice: notice?.version === dashboardPackage && !preview ? notice.text : null,
+    notice: notice?.version === dashboardPackage ? notice.text : null,
     dismiss: useCallback(() => {
       setNotice(null);
     }, []),

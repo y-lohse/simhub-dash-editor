@@ -77,7 +77,7 @@ export function useGuides(
   all: Guides,
   /** The shown screen's identity. */
   screen: string,
-  { placement, area, preview }: CanvasView,
+  { placement, area }: CanvasView,
   onEdit: (edit: GuideEdit) => void,
 ): GuideControl {
   const [visible, setVisible] = useLocalStorage({
@@ -148,7 +148,7 @@ export function useGuides(
         if (event.key === 'Escape') draggingRef.current();
         return;
       }
-      if (preview || pressed.current || event.repeat || isTextField(event.target)) return;
+      if (pressed.current || event.repeat || isTextField(event.target)) return;
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       if (modalOpen() || document.querySelector('[role="menu"], [role="dialog"]') !== null) return;
       if (event.shiftKey) {
