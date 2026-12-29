@@ -379,7 +379,7 @@ test('the list of 2,000 is searched, filtered and scrolled, and loads what is in
 
   // Far away at once: nothing in between is fetched.
   const before = samples().length;
-  await page.evaluate(`document.querySelector('[role="listbox"]').scrollTo(0, 60000)`);
+  await list.evaluate('(element) => element.scrollTo(0, 60000)');
   const far = list.getByRole('option', { name: 'Family 1000, Serif' });
   await expect(far.locator('[data-sample="loaded"]')).toBeVisible();
   expect(samples().length - before).toBeLessThan(20);
