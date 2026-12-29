@@ -9,7 +9,7 @@ interface Options {
   screenPick: ReturnType<typeof useScreenPick>;
   shows: Followed;
   select: SelectionControl['select'];
-  /** Whether Esc has nothing else to do: no selection, no Preview, and the canvas shows the pick. */
+  /** Whether Esc has nothing else to do: no selection, and the canvas shows the pick. */
   escGoesBack: boolean;
 }
 

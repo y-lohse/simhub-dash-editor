@@ -9,8 +9,6 @@ export type CanvasMode = 'live' | 'static';
 interface Props {
   mode: CanvasMode;
   onModeChange: (mode: CanvasMode) => void;
-  /** Preview is always live, so the mode cannot be changed in it. */
-  preview: boolean;
 }
 
 const MODES: { value: CanvasMode; label: string }[] = [
@@ -19,9 +17,9 @@ const MODES: { value: CanvasMode; label: string }[] = [
 ];
 
 /** The canvas mode, also switched by the S key. */
-export function ModeControl({ mode, onModeChange, preview }: Props) {
+export function ModeControl({ mode, onModeChange }: Props) {
   useKeyDown((event) => {
-    if (preview || modalOpen()) return;
+    if (modalOpen()) return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
     if (!isModeKey(event) || isTextField(event.target)) return;
     // Firefox can be set to search the page as soon as a letter is typed.
@@ -30,18 +28,13 @@ export function ModeControl({ mode, onModeChange, preview }: Props) {
   });
 
   return (
-    <Tooltip
-      label={
-        preview ? 'Preview is always live' : "Static shows the file's values, without formulas (S)"
-      }
-    >
+    <Tooltip label="Static shows the file's values, without formulas (S)">
       <SegmentedControl
         size="xs"
         aria-label="Canvas mode"
         aria-keyshortcuts="S"
         data={MODES}
         value={mode}
-        disabled={preview}
         onChange={(value) => {
           onModeChange(value === 'static' ? 'static' : 'live');
         }}

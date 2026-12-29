@@ -75,7 +75,6 @@ interface Options {
   problems: readonly VariableProblem[];
   /** Whether items are selected, which leaves the variable. */
   itemsSelected: boolean;
-  preview: boolean;
   clearItems: () => void;
   /** A variable was selected: its settings are to be seen. */
   onSelected: () => void;
@@ -97,7 +96,6 @@ export function useVariables({
   file,
   problems: fileProblems,
   itemsSelected,
-  preview,
   clearItems,
   onSelected,
   onEdit,
@@ -230,7 +228,7 @@ export function useVariables({
 
   useKeyDown(
     (event) => {
-      if (selection === null || preview || event.key !== 'Escape') return;
+      if (selection === null || event.key !== 'Escape') return;
       if (event.defaultPrevented || isTextField(event.target)) return;
       // Its own Esc closes it.
       if (document.querySelector('[role="menu"], [role="dialog"]') !== null) return;
@@ -281,7 +279,7 @@ export function useVariables({
     selected,
     actions,
     sample,
-    notice: notice?.version === dashboardPackage && !preview ? notice.text : null,
+    notice: notice?.version === dashboardPackage ? notice.text : null,
     dismiss: useCallback(() => {
       setNotice(null);
     }, []),

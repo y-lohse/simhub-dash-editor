@@ -658,8 +658,8 @@ Sources: 1,054 distinct buttons in public dashboards, the pictures SimHub render
 - **Assumed** (AZOM: a disabled button does nothing): it shows no pressed look.
 - `library:…` images (`library:Leds\Set1\Red.png`, Donutz) come with SimHub and are in no dashboard. The editor marks their box and says so.
 
-### In Preview
-A toggle button stays pressed after a click until it is clicked again, each on its own, also in widgets and layer repetitions, until Preview is left. A release off the button is no click (**guess**). Which buttons are on is never written anywhere.
+### In the editor
+Buttons are tried on the live canvas while B is held (`docs/decisions/0043-trying-buttons.md`). A toggle button stays pressed after a click until it is clicked again, each on its own, also in widgets and layer repetitions, until another dashboard is opened. A release off the button is no click (**guess**). Which buttons are on is never written anywhere.
 
 Editor policy, **guess** for SimHub: the pointer holds the frontmost visible button under it, whatever else is drawn over it, so a label placed over a see-through button does not block it. A disabled button in front blocks the ones behind.
 

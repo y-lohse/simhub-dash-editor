@@ -367,7 +367,7 @@ test('what was copied ends when another dashboard is opened', async ({ page }) =
   await expect(entry(page, 'Paste')).toBeDisabled();
 });
 
-test('the keys are left to text fields, Preview, dragging and selected text', async ({ page }) => {
+test('the keys are left to text fields, dragging and selected text', async ({ page }) => {
   await open(page);
   await rectangle(page, 'panel').click();
   const left = page.getByLabel('Inspected item').getByRole('textbox', { name: 'Left' });
@@ -384,10 +384,6 @@ test('the keys are left to text fields, Preview, dragging and selected text', as
   await keys(page, 'Escape');
   await page.mouse.up();
 
-  await page.getByRole('button', { name: 'Preview' }).click();
-  await keys(page, 'Delete');
-  await command(page, 'd');
-  await page.getByRole('button', { name: 'Preview' }).click();
   await expect(topLevelItems(page)).toHaveCount(7);
 
   // With no item selected, page text is copied as anywhere.

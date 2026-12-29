@@ -47,7 +47,6 @@ const speed = (page: Page) =>
 const result = (page: Page) => page.getByRole('group', { name: 'TextMask', exact: true });
 const frames = async (page: Page) =>
   Number(/frames (\d+)/.exec(await result(page).getByLabel('Result').innerText())?.[1]);
-const preview = (page: Page) => page.getByRole('button', { name: 'Preview' });
 
 let errors: string[];
 
@@ -107,28 +106,6 @@ test('static mode draws what the file writes while the live loop goes on', async
   expect(await frames(page)).toBeGreaterThanOrEqual(beforeLive);
 });
 
-test('Preview from static mode shows the live dashboard and returns to static', async ({
-  page,
-}) => {
-  await treeItem(page, 'TextItem', 'count').click();
-  await page.getByRole('button', { name: 'Zoom to 100%' }).click();
-  await chooseMode(page, 'Static');
-  await expect.poll(() => drawnText(page)).toContain('written count');
-
-  await preview(page).click();
-  await expect.poll(() => drawnText(page)).toMatch(/frames \d+/);
-  await expect(modeRadio(page, 'Static')).toBeDisabled();
-  await expect(idle(page)).toBeEnabled();
-  await page.keyboard.press('s');
-  await expect(modeRadio(page, 'Static')).toBeChecked();
-
-  await page.keyboard.press('Escape');
-  await expect.poll(() => drawnText(page)).toContain('written count');
-  await expect(modeRadio(page, 'Static')).toBeChecked();
-  await expect(page.getByLabel('Zoom level')).toHaveText('100%');
-  await expect(treeItem(page, 'TextItem', 'count')).toHaveAttribute('aria-selected', 'true');
-});
-
 test('the shown screen stays in static mode, and live follows the game', async ({ page }) => {
   await openTestValues(page);
   await chooseMode(page, 'Static');
@@ -148,14 +125,6 @@ test('the shown screen stays in static mode, and live follows the game', async (
   await expect.poll(() => frames(page)).toBeGreaterThan(0);
   const counted = await frames(page);
   await expect.poll(() => frames(page)).toBeGreaterThan(counted + 30);
-
-  // Preview is live, so it follows the game; static mode is back on the screen it held, as zoomed.
-  await page.getByRole('button', { name: 'Zoom to 100%' }).click();
-  await preview(page).click();
-  await expect.poll(() => drawnText(page)).toContain('live fast');
-  await preview(page).click();
-  await expect.poll(() => drawnText(page)).toContain('written count');
-  await expect(page.getByLabel('Zoom level')).toHaveText('100%');
 
   await chooseMode(page, 'Live');
   await expect.poll(() => drawnText(page)).toContain('live fast');

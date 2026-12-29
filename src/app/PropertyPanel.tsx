@@ -222,6 +222,11 @@ function Panel({
           {typeLabel(item)}
         </Title>
         {item.kind === 'Opaque' && <UnsupportedNotice item={item} />}
+        {item.kind === 'ButtonItem' && live && (
+          <Text size="xs" c="dimmed">
+            Hold B and click to try the button.
+          </Text>
+        )}
       </div>
       <SettingSections
         settings={settings}

@@ -128,7 +128,7 @@ test('warns about fonts the dashboard does not bundle, and drops the previous fo
   await expect(page.getByRole('img', { name: 'Screen preview' })).toBeVisible();
 
   await page.getByLabel('Open a dashboard folder').setInputFiles(problems);
-  await expect(page.getByRole('heading', { name: 'Problems', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Problems' })).toBeVisible();
   await expect(page.getByRole('img', { name: 'Screen preview' })).toBeVisible();
   await openProblems(page);
   await expect(warnings(page)).toContainText(

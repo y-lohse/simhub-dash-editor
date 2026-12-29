@@ -369,7 +369,7 @@ test('the bracket keys reorder, and focus and arrow keys go along', async ({ pag
   expect(names(await written(page))?.at(-1)).toBe('panel');
 });
 
-test('the brackets are left to text fields, Preview, drags and menus', async ({ page }) => {
+test('the brackets are left to text fields, drags and menus', async ({ page }) => {
   await open(page);
   await rectangle(page, 'front').click();
   await rectangle(page, 'front').dblclick();
@@ -377,9 +377,6 @@ test('the brackets are left to text fields, Preview, drags and menus', async ({ 
   await rectangle(page, 'front').click({ button: 'right' });
   await expect(page.getByRole('menu').locator(':focus')).toHaveCount(1);
   await keys(page, 'BracketRight', 'Escape');
-  await page.getByRole('button', { name: 'Preview' }).click();
-  await keys(page, 'BracketRight');
-  await page.getByRole('button', { name: 'Preview' }).click();
   await dragOver(page, rectangle(page, 'front'), rectangle(page, 'ghost'), 0.2);
   await keys(page, 'BracketRight');
   await keys(page, 'Escape');

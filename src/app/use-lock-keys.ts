@@ -6,17 +6,15 @@ import { useKeyDown } from './use-key-down';
 
 /**
  * Shift + Cmd/Ctrl + L locks all the selected items if any is unlocked, else unlocks them all.
- * In Preview, a text field, or with an open menu or dialog it does nothing.
+ * In a text field, or with an open menu or dialog it does nothing.
  */
 export function useLockKeys(
-  preview: boolean,
   items: readonly Item[],
   selected: readonly string[],
   onLock: (paths: readonly string[], locked: boolean) => void,
 ): void {
   useKeyDown(
     (event) => {
-      if (preview) return;
       // With Shift the key arrives as "L".
       if (event.key.toLowerCase() !== 'l' || !event.shiftKey || event.altKey) return;
       if (!(event.ctrlKey || event.metaKey) || event.repeat || isTextField(event.target)) return;

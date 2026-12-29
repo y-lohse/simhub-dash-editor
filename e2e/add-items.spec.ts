@@ -333,9 +333,7 @@ test('drawn pixels are dashboard pixels at every zoom, in static mode too', asyn
   }
 });
 
-test('the bar is hidden in Preview, and fits a small window with the formula editor', async ({
-  page,
-}) => {
+test('the bar fits a small window with the formula editor', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await open(page, fixture);
   await treeItem(page, 'GroupItem', 'padded').click();
@@ -355,12 +353,4 @@ test('the bar is hidden in Preview, and fits a small window with the formula edi
   await tool(page, 'Gradient').focus();
   await page.keyboard.press('Enter');
   await expect(tool(page, 'Gradient')).toHaveAttribute('aria-pressed', 'true');
-
-  await page.getByRole('button', { name: 'Preview' }).click();
-  await expect(bar(page)).toHaveCount(0);
-  await expect(layer(page)).toHaveCount(0);
-  await page.locator('body').press('r');
-  await page.keyboard.press('Escape');
-  await expect(bar(page)).toBeVisible();
-  await expect(layer(page)).toHaveCount(0);
 });

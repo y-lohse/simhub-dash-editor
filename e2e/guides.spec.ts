@@ -462,9 +462,7 @@ test('rulers and guides are in dashboard pixels at every zoom and pan', async ({
   await expect(guide(page, `Vertical guide at ${String(to)}`)).toBeVisible();
 });
 
-test('Shift + R hides rulers and guides and is remembered; Preview shows neither', async ({
-  page,
-}) => {
+test('Shift + R hides rulers and guides and is remembered', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await open(page, moving);
   await addGuide(page, 'left', 203, 300);
@@ -485,7 +483,7 @@ test('Shift + R hides rulers and guides and is remembered; Preview shows neither
   await expect(page.getByTestId('selection-layer')).toBeVisible();
   await expect(rulers(page)).toHaveCount(0);
 
-  // Not from a text field, a menu or in Preview.
+  // Not from a text field or a menu.
   await openTestValues(page);
   await page.getByRole('tab', { name: 'Properties' }).click();
   await click(page, 100, 80);
@@ -502,13 +500,6 @@ test('Shift + R hides rulers and guides and is remembered; Preview shows neither
 
   await keys(page, 'Shift+R');
   await expect(rulers(page)).toBeAttached();
-  await expect(guides(page)).toHaveCount(1);
-  const preview = page.getByRole('button', { name: 'Preview' });
-  await preview.click();
-  await expect(rulers(page)).toHaveCount(0);
-  await expect(guides(page)).toHaveCount(0);
-  await keys(page, 'Shift+R');
-  await preview.click();
   await expect(guides(page)).toHaveCount(1);
   await keys(page, 'r');
   await expect(page.getByTestId('add-layer')).toBeVisible();

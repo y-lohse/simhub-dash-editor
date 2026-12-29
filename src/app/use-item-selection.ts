@@ -24,15 +24,14 @@ export interface SelectionControl {
 /**
  * The selected items of the shown screen, whose items are `items`, and the selection's keyboard
  * shortcuts: Cmd/Ctrl + A selects everything unlocked in the current container, Esc goes up to the container,
- * then clears. In Preview they do nothing. The selection of a screen comes back when it is shown
- * again before another one was made. It follows its items through every edit, undo and redo; those
- * that were removed are dropped from it.
+ * then clears. The selection of a screen comes back when it is shown again before another one was
+ * made. It follows its items through every edit, undo and redo; those that were removed are
+ * dropped from it.
  */
 export function useItemSelection(
   dashboardPackage: DashboardPackage,
   { fileName, screenIndex }: ScreenRef,
   items: readonly Item[],
-  preview: boolean,
 ): SelectionControl {
   const [stored, setStored] = useState<ScreenSelection | null>(null);
   // Cleared rather than hidden: a redo must not bring back the selection of an undone item.
@@ -52,7 +51,6 @@ export function useItemSelection(
   // Capture: before the key closes an open menu.
   useKeyDown(
     (event) => {
-      if (preview) return;
       if (event.defaultPrevented || event.altKey || event.shiftKey || isTextField(event.target)) {
         return;
       }
