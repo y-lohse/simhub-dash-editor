@@ -129,7 +129,9 @@ test('a screen picked by hand stays until SimHub would show another one', async 
 
 test('an added screen stays while the game does', async ({ page }) => {
   await expectShown(page, 'Race');
-  await nav(page).getByRole('button', { name: 'Add screen' }).click();
+  await nav(page)
+    .getByRole('button', { name: /^Add a screen to / })
+    .click();
   await expect(screen(page, 'Screen 5')).toHaveAttribute('aria-pressed', 'true');
   await someFrames(page);
   await expect(screen(page, 'Screen 5')).toHaveAttribute('aria-pressed', 'true');

@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Box, Button, Group, Menu, Stack, Text } from '@mantine/core';
+import { ActionIcon, Alert, Box, Group, Menu, Stack, Text } from '@mantine/core';
 import { memo, useMemo, useRef, useState } from 'react';
 import type { DashboardPackage } from '../model/dashboard';
 import {
@@ -18,6 +18,7 @@ import { FontsSection } from './FontsSection';
 import { ImageThumbnail } from './ImageThumbnail';
 import { readPictures } from './read-pictures';
 import { RenameField } from './RenameField';
+import { SectionHeader } from './SectionHeader';
 import type { OnEdit } from './use-setting-edit';
 
 const ACCEPT = '.png,.jpg,.jpeg,.svg';
@@ -36,7 +37,6 @@ export const ImagesTab = memo(function ImagesTab({ dashboardPackage, onEdit }: P
   const [messages, setMessages] = useState<readonly string[]>([]);
   const [renaming, setRenaming] = useState<ImageId | null>(null);
   const [deleting, setDeleting] = useState<ImageId | null>(null);
-  const [addingFont, setAddingFont] = useState(false);
   const adding = useRef<HTMLInputElement>(null);
   const replacing = useRef<HTMLInputElement>(null);
   const replaced = useRef<ImageId | null>(null);
@@ -83,58 +83,35 @@ export const ImagesTab = memo(function ImagesTab({ dashboardPackage, onEdit }: P
         if (files !== null) void add(files);
       }}
     >
-      <Box p="xs" style={{ flexShrink: 0 }}>
-        <Group gap={6} grow>
-          <Button
-            size="xs"
-            px={4}
-            onClick={() => {
-              adding.current?.click();
-            }}
-          >
-            Add image…
-          </Button>
-          <Button
-            size="xs"
-            px={4}
-            onClick={() => {
-              setAddingFont(true);
-            }}
-          >
-            Add font…
-          </Button>
-        </Group>
-        <input
-          ref={adding}
-          type="file"
-          multiple
-          accept={ACCEPT}
-          aria-label="Add image files"
-          hidden
-          onChange={(event) => {
-            const files = [...(event.currentTarget.files ?? [])];
-            event.currentTarget.value = '';
-            void add(files);
-          }}
-        />
-        <input
-          ref={replacing}
-          type="file"
-          accept={ACCEPT}
-          aria-label="Replacement image file"
-          hidden
-          onChange={(event) => {
-            const [file] = event.currentTarget.files ?? [];
-            event.currentTarget.value = '';
-            const id = replaced.current;
-            if (file !== undefined && id !== null) void replace(id, file);
-          }}
-        />
-      </Box>
+      <input
+        ref={adding}
+        type="file"
+        multiple
+        accept={ACCEPT}
+        aria-label="Add image files"
+        hidden
+        onChange={(event) => {
+          const files = [...(event.currentTarget.files ?? [])];
+          event.currentTarget.value = '';
+          void add(files);
+        }}
+      />
+      <input
+        ref={replacing}
+        type="file"
+        accept={ACCEPT}
+        aria-label="Replacement image file"
+        hidden
+        onChange={(event) => {
+          const [file] = event.currentTarget.files ?? [];
+          event.currentTarget.value = '';
+          const id = replaced.current;
+          if (file !== undefined && id !== null) void replace(id, file);
+        }}
+      />
       {messages.length > 0 && (
         <Alert
           m="xs"
-          mt={0}
           color="yellow"
           withCloseButton
           closeButtonLabel="Dismiss"
@@ -151,9 +128,13 @@ export const ImagesTab = memo(function ImagesTab({ dashboardPackage, onEdit }: P
         </Alert>
       )}
       <Box style={{ flex: 1, minHeight: 0, overflow: 'auto' }} px="xs" pb="xs">
-        <Text component="h3" size="xs" fw={600} m={0} mb={4}>
-          Images
-        </Text>
+        <SectionHeader
+          title="Images"
+          addLabel="Add an image"
+          onAdd={() => {
+            adding.current?.click();
+          }}
+        />
         {images.length === 0 && (
           <Text size="xs" c="dimmed">
             No images yet. Add one, or drop PNG, JPG or SVG files here.
@@ -257,14 +238,7 @@ export const ImagesTab = memo(function ImagesTab({ dashboardPackage, onEdit }: P
             );
           })}
         </Stack>
-        <FontsSection
-          dashboardPackage={dashboardPackage}
-          onEdit={onEdit}
-          adding={addingFont}
-          onAdded={() => {
-            setAddingFont(false);
-          }}
-        />
+        <FontsSection dashboardPackage={dashboardPackage} onEdit={onEdit} />
       </Box>
       <DeleteInUseDialog
         used={asked ?? null}

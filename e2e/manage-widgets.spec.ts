@@ -117,7 +117,14 @@ test('a new widget with a bound text, placed twice with two values, and undone',
   await expect(files(page)).toHaveText(['Mine']);
   await expect(dialog).toHaveCount(0);
 
-  await nav(page).getByRole('button', { name: 'New widget…' }).click();
+  const addWidget = nav(page).getByRole('button', { name: 'Add a widget' });
+  await expect(addWidget).toHaveAttribute('title', 'Add a widget');
+  await addWidget.click();
+  await expect(dialog).toContainText('New widget');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(addWidget).toBeFocused();
+  await addWidget.click();
   await expect(dialog).toContainText('New widget');
   await dialog.getByRole('textbox', { name: 'Name' }).fill('MINE');
   await dialog.getByRole('button', { name: 'Create' }).click();
@@ -132,7 +139,7 @@ test('a new widget with a bound text, placed twice with two values, and undone',
 
   // A variable the dashboard may give, and a text showing it.
   await page.getByRole('tab', { name: 'Variables', exact: true }).click();
-  await page.getByRole('button', { name: 'Add variable' }).click();
+  await page.getByRole('button', { name: /^Add a variable to / }).click();
   const settings = page.getByRole('region', { name: 'Variable settings' });
   await settings.getByRole('textbox', { name: 'Name' }).fill('Label');
   await settings.getByRole('textbox', { name: 'Name' }).press('Enter');
@@ -389,5 +396,7 @@ test('manages widgets by keyboard in a narrow window', async ({ page }) => {
   await expect(page.getByRole('textbox', { name: 'Name of Dial' })).toBeFocused();
   await keys(page, 'Escape');
   await expect(fileRow(page, 'Dial')).toBeFocused();
-  await expect(nav(page).getByRole('button', { name: 'New widget…' })).toBeInViewport({ ratio: 1 });
+  await expect(nav(page).getByRole('button', { name: 'Add a widget' })).toBeInViewport({
+    ratio: 1,
+  });
 });

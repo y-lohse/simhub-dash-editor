@@ -17,6 +17,7 @@ These are the rules PRs are reviewed against. Changing them takes a separate PR 
 - Small functions with plain data in and out. Prefer functions over classes unless state genuinely belongs together.
 - No abstraction without at least two real uses in the codebase today. No options, flags or extension points for hypothetical future needs.
 - Parameters and properties are required by default. Mark them optional (`?`) only when a real caller omits them.
+- The same action uses the same shared component everywhere in the app: adding to a titled list is the “+” beside its title (`SectionHeader`, or `AddButton` alone in a row), resetting is `ResetButton`.
 - Names use SimHub's terms where a SimHub concept is meant (`TextItem`, `BorderStyle`, `BaseWidth`), so code and format notes can be cross-read.
 
 ## Errors
