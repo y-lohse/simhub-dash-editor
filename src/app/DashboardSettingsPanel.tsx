@@ -31,7 +31,7 @@ interface Props {
   onEdit: OnEdit;
 }
 
-/** The settings of a whole dashboard file, shown with nothing selected. */
+/** The settings of a whole dashboard file. */
 export const DashboardSettingsPanel = memo(Panel);
 
 function Panel({ file, widget, covered, onEdit }: Props) {
@@ -44,6 +44,7 @@ function Panel({ file, widget, covered, onEdit }: Props) {
   const background = useDashboardEdit(fileName, 'BackgroundColor', onEdit);
   const colour = dashboardSetting(file, 'BackgroundColor');
   const nameProblem = widget?.nameProblem ?? dashboardNameProblem;
+  const kind = widget === null ? 'Dashboard' : 'Widget';
 
   const size = (label: 'Width' | 'Height', edit: typeof width) => (
     <Row label={label}>
@@ -77,13 +78,13 @@ function Panel({ file, widget, covered, onEdit }: Props) {
   );
 
   return (
-    <Stack gap={6} aria-label="Dashboard settings" component="section">
+    <Stack gap={6} aria-label={`${kind} settings`} component="section">
       <div>
-        <Title order={2} fz="md">
-          {widget === null ? 'Dashboard' : 'Widget'}
+        <Title order={2} fz="md" style={{ overflowWrap: 'anywhere' }}>
+          {widgetName(fileName)}
         </Title>
         <Text size="xs" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
-          {fileName}
+          {kind} · {fileName}
         </Text>
       </div>
       <Row label="Name">
