@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { exported, expectNoConsoleErrors, keys, open as openFolder } from './canvas';
+import { at, exported, expectNoConsoleErrors, keys, open as openFolder } from './canvas';
 import { fileAction, fileRow, items, screenNav, screensOf, treeItem } from './editor';
 
 // See widget-canvas.spec.ts: "Race" and "Pits" of the dashboard Widgets, Outer.djson with the screens
@@ -164,6 +164,22 @@ test('a widget with several screens has settings of its own, apart from its scre
   await expect(path(page)).toHaveCount(0);
   await expect(dashboardSettings(page)).toBeVisible();
   await expectRows(page, { canvas: 'Race', settings: 'Widgets' });
+});
+
+test('the dashboard’s row goes back to a screen neither first nor the game’s', async ({ page }) => {
+  // "Pits" has no item of its own to open.
+  await treeItem(page, 'WidgetItem', 'left').click();
+  await keys(page, 'ControlOrMeta+c');
+  await screen(page, 'Widgets', 'Pits').click();
+  await itemsOn(page, 'Pits');
+  await keys(page, 'ControlOrMeta+v');
+  await expect(treeItem(page, 'WidgetItem', 'left')).toHaveCount(1);
+  await page.mouse.dblclick(...(await at(page, 70, 70)));
+  await expect(path(page)).toHaveText(/Dial\.djson/);
+
+  await fileRow(page, 'Widgets').click();
+  await expect(path(page)).toHaveCount(0);
+  await expectRows(page, { canvas: 'Pits', settings: 'Widgets' });
 });
 
 test('a widget with one screen shows both settings, and its row renames the widget', async ({
