@@ -1,5 +1,5 @@
-import { Box, Group, Text, UnstyledButton } from '@mantine/core';
-import { memo, useState, type KeyboardEvent } from 'react';
+import { Box, Group, Text, UnstyledButton, VisuallyHidden } from '@mantine/core';
+import { memo, useId, useState, type KeyboardEvent } from 'react';
 import { ItemMenu, type ItemMenuEntry } from './ItemMenu';
 import { SectionHeader } from './SectionHeader';
 import { useVariableDrag, type DropLine } from './use-variable-drag';
@@ -9,6 +9,8 @@ export interface VariableRow {
   readonly name: string;
   /** The current value as text; empty until it is computed. */
   readonly value: string;
+  /** Why its formula fails; empty when it computes. */
+  readonly problems: readonly string[];
 }
 
 interface Props {
@@ -93,7 +95,7 @@ interface RowProps extends Pick<Props, 'onSelect' | 'onRename' | 'onDelete' | 'o
 }
 
 function Row({
-  row: { identity, name, value },
+  row: { identity, name, value, problems },
   isSelected,
   index,
   count,
@@ -105,6 +107,8 @@ function Row({
   onMove,
 }: RowProps) {
   const [menu, setMenu] = useState(false);
+  const problemId = useId();
+  const reason = problems.length === 0 ? null : problems.join('\n');
   const entry = (
     label: string,
     shortcut: string,
@@ -157,6 +161,7 @@ function Row({
           px={6}
           py={2}
           aria-pressed={isSelected}
+          aria-describedby={reason === null ? undefined : problemId}
           onClick={() => {
             onSelect(identity);
           }}
@@ -166,11 +171,23 @@ function Row({
           onKeyDown={onKeyDown}
         >
           <Group wrap="nowrap" gap="xs" justify="space-between">
-            <Text size="sm" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-              <Text span c="dimmed" fs="italic" mr={6} aria-hidden>
-                ƒ
+            <Text size="sm" display="flex" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+              {/* The mark takes the ƒ's place and width, so that the name has the same room. */}
+              <Text
+                span
+                w="1em"
+                ta="center"
+                c={reason === null ? 'dimmed' : 'red'}
+                fs={reason === null ? 'italic' : undefined}
+                mr={6}
+                style={{ flexShrink: 0 }}
+                title={reason ?? undefined}
+                data-testid={reason === null ? undefined : 'variable-problem'}
+                aria-hidden
+              >
+                {reason === null ? 'ƒ' : '⚠\uFE0E'}
               </Text>
-              {name === '' ? '(unnamed)' : name}
+              <span style={{ minWidth: 0 }}>{name === '' ? '(unnamed)' : name}</span>
             </Text>
             <Text
               size="xs"
@@ -178,6 +195,7 @@ function Row({
               ff="monospace"
               truncate
               maw="50%"
+              style={{ flexShrink: 0 }}
               title={value}
               data-testid="variable-value"
             >
@@ -185,6 +203,7 @@ function Row({
             </Text>
           </Group>
         </UnstyledButton>
+        {reason !== null && <VisuallyHidden id={problemId}>Problem: {reason}</VisuallyHidden>}
         {dropLine !== null && (
           <Box
             data-testid="variable-drop-line"

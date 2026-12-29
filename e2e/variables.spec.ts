@@ -23,7 +23,8 @@ const names = (page: Page) =>
   rows(page)
     .locator('button > div > p:first-child')
     .allInnerTexts()
-    .then((texts) => texts.map((text) => text.replace(/^ƒ\s*/, '')));
+    // Without the ƒ, or the mark that takes its place.
+    .then((texts) => texts.map((text) => text.replace(/^(ƒ|⚠\uFE0E)\s*/, '')));
 const tab = (page: Page, name: 'Items' | 'Variables') =>
   page.getByRole('tab', { name, exact: true }).click();
 

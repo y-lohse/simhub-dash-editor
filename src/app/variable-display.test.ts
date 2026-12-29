@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { double, int32, int64, single, type FormulaValue } from '../formula/values';
 import type { ScreenVariables } from '../live/compute-screen';
 import type { VariableProblem } from '../live/dashboard-variables';
-import { formatVariableValue, sameProblems, shownFileProblems } from './variable-display';
+import {
+  formatVariableValue,
+  sameProblems,
+  shownFileProblems,
+  variableReasons,
+} from './variable-display';
 
 describe('formatVariableValue', () => {
   it.each<[FormulaValue, string]>([
@@ -54,5 +59,19 @@ describe('sameProblems', () => {
     expect(sameProblems([problem('a')], [problem('a')])).toBe(true);
     expect(sameProblems([problem('a')], [problem('b')])).toBe(false);
     expect(sameProblems([problem('a')], [])).toBe(false);
+  });
+});
+
+describe('variableReasons', () => {
+  it('gives every reason of the variable of that file, whatever the case of its name', () => {
+    const of = (file: string, variable: string, reason: string) => ({ file, variable, reason });
+    const problems = [
+      of('Main.djson', 'Speed', 'a'),
+      of('Main.djson', 'speed', 'b'),
+      of('Main.djson', 'Gear', 'c'),
+      of('Widget.djson', 'Speed', 'd'),
+    ];
+    expect(variableReasons(problems, 'Main.djson', 'SPEED')).toEqual(['a', 'b']);
+    expect(variableReasons(problems, 'Main.djson', 'Rpm')).toEqual([]);
   });
 });

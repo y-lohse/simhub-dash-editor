@@ -1,0 +1,14 @@
+{
+  "Variables": {
+    "DashboardVariables": [
+      {
+        "VariableName": "Speed",
+        "ValueExpression": { "Expression": "unknownthing()" }
+      }
+    ]
+  },
+  "BaseHeight": 100,
+  "BaseWidth": 300,
+  "BackgroundColor": "#FF000000",
+  "Screens": [{ "Name": "Dial", "InGameScreen": true, "IdleScreen": true, "PitScreen": true, "Items": [] }]
+}
