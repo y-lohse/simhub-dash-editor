@@ -53,6 +53,8 @@ interface Props {
   onClose: () => void;
   /** Null when it never computed. */
   result: ShownResult | null;
+  /** Said under the result, for one that is not the formula's. */
+  resultNote?: string | null;
   /** What to say in place of a result. */
   notComputed: string;
   /** The test values, the same as in the Test values tab. */
@@ -81,6 +83,7 @@ export const FormulaEditor = memo(function FormulaEditor({
   onRemove,
   onClose,
   result,
+  resultNote = null,
   notComputed,
   values,
   onValuesChange,
@@ -281,6 +284,11 @@ export const FormulaEditor = memo(function FormulaEditor({
                   </Text>
                 ) : (
                   <FormulaResult result={beside} />
+                )}
+                {resultNote !== null && (
+                  <Text size="xs" c="dimmed">
+                    {resultNote}
+                  </Text>
                 )}
               </Stack>
               {inputs.length > 0 && (

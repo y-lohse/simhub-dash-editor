@@ -97,21 +97,23 @@ test('Variables explains a passed number only while it replaces the formula', as
   await fileRow(page, 'Row').click();
   await row(page, 'Value').click();
   const displayed = settings(page).getByLabel('Result', { exact: true });
-  const note = settings(page).getByText(
-    'The dashboard passes this value, so the formula is not used.',
-    { exact: true },
-  );
+  const text = 'The dashboard passes this value, so the formula is not used.';
+  const note = settings(page).getByText(text, { exact: true });
+  const noteInEditor = editor(page).getByText(text, { exact: true });
   await expect(
     settings(page).getByRole('group', { name: 'Formula' }).getByLabel('Formula', { exact: true }),
   ).toHaveText('false');
   await expect(displayed).toHaveText('12');
   await expect(settings(page).getByText('number', { exact: true })).toBeVisible();
   await expect(note).toBeVisible();
+  await expect(result(page)).toHaveText('12');
+  await expect(noteInEditor).toBeVisible();
   await settings(page)
     .getByRole('checkbox', { name: 'Use the value passed by the dashboard' })
     .uncheck();
   await expect(displayed).toHaveText('false');
   await expect(note).toHaveCount(0);
+  await expect(noteInEditor).toHaveCount(0);
 });
 
 test('adds, uses, renames, reorders and deletes a variable, undoing each', async ({ page }) => {

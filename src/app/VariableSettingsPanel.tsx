@@ -6,6 +6,7 @@ import { FormulaButton } from './FormulaButton';
 import { FormulaCard } from './FormulaCard';
 import { FieldRow } from './FieldRow';
 import type { SelectedVariable, VariableActions } from './use-variables';
+import { PASSED_NOTE } from './variable-display';
 import { variableMode } from './variable-mode';
 
 const nothing = () => undefined;
@@ -100,9 +101,9 @@ export const VariableSettingsPanel = memo(function VariableSettingsPanel({
           <FormulaButton name="Variable" has open={formulaOpen} onClick={actions.openFormula} />
         }
       />
-      {widget && variable.OverrideWithParentDashboardVariableWhenAvailable && selected.passed && (
+      {selected.passed && (
         <Text size="xs" c="dimmed">
-          The dashboard passes this value, so the formula is not used.
+          {PASSED_NOTE}
         </Text>
       )}
     </Stack>

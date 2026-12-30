@@ -33,6 +33,7 @@ export interface SelectedVariable {
   readonly variables: readonly DashboardVariable[];
   /** Its live value; null when it never computed. */
   readonly result: ShownResult | null;
+  /** Whether that value is the dashboard's, passed to a widget, and not the formula's. */
   readonly passed: boolean;
   readonly problems: readonly string[];
   readonly formulaOpen: boolean;
@@ -272,7 +273,10 @@ export function useVariables({
       variable,
       variables,
       result,
-      passed: computed?.passed === true,
+      // The last sample may be from before the box was cleared.
+      passed:
+        computed?.passed === true &&
+        variable.OverrideWithParentDashboardVariableWhenAvailable === true,
       problems,
       formulaOpen,
       focusFormula,
