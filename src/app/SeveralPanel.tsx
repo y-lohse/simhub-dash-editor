@@ -1,6 +1,6 @@
 import { Box, Stack, Text, Title } from '@mantine/core';
 import { memo, type ReactNode } from 'react';
-import { settingState } from '../model/item-settings';
+import { settingChange } from './field-value';
 import { CONTROL_OFFSET, FieldRow } from './FieldRow';
 import { SettingField } from './SettingField';
 import { settingName, SettingSections } from './SettingSections';
@@ -98,8 +98,7 @@ export const SeveralPanel = memo(function SeveralPanel({
         settings={settings}
         ownTitle={[...types.keys()].join(' and ')}
         marked={(setting) =>
-          formulasOf(setting) > 0 ||
-          items.some((item) => settingState(item, setting.key).state !== 'absent')
+          items.some((item) => settingChange(item, setting, formulasOf(setting) > 0).marked)
         }
         together={(set) => !(live && set.some((setting) => formulasOf(setting) > 0))}
         field={field}
