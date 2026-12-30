@@ -33,6 +33,7 @@ export interface SelectedVariable {
   readonly variables: readonly DashboardVariable[];
   /** Its live value; null when it never computed. */
   readonly result: ShownResult | null;
+  readonly passed: boolean;
   readonly problems: readonly string[];
   readonly formulaOpen: boolean;
   /** Whether the formula was asked for, rather than shown with the variable. */
@@ -81,11 +82,15 @@ interface Options {
   onEdit: OnEdit;
 }
 
+interface SampledResult extends ShownResult {
+  readonly passed: boolean;
+}
+
 interface Sampled {
   /** The values as text, by identity. */
   readonly values: Readonly<Record<string, string>>;
   /** The selected variable's value, to say its type. */
-  readonly results: Readonly<Record<string, ShownResult>>;
+  readonly results: Readonly<Record<string, SampledResult>>;
 }
 
 const NONE: readonly DashboardVariable[] = [];
@@ -120,14 +125,17 @@ export function useVariables({
     const shown = current.current;
     if (shown === undefined) return;
     const values: Record<string, string> = {};
-    const results: Record<string, ShownResult> = {};
+    const results: Record<string, SampledResult> = {};
     (shown.dashboard.Variables?.DashboardVariables ?? []).forEach((variable, index) => {
       const computed = computedValue(state, shown, index);
       if (computed === undefined) return;
       const identity = variableIdentity(variable, index);
       values[identity] = formatVariableValue(computed.value);
       const { value: result, failure } = computed;
-      results[identity] = shownResult({ result, value: undefined, problems: [], failure });
+      results[identity] = {
+        ...shownResult({ result, value: undefined, problems: [], failure }),
+        passed: computed.passed === true,
+      };
     });
     const next = { values, results };
     setSampled((previous) => (JSON.stringify(previous) === JSON.stringify(next) ? previous : next));
@@ -177,7 +185,7 @@ export function useVariables({
       add: () => {
         const added = addVariable(dashboardPackage, fileName);
         commit(added.dashboardPackage);
-        choose(added.identity, false);
+        choose(added.identity, true);
       },
       select: (identity) => {
         choose(identity, false);
@@ -264,6 +272,7 @@ export function useVariables({
       variable,
       variables,
       result,
+      passed: computed?.passed === true,
       problems,
       formulaOpen,
       focusFormula,

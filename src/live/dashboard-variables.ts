@@ -151,12 +151,12 @@ export function computedValue(
   state: LiveState,
   file: DashboardFile,
   index: number,
-): Pick<VariableState, 'value' | 'failure'> | undefined {
+): Pick<VariableState, 'value' | 'failure' | 'passed'> | undefined {
   const variable = file.dashboard.Variables?.DashboardVariables?.[index];
   const current = state.variables.get(variableKey(file, variable, index));
   if (current?.computed !== true) return undefined;
   const { value, failure } = current;
-  return { value, ...(failure && { failure }) };
+  return { value, ...(failure && { failure }), ...(current.passed && { passed: true }) };
 }
 
 /** The file's variables' current values in `state`, as `LiveVariables.values` lists them. */

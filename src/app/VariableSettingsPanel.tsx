@@ -47,14 +47,9 @@ export const VariableSettingsPanel = memo(function VariableSettingsPanel({
 
   return (
     <Stack gap={6} component="section" aria-label="Variable settings">
-      <div>
-        <Title order={2} fz="md">
-          Variable
-        </Title>
-        <Text size="xs" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
-          {selected.fileName}
-        </Text>
-      </div>
+      <Title order={2} fz="md">
+        Variable
+      </Title>
       <FieldRow
         untouched={false}
         label={
@@ -105,6 +100,11 @@ export const VariableSettingsPanel = memo(function VariableSettingsPanel({
           <FormulaButton name="Variable" has open={formulaOpen} onClick={actions.openFormula} />
         }
       />
+      {widget && variable.OverrideWithParentDashboardVariableWhenAvailable && selected.passed && (
+        <Text size="xs" c="dimmed">
+          The dashboard passes this value, so the formula is not used.
+        </Text>
+      )}
     </Stack>
   );
 });

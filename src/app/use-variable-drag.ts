@@ -43,7 +43,7 @@ export function useVariableDrag(
       onDragOver: (event: DragEvent) => {
         if (!taken(event)) return;
         event.preventDefault();
-        const scroller = event.currentTarget.closest('[role="tabpanel"]');
+        const scroller = event.currentTarget.closest('section');
         if (scroller !== null) {
           const { top, bottom } = scroller.getBoundingClientRect();
           if (event.clientY < top + SCROLL_EDGE) scroller.scrollTop -= SCROLL_STEP;

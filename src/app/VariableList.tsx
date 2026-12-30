@@ -44,15 +44,18 @@ export const VariableList = memo(function VariableList({
     onMove,
   );
   return (
-    <Box component="section" aria-label="Dashboard variables" px="xs" pb="xs">
+    <Box
+      component="section"
+      aria-label="Dashboard variables"
+      px="xs"
+      pb="xs"
+      style={{ overflow: 'auto' }}
+    >
       <SectionHeader
         title="Dashboard variables"
         addLabel={`Add a variable to ${fileName}`}
         onAdd={onAdd}
       />
-      <Text size="xs" c="dimmed" mb={4} style={{ overflowWrap: 'anywhere' }}>
-        {fileName}, the file of the shown screen
-      </Text>
       {rows.length === 0 ? (
         <Text size="sm">No variables.</Text>
       ) : (

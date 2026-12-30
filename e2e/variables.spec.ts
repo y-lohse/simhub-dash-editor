@@ -25,7 +25,7 @@ const names = (page: Page) =>
     .allInnerTexts()
     // Without the ƒ, or the mark that takes its place.
     .then((texts) => texts.map((text) => text.replace(/^(ƒ|⚠\uFE0E)\s*/, '')));
-const tab = (page: Page, name: 'Items' | 'Variables') =>
+const tab = (page: Page, name: 'Properties' | 'Variables') =>
   page.getByRole('tab', { name, exact: true }).click();
 
 async function open(page: Page) {
@@ -64,6 +64,56 @@ async function exported(page: Page): Promise<Record<string, string>> {
   );
 }
 
+test('Variables stays beside the screens when switching files and selecting items', async ({
+  page,
+}) => {
+  await open(page);
+  await fileRow(page, 'Row').click();
+  await expect(value(page, 'Value')).toHaveText('12');
+  await expect(fileRow(page, 'Row')).toBeInViewport();
+  await expect(row(page, 'Value')).toBeInViewport();
+  await fileRow(page, 'Variables').click();
+  await expect(value(page, 'Speed')).toHaveText('12');
+  await treeItem(page, 'TextItem', 'shown').click();
+  await expect(row(page, 'Speed')).toBeVisible();
+});
+
+test('Variables keeps the list above the selected settings on the right', async ({ page }) => {
+  await open(page);
+  await row(page, 'Held').click();
+  const panel = page
+    .getByRole('complementary', { name: 'Properties and test values' })
+    .getByRole('tabpanel', { name: 'Variables' });
+  await expect(panel.getByRole('list', { name: 'Variables of Variables.djson' })).toBeInViewport();
+  await expect(panel.getByRole('textbox', { name: 'Name' })).toHaveValue('Held');
+  await expect(panel).not.toContainText('.djson');
+  const box = await list(page).boundingBox();
+  if (!box) throw new Error('Missing variable list');
+  expect((await settings(page).boundingBox())?.y).toBeGreaterThanOrEqual(box.y + box.height);
+});
+
+test('Variables explains a passed number only while it replaces the formula', async ({ page }) => {
+  await open(page);
+  await fileRow(page, 'Row').click();
+  await row(page, 'Value').click();
+  const displayed = settings(page).getByLabel('Result', { exact: true });
+  const note = settings(page).getByText(
+    'The dashboard passes this value, so the formula is not used.',
+    { exact: true },
+  );
+  await expect(
+    settings(page).getByRole('group', { name: 'Formula' }).getByLabel('Formula', { exact: true }),
+  ).toHaveText('false');
+  await expect(displayed).toHaveText('12');
+  await expect(settings(page).getByText('number', { exact: true })).toBeVisible();
+  await expect(note).toBeVisible();
+  await settings(page)
+    .getByRole('checkbox', { name: 'Use the value passed by the dashboard' })
+    .uncheck();
+  await expect(displayed).toHaveText('false');
+  await expect(note).toHaveCount(0);
+});
+
 test('adds, uses, renames, reorders and deletes a variable, undoing each', async ({ page }) => {
   test.slow();
   const errors: string[] = [];
@@ -78,6 +128,7 @@ test('adds, uses, renames, reorders and deletes a variable, undoing each', async
     .getByRole('button', { name: /^Add a variable to / })
     .click();
   await expect(nameField(page)).toHaveValue('Variable1');
+  await expect(nameField(page)).toBeFocused();
   await expect.poll(() => names(page)).toEqual(['Speed', 'Held', 'Script', 'Variable1']);
   await undo(page);
   await expect(rows(page)).toHaveCount(3);
@@ -96,7 +147,7 @@ test('adds, uses, renames, reorders and deletes a variable, undoing each', async
   await expect(formula(page)).toHaveText('[variable.Speed] * 2');
 
   // Use it in a text.
-  await tab(page, 'Items');
+  await tab(page, 'Properties');
   await treeItem(page, 'TextItem', 'shown').click();
   await expect(settings(page)).toBeHidden();
   await page
@@ -116,7 +167,7 @@ test('adds, uses, renames, reorders and deletes a variable, undoing each', async
   await nameField(page).press('Enter');
   await expect(row(page, 'Double')).toBeVisible();
   await expect(value(page, 'Double')).toHaveText('24');
-  await tab(page, 'Items');
+  await tab(page, 'Properties');
   await treeItem(page, 'TextItem', 'shown').click();
   await expect(page.getByLabel('Inspected item')).toContainText("'now ' + [variable.Double]");
   await undo(page);
@@ -133,7 +184,7 @@ test('adds, uses, renames, reorders and deletes a variable, undoing each', async
   await expect.poll(() => names(page)).toEqual(['Speed', 'Held', 'Script', 'Double']);
 
   // Delete, although the text uses it. The key is the focused row's, not the selected item's.
-  await tab(page, 'Items');
+  await tab(page, 'Properties');
   await treeItem(page, 'TextItem', 'shown').click();
   await tab(page, 'Variables');
   await row(page, 'Double').press('Delete');
@@ -155,9 +206,7 @@ test('adds, uses, renames, reorders and deletes a variable, undoing each', async
 
 test('renames in a widget file and in what is passed to it', async ({ page }) => {
   await open(page);
-  await tab(page, 'Items');
   await fileRow(page, 'Row').click();
-  await tab(page, 'Variables');
   // What the item "row" passes, as the first one showing the file.
   await expect(value(page, 'Value')).toHaveText('12');
   await row(page, 'Value').click();
@@ -217,6 +266,7 @@ test('drags a variable to another place, and Esc leaves the selection', async ({
   await page.keyboard.press('Escape');
   await expect(settings(page)).toBeHidden();
   await expect(editor(page)).toBeHidden();
+  await tab(page, 'Properties');
   await expect(page.getByRole('region', { name: 'Screen settings' })).toBeVisible();
 });
 

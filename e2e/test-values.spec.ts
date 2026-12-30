@@ -180,7 +180,6 @@ async function openControls(page: Page) {
   await page
     .getByLabel('Open a dashboard folder')
     .setInputFiles(fileURLToPath(new URL('./fixtures/Controls', import.meta.url)));
-  await page.getByRole('tab', { name: 'Variables', exact: true }).click();
   await openTestValues(page);
 }
 
@@ -191,17 +190,23 @@ const variableValue = (page: Page, name: string) =>
     .getByRole('button', { name: new RegExp(`${name}\\b`) })
     .getByTestId('variable-value');
 
+async function expectVariable(page: Page, name: string, value: string) {
+  await page.getByRole('tab', { name: 'Variables', exact: true }).click();
+  await expect(variableValue(page, name)).toHaveText(value);
+  await openTestValues(page);
+}
+
 test('a 0/1 input is a switch that gives formulas the numbers 1 and 0', async ({ page }) => {
   await openControls(page);
   const abs = row(page, 'DataCorePlugin.GameData.ABSActive');
   await expect(abs.getByRole('slider')).toHaveCount(0);
   await expect(abs.getByRole('textbox')).toHaveCount(0);
-  await expect(variableValue(page, 'Abs')).toHaveText('0');
+  await expectVariable(page, 'Abs', '0');
   await abs.getByRole('switch').check();
-  await expect(variableValue(page, 'Abs')).toHaveText('1');
+  await expectVariable(page, 'Abs', '1');
   await expect(abs).toContainText('On');
   await abs.getByRole('switch').uncheck();
-  await expect(variableValue(page, 'Abs')).toHaveText('0');
+  await expectVariable(page, 'Abs', '0');
 });
 
 test('a saved value a switch cannot show is kept until the switch is used', async ({ page }) => {
@@ -226,14 +231,13 @@ test('a saved value a switch cannot show is kept until the switch is used', asyn
     };
   })`);
   await page.reload();
-  await page.getByRole('tab', { name: 'Variables', exact: true }).click();
   await openTestValues(page);
 
   await expect(abs()).toContainText('57 (not 0 or 1)');
   await expect(abs().getByRole('switch')).not.toBeChecked();
-  await expect(variableValue(page, 'Abs')).toHaveText('57');
+  await expectVariable(page, 'Abs', '57');
   await abs().getByRole('switch').check();
-  await expect(variableValue(page, 'Abs')).toHaveText('1');
+  await expectVariable(page, 'Abs', '1');
 });
 
 test('a brake temperature slider reaches several hundred degrees', async ({ page }) => {
@@ -247,15 +251,17 @@ test('a brake temperature slider reaches several hundred degrees', async ({ page
   await expect
     .poll(async () => Number(await slider.getAttribute('aria-valuenow')))
     .toBeGreaterThan(500);
+  await page.getByRole('tab', { name: 'Variables', exact: true }).click();
   await expect
     .poll(async () => Number(await variableValue(page, 'Brake').textContent()))
     .toBeGreaterThan(500);
+  await openTestValues(page);
   await slider.press('End');
-  await expect(variableValue(page, 'Brake')).toHaveText('1200');
+  await expectVariable(page, 'Brake', '1200');
 
   // A typed value outside the slider's range is kept.
   await brake.getByRole('textbox').fill('1500');
-  await expect(variableValue(page, 'Brake')).toHaveText('1500');
+  await expectVariable(page, 'Brake', '1500');
   await expect(slider).toHaveAttribute('aria-valuemax', '1500');
 });
 

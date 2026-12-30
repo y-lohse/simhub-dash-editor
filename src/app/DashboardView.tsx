@@ -104,8 +104,7 @@ import { useTool } from './use-tool';
 import { useVariables } from './use-variables';
 import { useWidgetActions } from './use-widget-actions';
 import { useWidgetBack } from './use-widget-back';
-import { VariableList } from './VariableList';
-import { VariableSettingsPanel } from './VariableSettingsPanel';
+import { VariablesTab } from './VariablesTab';
 import { WidgetPath } from './WidgetPath';
 import { writtenScreen } from './written-screen';
 
@@ -355,10 +354,6 @@ export function DashboardView({
     onEdit: editScreenSettings,
   });
   const { close: closeScreenSettings, sample: sampleScreen } = screenSettings;
-  const showVariable = useCallback(() => {
-    closeScreenSettings();
-    showProperties();
-  }, [closeScreenSettings, showProperties]);
   const rolesApply = useMemo(
     () =>
       new Set(
@@ -378,7 +373,7 @@ export function DashboardView({
     // The settings picked in the list of screens take the variable's place too.
     itemsSelected: selectedPaths.length > 0 || screenSettings.picked,
     clearItems,
-    onSelected: showVariable,
+    onSelected: closeScreenSettings,
     onEdit,
   });
   const { sample: sampleVariables, selected: selectedVariable } = dashboardVariables;
@@ -449,7 +444,7 @@ export function DashboardView({
     }
     // Its canvas may be shown already, so the settings are what the click is for.
     screenSettings.open(file.fileName, null);
-    showProperties();
+    if (tab !== 'variables') showProperties();
   };
   const widgetScreens = live?.widgets;
   const layerCopies = live?.layerCopies;
@@ -609,18 +604,6 @@ export function DashboardView({
           collapsed={leftCollapsed}
           onCollapsedChange={setLeftCollapsed}
           images={<ImagesTab dashboardPackage={dashboardPackage} onEdit={onEdit} />}
-          variables={
-            <VariableList
-              fileName={dashboardVariables.fileName}
-              rows={dashboardVariables.rows}
-              selected={selectedVariable?.identity ?? null}
-              onAdd={dashboardVariables.actions.add}
-              onSelect={dashboardVariables.actions.select}
-              onRename={dashboardVariables.actions.startRename}
-              onDelete={dashboardVariables.actions.remove}
-              onMove={dashboardVariables.actions.move}
-            />
-          }
         >
           <Box
             component="nav"
@@ -921,23 +904,21 @@ export function DashboardView({
           collapsed={rightCollapsed}
           onCollapsedChange={setRightCollapsed}
         >
-          <Tabs value={tab} onChange={setTab} style={{ overflow: 'auto', minHeight: 0 }}>
-            <Tabs.List pos="sticky" top={0} bg="var(--mantine-color-body)" style={{ zIndex: 2 }}>
+          <Tabs
+            value={tab}
+            onChange={setTab}
+            style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}
+          >
+            <Tabs.List pr={34} style={{ flexShrink: 0 }}>
               <Tabs.Tab value="properties">Properties</Tabs.Tab>
+              <Tabs.Tab value="variables">Variables</Tabs.Tab>
               <Tabs.Tab value="values">Test values</Tabs.Tab>
             </Tabs.List>
-            <Tabs.Panel value="properties" p="sm">
+            <Tabs.Panel value="properties" p="sm" style={{ overflow: 'auto' }}>
               {!screenSettings.picked && arranging.refusals !== null && (
                 <ArrangeButtons refusals={arranging.refusals} onArrange={arranging.run} />
               )}
-              {selectedVariable !== null && (
-                <VariableSettingsPanel
-                  selected={selectedVariable}
-                  widget={selectedVariable.fileName !== main.fileName}
-                  actions={dashboardVariables.actions}
-                />
-              )}
-              {showsSettings && (
+              {(screenSettings.picked || selectedPaths.length === 0) && (
                 <ImagesContext value={imagesSource}>
                   <ScreenSettingsSection
                     dashboardPackage={dashboardPackage}
@@ -973,7 +954,18 @@ export function DashboardView({
                 </ImagesContext>
               )}
             </Tabs.Panel>
-            <Tabs.Panel value="values" p="sm">
+            <Tabs.Panel value="variables" style={{ flex: 1, minHeight: 0 }}>
+              {tab === 'variables' && (
+                <VariablesTab
+                  fileName={dashboardVariables.fileName}
+                  rows={dashboardVariables.rows}
+                  selected={selectedVariable}
+                  actions={dashboardVariables.actions}
+                  widget={dashboardVariables.fileName !== main.fileName}
+                />
+              )}
+            </Tabs.Panel>
+            <Tabs.Panel value="values" p="sm" style={{ overflow: 'auto' }}>
               <TestValuesPanel
                 inputs={inputs}
                 values={setValues}
