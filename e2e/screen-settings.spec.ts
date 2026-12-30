@@ -231,7 +231,7 @@ test('the screen settings give way to items, the dashboard and the buttons', asy
     .getByRole('group', { name: 'Add an item' })
     .getByRole('button', { name: /^Rectangle/ });
   await keys(page, 'r');
-  await expect(tool).toHaveAttribute('aria-selected', 'true');
+  await expect(tool).toHaveAttribute('aria-pressed', 'true');
   await keys(page, 'Escape');
   await expect(tool).toHaveAttribute('aria-pressed', 'false');
   await expect(settings(page)).toBeVisible();

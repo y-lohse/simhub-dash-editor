@@ -316,7 +316,7 @@ test('adding, grouping and dragging work in a widget, and their Esc stays in it'
     .getByRole('group', { name: 'Add an item' })
     .getByRole('button', { name: 'Rectangle', exact: true });
   await keys(page, 'r');
-  await expect(rectangle).toHaveAttribute('aria-selected', 'true');
+  await expect(rectangle).toHaveAttribute('aria-pressed', 'true');
   await keys(page, 'Escape');
   await expect(rectangle).toHaveAttribute('aria-pressed', 'false');
   await expect(path(page)).toHaveCount(1);

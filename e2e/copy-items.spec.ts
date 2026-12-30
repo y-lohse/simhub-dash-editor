@@ -210,6 +210,8 @@ test('cut and paste on another screen keeps the place and the snapshot', async (
 
   // What was copied stays as it was when the original changes or goes.
   await command(page, 'c');
+  // Away from the screen's row, which has these keys for itself.
+  await page.evaluate('document.activeElement.blur()');
   await keys(page, 'ArrowRight', 'Delete');
   await command(page, 'v');
   const again = (await exported(page))[0]?.at(-1);
