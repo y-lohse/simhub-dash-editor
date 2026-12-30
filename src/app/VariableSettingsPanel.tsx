@@ -6,6 +6,7 @@ import { FormulaButton } from './FormulaButton';
 import { FormulaCard } from './FormulaCard';
 import { FieldRow } from './FieldRow';
 import type { SelectedVariable, VariableActions } from './use-variables';
+import { PASSED_NOTE } from './variable-display';
 import { variableMode } from './variable-mode';
 
 const nothing = () => undefined;
@@ -47,14 +48,9 @@ export const VariableSettingsPanel = memo(function VariableSettingsPanel({
 
   return (
     <Stack gap={6} component="section" aria-label="Variable settings">
-      <div>
-        <Title order={2} fz="md">
-          Variable
-        </Title>
-        <Text size="xs" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
-          {selected.fileName}
-        </Text>
-      </div>
+      <Title order={2} fz="md">
+        Variable
+      </Title>
       <FieldRow
         untouched={false}
         label={
@@ -105,6 +101,11 @@ export const VariableSettingsPanel = memo(function VariableSettingsPanel({
           <FormulaButton name="Variable" has open={formulaOpen} onClick={actions.openFormula} />
         }
       />
+      {selected.passed && (
+        <Text size="xs" c="dimmed">
+          {PASSED_NOTE}
+        </Text>
+      )}
     </Stack>
   );
 });

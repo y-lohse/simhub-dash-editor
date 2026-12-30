@@ -5,6 +5,7 @@ import type { InputUse } from '../model/input-finder';
 import type { TestState } from './test-state';
 import type { SetValues } from './test-values';
 import type { SelectedVariable, VariableActions } from './use-variables';
+import { PASSED_NOTE } from './variable-display';
 import { variableMode } from './variable-mode';
 
 interface Props {
@@ -57,6 +58,7 @@ export function SelectedVariableFormula({
       onRemove={null}
       onClose={actions.closeFormula}
       result={selected.result}
+      resultNote={selected.passed ? PASSED_NOTE : null}
       notComputed={selected.problems.join('\n') || 'Not computed yet.'}
       values={values}
       onValuesChange={onValuesChange}

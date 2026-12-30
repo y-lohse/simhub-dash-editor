@@ -4,6 +4,9 @@ import type { ScreenVariables } from '../live/compute-screen';
 import type { VariableProblem } from '../live/dashboard-variables';
 import { formatDateTime, formatDuration } from './temporal-text';
 
+/** Said under a widget variable's value while it is not its own formula's. */
+export const PASSED_NOTE = 'The dashboard passes this value, so the formula is not used.';
+
 /** A value as text: numbers as formulas write them, text quoted, temporal values as the fields. */
 export function formatVariableValue(value: FormulaValue): string {
   if (value === null) return 'null';
