@@ -218,20 +218,27 @@ test('a widget in a widget: the path goes back to any level, and the views come 
   await expect(zoom(page)).toHaveText(zoomed ?? '');
 });
 
-test('a screen of the widget picked by hand is shown for the same copy, until the game is', async ({
-  page,
-}) => {
+test('a screen picked by hand stays with the same widget copy', async ({ page }) => {
   await openFolder(page, fixture);
+  await page.getByRole('button', { name: 'Add formula to on/off formula' }).click();
+  const editor = page.getByRole('region', { name: 'Formula editor' });
+  await editor.getByRole('textbox', { name: 'Formula text' }).pressSequentially('[SpeedKmh] < 200');
+  await editor.getByRole('button', { name: 'Close' }).click();
   await expectColour(page, 800, 120, 275, GREEN);
   await doubleClick(page, 800, 120, 275);
   await screenRow(page, 'Closed').click();
   await expectColour(page, 300, 150, 75, MAGENTA);
   await expect(path(page)).toHaveText(/^Widgets›outer/);
-  await page.getByRole('group', { name: 'Game state' }).getByText('Driving').click();
+  await screenRow(page, 'Open').click();
   await expect(screenRow(page, 'Open')).toHaveAttribute('aria-selected', 'true');
+  await expectColour(page, 300, 100, 75, GREEN);
 
-  // The dashboard goes on with the screen the widget is on, whatever the game does.
-  await page.getByRole('group', { name: 'Game state' }).getByText('In pits').click();
+  // Race turns off, but the opened copy belongs to Race.
+  await openTestValues(page);
+  const speed = page.getByRole('textbox', { name: 'DataCorePlugin.GameData.SpeedKmh' });
+  await speed.fill('200');
+  await speed.blur();
+  await frame(page);
   await expect(path(page)).toHaveText(/^Widgets›outer/);
   await back(page, 'Widgets');
   await expect(screenRow(page, 'Race')).toHaveAttribute('aria-selected', 'true');
@@ -309,7 +316,7 @@ test('adding, grouping and dragging work in a widget, and their Esc stays in it'
     .getByRole('group', { name: 'Add an item' })
     .getByRole('button', { name: 'Rectangle', exact: true });
   await keys(page, 'r');
-  await expect(rectangle).toHaveAttribute('aria-pressed', 'true');
+  await expect(rectangle).toHaveAttribute('aria-selected', 'true');
   await keys(page, 'Escape');
   await expect(rectangle).toHaveAttribute('aria-pressed', 'false');
   await expect(path(page)).toHaveCount(1);

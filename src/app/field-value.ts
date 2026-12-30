@@ -31,6 +31,22 @@ export function ownValue(item: Item, setting: Setting): SettingValue | null {
   return state.state === 'set' && isValueOf(setting, state.value) ? state.value : null;
 }
 
+export function resetDefault(item: Item, setting: Setting): SettingValue | undefined {
+  return setting.section === 'refresh' ? 0 : settingDefault(item.kind, setting.key);
+}
+
+export function settingChange(item: Item, setting: Setting, hasFormula = false) {
+  const state = settingState(item, setting.key);
+  const fallback = resetDefault(item, setting);
+  const changed =
+    state.state !== 'absent' &&
+    (fallback === undefined || !looksSame(setting, ownValue(item, setting), fallback));
+  return {
+    marked: hasFormula || changed,
+    resettable: changed && fallback !== undefined,
+  };
+}
+
 export function fieldValue(items: readonly Item[], settings: readonly Setting[]): FieldValue {
   const parts = items.flatMap((item) =>
     settings.map((setting) => {
@@ -42,8 +58,7 @@ export function fieldValue(items: readonly Item[], settings: readonly Setting[])
         look: look(setting, value),
         untouched: state.state === 'absent',
         unreadable: state.state !== 'absent' && value === null ? JSON.stringify(state.value) : null,
-        resettable:
-          state.state !== 'absent' && settingDefault(item.kind, setting.key) !== undefined,
+        resettable: settingChange(item, setting).resettable,
       };
     }),
   );

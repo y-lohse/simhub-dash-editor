@@ -38,7 +38,6 @@ const mode = (page: Page) => page.getByRole('radiogroup', { name: 'Canvas mode' 
 const modeRadio = (page: Page, name: 'Live' | 'Static') => mode(page).getByRole('radio', { name });
 const chooseMode = (page: Page, name: 'Live' | 'Static') =>
   mode(page).getByText(name, { exact: true }).click();
-const idle = (page: Page) => page.getByRole('radio', { name: 'Idle' });
 const speed = (page: Page) =>
   page.getByRole('textbox', { name: 'DataCorePlugin.GameData.SpeedKmh' });
 // A formula with no row of its own, so its result also shows in static mode.
@@ -107,9 +106,6 @@ test('static mode draws what the file writes while the live loop goes on', async
 test('the shown screen stays in static mode, and live follows the game', async ({ page }) => {
   await openTestValues(page);
   await chooseMode(page, 'Static');
-  await expect(idle(page)).toBeDisabled();
-  await page.getByRole('group', { name: 'Game state' }).hover();
-  await expect(page.getByRole('tooltip', { name: 'Static mode keeps this screen' })).toBeVisible();
 
   await speed(page).fill('200');
   // The game moves on; the canvas and the list's selection do not, also once the field is left.

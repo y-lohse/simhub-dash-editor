@@ -104,13 +104,14 @@ export function fromStored(record: unknown): RestoreResult {
   if (!read.ok) return fail(read.error.message);
   const parsed = parseDashboardFiles(read.files);
   if (!parsed.ok) return fail(parsed.error.message);
+  const { setValues, field, setHardware } = record.testState;
   return {
     ok: true,
     dashboardPackage: withImageCopies(parsed.dashboardPackage, record.imageCopies ?? []),
     warnings: [...read.warnings, ...parsed.warnings],
     unexported: record.unexported,
     oldPictures: record.oldPictures ?? record.unexported,
-    testState: record.testState,
+    testState: { setValues, field, setHardware },
     guides: fromStoredGuides(parsed.dashboardPackage, record.guides ?? []),
   };
 }
@@ -159,8 +160,6 @@ function isTestState(value: unknown): value is TestState {
     'setHardware' in value &&
     value.setHardware instanceof Map &&
     'field' in value &&
-    Array.isArray(value.field) &&
-    'gameState' in value &&
-    (value.gameState === 'driving' || value.gameState === 'inPits' || value.gameState === 'idle')
+    Array.isArray(value.field)
   );
 }

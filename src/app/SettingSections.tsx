@@ -62,7 +62,13 @@ export function SettingSections({
               {title}
             </Text>
             {section.some(marked) && (
-              <Text component="span" size="xs" c="blue" ml={6} title="Changed or has a formula">
+              <Text
+                component="span"
+                size="xs"
+                c="blue"
+                ml={6}
+                title="Has changed settings or formulas"
+              >
                 <span role="img" aria-label="changed">
                   ●
                 </span>

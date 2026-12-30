@@ -92,6 +92,27 @@ for (const [keysOfKind, name] of [
   ['ControlOrMeta+g', 'Group'],
   ['ControlOrMeta+Alt+g', 'Layer'],
 ] as const) {
+  test(`${name} in the add bar wraps two items in one undo step`, async ({ page }) => {
+    await open(page);
+    const original = await written(page);
+    await selectRows(page, 'front', 'tilted');
+    const bar = page.getByRole('group', { name: 'Add an item' });
+    const action = bar.getByRole('button', { name, exact: true });
+    await expect(action).toBeVisible();
+    await action.click();
+    await expect(action).not.toHaveAttribute('aria-pressed');
+    await expect(treeItem(page, name === 'Group' ? 'GroupItem' : 'Layer', name)).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(itemIn(await written(page), name)['Childrens']).toMatchObject([
+      { Name: 'tilted' },
+      { Name: 'front' },
+    ]);
+    await keys(page, 'ControlOrMeta+z');
+    expect(await written(page)).toBe(original);
+  });
+
   test(`${name}, ungroup and undo move nothing`, async ({ page }) => {
     await open(page);
     await remember(page, 'before');

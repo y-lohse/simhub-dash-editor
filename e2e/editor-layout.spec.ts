@@ -53,9 +53,14 @@ test('the tree lists the front item first and selects the right item', async ({ 
 
 test('selecting acts on the screen the game shows', async ({ page }) => {
   await open(page, switching);
-  await page.getByRole('group', { name: 'Game state' }).getByText('In pits').click();
-  await expect(screenRow(page, 'Pit lane')).toHaveAttribute('aria-selected', 'true');
-  const item = topLevelItems(page).first();
+  await openTestValues(page);
+  await page
+    .getByRole('group', { name: 'DataCorePlugin.GameData.LapInvalidated', exact: true })
+    .getByRole('switch')
+    .check();
+  await expect(screenRow(page, 'Garage')).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('tab', { name: 'Properties' }).click();
+  const item = treeItem(page, 'RectangleItem', 'Garage box');
   await item.click();
   await expect(item).toHaveAttribute('aria-selected', 'true');
   await expect(right(page).getByLabel('Inspected item')).toBeVisible();

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { computeDashboardFrame, type LiveLayers } from '../live/compute-frame';
 import type { TestValues } from '../live/compute-screen';
 import type { VariableProblem } from '../live/dashboard-variables';
-import type { GameState } from '../live/screen-choice';
 import type { DashboardPackage } from '../model/dashboard';
 import { createLiveState, type LiveState } from '../live/live-state';
 import type { OpenedWidget } from '../live/opened-widget';
@@ -51,7 +50,7 @@ const NO_LAYERS: LiveLayers = { below: [], above: [] };
 
 /**
  * Computes the open dashboard, as last edited, at 60 Hz while the page is visible: the screen `pick` (chosen by hand), or
- * with null the one the main file chooses for `gameState`, with the test values `testValuesAt`
+ * with null the one the main file chooses while driving, with the test values `testValuesAt`
  * gives for the frame's wall-clock time. With a widget opened, the frame is the widget's. Re-renders
  * only when the shown frame, the automatic choice or the variable problems change.
  * `onSample` gets the live state after a frame ten times a second, the opened widget's own with one.
@@ -60,7 +59,6 @@ const NO_LAYERS: LiveLayers = { below: [], above: [] };
 export function useLiveScreen(
   dashboardPackage: DashboardPackage,
   pick: LivePick | null,
-  gameState: GameState,
   testValuesAt: (wallClock: Date) => TestValues,
   onSample: (state: LiveState) => void,
 ): LiveView {
@@ -75,10 +73,10 @@ export function useLiveScreen(
   const [choice, setChoice] = useState<AutoChoice | null>(null);
   const [variableProblems, setVariableProblems] = useState(NO_PROBLEMS);
   // Read by the running loop, so that an edit or a changed value doesn't restart it.
-  const current = useRef({ dashboardPackage, testValuesAt, pick, gameState });
+  const current = useRef({ dashboardPackage, testValuesAt, pick });
   useEffect(() => {
-    current.current = { dashboardPackage, testValuesAt, pick, gameState };
-  }, [dashboardPackage, testValuesAt, pick, gameState]);
+    current.current = { dashboardPackage, testValuesAt, pick };
+  }, [dashboardPackage, testValuesAt, pick]);
   const currentOnSample = useRef(onSample);
   useEffect(() => {
     currentOnSample.current = onSample;
@@ -116,12 +114,7 @@ export function useLiveScreen(
 
     const compute = (nowMs: number) => {
       latestMs = nowMs;
-      const {
-        dashboardPackage: source,
-        testValuesAt: valuesAt,
-        pick: picked,
-        gameState: game,
-      } = current.current;
+      const { dashboardPackage: source, testValuesAt: valuesAt, pick: picked } = current.current;
       const { main, widgets } = source;
       const pickedFile = [main, ...widgets].find(
         (file) => file.fileName === picked?.screen.fileName,
@@ -129,7 +122,7 @@ export function useLiveScreen(
       const args: Parameters<typeof computeDashboardFrame> = [
         main,
         widgets,
-        game,
+        'driving',
         picked === null || pickedFile === undefined
           ? null
           : {

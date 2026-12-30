@@ -25,7 +25,7 @@ const wheelTextInk = async (page: Page) =>
 const panel = (page: Page) =>
   page.getByRole('complementary', { name: 'Properties and test values' });
 const hardware = (page: Page) => panel(page).getByRole('region', { name: 'Hardware values' });
-/** A variable's row in the Variables tab on the left. */
+/** A variable's row in the Variables tab. */
 const variable = (page: Page, name: string) =>
   page.getByRole('list', { name: 'Variables of OtherValues.djson' }).getByRole('button', {
     name: new RegExp(`${name}\\b`),
@@ -89,20 +89,24 @@ test("a variable's value in the Variables tab follows the test values", async ({
   await openOtherTab(page);
   await page.getByRole('tab', { name: 'Variables', exact: true }).click();
   await expect(valueOf(page, 'Doubled')).toHaveText('0');
+  await openTestValues(page);
   await panel(page).getByRole('tab', { name: 'Inputs' }).click();
   await panel(page)
     .getByRole('group', { name: 'DataCorePlugin.GameData.SpeedKmh', exact: true })
     .getByRole('textbox', { name: 'DataCorePlugin.GameData.SpeedKmh' })
     .fill('60.25');
+  await page.getByRole('tab', { name: 'Variables', exact: true }).click();
   await expect(valueOf(page, 'Doubled')).toHaveText('120.5');
 
-  await panel(page).getByRole('tab', { name: 'Other' }).click();
   await expect(valueOf(page, 'Wheel4')).toHaveText('null');
+  await openTestValues(page);
+  await panel(page).getByRole('tab', { name: 'Other' }).click();
   const field = hardware(page).getByRole('group', {
     name: "getcontrollerbuttonstate('Wheel', 4)",
   });
   await field.getByRole('combobox').selectOption('text');
   await field.getByRole('textbox').fill('pressed');
+  await page.getByRole('tab', { name: 'Variables', exact: true }).click();
   await expect(valueOf(page, 'Wheel4')).toHaveText('"pressed"');
 });
 
@@ -120,7 +124,7 @@ test('a failing variable shows its problem when selected, until it computes', as
     .getByRole('group', { name: "getcontrollerbuttonstate('Wheel', 4)" })
     .getByRole('combobox')
     .selectOption('boolean');
-  await panel(page).getByRole('tab', { name: 'Properties' }).click();
+  await page.getByRole('tab', { name: 'Variables', exact: true }).click();
   await expect(settings).toBeVisible();
   await expect(problem).toHaveCount(0);
 });

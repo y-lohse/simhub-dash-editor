@@ -45,6 +45,7 @@ async function setButtonValue(page: Page) {
     .getByRole('group', { name: "getcontrollerbuttonstate('Wheel', 3)" })
     .getByRole('combobox')
     .selectOption('boolean');
+  await page.getByRole('tab', { name: 'Variables', exact: true }).click();
 }
 
 test('marks the failing variables with the reason, until they compute', async ({ page }) => {
@@ -74,6 +75,7 @@ test('marks the failing variables with the reason, until they compute', async ({
     .getByRole('group', { name: "getcontrollerbuttonstate('Wheel', 3)" })
     .getByRole('combobox')
     .selectOption('');
+  await page.getByRole('tab', { name: 'Variables', exact: true }).click();
   await expect(mark(page, 'Pressed')).toBeVisible();
   await expect(value(page, 'Pressed')).toHaveText('false');
 });
@@ -83,15 +85,11 @@ test('marks the variables of the shown file only', async ({ page }) => {
   await expect(marks(page)).toHaveCount(3);
   await expect(mark(page, 'Speed')).toHaveCount(0);
 
-  await page.getByRole('tab', { name: 'Items', exact: true }).click();
   await fileName(page, 'Gauge').click();
-  await page.getByRole('tab', { name: 'Variables', exact: true }).click();
   await expect(row(page, 'Speed')).toHaveAccessibleDescription(/unknownthing/);
   await expect(marks(page)).toHaveCount(1);
 
-  await page.getByRole('tab', { name: 'Items', exact: true }).click();
   await fileName(page, 'FailingVariables').click();
-  await page.getByRole('tab', { name: 'Variables', exact: true }).click();
   await expect(value(page, 'Speed')).toHaveText('12');
   await expect(marks(page)).toHaveCount(3);
   await expect(mark(page, 'Speed')).toHaveCount(0);
@@ -109,9 +107,9 @@ test('marks them in static mode too, where they are still computed', async ({ pa
 });
 
 test('keeps the height of a row, also at the narrowest width', async ({ page }) => {
-  const panel = page.getByRole('separator', { name: 'Resize screens and items' });
-  for (let step = 0; step < 10; step++) await panel.press('ArrowLeft');
-  await expect(panel).toHaveAttribute('aria-valuenow', '200');
+  const panel = page.getByRole('separator', { name: 'Resize properties and test values' });
+  await panel.press('ArrowRight');
+  await expect(panel).toHaveAttribute('aria-valuenow', '380');
   await expect(mark(page, 'Pressed')).toBeVisible();
   const failing = await height(page, 'Pressed');
   expect(failing).toBe(await height(page, 'Speed'));
@@ -134,7 +132,6 @@ test('keeps the height of a row, also at the narrowest width', async ({ page }) 
 
   // The same row, computing: a formula that works takes the mark away.
   await row(page, LONG).click();
-  await page.getByRole('tab', { name: 'Properties', exact: true }).click();
   const formula = page
     .getByRole('region', { name: 'Formula editor' })
     .getByRole('textbox', { name: 'Formula text' });
