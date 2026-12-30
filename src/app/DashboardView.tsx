@@ -30,7 +30,6 @@ import { outlinesAndExtents } from '../renderer/item-outlines';
 import { baseSize } from '../renderer/render-screen';
 import { AddBar } from './AddBar';
 import { ArrangeButtons } from './ArrangeButtons';
-import { ContainerButtons } from './ContainerButtons';
 import { DeleteWidgetDialog } from './DeleteWidgetDialog';
 import { FontFilesContext, FontsContext } from './font-context';
 import { ImagesContext } from './images-context';
@@ -708,7 +707,6 @@ export function DashboardView({
                 ? widgetName(shown.fileName)
                 : screenLabel(selectedScreen?.Name, shown.screenIndex)}
             </Title>
-            <ContainerButtons onWrap={itemActions.wrap} />
             <ItemMenu {...menuOf('list')}>
               <Box px="xs" pb="xs" style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
                 <ItemTree
@@ -825,7 +823,7 @@ export function DashboardView({
                 <ItemNotice text={adding.notice} onClose={adding.dismiss} />
                 <ItemNotice text={widgetActions.notice} onClose={widgetActions.dismiss} />
                 <ItemNotice text={imageDrop.notice} onClose={imageDrop.dismiss} />
-                <AddBar picked={tool.picked} onPick={tool.pick} />
+                <AddBar picked={tool.picked} onPick={tool.pick} onWrap={itemActions.wrap} />
               </Stack>
             </section>
           </ItemMenu>
