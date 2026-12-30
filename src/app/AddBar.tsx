@@ -1,6 +1,9 @@
-import { ActionIcon, Paper, Tooltip } from '@mantine/core';
+import { ActionIcon, Divider, Group, Paper, Tooltip } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { NEW_ITEMS, type NewItemKind } from '../model/new-items';
+import { CONTAINER_DESCRIPTIONS } from './grouping';
+import { shortcutLabel } from './item-shortcuts';
+import { platformOf } from './use-history-keys';
 import { TOOL_KEYS } from './use-tool';
 
 const ICONS: Record<NewItemKind, ReactNode> = {
@@ -46,16 +49,74 @@ const ICONS: Record<NewItemKind, ReactNode> = {
   ),
 };
 
-const kinds = Object.keys(ICONS).filter((kind): kind is NewItemKind => kind in NEW_ITEMS);
+const CONTAINERS = [
+  {
+    action: 'group',
+    label: 'Group',
+    icon: (
+      <>
+        <rect x="2" y="2" width="12" height="12" />
+        <rect x="5" y="5" width="6" height="6" fill="currentColor" stroke="none" />
+      </>
+    ),
+  },
+  {
+    action: 'layer',
+    label: 'Layer',
+    icon: <path d="M5 5h9v9H5zM5 11H2V2h9v3" />,
+  },
+] as const;
 
-/** The floating bar of the types of item to add; pressing the picked one goes back to selecting. */
+function ToolIcon({ children }: { children: ReactNode }) {
+  return (
+    <svg
+      aria-hidden
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.3"
+    >
+      {children}
+    </svg>
+  );
+}
+
 export function AddBar({
   picked,
   onPick,
+  onWrap,
 }: {
+  onWrap: (action: 'group' | 'layer') => void;
   picked: NewItemKind | null;
   onPick: (kind: NewItemKind | null) => void;
 }) {
+  const platform = platformOf(navigator.userAgent);
+
+  function tool(kind: NewItemKind) {
+    const { label } = NEW_ITEMS[kind];
+    const key = TOOL_KEYS[kind];
+    const pressed = picked === kind;
+    return (
+      <Tooltip key={kind} label={key === undefined ? label : `${label} (${key})`}>
+        <ActionIcon
+          size="md"
+          variant={pressed ? 'filled' : 'subtle'}
+          color={pressed ? 'blue' : 'gray'}
+          aria-label={label}
+          aria-pressed={pressed}
+          aria-keyshortcuts={key}
+          onClick={() => {
+            onPick(pressed ? null : kind);
+          }}
+        >
+          <ToolIcon>{ICONS[kind]}</ToolIcon>
+        </ActionIcon>
+      </Tooltip>
+    );
+  }
+
   return (
     <Paper
       role="group"
@@ -77,38 +138,39 @@ export function AddBar({
         event.stopPropagation();
       }}
     >
-      {kinds.map((kind) => {
-        const { label } = NEW_ITEMS[kind];
-        const key = TOOL_KEYS[kind];
-        const pressed = picked === kind;
-        return (
-          <Tooltip key={kind} label={key === undefined ? label : `${label} (${key})`}>
-            <ActionIcon
-              size="md"
-              variant={pressed ? 'filled' : 'subtle'}
-              color={pressed ? 'blue' : 'gray'}
-              aria-label={label}
-              aria-pressed={pressed}
-              aria-keyshortcuts={key}
-              onClick={() => {
-                onPick(pressed ? null : kind);
-              }}
-            >
-              <svg
-                aria-hidden
-                width="16"
-                height="16"
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.3"
-              >
-                {ICONS[kind]}
-              </svg>
-            </ActionIcon>
-          </Tooltip>
-        );
-      })}
+      {tool('TextItem')}
+      {tool('RectangleItem')}
+      {tool('EllipseItem')}
+      {tool('ImageItem')}
+      {tool('GradientItem')}
+      {tool('LinearGaugeItem')}
+      {tool('ArcGaugeItem')}
+      <Group gap={2} wrap="nowrap">
+        {tool('ButtonItem')}
+        <Divider orientation="vertical" mx={2} my={4} />
+        {tool('WidgetItem')}
+      </Group>
+      {CONTAINERS.map(({ action, label, icon }) => (
+        <Tooltip
+          key={action}
+          label={`${label} (${shortcutLabel(action, platform)}) — ${CONTAINER_DESCRIPTIONS[action]}`}
+          multiline
+          w={230}
+          events={{ hover: true, focus: true, touch: false }}
+        >
+          <ActionIcon
+            size="md"
+            variant="subtle"
+            color="gray"
+            aria-label={label}
+            onClick={() => {
+              onWrap(action);
+            }}
+          >
+            <ToolIcon>{icon}</ToolIcon>
+          </ActionIcon>
+        </Tooltip>
+      ))}
     </Paper>
   );
 }
