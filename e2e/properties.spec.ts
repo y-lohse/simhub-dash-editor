@@ -250,7 +250,9 @@ test('nothing typed for one item is written to another', async ({ page }) => {
   await expect(page.getByText('2 items selected')).toBeVisible();
 });
 
-test('defaults are greyed, can be reset, and an unreadable value is replaced', async ({ page }) => {
+test('replacing an unreadable value with the default hides reset but keeps the value', async ({
+  page,
+}) => {
   await select(page, 'TextItem', 'title');
   await expect(panel(page)).toContainText('The file has "half", which cannot be used.');
   await expect(field(page, 'Rotation')).toHaveValue('0');
@@ -258,18 +260,18 @@ test('defaults are greyed, can be reset, and an unreadable value is replaced', a
   await expect(field(page, 'Opacity')).toHaveValue('');
   await expect(field(page, 'Opacity')).toHaveAttribute('placeholder', 'Not set');
 
+  await expect(reset(page, 'opacity')).toBeVisible();
   await field(page, 'Opacity').fill('250');
   await field(page, 'Opacity').press('Enter');
   await expect(field(page, 'Opacity')).toHaveValue('100');
   await expect(panel(page)).not.toContainText('cannot be used');
-  await reset(page, 'opacity').click();
   await expect(reset(page, 'opacity')).toHaveCount(0);
   // Width has no known default, so it cannot be reset.
   await expect(reset(page, 'width')).toHaveCount(0);
 
   expect(item(await exported(page), 'title')).toBe(
     changed('title', (props) => {
-      delete props['Opacity'];
+      props['Opacity'] = 100;
     }),
   );
 });

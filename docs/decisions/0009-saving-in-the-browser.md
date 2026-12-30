@@ -9,7 +9,7 @@
   - `version`: 1.
   - `folderName` and `files`: the dashboard folder as export writes it, without the zip around it. It is read back through import, so what export keeps is kept.
   - `unexported`: whether there are changes that were not exported.
-  - `testState`: inputs, cars, hardware values and game state, as the app holds them. IndexedDB copies maps and bigints as they are.
+  - `testState`: inputs, cars and hardware values, as the app holds them. IndexedDB copies maps and bigints as they are.
   - `guides`: the guides of each screen (decision 0031).
 - **A dashboard made in the editor counts as not exported** from the start, also before any edit: no file of the user holds it. Replacing it asks, like replacing any other with changes that were not exported.
 - **One record, written whole,** so the dashboard and its test values always belong together. With two tabs, the last write wins.

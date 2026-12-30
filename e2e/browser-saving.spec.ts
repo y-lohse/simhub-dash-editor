@@ -75,7 +75,10 @@ test('a reload brings the dashboard back with its changes and test values', asyn
     .getByRole('group', { name: 'Car fields' })
     .getByRole('textbox', { name: 'Name', exact: true })
     .fill('Ada Fast');
-  await page.getByRole('group', { name: 'Game state' }).getByText('Idle').click();
+  await page
+    .getByRole('navigation', { name: 'Screens' })
+    .getByRole('button', { name: 'Garage' })
+    .click();
   await page.getByRole('button', { name: 'Zoom to 100%' }).click();
   await saved(page);
   // The pictures show a count of frames.
@@ -84,23 +87,31 @@ test('a reload brings the dashboard back with its changes and test values', asyn
   const before = await written('before.simhubdash');
   await saved(page);
 
+  // A dashboard saved by an earlier editor with Idle selected.
+  await page.evaluate(`new Promise((done, reject) => {
+    indexedDB.open('simhub-dash-editor').onsuccess = (event) => {
+      const transaction = event.target.result.transaction('dashboard', 'readwrite');
+      const store = transaction.objectStore('dashboard');
+      const get = store.get('open');
+      get.onsuccess = () => {
+        get.result.testState.gameState = 'idle';
+        store.put(get.result, 'open');
+      };
+      transaction.oncomplete = () => done();
+      transaction.onabort = () => reject(transaction.error);
+    };
+  })`);
   await page.reload();
 
-  await expect(page.getByRole('radio', { name: 'Idle' })).toBeChecked();
-  expect(await page.evaluate('window.sawStartPage')).toBe(false);
-  // The canvas follows the game: "Garage" is the idle one.
-  await expect(
-    page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Garage' }),
-  ).toHaveAttribute('aria-pressed', 'true');
   await openTestValues(page);
   await expect(speed(page)).toHaveValue('42');
   await page.getByRole('tab', { name: 'Cars' }).click();
   await expect(cars.getByRole('row', { name: /Ada Fast/ })).toBeVisible();
   expect(await written('after.simhubdash')).toEqual(before);
-  await page
-    .getByRole('navigation', { name: 'Screens' })
-    .getByRole('button', { name: 'Race' })
-    .click();
+  await expect(
+    page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Race' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate('window.sawStartPage')).toBe(false);
   // The undo history is not saved.
   await page.keyboard.press('Control+z');
   await expect(treeItem(page, 'TextItem', 'velocity')).toBeVisible();
@@ -171,10 +182,13 @@ test('saving waits for a pause, except when the page is hidden or left', async (
   expect(await page.evaluate<number>('window.puts')).toBeLessThan(3);
 
   // All in the page, well within the pause.
+  const reset = `
+    document.querySelector('[aria-label="Reset DataCorePlugin.GameData.SpeedKmh"]').click();
+  `;
   const written = await page.evaluate<number[]>(`(async () => {
     const tick = () => new Promise((done) => setTimeout(done, 0));
     window.puts = 0;
-    [...document.querySelectorAll('label')].find((label) => label.textContent === 'Idle').click();
+    ${reset}
     await tick();
     const waiting = window.puts;
     Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
@@ -184,10 +198,13 @@ test('saving waits for a pause, except when the page is hidden or left', async (
   })()`);
   expect(written).toEqual([0, 1]);
 
+  await page.evaluate('delete document.visibilityState');
+  await speed(page).fill('42');
+  await saved(page);
   const left = await page.evaluate<number[]>(`(async () => {
     const tick = () => new Promise((done) => setTimeout(done, 0));
     window.puts = 0;
-    [...document.querySelectorAll('label')].find((label) => label.textContent === 'Driving').click();
+    ${reset}
     await tick();
     const waiting = window.puts;
     window.dispatchEvent(new Event('beforeunload'));

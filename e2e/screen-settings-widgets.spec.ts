@@ -12,7 +12,8 @@ test.slow();
 
 const path = (page: Page) => page.getByRole('navigation', { name: 'Opened widget' });
 const settings = (page: Page) => page.getByRole('region', { name: 'Screen settings' });
-const status = (page: Page) => settings(page).getByRole('status', { name: 'Screen status' });
+const result = (page: Page) =>
+  settings(page).getByRole('group', { name: 'On/off formula' }).getByLabel('Result');
 const arrange = (page: Page) => page.getByRole('button', { name: 'Align left' });
 
 async function openCopy(page: Page, name: string, x: number) {
@@ -29,20 +30,20 @@ test('the screen settings of an opened copy say what that copy computes', async 
   await open(page, fixture);
 
   await openCopy(page, 'two', 400);
-  await expect(status(page)).toHaveText('On now: yes.');
+  await expect(result(page)).toHaveText('true');
   await keys(page, 'Escape');
   await expect(path(page)).toHaveCount(0);
 
   // Going back selected the item; clear it before opening another copy.
   await keys(page, 'Escape');
   await openCopy(page, 'one', 120);
-  await expect(status(page)).toHaveText('On now: no.');
+  await expect(result(page)).toHaveText('false');
   await keys(page, 'Escape');
   await expect(path(page)).toHaveCount(0);
 
   await keys(page, 'Escape');
   await openCopy(page, 'plain', 680);
-  await expect(status(page)).toHaveText('On now: yes.');
+  await expect(result(page)).toHaveText('true');
   await expect(settings(page)).toContainText('The widget item opened here ignores roles');
 });
 
@@ -53,7 +54,7 @@ test('picking a widget in the list takes the arrange buttons away', async ({ pag
   await expect(arrange(page)).toBeVisible();
 
   await fileRow(page, 'Lamp').click();
-  await expect(status(page)).toHaveText('On now: yes.');
+  await expect(result(page)).toHaveText('true');
   await expect(arrange(page)).toHaveCount(0);
   // The selection under the settings goes first, then the widget, whose settings these are.
   await keys(page, 'Escape');

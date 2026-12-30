@@ -119,15 +119,6 @@ test('deleting removes the references, shows a neighbour and undo brings all bac
   await expect(screens(page)).toHaveText(['Race', 'Pits', 'Back']);
   expect(await exported(page, 'ScreenList.djson')).toBe(original);
 
-  await screen(page, 'Pits').click();
-  await choose(page, 'Pits', 'Delete');
-  await expect(screen(page, 'Back')).toHaveAttribute('aria-pressed', 'true');
-  await undo(page);
-  await expect(screens(page)).toHaveText(['Race', 'Pits', 'Back']);
-  await expect(screen(page, 'Pits')).toHaveAttribute('aria-pressed', 'true');
-
-  // Following the game again, deleting its screen shows the one SimHub shows next.
-  await page.getByRole('group', { name: 'Game state' }).getByText('Driving').click();
   await expect(screen(page, 'Race')).toHaveAttribute('aria-pressed', 'true');
   await choose(page, 'Race', 'Delete');
   await expect(screen(page, 'Pits')).toHaveAttribute('aria-pressed', 'true');
@@ -135,6 +126,13 @@ test('deleting removes the references, shows a neighbour and undo brings all bac
   await expect(screen(page, 'Race')).toHaveAttribute('aria-pressed', 'true');
   await treeItem(page, 'TextItem', 'clock').click();
   expect(await clock(page)).toBeGreaterThan(before);
+
+  await screen(page, 'Pits').click();
+  await choose(page, 'Pits', 'Delete');
+  await expect(screen(page, 'Back')).toHaveAttribute('aria-pressed', 'true');
+  await undo(page);
+  await expect(screens(page)).toHaveText(['Race', 'Pits', 'Back']);
+  await expect(screen(page, 'Pits')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('the last screen of a file cannot be deleted', async ({ page }) => {

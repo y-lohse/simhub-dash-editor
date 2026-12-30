@@ -45,8 +45,8 @@ describe('hasUnexportedChanges', () => {
   });
 
   it('is not changed by test values', () => {
-    const tested = changeTestState(document, 3, { gameState: 'idle' }) ?? document;
-    expect(tested.testState.gameState).toBe('idle');
+    const tested = changeTestState(document, 3, { field: [] }) ?? document;
+    expect(tested.testState.field).toEqual([]);
     expect(hasUnexportedChanges(tested)).toBe(false);
   });
 
@@ -61,7 +61,7 @@ describe('hasUnexportedChanges', () => {
 
   it('ignores the export and test values of a dashboard that is no longer open', () => {
     expect(markExported(edited, 2, edited.history.present.dashboardPackage)).toBe(edited);
-    expect(changeTestState(edited, 2, { gameState: 'idle' })).toBe(edited);
+    expect(changeTestState(edited, 2, { field: [] })).toBe(edited);
   });
 });
 
@@ -70,7 +70,7 @@ describe('picturesAreCurrent', () => {
 
   it('is true as opened, whatever is tested, and after undoing back to that', () => {
     expect(picturesAreCurrent(document)).toBe(true);
-    const tested = changeTestState(document, 3, { gameState: 'idle' }) ?? edited;
+    const tested = changeTestState(document, 3, { field: [] }) ?? edited;
     expect(picturesAreCurrent(tested)).toBe(true);
     expect(picturesAreCurrent(edited)).toBe(false);
     expect(picturesAreCurrent(changeDocument(edited, 3, undone) ?? edited)).toBe(true);

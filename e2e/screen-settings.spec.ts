@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { exported, expectNoConsoleErrors, keys, open as openFolder } from './canvas';
-import { fileRow, treeItem } from './editor';
+import { fileRow, openTestValues, saved, treeItem } from './editor';
 
 // "Race" (red box; driving and pits) and "Practice" (green box; driving and idle) over a black
 // dashboard, "Frame" (blue bar on top) and "Pit warning" (yellow box in the middle), and the widget
@@ -37,7 +37,8 @@ const screen = (page: Page, name: string) => nav(page).getByRole('button', { nam
 const settings = (page: Page) => page.getByRole('region', { name: 'Screen settings' });
 const dashboardSettings = (page: Page) => page.getByRole('region', { name: 'Dashboard settings' });
 const field = (page: Page, name: string) => settings(page).getByLabel(name, { exact: true });
-const status = (page: Page) => settings(page).getByRole('status', { name: 'Screen status' });
+const result = (page: Page, name: string) =>
+  settings(page).getByRole('group', { name }).getByLabel('Result');
 const editor = (page: Page) => page.getByRole('region', { name: 'Formula editor' });
 const undo = async (page: Page) => {
   await page.evaluate('document.activeElement.blur()');
@@ -70,6 +71,12 @@ test('a pit warning overlay with a formula shows over the screen, and undo takes
   const original = await exported(page, 'ScreenSettings.djson');
   await expect.poll(() => centre(page)).toBe(RED);
 
+  // Let a test input switch to Practice without closing the overlay's settings.
+  await settings(page).getByRole('button', { name: 'Add formula to on/off formula' }).click();
+  await expect(editor(page).getByRole('textbox', { name: 'Formula text' })).toBeFocused();
+  await page.keyboard.insertText('if([LapInvalidated], 0, 1)');
+  await expect(result(page, 'On/off formula')).toHaveText('1');
+
   await select(page, 'Pit warning');
   await field(page, 'Kind').selectOption({ label: 'Overlay' });
   await expect(settings(page)).toContainText('Empty: always shown.');
@@ -79,27 +86,35 @@ test('a pit warning overlay with a formula shows over the screen, and undo takes
   await settings(page).getByRole('button', { name: 'Add formula to trigger formula' }).click();
   const formula = editor(page).getByRole('textbox', { name: 'Formula text' });
   await formula.pressSequentially('[IsInPitLane]');
-  await expect(status(page)).toHaveText('On now: yes. Showing now: no.');
+  await expect(result(page, 'Trigger formula')).toHaveText('0');
+  await expect(settings(page).getByRole('status', { name: 'Screen status' })).toHaveCount(0);
+  await expect(settings(page)).not.toContainText(/On now:|Showing now:|Not computed yet\./);
 
-  // Back to the game, which shows "Race"; the overlay's settings stay.
-  await page.getByRole('group', { name: 'Game state' }).getByText('Driving').click();
-  await expect(screen(page, 'Race')).toHaveAttribute('aria-pressed', 'true');
-  await expect(settings(page)).toContainText('The canvas shows “Race”.');
-  await expect.poll(() => centre(page)).toBe(RED);
+  await openTestValues(page);
+  await page
+    .getByRole('tabpanel', { name: 'Test values' })
+    .getByRole('group', { name: 'DataCorePlugin.GameData.LapInvalidated', exact: true })
+    .getByRole('switch')
+    .check();
+  await page.getByRole('tab', { name: 'Properties' }).click();
+  await expect(screen(page, 'Practice')).toHaveAttribute('aria-pressed', 'true');
+  await expect(settings(page)).toContainText('The canvas shows “Practice”.');
+  await expect.poll(() => centre(page)).toBe(GREEN);
   await editor(page)
     .getByRole('switch', { name: 'DataCorePlugin.GameData.IsInPitLane', exact: true })
     .check();
-  await expect(status(page)).toHaveText('On now: yes. Showing now: yes.');
+  await expect(result(page, 'Trigger formula')).toHaveText('1');
   await expect.poll(() => centre(page)).toBe(YELLOW);
-  await expect.poll(() => boxOnly(page)).toBe(RED);
+  await expect.poll(() => boxOnly(page)).toBe(GREEN);
 
-  // One step for the typing, one for the kind.
+  // One step for the typing, one for the kind, one for the formula on Race.
   await undo(page);
   await expect(settings(page)).toContainText('Empty: always shown.');
   await expect.poll(() => centre(page)).toBe(YELLOW);
   await undo(page);
   await expect(field(page, 'Kind')).toHaveValue('0');
-  await expect.poll(() => centre(page)).toBe(RED);
+  await expect.poll(() => centre(page)).toBe(GREEN);
+  await undo(page);
   expect(await exported(page, 'ScreenSettings.djson')).toBe(original);
 });
 
@@ -140,11 +155,9 @@ test('one background screen is shared by two screens', async ({ page }) => {
   await expect(notice).toHaveCount(0);
 });
 
-test('roles and the on/off formula change what the game shows, not the edited screen', async ({
+test('editing roles and the on/off formula keeps the edited screen on the canvas', async ({
   page,
 }) => {
-  await select(page, 'Race');
-  await page.getByRole('group', { name: 'Game state' }).getByText('Driving').click();
   await expect.poll(() => centre(page)).toBe(RED);
 
   // The canvas followed the game; editing the screen's settings keeps it there.
@@ -152,21 +165,25 @@ test('roles and the on/off formula change what the game shows, not the edited sc
   await expect(screen(page, 'Race')).toHaveAccessibleDescription('Shows when: Pits');
   await expect(screen(page, 'Race')).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => centre(page)).toBe(RED);
-  await page.getByRole('group', { name: 'Game state' }).getByText('Driving').click();
-  await expect(screen(page, 'Practice')).toHaveAttribute('aria-pressed', 'true');
-  await expect.poll(() => centre(page)).toBe(GREEN);
-  await expect(screen(page, 'Race')).toHaveAccessibleDescription('Shows when: Pits');
   expect((await written(page)).Metadata).toMatchObject({
     InGameScreensIndexs: [1],
     MainPreviewIndex: 1,
   });
+  // A fresh canvas follows the edited roles, with no screen held.
+  await saved(page);
+  const reopened = await page.context().newPage();
+  await reopened.goto('/');
+  await expect(screen(reopened, 'Practice')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => centre(reopened)).toBe(GREEN);
+  await expect(screen(reopened, 'Race')).toHaveAccessibleDescription('Shows when: Pits');
+  await reopened.close();
   await undo(page);
   await expect(settings(page).getByRole('checkbox', { name: 'Driving' })).toBeChecked();
 
   await select(page, 'Practice');
   await settings(page).getByRole('button', { name: 'Add formula to on/off formula' }).click();
   await editor(page).getByRole('textbox', { name: 'Formula text' }).pressSequentially('0');
-  await expect(status(page)).toHaveText('On now: no.');
+  await expect(result(page, 'On/off formula')).toHaveText('0');
   // Picked by hand it stays on the canvas.
   await expect.poll(() => centre(page)).toBe(GREEN);
   await expect(screen(page, 'Practice')).toHaveAccessibleDescription(
@@ -176,7 +193,7 @@ test('roles and the on/off formula change what the game shows, not the edited sc
   // A formula added and emptied again leaves nothing in the file.
   await editor(page).getByRole('textbox', { name: 'Formula text' }).focus();
   await keys(page, 'ControlOrMeta+a', 'Backspace');
-  await expect(status(page)).toHaveText('On now: yes.');
+  await expect(settings(page)).toContainText('No formula: always on.');
   expect((await written(page)).Screens[1]).not.toHaveProperty('ScreenEnabledExpression');
 });
 

@@ -6,7 +6,7 @@ import { ITEM_ID, type DashboardPackage, type Item } from '../model/dashboard';
 import { insertItems } from '../model/edit-structure';
 import { serializeDjson } from '../model/export-djson';
 import { parseDjson } from '../model/parse-djson';
-import { fieldValue } from './field-value';
+import { fieldValue, settingChange } from './field-value';
 import { NO_GUIDES } from './guides';
 import { changedTo, startHistory, undone } from './history';
 import {
@@ -158,6 +158,42 @@ describe('shared settings', () => {
   });
 });
 
+describe('changed settings', () => {
+  const unchanged = { marked: false, resettable: false };
+  const changed = { marked: true, resettable: true };
+  const markedOnly = { marked: true, resettable: false };
+  const skip = row('TextItem', 'RenderingSkip');
+  const interval = row('TextItem', 'MinimumRefreshIntervalMS');
+
+  it.each([
+    ['absent default', OPACITY, {}, unchanged],
+    ['written default', OPACITY, { Opacity: 100 }, unchanged],
+    ['other value', OPACITY, { Opacity: 80 }, changed],
+    ['unusable value', OPACITY, { Opacity: 'half' }, changed],
+    ['unknown default', LEFT, { Left: 0 }, markedOnly],
+    ['absent unknown default', LEFT, {}, unchanged],
+    ['equivalent colour', COLOUR, { TextColor: '#ffffffff' }, unchanged],
+    ['no frames skipped', skip, { RenderingSkip: 0 }, unchanged],
+    ['no interval', interval, { MinimumRefreshIntervalMS: 0 }, unchanged],
+    ['limited rate', skip, { RenderingSkip: 1 }, changed],
+  ] as const)('%s', (_, setting, props, expected) => {
+    const [item] = parsedItems(json('TextItem', props));
+    if (item === undefined) throw new Error('Missing item');
+    expect(settingChange(item, setting)).toEqual(expected);
+    expect(fieldValue([item], [setting]).resettable).toBe(expected.resettable);
+  });
+
+  it('marks a formula even when its written value is the default', () => {
+    const Bindings = { Opacity: { Mode: 2, Formula: { Expression: '50' } } };
+    const inspected = targets(open(json('TextItem', { Opacity: 100, Bindings })), '0');
+    const [one] = inspected;
+    if (one === undefined) throw new Error('Missing item');
+    expect(settingChange(one.item, OPACITY, countFormulas(inspected, 'Opacity') > 0)).toEqual(
+      markedOnly,
+    );
+  });
+});
+
 describe('the value shown for several items', () => {
   const shown = (setting: Setting, ...items: Json[]) =>
     fieldValue(parsedItems(...items), [setting]);
@@ -181,7 +217,7 @@ describe('the value shown for several items', () => {
       value: '#FFFFFFFF',
       mixed: false,
       untouched: false,
-      resettable: true,
+      resettable: false,
     });
     expect(shown(COLOUR, unset, json('TextItem', { TextColor: '#FF000000' })).mixed).toBe(true);
     // The two types have different defaults for the same key only through the file.
