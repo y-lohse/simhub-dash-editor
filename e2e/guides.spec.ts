@@ -15,7 +15,7 @@ import {
   press,
   selected,
 } from './canvas';
-import { fileRow, openTestValues, saved, status, treeItem } from './editor';
+import { fileName, openTestValues, saved, screensOf, status, treeItem } from './editor';
 
 // See move-items.spec.ts: "box" is 40–160 × 40–120, "bound" is drawn at 240–360 × 40–120, and
 // "stack" is 440–680 × 40–240, on an 800 × 480 screen.
@@ -45,7 +45,6 @@ const label = (page: Page) => page.getByTestId('guide-position');
 const position = (page: Page) => page.getByTestId('move-position');
 const lines = (page: Page) => page.getByTestId('snap-line');
 const field = (page: Page) => page.getByRole('textbox', { name: 'Left of the guide' });
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Screens' });
 
 /** Presses the ruler and drags to the dashboard point, still holding. */
 async function pull(page: Page, side: 'top' | 'left', x: number, y: number) {
@@ -575,18 +574,18 @@ test('each screen has its own guides, a copy those of its original, a widget too
   };
   await addTyped('11');
 
-  const screens = nav(page).getByRole('list').first().getByRole('listitem');
+  const screens = screensOf(page, 'Widgets').getByRole('treeitem');
   const count = await screens.count();
   await screens.first().click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Duplicate', exact: true }).click();
   await expect(page.getByRole('menu')).toHaveCount(0);
   await expect(screens).toHaveCount(count + 1);
-  await expect(screens.nth(1).getByRole('button', { pressed: true })).toBeVisible();
+  await expect(screens.nth(1)).toHaveAttribute('aria-selected', 'true');
   await expect(guide(page, 'Vertical guide at 11')).toBeVisible();
   await guide(page, 'Vertical guide at 11').focus();
   await keys(page, 'Delete');
   await expect(guides(page)).toHaveCount(0);
-  await screens.first().getByRole('button').first().click();
+  await screens.first().click();
   await expect(guide(page, 'Vertical guide at 11')).toBeVisible();
   // The copy and its guides are one step.
   await keys(page, 'Control+z');
@@ -595,7 +594,7 @@ test('each screen has its own guides, a copy those of its original, a widget too
   await expect(guide(page, 'Vertical guide at 11')).toBeVisible();
 
   // The widget's screen has its own, whichever copy of the widget is opened.
-  const dial = fileRow(page, 'Dial');
+  const dial = fileName(page, 'Dial');
   await dial.click();
   await expect(guides(page)).toHaveCount(0);
   await addTyped('22');

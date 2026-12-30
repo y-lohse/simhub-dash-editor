@@ -9,7 +9,7 @@ import {
   open as openFolder,
   selected,
 } from './canvas';
-import { items, toggle, topLevelItems, treeItem } from './editor';
+import { fileRow, items, screenRow, toggle, topLevelItems, treeItem } from './editor';
 
 // The fixture is described in select-items.spec.ts.
 const fixture = fileURLToPath(new URL('./fixtures/Selection', import.meta.url));
@@ -27,8 +27,6 @@ const dial = (page: Page) =>
 const row = (item: Locator) => item.locator(':scope > [data-item-row]');
 const line = (page: Page) => page.getByTestId('drop-line');
 const notice = (page: Page) => page.getByRole('region', { name: 'Canvas' }).getByRole('alert');
-const screenButton = (page: Page, name: string) =>
-  page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name });
 const undo = (page: Page) => keys(page, 'ControlOrMeta+z');
 
 interface Written {
@@ -202,7 +200,7 @@ test('a drop on a screen moves the items there, in front, and the shown screen s
   await toggle(cluster(page));
   await rectangle(page, 'needle').click();
   const from = await row(rectangle(page, 'needle')).boundingBox();
-  const to = await screenButton(page, 'Moving').boundingBox();
+  const to = await screenRow(page, 'Moving').boundingBox();
   if (from === null || to === null) throw new Error('Not in view');
   await page.mouse.move(from.x + 60, from.y + from.height / 2);
   await page.mouse.down();
@@ -211,14 +209,14 @@ test('a drop on a screen moves the items there, in front, and the shown screen s
   await page.mouse.up();
 
   await expect(rectangle(page, 'needle')).toHaveCount(0);
-  await expect(screenButton(page, 'Race')).toHaveAttribute('aria-pressed', 'true');
+  await expect(screenRow(page, 'Race')).toHaveAttribute('aria-selected', 'true');
   await expect(selected(page)).toHaveCount(0);
   expect(names(await written(page, 1))).toEqual(['mover', 'blinker', 'needle']);
 
   // It is still selected, where it went.
-  await screenButton(page, 'Moving').click();
+  await screenRow(page, 'Moving').click();
   await expect(rectangle(page, 'needle')).toHaveAttribute('aria-selected', 'true');
-  await screenButton(page, 'Race').click();
+  await screenRow(page, 'Race').click();
 
   await undo(page);
   await expect(rectangle(page, 'needle')).toHaveAttribute('aria-selected', 'true');
@@ -243,7 +241,7 @@ test('undoing a move in the list after selecting something else selects the move
 
   // To another screen, with something selected there too.
   const from = await row(rectangle(page, 'panel')).boundingBox();
-  const to = await screenButton(page, 'Moving').boundingBox();
+  const to = await screenRow(page, 'Moving').boundingBox();
   if (from === null || to === null) throw new Error('Not in view');
   await page.mouse.move(from.x + 60, from.y + from.height / 2);
   await page.mouse.down();
@@ -251,20 +249,22 @@ test('undoing a move in the list after selecting something else selects the move
   await page.mouse.move(to.x + 6, to.y + 5);
   await page.mouse.up();
   await expect(rectangle(page, 'panel')).toHaveCount(0);
-  await screenButton(page, 'Moving').click();
+  await screenRow(page, 'Moving').click();
   await rectangle(page, 'mover').click();
   await undo(page);
   // The shown screen stays; the items are selected on theirs.
-  await expect(screenButton(page, 'Moving')).toHaveAttribute('aria-pressed', 'true');
+  await expect(screenRow(page, 'Moving')).toHaveAttribute('aria-selected', 'true');
   await expect(selected(page)).toHaveCount(0);
-  await screenButton(page, 'Race').click();
+  await screenRow(page, 'Race').click();
   await expectOnlySelected(rectangle(page, 'panel'), rectangle(page, 'front'));
 });
 
 test('a widget is not moved into its own file', async ({ page }) => {
   await open(page);
+  await toggle(fileRow(page, 'Gauge'));
+  await screenRow(page, 'High').scrollIntoViewIfNeeded();
   const from = await row(treeItem(page, 'WidgetItem', 'gauge')).boundingBox();
-  const to = await screenButton(page, 'High').boundingBox();
+  const to = await screenRow(page, 'High').boundingBox();
   if (from === null || to === null) throw new Error('Not in view');
   await page.mouse.move(from.x + 60, from.y + from.height / 2);
   await page.mouse.down();
@@ -277,17 +277,17 @@ test('a widget is not moved into its own file', async ({ page }) => {
 
 test('a formula that keeps a moved item from its place is named', async ({ page }) => {
   await open(page);
-  await screenButton(page, 'Moving').click();
+  await screenRow(page, 'Moving').click();
   await rectangle(page, 'mover').click();
   const from = await row(rectangle(page, 'mover')).boundingBox();
-  const to = await screenButton(page, 'Race').boundingBox();
+  const to = await screenRow(page, 'Race').boundingBox();
   if (from === null || to === null) throw new Error('Not in view');
   await page.mouse.move(from.x + 60, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(to.x + 5, to.y + 5);
   await page.mouse.move(to.x + 6, to.y + 5);
   await page.mouse.up();
-  await screenButton(page, 'Race').click();
+  await screenRow(page, 'Race').click();
   await toggle(cluster(page));
   await drop(page, rectangle(page, 'mover'), rectangle(page, 'needle'), 0.2);
   await expect(notice(page)).toContainText('A formula sets Left of “mover”');
@@ -316,10 +316,8 @@ test('the list scrolls when the drag is near its edge', async ({ page }) => {
   const box = await scroller.boundingBox();
   const from = await row(dial(page)).boundingBox();
   if (box === null || from === null) throw new Error('Not in view');
-  const top = () =>
-    page.evaluate<number>(
-      `document.querySelector('[role="tree"]').parentElement.parentElement.scrollTop`,
-    );
+  const element = await scroller.elementHandle();
+  const top = async () => Number(await (await element.getProperty('scrollTop')).jsonValue());
   expect(await top()).toBe(0);
   await page.mouse.move(from.x + 60, from.y + from.height / 2);
   await page.mouse.down();

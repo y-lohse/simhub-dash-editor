@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { openProblems, status } from './editor';
+import { openProblems, screenRow, status } from './editor';
 
 const live = fileURLToPath(new URL('./fixtures/Live', import.meta.url));
 
@@ -39,10 +39,7 @@ async function openLive(page: Page, screen: string) {
   await page.addInitScript(instrument);
   await page.goto('/');
   await page.getByLabel('Open a dashboard folder').setInputFiles(live);
-  await page
-    .getByRole('list', { name: 'Screens of Live' })
-    .getByRole('button', { name: screen })
-    .click();
+  await screenRow(page, screen).click();
 }
 
 test('a formula that depends on time keeps changing the canvas', async ({ page }) => {
@@ -83,10 +80,7 @@ test('a static screen is not redrawn while idle, a live one is', async ({ page }
   await page.waitForTimeout(1000);
   expect(await draws(page)).toBe(settled);
 
-  await page
-    .getByRole('list', { name: 'Screens of Live' })
-    .getByRole('button', { name: 'Blinking' })
-    .click();
+  await screenRow(page, 'Blinking').click();
   const before = await draws(page);
   // Not counted per second: a busy machine skips blinks.
   await expect.poll(() => draws(page)).toBeGreaterThanOrEqual(before + 5);
@@ -109,10 +103,7 @@ test('a screen bound to constant formulas is not redrawn while idle, a blinking 
   await page.waitForTimeout(1000);
   expect(await draws(page)).toBe(settled);
 
-  await page
-    .getByRole('list', { name: 'Screens of Live' })
-    .getByRole('button', { name: 'Blinking' })
-    .click();
+  await screenRow(page, 'Blinking').click();
   const before = await draws(page);
   await expect.poll(() => draws(page)).toBeGreaterThanOrEqual(before + 5);
 });
@@ -144,10 +135,7 @@ test('a broken formula is listed with its location', async ({ page }) => {
     /^Live\.djson › Broken › RectangleItem "broken box" › Width: syntax error: .+/,
   ]);
 
-  await page
-    .getByRole('list', { name: 'Screens of Live' })
-    .getByRole('button', { name: 'Static' })
-    .click();
+  await screenRow(page, 'Static').click();
   await expect(problems.getByRole('heading')).toHaveText('Formula problems (0)');
   await expect(problems.getByRole('listitem')).toHaveCount(0);
 });

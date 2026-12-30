@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { canvas, expectNoConsoleErrors, frame, keys, selected } from './canvas';
-import { fileRow, items, openProblems, openTestValues, treeItem } from './editor';
+import { fileName, items, openProblems, openTestValues, screenRow, treeItem } from './editor';
 
 // An 800 × 480 dashboard. Its screen "Race" shows Dial.djson (200 × 100) as "left", passed 1, and in
 // the group "box" as "right", passed 2 and naming the file in another case; "outer", passed 2, shows
@@ -29,8 +29,6 @@ const path = (page: Page) => page.getByRole('navigation', { name: 'Opened widget
 const back = (page: Page, name: string) =>
   path(page).getByRole('button', { name, exact: true }).click();
 const note = (page: Page) => path(page).getByRole('note');
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Screens' });
-const screen = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
 const zoom = (page: Page) => page.getByLabel('Zoom level');
 const panel = (page: Page) => page.getByLabel('Inspected item');
 const undo = async (page: Page) => {
@@ -105,7 +103,7 @@ test('Revision Endurance: a text edited in the TC widget changes in all its copi
 
   await page.getByRole('tab', { name: 'Properties' }).click();
   // Clicks go through a locked item, which the list opens.
-  await fileRow(page, 'Setting').click();
+  await fileName(page, 'Setting').click();
   await expect(path(page)).toHaveText(/^Revision Endurance›TC/);
   await back(page, 'Revision Endurance');
   await expect.poll(() => drawn(page)).toEqual(expect.arrayContaining(['TC', 'ABS', 'BB']));
@@ -226,41 +224,44 @@ test('a screen of the widget picked by hand is shown for the same copy, until th
   await openFolder(page, fixture);
   await expectColour(page, 800, 120, 275, GREEN);
   await doubleClick(page, 800, 120, 275);
-  await screen(page, 'Closed').click();
+  await screenRow(page, 'Closed').click();
   await expectColour(page, 300, 150, 75, MAGENTA);
   await expect(path(page)).toHaveText(/^Widgets›outer/);
   await page.getByRole('group', { name: 'Game state' }).getByText('Driving').click();
-  await expect(screen(page, 'Open')).toHaveAttribute('aria-pressed', 'true');
+  await expect(screenRow(page, 'Open')).toHaveAttribute('aria-selected', 'true');
 
   // The dashboard goes on with the screen the widget is on, whatever the game does.
   await page.getByRole('group', { name: 'Game state' }).getByText('In pits').click();
   await expect(path(page)).toHaveText(/^Widgets›outer/);
   await back(page, 'Widgets');
-  await expect(screen(page, 'Race')).toHaveAttribute('aria-pressed', 'true');
+  await expect(screenRow(page, 'Race')).toHaveAttribute('aria-selected', 'true');
   await expect(treeItem(page, 'WidgetItem', 'outer')).toHaveAttribute('aria-selected', 'true');
 });
 
 test('opened from the list: the first copy, a hidden one, or none', async ({ page }) => {
   await openFolder(page, fixture);
-  await fileRow(page, 'Dial').click();
+  await fileName(page, 'Dial').click();
   await expect(path(page)).toHaveText(/^Widgets›left/);
   await expectColour(page, 200, 50, 50, GREEN);
 
-  await fileRow(page, 'Hidden').click();
+  await fileName(page, 'Hidden').click();
   await expect(path(page)).toHaveText(/^Widgets›ghost/);
   await expect(note(page)).toContainText('The dashboard hides it now. One item uses this widget.');
   await expectColour(page, 100, 50, 50, GREEN);
 
-  await fileRow(page, 'Spare').click();
+  await fileName(page, 'Spare').click();
   await expect(path(page)).toHaveText(/^Widgets›Spare\.djson/);
   await expect(note(page)).toHaveText(
     'Spare.djson on its own, with the values of its own variables. No item uses this widget.',
   );
   await expectColour(page, 100, 50, 50, CYAN);
-  // The settings shown are those of the canvas, so there is nothing for Esc to close first.
+  // The widget’s own settings close first, leaving those of the shown screen.
+  await keys(page, 'Escape');
+  await expect(page.getByRole('region', { name: 'Screen settings' })).toContainText('Lonely');
+  await expect(path(page)).toHaveCount(1);
   await keys(page, 'Escape');
   await expect(path(page)).toHaveCount(0);
-  await expect(screen(page, 'Race')).toHaveAttribute('aria-pressed', 'true');
+  await expect(screenRow(page, 'Race')).toHaveAttribute('aria-selected', 'true');
 });
 
 test('undo that takes the opened widget away goes back to where it was', async ({ page }) => {
@@ -275,7 +276,7 @@ test('undo that takes the opened widget away goes back to where it was', async (
   await expect(path(page)).toHaveCount(1);
   await undo(page);
   await expect(path(page)).toHaveCount(0);
-  await expect(screen(page, 'Race')).toHaveAttribute('aria-pressed', 'true');
+  await expect(screenRow(page, 'Race')).toHaveAttribute('aria-selected', 'true');
   await expectColour(page, 800, 70, 70, GREEN);
   expect(copy).not.toBe('0');
 });
@@ -348,7 +349,7 @@ test('adding, grouping and dragging work in a widget, and their Esc stays in it'
 
 test('a formula error in a widget is marked, and its problem leads to it', async ({ page }) => {
   await openFolder(page, fixture);
-  await fileRow(page, 'Hidden').click();
+  await fileName(page, 'Hidden').click();
   await expectColour(page, 100, 50, 50, GREEN);
   await treeItem(page, 'RectangleItem', 'shade').click();
   await panel(page)

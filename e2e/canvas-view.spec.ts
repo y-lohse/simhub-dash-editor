@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { openTestValues } from './editor';
+import { openTestValues, screenRow } from './editor';
 
 const revisionEndurance = fileURLToPath(
   new URL('../fixtures/revision-endurance/Revision Endurance.simhubdash', import.meta.url),
@@ -226,7 +226,7 @@ test('another shown screen fits; live frames do not move the view', async ({ pag
   await page.getByRole('group', { name: 'Game state' }).getByText('In pits').click();
   await expect(level(page)).toHaveText(fitted);
   await button(page, 'Zoom to 100%').click();
-  await page.getByRole('button', { name: 'Garage', exact: true }).click();
+  await screenRow(page, 'Garage').click();
   await expect(level(page)).toHaveText(fitted);
 
   await button(page, 'Zoom to 100%').click();

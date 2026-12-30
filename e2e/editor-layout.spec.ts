@@ -1,7 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { items, openProblems, openTestValues, toggle, topLevelItems, treeItem } from './editor';
+import {
+  items,
+  openProblems,
+  openTestValues,
+  screenRow,
+  toggle,
+  topLevelItems,
+  treeItem,
+} from './editor';
 
 // Items in file order: a layer "back" holding a broken text "broken" and a text "fine", then a
 // text "front".
@@ -46,10 +54,7 @@ test('the tree lists the front item first and selects the right item', async ({ 
 test('selecting acts on the screen the game shows', async ({ page }) => {
   await open(page, switching);
   await page.getByRole('group', { name: 'Game state' }).getByText('In pits').click();
-  await expect(page.getByRole('button', { name: 'Pit lane', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(screenRow(page, 'Pit lane')).toHaveAttribute('aria-selected', 'true');
   const item = topLevelItems(page).first();
   await item.click();
   await expect(item).toHaveAttribute('aria-selected', 'true');

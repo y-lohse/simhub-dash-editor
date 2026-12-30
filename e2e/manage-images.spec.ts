@@ -4,7 +4,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { jpgHeaders, png } from '../src/model/test-fixtures/pictures';
 import { at, corners, expectNoConsoleErrors, itemIn, open, selected } from './canvas';
-import { fileRow, items, saved, topLevelItems, treeItem } from './editor';
+import { fileName, items, saved, screenRow, topLevelItems, treeItem } from './editor';
 
 // An 800 × 480 screen with the widget "panel" (560–760 × 280–440) of "Panel.djson", whose one
 // screen holds the image item "slot" (20–120 × 20–120) with no picture. Neither file has images.
@@ -106,9 +106,6 @@ async function download(page: Page, testInfo: TestInfo, name: string) {
   };
 }
 
-const openScreen = (page: Page, name: string) =>
-  page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name }).first().click();
-
 const picker = (page: Page) =>
   page.getByLabel('Inspected item').getByRole('combobox', { name: 'Image', exact: true });
 
@@ -162,7 +159,7 @@ test('an image is dropped, renamed, replaced, used in a widget and deleted, each
 
   // In the widget, picked from the one list: a copy goes there.
   await showItems(page);
-  await fileRow(page, 'Panel').click();
+  await fileName(page, 'Panel').click();
   await treeItem(page, 'ImageItem', 'slot').click();
   await picker(page).click();
   await page.getByRole('option', { name: 'mark', exact: true }).click();
@@ -312,7 +309,7 @@ test('a new image can be added from the list of an image item of a widget', asyn
   page,
 }, testInfo) => {
   await open(page, fixture);
-  await fileRow(page, 'Panel').click();
+  await fileName(page, 'Panel').click();
   await treeItem(page, 'ImageItem', 'slot').click();
   await picker(page).click();
   const chooser = page.waitForEvent('filechooser');
@@ -345,7 +342,7 @@ test('an item takes its picture to another file, pasted or moved in the list', a
   const added = treeItem(page, 'ImageItem', 'Image 1');
   await expect(added).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Control+c');
-  await fileRow(page, 'Panel').click();
+  await fileName(page, 'Panel').click();
   await expect(treeItem(page, 'ImageItem', 'slot')).toBeVisible();
   await page.keyboard.press('Control+v');
   await expect(topLevelItems(page)).toHaveCount(2);
@@ -354,8 +351,8 @@ test('an item takes its picture to another file, pasted or moved in the list', a
   await undo(page);
   await expect(topLevelItems(page)).toHaveCount(1);
 
-  await openScreen(page, 'Main');
-  await added.dragTo(fileRow(page, 'Panel'));
+  await screenRow(page, 'Main').click();
+  await added.dragTo(fileName(page, 'Panel'));
   await expect(added).toHaveCount(0);
   exported = await download(page, testInfo, 'moved.simhubdash');
   expect(exported.images('Panel.djson')?.['logo.png']).toEqual(RED);
@@ -374,7 +371,7 @@ test('a picture added from a screen’s settings is its background, in one undo 
   page,
 }, testInfo) => {
   await open(page, fixture);
-  await openScreen(page, 'Main');
+  await screenRow(page, 'Main').click();
   await background(page).click();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('option', { name: 'Add image…' }).click();
@@ -438,7 +435,7 @@ test('a screen takes another file’s picture under a free name, in one undo ste
   await page
     .getByLabel('Open a .simhubdash file')
     .setInputFiles({ name: 'two.simhubdash', mimeType: '', buffer: twoLogos() });
-  await openScreen(page, 'Main');
+  await screenRow(page, 'Main').click();
   await chooseBackground(page, 'logo — Panel.djson');
   await expect(background(page)).toHaveValue('logo 2');
   await expectPixel(page, 400, 240, '0000ff');

@@ -133,7 +133,7 @@ export function useScreenSettings({
   );
   const shownTarget = useMemo(() => {
     const of = fileNamed(dashboardPackage, shownFileName);
-    return of === undefined ? null : settingsTarget(dashboardPackage, of, shownIndex);
+    return of === undefined ? null : settingsTarget(of, shownIndex);
   }, [dashboardPackage, shownFileName, shownIndex]);
   // The settings of what was deleted come back with undo; meanwhile the shown screen's stand there.
   const picked = openedTarget !== null;
@@ -270,9 +270,9 @@ export function useScreenSettings({
 function targetOf(dashboardPackage: DashboardPackage, opened: Opened): SettingsTarget | null {
   const file = fileWithIdentity(dashboardPackage, opened.file);
   if (file === undefined) return null;
-  if (opened.identity === null) return settingsTarget(dashboardPackage, file, null);
+  if (opened.identity === null) return settingsTarget(file, null);
   const index = indexOfScreen(file.dashboard.Screens ?? [], opened.identity);
-  return index < 0 ? null : settingsTarget(dashboardPackage, file, index);
+  return index < 0 ? null : settingsTarget(file, index);
 }
 
 const fileNamed = ({ main, widgets }: DashboardPackage, fileName: string) =>

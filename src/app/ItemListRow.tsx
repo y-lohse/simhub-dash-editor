@@ -1,6 +1,7 @@
-import { Box, Group, Text } from '@mantine/core';
+import { Group, Text } from '@mantine/core';
 import { memo, type DragEvent, type MouseEvent } from 'react';
 import type { Item } from '../model/dashboard';
+import { TreeArrow, TreeIcon, treeRow, WIDGET_ICON } from './TreeRow';
 import { LockButton } from './LockButton';
 import { RenameField } from './RenameField';
 import type { ItemRowData } from './item-rows';
@@ -29,7 +30,7 @@ const ICONS: Record<Item['kind'], string> = {
   GradientItem: '◧',
   LinearGaugeItem: '▰',
   ArcGaugeItem: '◔',
-  WidgetItem: '❖',
+  WidgetItem: WIDGET_ICON,
   Opaque: '?',
 };
 
@@ -74,10 +75,7 @@ export const ItemListRow = memo(function ItemListRow({
       }}
       onDragEnd={actions.dragEnd}
       data-drop-into={dropInto || undefined}
-      gap={6}
-      wrap="nowrap"
-      py={2}
-      pr={6}
+      {...treeRow}
       bg={selected ? 'var(--mantine-primary-color-light)' : undefined}
       style={{
         cursor: 'pointer',
@@ -100,30 +98,14 @@ export const ItemListRow = memo(function ItemListRow({
         actions.contextMenu(path);
       }}
     >
-      <Box
-        component="span"
-        w={14}
-        ta="center"
-        c="dimmed"
-        aria-hidden
-        data-testid={hasChildren ? 'toggle' : undefined}
-        style={{ flexShrink: 0 }}
-        onClick={(event) => {
-          if (!hasChildren) return;
-          event.stopPropagation();
+      <TreeArrow
+        hasChildren={hasChildren}
+        expanded={expanded}
+        onToggle={() => {
           actions.toggle(path);
         }}
-        onDoubleClick={(event) => {
-          if (hasChildren) event.stopPropagation();
-        }}
-      >
-        {hasChildren ? (expanded ? '▾' : '▸') : ''}
-      </Box>
-      <Box component="span" w={16} ta="center" c="dimmed" style={{ flexShrink: 0 }}>
-        <span role="img" aria-label={type} title={type}>
-          {ICONS[kind]}
-        </span>
-      </Box>
+      />
+      <TreeIcon type={type} icon={ICONS[kind]} />
       {renaming ? (
         <RenameField
           name={name ?? ''}

@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { openProblems } from './editor';
+import { openProblems, screenRow } from './editor';
 
 const problems = fileURLToPath(new URL('./fixtures/Problems', import.meta.url));
 const simhubdash = fileURLToPath(
@@ -72,10 +72,7 @@ test('the canvas follows the space the panels leave', async ({ page }) => {
 test('lists what the renderer could not draw', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('Open a dashboard folder').setInputFiles(problems);
-  await page
-    .getByRole('list', { name: 'Screens of Problems' })
-    .getByRole('button', { name: 'Main' })
-    .click();
+  await screenRow(page, 'Main').click();
   await openProblems(page);
   await expect(
     page.getByRole('list', { name: 'Rendering warnings' }).getByRole('listitem'),

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { strFromU8, unzipSync } from 'fflate';
-import { fileRow, status, treeItem } from './editor';
+import { fileName, status, treeItem } from './editor';
 
 // A main screen with the text "shown" (no formula), a widget item "row" passing `Value` to
 // Row.djson, and the variables Speed, Held and a JavaScript one.
@@ -156,7 +156,7 @@ test('adds, uses, renames, reorders and deletes a variable, undoing each', async
 test('renames in a widget file and in what is passed to it', async ({ page }) => {
   await open(page);
   await tab(page, 'Items');
-  await fileRow(page, 'Row').click();
+  await fileName(page, 'Row').click();
   await tab(page, 'Variables');
   // What the item "row" passes, as the first one showing the file.
   await expect(value(page, 'Value')).toHaveText('12');

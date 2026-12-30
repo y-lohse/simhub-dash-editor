@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { strFromU8, unzipSync } from 'fflate';
-import { openProblems, openTestValues, saved, status, treeItem } from './editor';
+import { openProblems, openTestValues, saved, screenRow, status, treeItem } from './editor';
 
 // An 800 × 480 screen: the texts "label" (no formula) and "flags" (a formula with Windows line
 // breaks and tabs), the rectangles "box" (500,300) and "script" (a JavaScript formula on Left), and
@@ -353,7 +353,7 @@ test('a session ends with another item or screen, and writes to neither', async 
   await expect(editor(page)).toHaveCount(0);
 
   await button(page, 'Edit formula of left').click();
-  await page.getByLabel('Screens').getByRole('button', { name: 'Resting' }).click();
+  await screenRow(page, 'Resting').click();
   await expect(editor(page)).toHaveCount(0);
 
   const djson = await exported(page);

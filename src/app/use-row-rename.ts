@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 
-/** Renaming a row in place of its name, which is `button`; a key that ends it goes back there. */
-export function useRowRename(button: RefObject<HTMLButtonElement | null>) {
+/** Renaming a row in place of its name, which is `row`; a key that ends it goes back there. */
+export function useRowRename(row: RefObject<HTMLElement | null>) {
   const [renaming, setRenaming] = useState(false);
-  const focusButton = useRef(false);
-  // The button is back only once the field is gone.
+  const focusRow = useRef(false);
+  // Wait until the field no longer owns focus.
   useEffect(() => {
-    if (renaming || !focusButton.current) return;
-    focusButton.current = false;
-    button.current?.focus();
-  }, [renaming, button]);
+    if (renaming || !focusRow.current) return;
+    focusRow.current = false;
+    row.current?.focus();
+  }, [renaming, row]);
   return {
     renaming,
     start: () => {
@@ -17,7 +17,7 @@ export function useRowRename(button: RefObject<HTMLButtonElement | null>) {
     },
     /** For `RenameField`. */
     onClose: (byKey: boolean) => {
-      focusButton.current = byKey;
+      focusRow.current = byKey;
       setRenaming(false);
     },
   };

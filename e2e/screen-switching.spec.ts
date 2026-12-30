@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoConsoleErrors, keys } from './canvas';
-import { openProblems, openTestValues } from './editor';
+import { openProblems, openTestValues, screenRow, screenNames } from './editor';
 
 const fixture = fileURLToPath(new URL('./fixtures/ScreenSwitching', import.meta.url));
 
@@ -18,14 +18,10 @@ const centreRed = async (page: Page) =>
 
 const RED = { Race: 0xff, 'Pit lane': 0x80, Garage: 0x20, Broken: 0xc0 };
 
-const screens = (page: Page) => page.getByRole('list', { name: 'Screens of ScreenSwitching' });
 const gameState = (page: Page) => page.getByRole('group', { name: 'Game state' });
 
 async function expectShown(page: Page, name: keyof typeof RED) {
-  await expect(screens(page).getByRole('button', { name, exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(screenRow(page, name)).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('region', { name: 'Item tree' }).getByRole('heading')).toHaveText(
     `Items on ${name}`,
   );
@@ -37,7 +33,6 @@ async function chooseGameState(page: Page, label: 'Driving' | 'In pits' | 'Idle'
 }
 
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Screens' });
-const screen = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
 const radio = (page: Page, name: 'Driving' | 'In pits' | 'Idle') =>
   gameState(page).getByRole('radio', { name });
 const lapInvalidated = (page: Page) =>
@@ -64,7 +59,7 @@ async function press(page: Page) {
 }
 
 async function menu(page: Page, name: string, entry: string) {
-  await screen(page, name).click({ button: 'right' });
+  await screenRow(page, name).click({ button: 'right' });
   await page.getByRole('menuitem', { name: entry, exact: true }).click();
 }
 
@@ -102,20 +97,20 @@ test('an input that turns a screen formula off moves the canvas', async ({ page 
 
 test('a screen picked by hand stays until SimHub would show another one', async ({ page }) => {
   await expectShown(page, 'Race');
-  await screen(page, 'Broken').click();
+  await screenRow(page, 'Broken').click();
   await expectShown(page, 'Broken');
 
   // Moving, deleting and undoing are not the game, even when SimHub's own screen goes.
   await menu(page, 'Broken', 'Move up');
-  await expect(screens(page).getByRole('button').nth(2)).toHaveText('Broken');
+  await expect(screenNames(page, 'ScreenSwitching').nth(2)).toHaveText('Broken');
   await menu(page, 'Race', 'Move down');
-  await expect(screens(page).getByRole('button').nth(1)).toHaveText('Race');
+  await expect(screenNames(page, 'ScreenSwitching').nth(1)).toHaveText('Race');
   await menu(page, 'Race', 'Delete');
-  await expect(screen(page, 'Race')).toHaveCount(0);
+  await expect(screenRow(page, 'Race')).toHaveCount(0);
   await someFrames(page);
   await expectShown(page, 'Broken');
   await undo(page);
-  await expect(screen(page, 'Race')).toHaveCount(1);
+  await expect(screenRow(page, 'Race')).toHaveCount(1);
   await someFrames(page);
   await expectShown(page, 'Broken');
 
@@ -132,27 +127,27 @@ test('an added screen stays while the game does', async ({ page }) => {
   await nav(page)
     .getByRole('button', { name: /^Add a screen to / })
     .click();
-  await expect(screen(page, 'Screen 5')).toHaveAttribute('aria-pressed', 'true');
+  await expect(screenRow(page, 'Screen 5')).toHaveAttribute('aria-selected', 'true');
   await someFrames(page);
-  await expect(screen(page, 'Screen 5')).toHaveAttribute('aria-pressed', 'true');
+  await expect(screenRow(page, 'Screen 5')).toHaveAttribute('aria-selected', 'true');
   await chooseGameState(page, 'Idle');
   await expectShown(page, 'Garage');
 });
 
 test('a click on the chosen game state goes back to the game, by key too', async ({ page }) => {
   await expectShown(page, 'Race');
-  await screen(page, 'Garage').click();
+  await screenRow(page, 'Garage').click();
   await expectShown(page, 'Garage');
   await chooseGameState(page, 'Driving');
   await expectShown(page, 'Race');
 
-  await screen(page, 'Garage').click();
+  await screenRow(page, 'Garage').click();
   await expectShown(page, 'Garage');
   await radio(page, 'Driving').focus();
   await page.keyboard.press('Space');
   await expectShown(page, 'Race');
 
-  await screen(page, 'Garage').click();
+  await screenRow(page, 'Garage').click();
   await radio(page, 'Driving').focus();
   await page.keyboard.press('ArrowRight');
   await expectShown(page, 'Pit lane');
@@ -172,7 +167,7 @@ test('the screen does not change while the mouse button is down', async ({ page 
   // Nor a screen picked by hand, which is let go once the button is.
   await chooseGameState(page, 'Driving');
   await openTestValues(page);
-  await screen(page, 'Broken').click();
+  await screenRow(page, 'Broken').click();
   await expectShown(page, 'Broken');
   await press(page);
   await lapInvalidated(page).focus();
@@ -187,7 +182,7 @@ test('the screen does not change while the mouse button is down', async ({ page 
 test('the screen does not change while a field is being typed in', async ({ page }) => {
   await expectShown(page, 'Race');
   await openTestValues(page);
-  await screen(page, 'Race').press('F2');
+  await screenRow(page, 'Race').press('F2');
   const field = nav(page).getByRole('textbox');
   await expect(field).toBeFocused();
   // The game moves on by itself: this leaves the focus where it is.

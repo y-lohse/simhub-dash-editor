@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import { status, topLevelItems } from './editor';
+import { screenNames, status, topLevelItems } from './editor';
 
 const simhubdash = fileURLToPath(
   new URL('../fixtures/revision-endurance/Revision Endurance.simhubdash', import.meta.url),
@@ -25,8 +25,6 @@ test('exports the loaded dashboard as a .simhubdash that opens again', async ({
   await page.getByLabel('Open a .simhubdash file').setInputFiles(exported);
   await expect(dashboard.getByRole('heading', { name: 'Revision Endurance' })).toBeVisible();
   await expect(status(page)).toContainText('1024 × 768');
-  await expect(
-    page.getByRole('list', { name: 'Screens of Revision Endurance' }).getByRole('button'),
-  ).toHaveText(['Main', 'Garage']);
+  await expect(screenNames(page, 'Revision Endurance')).toHaveText(['Main', 'Garage']);
   await expect(topLevelItems(page)).toHaveCount(17);
 });

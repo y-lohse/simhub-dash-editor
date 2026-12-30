@@ -12,7 +12,7 @@ import {
   open,
   selected,
 } from './canvas';
-import { items, treeItem } from './editor';
+import { items, screenRow, treeItem } from './editor';
 
 // An 800 × 480 screen of green Turret Road texts: "plain", "centre" and "end" in each alignment,
 // some padded; "wrapped"; "rotated" turned in the turned group "tilted"; "mono" with equal-width
@@ -403,12 +403,9 @@ test('Enter is left to the list and menus, and another screen or dashboard ends 
   await select(page, 'plain');
   await enter(page);
   await page.keyboard.type('KEPT');
-  await page.getByRole('navigation', { name: 'Screens' }).getByText('Other').click();
+  await screenRow(page, 'Other').click();
   await expect(field(page)).toHaveCount(0);
-  await page
-    .getByRole('navigation', { name: 'Screens' })
-    .getByRole('button', { name: 'Main' })
-    .click();
+  await screenRow(page, 'Main').click();
   await expectDrawn(page, 'KEPT', true);
 
   await select(page, 'plain');

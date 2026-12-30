@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { strFromU8, unzipSync } from 'fflate';
-import { openTestValues, saved, treeItem } from './editor';
+import { openTestValues, saved, screenRow, treeItem } from './editor';
 
 const editing = fileURLToPath(new URL('./fixtures/Editing', import.meta.url));
 const regression = fileURLToPath(new URL('../fixtures/regression', import.meta.url));
@@ -89,18 +89,13 @@ test('a reload brings the dashboard back with its changes and test values', asyn
   await expect(page.getByRole('radio', { name: 'Idle' })).toBeChecked();
   expect(await page.evaluate('window.sawStartPage')).toBe(false);
   // The canvas follows the game: "Garage" is the idle one.
-  await expect(
-    page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Garage' }),
-  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(screenRow(page, 'Garage')).toHaveAttribute('aria-selected', 'true');
   await openTestValues(page);
   await expect(speed(page)).toHaveValue('42');
   await page.getByRole('tab', { name: 'Cars' }).click();
   await expect(cars.getByRole('row', { name: /Ada Fast/ })).toBeVisible();
   expect(await written('after.simhubdash')).toEqual(before);
-  await page
-    .getByRole('navigation', { name: 'Screens' })
-    .getByRole('button', { name: 'Race' })
-    .click();
+  await screenRow(page, 'Race').click();
   // The undo history is not saved.
   await page.keyboard.press('Control+z');
   await expect(treeItem(page, 'TextItem', 'velocity')).toBeVisible();

@@ -3,7 +3,7 @@ import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { expect, test, type Download, type Page } from '@playwright/test';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import { canvas, expectNoConsoleErrors } from './canvas';
-import { fileAction, fileRow, openTestValues, saved, treeItem } from './editor';
+import { fileAction, fileRow, openTestValues, saved, screenRow, treeItem } from './editor';
 
 const T = (name: string) =>
   `SimHub.Plugins.OutputPlugins.GraphicalDash.Models.${name}, SimHub.Plugins`;
@@ -122,7 +122,6 @@ async function openPrevious(page: Page, files = original) {
 }
 
 const exportButton = (page: Page) => page.getByRole('button', { name: 'Export to SimHub' });
-const screens = (page: Page) => page.getByRole('navigation', { name: 'Screens' });
 const itemsOn = (page: Page, name: string) =>
   expect(page.getByRole('heading', { name: `Items on ${name}` })).toBeVisible();
 
@@ -325,11 +324,9 @@ test('the main picture shows what the canvas shows with the same test values', a
 
 test('pictures follow the places of the screens', async ({ page }) => {
   await openPrevious(page);
-  await screens(page)
-    .getByRole('button', { name: 'Garage', exact: true })
-    .click({ button: 'right' });
+  await screenRow(page, 'Garage').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
-  await expect(screens(page).getByRole('button', { name: 'Garage', exact: true })).toHaveCount(0);
+  await expect(screenRow(page, 'Garage')).toHaveCount(0);
 
   const files = await exportFiles(page);
   expect(Object.keys(files).filter((name) => name.endsWith('.png'))).toEqual([
@@ -392,7 +389,7 @@ test('a dashboard nobody changed is exported with every file as it was opened', 
   await speed.fill('150');
   await speed.press('Enter');
   await page.getByRole('button', { name: 'Zoom in' }).click();
-  await screens(page).getByRole('button', { name: 'Garage', exact: true }).click();
+  await screenRow(page, 'Garage').click();
   await itemsOn(page, 'Garage');
   await page.getByText('Static', { exact: true }).click();
   expect(await exportFiles(page)).toEqual(original);

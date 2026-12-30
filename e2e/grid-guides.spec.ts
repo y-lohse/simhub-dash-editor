@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { at, expectNoConsoleErrors, exported, keys, moveTo, open, press } from './canvas';
-import { saved, status, treeItem } from './editor';
+import { fileName, saved, screenRow, screensOf, status, treeItem } from './editor';
 
 // An 800 × 480 screen; see move-items.spec.ts.
 const moving = fileURLToPath(new URL('./fixtures/Moving', import.meta.url));
@@ -170,7 +170,7 @@ test('replacing is preselected, adding makes no doubles, and all can be removed'
   await keys(page, 'Escape');
   await closed(page);
 
-  const screens = page.getByRole('navigation', { name: 'Screens' }).getByRole('listitem');
+  const screens = screensOf(page, 'Moving').getByRole('treeitem');
   await addTyped(page, 123);
   await addTyped(page, 400);
   await openDialog(page);
@@ -190,7 +190,7 @@ test('replacing is preselected, adding makes no doubles, and all can be removed'
   await screens.first().click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Duplicate', exact: true }).click();
   await expect(page.getByRole('menu')).toHaveCount(0);
-  await expect(screens.nth(1).getByRole('button', { pressed: true })).toBeVisible();
+  await expect(screens.nth(1)).toHaveAttribute('aria-selected', 'true');
   await create(page, { Rows: '2' });
   await shows(page, ['y 0', 'y 240', 'y 480']);
   await openDialog(page);
@@ -201,7 +201,7 @@ test('replacing is preselected, adding makes no doubles, and all can be removed'
   await shows(page, ['y 0', 'y 240', 'y 480']);
   await keys(page, 'Control+Shift+z');
   await shows(page, []);
-  await screens.first().getByRole('button').first().click();
+  await screens.first().click();
   await shows(page, ['x 0', 'x 123', 'x 400', 'x 800']);
 });
 
@@ -267,8 +267,7 @@ test('an opened widget gets a grid of its own size', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('Open a dashboard folder').setInputFiles(widgets);
   await expect(treeItem(page, 'WidgetItem', 'left')).toBeVisible({ timeout: 20_000 });
-  const nav = page.getByRole('navigation', { name: 'Screens' });
-  await nav.getByRole('button', { name: 'Dial', exact: true }).click();
+  await fileName(page, 'Dial').click();
   await expect(page.getByRole('navigation', { name: 'Opened widget' })).toBeVisible();
   await openDialog(page);
   await expect(dialog(page)).toContainText('200 × 100');
@@ -276,14 +275,7 @@ test('an opened widget gets a grid of its own size', async ({ page }) => {
   await button(page, 'Create guides').click();
   await closed(page);
   await shows(page, ['x 4', 'x 102', 'x 200', 'y 0', 'y 50', 'y 100']);
-  await nav
-    .getByRole('list')
-    .first()
-    .getByRole('listitem')
-    .first()
-    .getByRole('button')
-    .first()
-    .click();
+  await screenRow(page, 'Race').click();
   await shows(page, []);
 });
 

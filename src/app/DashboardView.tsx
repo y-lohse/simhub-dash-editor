@@ -52,10 +52,9 @@ import { gameScreen, livePick, pinnedPick } from './opened-widgets';
 import type { CanvasMode } from './ModeControl';
 import { itemProblems, problemItemPath } from './problem-item';
 import { ScreenCanvas } from './ScreenCanvas';
-import { ScreenList, screenLabel } from './ScreenList';
+import { ScreenList, ScreenTree, screenLabel } from './ScreenList';
 import { ScreenProblems } from './ScreenProblems';
 import { ScreenSettingsSection } from './ScreenSettingsSection';
-import { SectionHeader } from './SectionHeader';
 import { SelectedScreenFormula } from './SelectedScreenFormula';
 import { isOneScreenWidget } from './settings-target';
 import { PropertyPanel } from './PropertyPanel';
@@ -443,13 +442,9 @@ export function DashboardView({
     // A file above the canvas shows what it was left with.
     if (level >= 0) screenPick.back(level, follows);
     else widgetActions.open(file.fileName);
-    if (isOneScreenWidget(dashboardPackage, file)) {
-      screenSettings.open(file.fileName, 0);
-      return;
-    }
     // Its canvas may be shown already, so the settings are what the click is for.
     screenSettings.open(file.fileName, null);
-    showProperties();
+    if (!isOneScreenWidget(dashboardPackage, file)) showProperties();
   };
   const widgetScreens = live?.widgets;
   const layerCopies = live?.layerCopies;
@@ -622,24 +617,11 @@ export function DashboardView({
             />
           }
         >
-          <Box
-            component="nav"
-            aria-label="Screens"
-            px="xs"
-            pb="xs"
-            mah="35%"
-            style={{
-              flexShrink: 0,
-              overflow: 'auto',
-              borderBottom: '1px solid var(--mantine-color-default-border)',
-            }}
-          >
-            <SectionHeader title="Screens" addLabel="Add a widget" onAdd={widgetActions.askNew} />
+          <ScreenTree onAdd={widgetActions.askNew}>
             {files.map((file) => (
               <ScreenList
                 key={fileIdentity(file)}
                 file={file}
-                oneRow={isOneScreenWidget(dashboardPackage, file)}
                 fileActions={{
                   onOpen: () => {
                     openFile(file);
@@ -689,7 +671,7 @@ export function DashboardView({
                 }}
               />
             ))}
-          </Box>
+          </ScreenTree>
           <Box
             component="section"
             aria-label="Item tree"

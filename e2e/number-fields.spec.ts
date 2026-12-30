@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoConsoleErrors, exported, itemIn, open } from './canvas';
-import { fileRow, treeItem } from './editor';
+import { fileName, screenRow, treeItem } from './editor';
 
 // Properties: an 800 × 480 screen with the grey rectangle "box" at 500,300 (100 × 100), the texts
 // "title" and "speed". Several: the texts "first", "second" (Opacity 95) and "third"; its screen
@@ -193,7 +193,7 @@ test('two items keep their distance, and take a sum with +', async ({ page }) =>
 
 test('the arrows work on the dashboard’s size, one visit being one step', async ({ page }) => {
   await open(page, properties);
-  await fileRow(page, 'Properties').click();
+  await fileName(page, 'Properties').click();
   const settings = page.getByRole('region', { name: 'Dashboard settings' });
   const width = settings.getByRole('textbox', { name: 'Width', exact: true });
   const djson = () => exported(page, 'Properties.djson');
@@ -222,10 +222,7 @@ test('the arrows work on a screen’s update rate, one visit being one step', as
   await open(page, screens);
   const djson = () => exported(page, 'ScreenSettings.djson');
   const original = await djson();
-  await page
-    .getByRole('navigation', { name: 'Screens' })
-    .getByRole('button', { name: 'Race', exact: true })
-    .click();
+  await screenRow(page, 'Race').click();
   const settings = page.getByRole('region', { name: 'Screen settings' });
   const skipped = settings.getByRole('textbox', { name: 'Skipped frames', exact: true });
   await expect(skipped).toHaveValue('0');
@@ -342,10 +339,7 @@ test('a mixed opacity says so and changes nothing until used', async ({ page }) 
 
 test('a button’s two opacities have sliders', async ({ page }) => {
   await open(page, several);
-  await page
-    .getByRole('navigation', { name: 'Screens' })
-    .getByRole('button', { name: 'More', exact: true })
-    .click();
+  await screenRow(page, 'More').click();
   await expect(page.getByRole('heading', { name: 'Items on More' })).toBeVisible();
   await treeItem(page, 'ButtonItem', 'push').click();
   for (const name of ['Pressed opacity', 'Disabled opacity']) {

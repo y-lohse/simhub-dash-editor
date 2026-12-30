@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { canvas, exported, expectNoConsoleErrors, frame, itemIn, keys, open } from './canvas';
-import { items, toggle, topLevelItems, treeItem } from './editor';
+import { fileRow, items, screenNav, toggle, topLevelItems, treeItem } from './editor';
 
 const revision = fileURLToPath(
   new URL('../fixtures/revision-endurance/Revision Endurance', import.meta.url),
@@ -20,8 +20,6 @@ const menu = (page: Page) => page.getByRole('menu');
 const entry = (page: Page) => menu(page).getByRole('menuitem', { name: 'Turn into a widget…' });
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Turn into a widget' });
 const name = (page: Page) => dialog(page).getByRole('textbox', { name: 'Name' });
-const files = (page: Page) =>
-  page.getByRole('navigation', { name: 'Screens' }).getByRole('heading', { level: 3 });
 
 async function openAt100(page: Page, folder: string, width: number) {
   await open(page, folder);
@@ -84,7 +82,7 @@ test('the gear block of Revision Endurance looks the same, live and static', asy
 
   const made = treeItem(page, 'WidgetItem', 'Gear Block');
   await expect(made).toHaveAttribute('aria-selected', 'true');
-  await expect(files(page).filter({ hasText: 'Gear Block' })).toHaveCount(1);
+  await expect(fileRow(page, 'Gear Block')).toHaveCount(1);
   await expectSame(page);
   const main = await exported(page, 'Revision Endurance.djson');
   expect(itemIn(main, 'Gear Block')).toMatchObject({ Left: 522, Top: 1, Width: 153, Height: 242 });
@@ -97,7 +95,7 @@ test('the gear block of Revision Endurance looks the same, live and static', asy
   await remember(page);
   await keys(page, 'ControlOrMeta+z');
   await expect(treeItem(page, 'GroupItem', 'Gear')).toHaveAttribute('aria-selected', 'true');
-  await expect(files(page).filter({ hasText: 'Gear Block' })).toHaveCount(0);
+  await expect(fileRow(page, 'Gear Block')).toHaveCount(0);
   await expectSame(page);
   expect(await exported(page, 'Revision Endurance.djson')).toBe(original);
   await keys(page, 'ControlOrMeta+Shift+z');
@@ -176,7 +174,7 @@ test('formulas that cannot be read are listed, and cancelling changes nothing', 
   await keys(page, 'Escape');
   await expect(dialog(page)).toHaveCount(0);
   await expect(topLevelItems(page)).toHaveCount(3);
-  await expect(files(page)).toHaveCount(1);
+  await expect(screenNav(page).getByRole('treeitem', { level: 1 })).toHaveCount(1);
 });
 
 test('the menu says why locked items cannot, and all of it is in a small window', async ({
