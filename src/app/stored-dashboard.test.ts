@@ -117,7 +117,7 @@ describe('a saved dashboard', () => {
     ]);
   });
 
-  it('keeps every kind of test value, the cars, the hardware values and the game state', () => {
+  it('keeps every kind of test value, the cars and the hardware values', () => {
     const [first, ...others] = createDefaultLeaderboardField();
     if (first === undefined) throw new Error('No cars');
     const testState: TestState = {
@@ -131,7 +131,6 @@ describe('a saved dashboard', () => {
       ]),
       field: [{ ...first, gameSpecificData: new Map([['Fuel', double(3)]]) }, ...others],
       setHardware: new Map([['button', { type: 'duration', ticks: 5n }]]),
-      gameState: 'inPits',
     };
 
     const restored = saveAndLoad(opened().dashboardPackage, false, false, testState, NO_GUIDES);

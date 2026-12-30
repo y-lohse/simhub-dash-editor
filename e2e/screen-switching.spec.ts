@@ -19,7 +19,6 @@ const centreRed = async (page: Page) =>
 const RED = { Race: 0xff, 'Pit lane': 0x80, Garage: 0x20, Broken: 0xc0 };
 
 const screens = (page: Page) => page.getByRole('list', { name: 'Screens of ScreenSwitching' });
-const gameState = (page: Page) => page.getByRole('group', { name: 'Game state' });
 
 async function expectShown(page: Page, name: keyof typeof RED) {
   await expect(screens(page).getByRole('button', { name, exact: true })).toHaveAttribute(
@@ -32,14 +31,8 @@ async function expectShown(page: Page, name: keyof typeof RED) {
   await expect.poll(() => centreRed(page)).toBe(RED[name]);
 }
 
-async function chooseGameState(page: Page, label: 'Driving' | 'In pits' | 'Idle') {
-  await gameState(page).getByText(label, { exact: true }).click();
-}
-
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Screens' });
 const screen = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
-const radio = (page: Page, name: 'Driving' | 'In pits' | 'Idle') =>
-  gameState(page).getByRole('radio', { name });
 const lapInvalidated = (page: Page) =>
   page
     .getByRole('complementary', { name: 'Properties and test values' })
@@ -75,18 +68,18 @@ test.beforeEach(async ({ page }) => {
   await page.getByLabel('Open a dashboard folder').setInputFiles(fixture);
 });
 
-test('the canvas shows the screen of the game state, driving by default', async ({ page }) => {
-  await expect(radio(page, 'Driving')).toBeChecked();
+test('the top bar has no game state selector and a pits-only screen stays when picked', async ({
+  page,
+}) => {
   await expectShown(page, 'Race');
-  await expect(page.getByRole('banner')).not.toContainText('Auto');
+  const bar = page.getByRole('banner');
+  await expect(bar.getByRole('group', { name: 'Game state' })).toHaveCount(0);
+  await expect(bar).not.toContainText(/Driving|In pits|Idle|Auto/);
   await expect(nav(page)).not.toContainText('Auto');
-
-  await chooseGameState(page, 'In pits');
+  await screen(page, 'Pit lane').click();
   await expectShown(page, 'Pit lane');
-  await chooseGameState(page, 'Idle');
-  await expectShown(page, 'Garage');
-  await chooseGameState(page, 'Driving');
-  await expectShown(page, 'Race');
+  await someFrames(page);
+  await expectShown(page, 'Pit lane');
 });
 
 test('an input that turns a screen formula off moves the canvas', async ({ page }) => {
@@ -135,43 +128,26 @@ test('an added screen stays while the game does', async ({ page }) => {
   await expect(screen(page, 'Screen 5')).toHaveAttribute('aria-pressed', 'true');
   await someFrames(page);
   await expect(screen(page, 'Screen 5')).toHaveAttribute('aria-pressed', 'true');
-  await chooseGameState(page, 'Idle');
+  await page.getByRole('checkbox', { name: 'Driving' }).uncheck();
+  await openTestValues(page);
+  await lapInvalidated(page).check();
   await expectShown(page, 'Garage');
-});
-
-test('a click on the chosen game state goes back to the game, by key too', async ({ page }) => {
-  await expectShown(page, 'Race');
-  await screen(page, 'Garage').click();
-  await expectShown(page, 'Garage');
-  await chooseGameState(page, 'Driving');
-  await expectShown(page, 'Race');
-
-  await screen(page, 'Garage').click();
-  await expectShown(page, 'Garage');
-  await radio(page, 'Driving').focus();
-  await page.keyboard.press('Space');
-  await expectShown(page, 'Race');
-
-  await screen(page, 'Garage').click();
-  await radio(page, 'Driving').focus();
-  await page.keyboard.press('ArrowRight');
-  await expectShown(page, 'Pit lane');
 });
 
 test('the screen does not change while the mouse button is down', async ({ page }) => {
   await expectShown(page, 'Race');
+  await openTestValues(page);
   await press(page);
-  await radio(page, 'Driving').focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(radio(page, 'In pits')).toBeChecked();
+  await lapInvalidated(page).focus();
+  await page.keyboard.press('Space');
+  await expect(lapInvalidated(page)).toBeChecked();
   await someFrames(page);
   await expectShown(page, 'Race');
   await page.mouse.up();
-  await expectShown(page, 'Pit lane');
+  await expectShown(page, 'Garage');
 
-  // Nor a screen picked by hand, which is let go once the button is.
-  await chooseGameState(page, 'Driving');
-  await openTestValues(page);
+  await lapInvalidated(page).uncheck();
+  await expectShown(page, 'Race');
   await screen(page, 'Broken').click();
   await expectShown(page, 'Broken');
   await press(page);

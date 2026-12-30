@@ -1,7 +1,15 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { at, exported, expectNoConsoleErrors, keys, open as openFolder } from './canvas';
-import { fileAction, fileRow, items, screenNav, screensOf, treeItem } from './editor';
+import {
+  fileAction,
+  fileRow,
+  items,
+  openTestValues,
+  screenNav,
+  screensOf,
+  treeItem,
+} from './editor';
 
 // See widget-canvas.spec.ts: "Race" and "Pits" of the dashboard Widgets, Outer.djson with the screens
 // "Open" and "Closed", and widgets with one screen: Dial.djson ("Dial"), Hidden.djson ("Secret") and
@@ -240,14 +248,31 @@ test('items dropped on the row of a widget go to its only screen', async ({ page
 test('the settings follow the canvas until one is changed, then stay with their screen', async ({
   page,
 }) => {
-  const game = page.getByRole('group', { name: 'Game state' });
   await expect(screenSettings(page).getByRole('heading', { name: 'Race' })).toBeVisible();
-  await game.getByText('In pits').click();
+  await screenSettings(page).getByRole('button', { name: 'Add formula to on/off formula' }).click();
+  const editor = region(page, 'Formula editor');
+  await expect(editor.getByRole('textbox', { name: 'Formula text' })).toBeFocused();
+  await page.keyboard.insertText('if([LapInvalidated], 0, 1)');
+  await expect(screenSettings(page).getByLabel('Result')).toHaveText('1');
+  await page.evaluate('document.activeElement.blur()');
+  await keys(page, 'Escape');
+  await expect(editor).toHaveCount(0);
+
+  // With Race off, Pits is the only screen left.
+  const invalid = page
+    .getByRole('tabpanel', { name: 'Test values' })
+    .getByRole('group', { name: 'DataCorePlugin.GameData.LapInvalidated', exact: true })
+    .getByRole('switch');
+  await openTestValues(page);
+  await invalid.check();
+  await page.getByRole('tab', { name: 'Properties' }).click();
   await expectRows(page, { canvas: 'Pits', settings: 'Pits' });
   await expect(screenSettings(page).getByRole('heading', { name: 'Pits' })).toBeVisible();
 
   await screenSettings(page).getByRole('checkbox', { name: 'Idle' }).check();
-  await game.getByText('Driving').click();
+  await openTestValues(page);
+  await invalid.uncheck();
+  await page.getByRole('tab', { name: 'Properties' }).click();
   await expectRows(page, { canvas: 'Race', settings: 'Pits' });
   await expect(screenSettings(page)).toContainText('The canvas shows “Race”.');
 });

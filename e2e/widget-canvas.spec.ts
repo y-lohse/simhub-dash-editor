@@ -220,20 +220,27 @@ test('a widget in a widget: the path goes back to any level, and the views come 
   await expect(zoom(page)).toHaveText(zoomed ?? '');
 });
 
-test('a screen of the widget picked by hand is shown for the same copy, until the game is', async ({
-  page,
-}) => {
+test('a screen picked by hand stays with the same widget copy', async ({ page }) => {
   await openFolder(page, fixture);
+  await page.getByRole('button', { name: 'Add formula to on/off formula' }).click();
+  const editor = page.getByRole('region', { name: 'Formula editor' });
+  await editor.getByRole('textbox', { name: 'Formula text' }).pressSequentially('[SpeedKmh] < 200');
+  await editor.getByRole('button', { name: 'Close' }).click();
   await expectColour(page, 800, 120, 275, GREEN);
   await doubleClick(page, 800, 120, 275);
   await screen(page, 'Closed').click();
   await expectColour(page, 300, 150, 75, MAGENTA);
   await expect(path(page)).toHaveText(/^Widgets›outer/);
-  await page.getByRole('group', { name: 'Game state' }).getByText('Driving').click();
+  await screen(page, 'Open').click();
   await expect(screen(page, 'Open')).toHaveAttribute('aria-pressed', 'true');
+  await expectColour(page, 300, 100, 75, GREEN);
 
-  // The dashboard goes on with the screen the widget is on, whatever the game does.
-  await page.getByRole('group', { name: 'Game state' }).getByText('In pits').click();
+  // Race turns off, but the opened copy belongs to Race.
+  await openTestValues(page);
+  const speed = page.getByRole('textbox', { name: 'DataCorePlugin.GameData.SpeedKmh' });
+  await speed.fill('200');
+  await speed.blur();
+  await frame(page);
   await expect(path(page)).toHaveText(/^Widgets›outer/);
   await back(page, 'Widgets');
   await expect(screen(page, 'Race')).toHaveAttribute('aria-pressed', 'true');
