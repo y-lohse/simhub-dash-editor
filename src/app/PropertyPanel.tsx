@@ -6,6 +6,7 @@ import { setActions } from '../model/button-item';
 import { updateItem } from '../model/edit-dashboard';
 import { settingDefault, settingState } from '../model/item-settings';
 import { passedName, withoutPassedValue } from '../model/received-values';
+import { settingChange } from './field-value';
 import { CONTROL_OFFSET } from './FieldRow';
 import { FormulaButton } from './FormulaButton';
 import { FormulaCard } from './FormulaCard';
@@ -231,9 +232,7 @@ function Panel({
       <SettingSections
         settings={settings}
         ownTitle={item.kind === 'Opaque' ? null : typeLabel(item)}
-        marked={(setting) =>
-          hasFormula(setting) || settingState(item, setting.key).state !== 'absent'
-        }
+        marked={(setting) => settingChange(item, setting, hasFormula(setting)).marked}
         // A part with a formula is read-only, so the parts cannot be changed together.
         together={(set) => !(live && set.some(hasFormula))}
         field={field}

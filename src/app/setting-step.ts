@@ -4,13 +4,8 @@ import { itemAtPath } from '../model/containers';
 import { ITEM_ID, type DashboardPackage, type Item, type ItemId } from '../model/dashboard';
 import { updateScreen, updateScreenItem } from '../model/edit-dashboard';
 import { withImageSize } from '../model/image-size';
-import {
-  settingDefault,
-  withoutSetting,
-  withSetting,
-  type SettingValue,
-} from '../model/item-settings';
-import { looksSame, ownValue } from './field-value';
+import { withoutSetting, withSetting, type SettingValue } from '../model/item-settings';
+import { looksSame, ownValue, resetDefault } from './field-value';
 import type { Gesture } from './history';
 import type { NumberControl, Setting } from './setting-table';
 
@@ -125,7 +120,7 @@ export function removeSettings(
 ): DashboardPackage {
   return updateTargets(current, targets, (item) => {
     const next = settings
-      .filter(({ key }) => all || settingDefault(item.kind, key) !== undefined)
+      .filter((setting) => all || resetDefault(item, setting) !== undefined)
       .reduce((edited, { key }) => withoutSetting(edited, key), item);
     return sized(item, next, settings, current, targets);
   });
