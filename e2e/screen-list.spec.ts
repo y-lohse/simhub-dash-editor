@@ -100,6 +100,20 @@ test('arrows move and fold without opening; Enter opens and F2 renames', async (
   await expect(page.getByRole('textbox', { name: 'Name of Pits' })).toBeFocused();
 });
 
+test('Delete on a row leaves the item selected on the canvas', async ({ page }) => {
+  const item = treeItem(page, 'WidgetItem', 'left');
+  await item.click();
+  await expect(item).toHaveAttribute('aria-selected', 'true');
+  await fileRow(page, 'Dial').focus();
+  await keys(page, 'Delete', 'Backspace');
+  await screen(page, 'Widgets', 'Race').focus();
+  await keys(page, 'Delete');
+  // The next key acts on the same item, so nothing before it was still to come.
+  await keys(page, 'ControlOrMeta+d');
+  await expect(treeItem(page, 'WidgetItem', 'left 2')).toHaveCount(1);
+  await expect(item).toHaveCount(1);
+});
+
 test('adding, undoing and deleting keep a widget and its only screen separate', async ({
   page,
 }) => {

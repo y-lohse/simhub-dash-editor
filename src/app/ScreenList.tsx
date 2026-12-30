@@ -55,6 +55,7 @@ export function ScreenTree({ children, onAdd }: { children: ReactNode; onAdd: ()
       <ul
         role="tree"
         aria-label="Screens"
+        data-ignores-delete
         className={Tree.classes.root}
         onKeyDown={(event) => {
           const row = event.target;

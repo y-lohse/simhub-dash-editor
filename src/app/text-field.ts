@@ -15,6 +15,11 @@ export function hasOwnEsc(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest('[data-own-esc]') !== null;
 }
 
+/** Whether `target` is in a list where Delete must not act on the items selected elsewhere. */
+export function ignoresDelete(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('[data-ignores-delete]') !== null;
+}
+
 /** Whether `target` is in a list with keys of its own, such as Delete, which are not the items'. */
 export function hasOwnKeys(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest('[data-own-keys]') !== null;
