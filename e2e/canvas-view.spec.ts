@@ -222,11 +222,14 @@ test('another shown screen fits; live frames do not move the view', async ({ pag
   await page.waitForTimeout(500);
   await expect(level(page)).toHaveText('100%');
 
-  // In live mode the game state changes the shown screen by itself.
-  await page.getByRole('group', { name: 'Game state' }).getByText('In pits').click();
+  await openTestValues(page);
+  await page
+    .getByRole('group', { name: 'DataCorePlugin.GameData.LapInvalidated', exact: true })
+    .getByRole('switch')
+    .check();
   await expect(level(page)).toHaveText(fitted);
   await button(page, 'Zoom to 100%').click();
-  await page.getByRole('button', { name: 'Garage', exact: true }).click();
+  await page.getByRole('button', { name: 'Pit lane', exact: true }).click();
   await expect(level(page)).toHaveText(fitted);
 
   await button(page, 'Zoom to 100%').click();

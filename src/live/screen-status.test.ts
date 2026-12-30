@@ -4,7 +4,7 @@ import type { JsonObject } from '../model/dashboard';
 import { parseDjson } from '../model/parse-djson';
 import { computeDashboardFrame } from './compute-frame';
 import { createLiveState } from './live-state';
-import { overlayShowing, screenFormulaResult } from './screen-choice';
+import { screenFormulaResult } from './screen-choice';
 
 function file(fileName: string, screens: JsonObject[]) {
   const read = parseDjson(strToU8(JSON.stringify({ Screens: screens })), fileName);
@@ -35,8 +35,8 @@ describe('what a screen formula gave last', () => {
     expect(enabled(2)).toMatchObject({ value: false, result: 'x' });
     expect(enabled(2)?.problems).toHaveLength(1);
     expect(enabled(3)).toBeNull();
-    expect(overlayShowing(state, main, 4)).toBe(true);
-    expect(overlayShowing(state, main, 5)).toBe(false);
+    expect(screenFormulaResult(state, main, 4, 'OverlayTriggerExpression')?.value).toBe(true);
+    expect(screenFormulaResult(state, main, 5, 'OverlayTriggerExpression')?.value).toBe(false);
   });
 
   it('keeps where a broken formula fails, for the editor to mark it', () => {

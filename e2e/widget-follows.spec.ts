@@ -35,11 +35,11 @@ test('an opened widget follows its copy, and a screen picked in it stays until t
   await shown(page, 'Dirty');
   await expect(path(page)).toContainText('lamp');
 
-  // SimHub keeps "Dirty" when "Clean" is back on, so a picked screen stays, until a click.
+  // SimHub keeps "Dirty" when "Clean" is back on, so a picked screen stays.
   await screen(page, 'Spare').click();
   await invalidated.uncheck();
+  await frame(page);
+  await frame(page);
   await shown(page, 'Spare');
-  await page.getByRole('group', { name: 'Game state' }).getByText('Driving').click();
-  await shown(page, 'Dirty');
   await expect(path(page)).toContainText('lamp');
 });

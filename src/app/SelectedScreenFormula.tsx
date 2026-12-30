@@ -66,7 +66,7 @@ export function SelectedScreenFormula({
       onChange={actions.write}
       onRemove={text === '' || locked !== null ? null : actions.removeFormula}
       onClose={actions.closeFormula}
-      result={value?.shown ?? null}
+      result={value ?? null}
       notComputed={text.trim() === '' ? 'There is no formula yet. Type one.' : 'Not computed yet.'}
       values={values}
       onValuesChange={onValuesChange}

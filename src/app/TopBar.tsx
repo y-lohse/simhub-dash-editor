@@ -1,6 +1,4 @@
 import { Button, Group, Menu, Title } from '@mantine/core';
-import type { GameState } from '../live/screen-choice';
-import { GameStateControl } from './GameStateControl';
 import { ModeControl, type CanvasMode } from './ModeControl';
 import type { SaveStatus as Status } from './saver';
 import { SaveStatus } from './SaveStatus';
@@ -12,9 +10,6 @@ interface Props {
   onOpenFolder: () => void;
   mode: CanvasMode;
   onModeChange: (mode: CanvasMode) => void;
-  gameState: GameState;
-  onGameStateChange: (gameState: GameState) => void;
-  onGameStatePick: () => void;
   onExport: () => void;
   saveStatus: Status;
 }
@@ -26,9 +21,6 @@ export function TopBar({
   onOpenFolder,
   mode,
   onModeChange,
-  gameState,
-  onGameStateChange,
-  onGameStatePick,
   onExport,
   saveStatus,
 }: Props) {
@@ -62,12 +54,6 @@ export function TopBar({
       </Group>
       <Group wrap="nowrap" gap="sm" style={{ flexShrink: 0 }}>
         <ModeControl mode={mode} onModeChange={onModeChange} />
-        <GameStateControl
-          disabled={mode === 'static'}
-          gameState={gameState}
-          onGameStateChange={onGameStateChange}
-          onPick={onGameStatePick}
-        />
         <Button size="xs" onClick={onExport}>
           Export to SimHub
         </Button>

@@ -3,7 +3,7 @@
 // live frame says about it.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LiveState } from '../live/live-state';
-import { overlayShowing, screenFormulaResult } from '../live/screen-choice';
+import { screenFormulaResult } from '../live/screen-choice';
 import type { DashboardFile, DashboardPackage, Screen } from '../model/dashboard';
 import { renameScreen, updateFile } from '../model/edit-dashboard';
 import { fileIdentity, fileWithIdentity } from '../model/file-identity';
@@ -33,18 +33,10 @@ import { isTextField } from './text-field';
 import { useKeyDown } from './use-key-down';
 import type { OnEdit } from './use-setting-edit';
 
-/** A screen formula's last computation; `held` says whether it was above zero. */
-export interface ScreenFormulaValue {
-  readonly shown: ShownResult;
-  readonly held: boolean;
-}
-
 /** What the last sampled frame says about the screen. */
 export interface ScreenStatus {
-  readonly enabled: ScreenFormulaValue | null;
-  readonly trigger: ScreenFormulaValue | null;
-  /** For an overlay of the main file. */
-  readonly showing: boolean;
+  readonly enabled: ShownResult | null;
+  readonly trigger: ShownResult | null;
 }
 
 export interface InspectedScreen {
@@ -165,21 +157,16 @@ export function useScreenSettings({
       computed: live,
     } = current.current;
     if (of === undefined || !live || sampledScreen === null) return;
-    const value = (key: ScreenFormulaKey): ScreenFormulaValue | null => {
+    const value = (key: ScreenFormulaKey): ShownResult | null => {
       const found = screenFormulaResult(state, of, index, key);
-      return found === null
-        ? null // A screen formula sets no property, so only its result is shown.
-        : {
-            shown: shownResult({ ...found, value: undefined }),
-            held: found.value === true,
-          };
+      // A screen formula sets no property, so only its result is shown.
+      return found === null ? null : shownResult({ ...found, value: undefined });
     };
     const next = {
       identity: sampledScreen,
       status: {
         enabled: value('ScreenEnabledExpression'),
         trigger: value('OverlayTriggerExpression'),
-        showing: overlayShowing(state, of, index),
       },
     };
     setSampled((previous) =>

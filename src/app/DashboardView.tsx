@@ -157,7 +157,7 @@ export function DashboardView({
   const screenPick = useScreenPick(dashboardPackage);
   const { pick } = screenPick;
   const { held: selected, above } = pick;
-  const { setValues, field, setHardware, gameState } = testState;
+  const { setValues, field, setHardware } = testState;
   const fonts = useDashboardFonts(dashboardPackage.fonts);
   const images = useDashboardImages(dashboardPackage);
   const imagesSource = useImagesSource(dashboardPackage);
@@ -231,7 +231,7 @@ export function DashboardView({
     opened,
     takeMoment,
     redraw,
-  } = useLiveScreen(dashboardPackage, computedPick, gameState, testValuesAt, onSample);
+  } = useLiveScreen(dashboardPackage, computedPick, testValuesAt, onSample);
   useRedrawFirst(source !== null && source !== dashboardPackage, redraw);
   useImperativeHandle(takeMomentRef, () => takeMoment, [takeMoment]);
   const autoShown = { fileName: main.fileName, screenIndex: choice?.screenIndex ?? 0 };
@@ -576,11 +576,6 @@ export function DashboardView({
           if (next === 'static') screenPick.hold(shown);
           setMode(next);
         }}
-        gameState={gameState}
-        onGameStateChange={(next) => {
-          onTestStateChange({ gameState: next });
-        }}
-        onGameStatePick={screenPick.follow}
         onExport={onExport}
         saveStatus={saveStatus}
       />

@@ -95,7 +95,7 @@ function Panel({ inspected, isMain, underWidget, roles, ignoredHere, onCanvas, a
           <FormulaCard
             name={name}
             binding={{ property: key, mode: formulaMode(written), formula: expression }}
-            result={value?.shown ?? null}
+            result={value ?? null}
             problems={[]}
             open={open}
             action={button}
@@ -237,11 +237,6 @@ function Panel({ inspected, isMain, underWidget, roles, ignoredHere, onCanvas, a
           The canvas shows “{onCanvas}”.
         </Text>
       )}
-      {roles && (
-        <Text size="xs" role="status" aria-label="Screen status">
-          {statusText(inspected, isMain, overlay)}
-        </Text>
-      )}
       {roles && ignoredHere && (
         <Text size="xs" c="dimmed">
           The widget item opened here ignores roles and the on/off formula.
@@ -377,17 +372,6 @@ function Panel({ inspected, isMain, underWidget, roles, ignoredHere, onCanvas, a
       {limit('Minimum time (ms)', 'MinimumRefreshIntervalMS', false)}
     </Stack>
   );
-}
-
-function statusText(inspected: InspectedScreen, isMain: boolean, overlay: boolean): string {
-  const { screen, status } = inspected;
-  const blank = (screen.ScreenEnabledExpression?.Expression ?? '').trim() === '';
-  if (status === null || (!blank && status.enabled === null)) {
-    return isMain ? 'Not computed yet.' : 'Computed while a screen of this file is on the canvas.';
-  }
-  const on = blank || status.enabled?.held === true;
-  const text = `On now: ${on ? 'yes' : 'no'}.`;
-  return overlay && isMain ? `${text} Showing now: ${on && status.showing ? 'yes' : 'no'}.` : text;
 }
 
 function Row({

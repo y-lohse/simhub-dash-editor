@@ -299,10 +299,3 @@ export function screenFormulaResult(
   const { result, last: value, problems, failure } = binding;
   return { result, value, problems, ...(failure && { failure }) };
 }
-
-/** Whether the overlay screen's trigger and durations have it showing on the last frame. */
-export function overlayShowing(state: LiveState, file: DashboardFile, index: number): boolean {
-  const screen = file.dashboard.Screens?.[index];
-  const key = screenKey(file.fileName, screenIdentity(screen, index));
-  return (state.overlays.get(key)?.shownSinceMs ?? null) !== null;
-}
