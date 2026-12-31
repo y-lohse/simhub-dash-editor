@@ -1,13 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { readSaved, writeSaved } from './browser-store';
-import {
-  hasUnexportedChanges,
-  picturesAreCurrent,
-  restoredDocument,
-  type OpenDocument,
-} from './open-document';
+import type { DashboardPackage } from '../model/dashboard';
+import { readSaved } from './browser-store';
+import { reopenedPlace, type OpenedPlace } from './known-files';
+import { restoredDocument, type OpenDocument } from './open-document';
+import { placeOf } from './place';
+import { saveInBrowser } from './save-in-browser';
 import { createSaver, failureReason, type SaveStatus } from './saver';
-import { fromStored, toStored, type RestoreResult } from './stored-dashboard';
+import { fromStored, placeIn, writtenDashboard, type StoredPlace } from './stored-dashboard';
 
 // Long enough that dragging and typing are not interrupted.
 const PAUSE_MS = 500;
@@ -19,6 +18,7 @@ const PAUSE_MS = 500;
 export function useSaving(
   opened: OpenDocument | null,
   onRestored: (document: OpenDocument | null, error: string | null) => void,
+  storedPlace: (document: OpenDocument) => StoredPlace | null,
 ): SaveStatus {
   const [status, setStatus] = useState<SaveStatus>({ kind: 'saved' });
   const [saver] = useState(() => createSaver(setStatus, PAUSE_MS));
@@ -27,17 +27,12 @@ export function useSaving(
 
   useEffect(() => {
     let cancelled = false;
-    void readSaved()
-      .then((record): RestoreResult | null => (record === undefined ? null : fromStored(record)))
-      .catch((reason: unknown): RestoreResult => ({ ok: false, error: failureReason(reason) }))
-      .then((result) => {
+    void restore()
+      .catch((reason: unknown) => ({ document: null, error: failureReason(reason) }))
+      .then(({ document, error }) => {
         if (cancelled) return;
-        if (result === null || !result.ok) {
-          onRestored(null, result?.error ?? null);
-          return;
-        }
-        saved.current = restoredDocument(result);
-        onRestored(saved.current, null);
+        saved.current = document;
+        onRestored(document, error);
       });
     return () => {
       cancelled = true;
@@ -52,21 +47,8 @@ export function useSaving(
     saved.current = opened;
     // Opening and exporting are single actions: nothing to wait for.
     const now = previous?.id !== opened.id || previous.exported !== opened.exported;
-    const { dashboardPackage, guides } = opened.history.present;
-    saver.change(
-      () =>
-        writeSaved(
-          toStored(
-            dashboardPackage,
-            hasUnexportedChanges(opened),
-            !picturesAreCurrent(opened),
-            opened.testState,
-            guides,
-          ),
-        ),
-      now,
-    );
-  }, [opened, saver]);
+    saver.change(() => saveInBrowser(opened, storedPlace(opened)), now);
+  }, [opened, saver, storedPlace]);
 
   // An asynchronous write started as the page closes may not finish; hiding comes earlier.
   useEffect(() => {
@@ -89,4 +71,28 @@ export function useSaving(
   }, [open]);
 
   return status;
+}
+
+async function restore(): Promise<{ document: OpenDocument | null; error: string | null }> {
+  const record = await readSaved();
+  if (record === undefined) return { document: null, error: null };
+  const result = fromStored(record);
+  if (!result.ok) return { document: null, error: result.error };
+  const place = await restoredPlace(record, result.dashboardPackage);
+  return { document: { ...restoredDocument(result), place }, error: null };
+}
+
+async function restoredPlace(
+  record: unknown,
+  dashboardPackage: DashboardPackage,
+): Promise<OpenedPlace | null> {
+  const stored = placeIn(record);
+  if (stored === null) return null;
+  const { place, folderName, files } = stored;
+  return reopenedPlace(
+    placeOf(place.handle),
+    place,
+    { folderName, main: dashboardPackage.main.fileName, files },
+    writtenDashboard(dashboardPackage),
+  );
 }

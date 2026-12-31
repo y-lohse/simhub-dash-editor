@@ -16,6 +16,7 @@ import {
   selected,
 } from './canvas';
 import { items, status, topLevelItems, treeItem } from './editor';
+import { withoutUserFiles } from './user-files';
 
 // An 800 × 480 screen with, each holding one rectangle "in …": "padded" (40–340 × 40–220, padding
 // 20), "stack" (40–240 × 260–460, stacking down, its rectangle 40 high), "turned" (500–700 ×
@@ -63,6 +64,7 @@ async function enter(page: Page, x: number, y: number) {
 }
 
 test('each type is added by a click on a new dashboard, one undo step each', async ({ page }) => {
+  await withoutUserFiles(page);
   await page.goto('/');
   await page
     .getByRole('region', { name: 'Open a dashboard' })

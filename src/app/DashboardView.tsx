@@ -34,6 +34,7 @@ import { DeleteWidgetDialog } from './DeleteWidgetDialog';
 import { FontFilesContext, FontsContext } from './font-context';
 import { ImagesContext } from './images-context';
 import { ImagesTab } from './ImagesTab';
+import type { OpenFile } from './FileSaveStatus';
 import { FormulaProblems } from './FormulaProblems';
 import { GridGuidesDialog } from './GridGuidesDialog';
 import { SelectedFormula } from './SelectedFormula';
@@ -113,6 +114,8 @@ interface Props {
   testState: TestState;
   onTestStateChange: (change: Partial<TestState>) => void;
   saveStatus: SaveStatus;
+  /** Null when the browser only keeps the dashboard. */
+  userFile: OpenFile | null;
   onExport: () => void;
   /** Given the way to take a moment of the dashboard, for its pictures. */
   takeMomentRef: RefObject<TakeMoment | null>;
@@ -138,6 +141,7 @@ export function DashboardView({
   testState,
   onTestStateChange,
   saveStatus,
+  userFile,
   onExport,
   takeMomentRef,
   onEdit,
@@ -566,10 +570,12 @@ export function DashboardView({
         }}
         onExport={onExport}
         saveStatus={saveStatus}
+        file={userFile}
       />
       <NewDashboardDialog
         opened={widgetActions.creating}
         title="New widget"
+        folderName={null}
         nameProblemOf={(name) => widgetActions.nameProblem(name, null)}
         onCancel={widgetActions.cancel}
         onCreate={(values) => {

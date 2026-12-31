@@ -14,7 +14,9 @@ import { countFormulaErrors } from '../model/formula-errors';
 import { dashboardNameProblem, newDashboard } from '../model/new-dashboard';
 import { ExportWarning } from './ExportWarning';
 import type { Gesture, History } from './history';
-import { loadPickedFiles, type LoadResult } from './load-dashboard';
+import { ChangedOutsideDialog } from './ChangedOutsideDialog';
+import { emptyPlace, openPlace } from './known-files';
+import { loadPickedFiles } from './load-dashboard';
 import {
   changeDocument,
   changeTestState,
@@ -29,9 +31,12 @@ import {
 } from './open-document';
 import { NewDashboardDialog, type NewDashboardValues } from './NewDashboardDialog';
 import { OpenDashboard } from './OpenDashboard';
+import { droppedPlace, newFolderProblem, pickFile, pickFolder, savesToFiles } from './pick-place';
+import type { Place } from './place';
 import { ReplaceDialog } from './ReplaceDialog';
 import { SaveContext } from './save-context';
 import { useExport } from './use-export';
+import { useFileSaving } from './use-file-saving';
 import { useSaving } from './use-saving';
 
 export function App() {
@@ -50,6 +55,8 @@ export function App() {
   // Kept while the question closes, so that its words stay.
   const [replacing, setReplacing] = useState<'open' | 'create'>('open');
   const [creating, setCreating] = useState(false);
+  // The folder a new dashboard is made in; null where the browser cannot save to one.
+  const [newPlace, setNewPlace] = useState<Place | null>(null);
   // An export held back by formulas with errors, and whether it was to open another dashboard.
   const [warned, setWarned] = useState<{ errors: number; thenReplace: boolean } | null>(null);
   const latest = useRef(opened);
@@ -59,6 +66,11 @@ export function App() {
     latestNext.current = next;
   }, [opened, next]);
   const { takeMoment, run: runExport, notice, dismiss } = useExport();
+  const onUnreadable = useCallback((reason: string) => {
+    setError(`Cannot open the version on disk: ${reason}`);
+  }, []);
+  const fileSaving = useFileSaving(opened, setOpened, takeMoment, onUnreadable);
+  const changedOutside = fileSaving.status?.kind === 'changed-outside';
 
   const onRestored = useCallback((document: OpenDocument | null, reason: string | null) => {
     setRestoring(false);
@@ -70,35 +82,45 @@ export function App() {
       );
     }
   }, []);
-  const saveStatus = useSaving(opened, onRestored);
+  const saveStatus = useSaving(opened, onRestored, fileSaving.stored);
 
-  const open = (files: Promise<PickedFile[]>) => {
+  const open = (source: Promise<Place | PickedFile[]>) => {
     const id = ++lastOpen.current;
     setLoading(true);
     setError(null);
     setNext(null);
     setWarned(null);
     setCreating(false);
-    void files
-      .then(loadPickedFiles)
-      .catch((reason: unknown): LoadResult => ({
-        ok: false,
+    void source
+      .then(async (picked) => {
+        // First, as it may be the same files that are opened again.
+        await fileSaving.settle();
+        return Array.isArray(picked)
+          ? { ...(await loadPickedFiles(picked)), opened: null }
+          : openPlace(picked);
+      })
+      .catch((reason: unknown) => ({
+        ok: false as const,
         error: `The files could not be read: ${String(reason)}`,
       }))
       .then((result) => {
         // A later open supersedes this one.
         if (id !== lastOpen.current) return;
-        setLoading(false);
         if (!result.ok) {
+          setLoading(false);
           setError(`Cannot open this dashboard: ${result.error}`);
           return;
         }
-        replaceWith(newDocument(id, result.dashboardPackage, result.warnings), 'open');
+        const document = newDocument(id, result.dashboardPackage, result.warnings);
+        void replaceWith({ ...document, place: result.opened }, 'open');
       });
   };
 
-  // Asks first when the open dashboard has changes that were not exported.
-  const replaceWith = (document: OpenDocument, action: 'open' | 'create') => {
+  // Asks first when the open dashboard has changes that no file of the user holds.
+  const replaceWith = async (document: OpenDocument, action: 'open' | 'create') => {
+    await fileSaving.settle();
+    if (document.id !== lastOpen.current) return;
+    setLoading(false);
     if (latest.current !== null && hasUnexportedChanges(latest.current)) {
       setReplacing(action);
       setNext(document);
@@ -116,10 +138,30 @@ export function App() {
       dashboardId: crypto.randomUUID(),
       screenId: crypto.randomUUID(),
     });
-    replaceWith(createdDocument(id, dashboardPackage), 'create');
+    const place = newPlace === null ? null : emptyPlace(newPlace);
+    void replaceWith({ ...createdDocument(id, dashboardPackage), place }, 'create');
+  };
+  /** Opens Chrome's dialog, which only a click may do; a cancelled one changes nothing. */
+  const pick = (picking: Promise<Place | null>, onPicked: (place: Place) => unknown) => {
+    void picking
+      .then((place) => (place === null ? null : onPicked(place)))
+      .catch((reason: unknown) => {
+        setError(`Cannot open this: ${String(reason)}`);
+      });
   };
   const askNew = () => {
-    setCreating(true);
+    if (!savesToFiles()) {
+      setNewPlace(null);
+      setCreating(true);
+      return;
+    }
+    pick(pickFolder(), async (place) => {
+      const problem = await newFolderProblem(place);
+      setError(problem);
+      if (problem !== null) return;
+      setNewPlace(place);
+      setCreating(true);
+    });
   };
 
   const openedId = opened?.id;
@@ -128,9 +170,10 @@ export function App() {
     (change: (history: History) => History) => {
       // Undo keys still arrive while the question is open.
       if (openedId === undefined || creating || next !== null || warned !== null) return;
+      if (changedOutside) return;
       setOpened((document) => changeDocument(document, openedId, change));
     },
-    [openedId, creating, next, warned],
+    [openedId, creating, next, warned, changedOutside],
   );
 
   const changeGuides = useCallback(
@@ -176,11 +219,16 @@ export function App() {
       Promise.resolve(files.map((file) => ({ path: file.webkitRelativePath || file.name, file }))),
     );
   };
+  const openPicked = (place: Place) => {
+    open(Promise.resolve(place));
+  };
   const openFile = () => {
-    fileInput.current?.click();
+    if (savesToFiles()) pick(pickFile(), openPicked);
+    else fileInput.current?.click();
   };
   const openFolder = () => {
-    folderInput.current?.click();
+    if (savesToFiles()) pick(pickFolder(), openPicked);
+    else folderInput.current?.click();
   };
 
   // Only file drags: text dragged within a field keeps its default behaviour.
@@ -207,6 +255,7 @@ export function App() {
       style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
       // For tests to wait on; absent while no dashboard is open, so that loading is not "saved".
       data-save-state={opened === null ? undefined : saveStatus.kind}
+      data-file-state={opened?.place == null ? undefined : (fileSaving.status?.kind ?? 'opening')}
       onDragOver={(event) => {
         if (!hasFiles(event)) return;
         event.preventDefault();
@@ -221,7 +270,11 @@ export function App() {
         // Images dropped on the canvas or their list are taken there.
         if (!hasFiles(event) || event.defaultPrevented) return;
         event.preventDefault();
-        if (!restoring) open(droppedFiles(event.dataTransfer));
+        if (restoring) return;
+        // Both take what they need from the event now.
+        const readFiles = droppedFiles(event.dataTransfer);
+        const dropped = droppedPlace(event.dataTransfer);
+        open(dropped.then<Place | PickedFile[]>((place) => place ?? readFiles()));
       }}
     >
       <input
@@ -245,6 +298,7 @@ export function App() {
       <NewDashboardDialog
         opened={creating}
         title="New dashboard"
+        folderName={newPlace?.name ?? null}
         nameProblemOf={dashboardNameProblem}
         onCancel={() => {
           setCreating(false);
@@ -265,6 +319,11 @@ export function App() {
               </Button>
             </Group>
           </OpenDashboard>
+          {!savesToFiles() && (
+            <Text size="sm" c="dimmed" ta="center">
+              This browser cannot save dashboards to your files, which Chrome and Edge can.
+            </Text>
+          )}
           {loading && <Text>Loading…</Text>}
           {errorAlert}
         </Stack>
@@ -282,6 +341,15 @@ export function App() {
                 setOpened((document) => changeTestState(document, opened.id, change));
               }}
               saveStatus={saveStatus}
+              userFile={
+                opened.place === null
+                  ? null
+                  : {
+                      name: opened.place.place.name,
+                      status: fileSaving.status,
+                      onAllow: fileSaving.allow,
+                    }
+              }
               onExport={() => {
                 requestExport(false);
               }}
@@ -298,6 +366,7 @@ export function App() {
           <ReplaceDialog
             action={replacing}
             asking={next !== null && warned === null}
+            unsavedTo={opened.place?.place.name ?? null}
             onCancel={() => {
               setNext(null);
             }}
@@ -305,6 +374,11 @@ export function App() {
             onExport={() => {
               requestExport(true);
             }}
+          />
+          <ChangedOutsideDialog
+            asking={changedOutside && next === null}
+            name={opened.place?.place.name ?? ''}
+            onChoose={fileSaving.choose}
           />
           <ExportWarning
             errors={warned?.errors ?? 0}
@@ -326,6 +400,16 @@ export function App() {
           >
             {loading && <Alert variant="filled">Loading…</Alert>}
             {errorAlert}
+            {fileSaving.notice !== null && (
+              <Alert
+                variant="filled"
+                withCloseButton
+                closeButtonLabel="Dismiss"
+                onClose={fileSaving.dismiss}
+              >
+                {fileSaving.notice}
+              </Alert>
+            )}
             {notice !== null && (
               <Alert
                 color="yellow"

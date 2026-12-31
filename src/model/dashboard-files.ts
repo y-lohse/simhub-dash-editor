@@ -197,7 +197,8 @@ function isTopLevel(path: string): boolean {
 
 const osJunkNames = new Set(['.ds_store', 'thumbs.db', 'desktop.ini']);
 
-function isOsJunk(path: string): boolean {
+/** Whether the system made the file by itself, such as `.DS_Store`. */
+export function isOsJunk(path: string): boolean {
   const segments = path.split('/');
   const fileName = segments[segments.length - 1] ?? '';
   return (

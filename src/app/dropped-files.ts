@@ -22,21 +22,22 @@ export function droppedImages(event: {
 }
 
 /**
- * The files of a drop, folders walked recursively. Must be called synchronously in the drop
- * handler: the browser empties the DataTransfer once the handler returns.
+ * Reads the files of a drop, folders walked recursively. Must be called synchronously in the drop
+ * handler, as the browser empties the DataTransfer once that returns; what it gives can wait.
  */
-export function droppedFiles(dataTransfer: DataTransfer): Promise<PickedFile[]> {
+export function droppedFiles(dataTransfer: DataTransfer): () => Promise<PickedFile[]> {
   const entries = [...dataTransfer.items]
     .filter((item) => item.kind === 'file')
     .map((item) => item.webkitGetAsEntry());
   const files = [...dataTransfer.files];
-  // Drops built by scripts carry files without file system entries.
-  if (entries.length === 0 || entries.some((entry) => entry === null)) {
-    return Promise.resolve(files.map((file) => ({ path: file.name, file })));
-  }
-  return Promise.all(entries.flatMap((entry) => (entry === null ? [] : [walk(entry)]))).then(
-    (lists) => lists.flat(),
-  );
+  return async () => {
+    // Drops built by scripts carry files without file system entries.
+    if (entries.length === 0 || entries.some((entry) => entry === null)) {
+      return files.map((file) => ({ path: file.name, file }));
+    }
+    const lists = entries.flatMap((entry) => (entry === null ? [] : [walk(entry)]));
+    return (await Promise.all(lists)).flat();
+  };
 }
 
 async function walk(entry: FileSystemEntry): Promise<PickedFile[]> {
