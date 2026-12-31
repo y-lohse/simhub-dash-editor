@@ -3,7 +3,15 @@ import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { expect, test, type Download, type Page } from '@playwright/test';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import { canvas, expectNoConsoleErrors } from './canvas';
-import { fileAction, fileRow, openTestValues, saved, screenRow, treeItem } from './editor';
+import {
+  expectCanvasFile,
+  fileAction,
+  fileRow,
+  openTestValues,
+  saved,
+  screenRow,
+  treeItem,
+} from './editor';
 
 const T = (name: string) =>
   `SimHub.Plugins.OutputPlugins.GraphicalDash.Models.${name}, SimHub.Plugins`;
@@ -358,7 +366,7 @@ test('pictures show a renamed widget, and a deleted one leaves none behind', asy
   // Opens the copy, so the canvas shows no screen of the dashboard.
   await fileAction(page, 'Clock', 'Duplicate');
   await expect(widget('Clock 2')).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Opened widget' })).toBeVisible();
+  await expectCanvasFile(page, 'Clock 2');
 
   let files = await exportFiles(page);
   expect(Object.keys(files)).toEqual(expect.arrayContaining(['Clock.djson', 'Clock 2.djson']));

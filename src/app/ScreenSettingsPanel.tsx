@@ -222,14 +222,9 @@ function Panel({ inspected, isMain, roles, ignoredHere, onCanvas, actions }: Pro
 
   return (
     <Stack gap={6} component="section" aria-label="Screen settings">
-      <div>
-        <Title order={2} fz="md" style={{ overflowWrap: 'anywhere' }}>
-          {screenLabel(screen.Name, screenIndex)}
-        </Title>
-        <Text size="xs" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
-          Screen of {file.fileName}
-        </Text>
-      </div>
+      <Title order={2} fz="md" style={{ overflowWrap: 'anywhere' }}>
+        {screenLabel(screen.Name, screenIndex)}
+      </Title>
       {onCanvas !== null && (
         <Text size="xs" c="dimmed">
           The canvas shows “{onCanvas}”.

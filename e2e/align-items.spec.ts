@@ -118,7 +118,7 @@ test('a button that cannot move everything says why, also to the keyboard', asyn
   await open(page, fixture);
   await select(page, 'speed', 'bound');
   const left = button(page, 'Align left');
-  const reason = '“bound”: A formula sets Left, so moving cannot change it.';
+  const reason = '“bound” cannot move sideways: a formula sets Left.';
   await expect(left).toHaveAttribute('aria-disabled', 'true');
   await expect(left).toHaveAccessibleDescription(reason);
   // Reached with the keyboard, which is what shows a tooltip on focus.

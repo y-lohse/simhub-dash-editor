@@ -79,14 +79,9 @@ function Panel({ file, widget, covered, onEdit }: Props) {
 
   return (
     <Stack gap={6} aria-label={`${kind} settings`} component="section">
-      <div>
-        <Title order={2} fz="md" style={{ overflowWrap: 'anywhere' }}>
-          {widgetName(fileName)}
-        </Title>
-        <Text size="xs" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
-          {kind} · {fileName}
-        </Text>
-      </div>
+      <Title order={2} fz="md" style={{ overflowWrap: 'anywhere' }}>
+        {widgetName(fileName)}
+      </Title>
       <Row label="Name">
         {(id) => (
           <DraftField

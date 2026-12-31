@@ -153,7 +153,7 @@ test('ƒ marks a formula, which holds its direction in live mode only', async ({
   if (box === null) throw new Error('No marker');
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await expect(page.getByRole('tooltip')).toHaveText(
-    'A formula sets Left, so moving cannot change it.',
+    '“bound” cannot move sideways: a formula sets Left.',
   );
   // The mark takes no press from the item.
   await page.mouse.down();
@@ -195,7 +195,7 @@ test('one blocked item blocks several; a stacked child names its group', async (
   await expect(selected(page)).toHaveAttribute('data-path', '2.0');
   await expect(marker(page)).toHaveText('▣');
   await expect(marker(page)).toHaveAccessibleName(
-    'The group “stack” lines this item up, so moving cannot change its Top.',
+    '“row” cannot move up or down: the group “stack” sets Top.',
   );
   await drag(page, [500, 70], [530, 120]);
   await expectPosition(page, 'row', 50, 0);
@@ -405,7 +405,7 @@ test('one locked item blocks all that move with it', async ({ page }) => {
   await treeItem(page, 'RectangleItem', 'box').click();
   await treeItem(page, 'RectangleItem', 'bound').click({ modifiers: ['ControlOrMeta'] });
   await expect(marker(page).and(page.locator('[data-path="0"]'))).toHaveAccessibleName(
-    "It is locked, by its own padlock or a container's, so it cannot be moved.",
+    '“box” cannot be moved: it is locked.',
   );
   await blur(page);
   await keys(page, 'ArrowRight', 'ArrowDown');

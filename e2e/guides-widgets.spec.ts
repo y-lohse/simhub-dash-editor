@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoConsoleErrors, keys } from './canvas';
-import { fileAction, fileName, fileRow, saved, treeItem } from './editor';
+import { expectCanvasFile, fileAction, fileName, fileRow, saved, treeItem } from './editor';
 
 // Dial.djson is shown by "left" and by "right"; see widget-canvas.spec.ts.
 const fixture = fileURLToPath(new URL('./fixtures/Widgets', import.meta.url));
@@ -19,7 +19,7 @@ test('a widget keeps its guides when renamed or brought back; a duplicate has it
   await page.getByLabel('Open a dashboard folder').setInputFiles(fixture);
   await expect(treeItem(page, 'WidgetItem', 'left')).toBeVisible({ timeout: 30_000 });
   await fileName(page, 'Dial').click();
-  await expect(page.getByRole('navigation', { name: 'Opened widget' })).toBeVisible();
+  await expectCanvasFile(page, 'Dial');
   await page.getByRole('button', { name: 'Add a vertical guide' }).focus();
   await keys(page, 'Enter');
   const field = page.getByRole('textbox', { name: 'Left of the guide' });

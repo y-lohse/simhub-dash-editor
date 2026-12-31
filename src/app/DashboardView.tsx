@@ -103,7 +103,6 @@ import { useVariables } from './use-variables';
 import { useWidgetActions } from './use-widget-actions';
 import { useWidgetBack } from './use-widget-back';
 import { VariablesTab } from './VariablesTab';
-import { WidgetPath } from './WidgetPath';
 import { writtenScreen } from './written-screen';
 
 const NO_VARIABLES: readonly DashboardVariable[] = [];
@@ -421,7 +420,7 @@ export function DashboardView({
     (shown.fileName === selected.fileName &&
       (opened?.key ?? null) === (computedPick?.opened.length ? computedPick.key : null));
   const follows = { choice: choice?.screenIndex ?? null, pages: opened?.pages ?? [] };
-  const goBack = useWidgetBack({
+  useWidgetBack({
     screenPick,
     shows: follows,
     select: selectItems,
@@ -702,15 +701,6 @@ export function DashboardView({
           bg="dark.8"
           style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 320, minHeight: 0 }}
         >
-          {above.length > 0 && (
-            <WidgetPath
-              dashboardPackage={dashboardPackage}
-              title={title ?? dashboardPackage.folderName}
-              pick={pick}
-              hidden={opened?.hidden ?? false}
-              onBack={goBack}
-            />
-          )}
           <ItemMenu {...menuOf('canvas')}>
             <section
               aria-label="Canvas"

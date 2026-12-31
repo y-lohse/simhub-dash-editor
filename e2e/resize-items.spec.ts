@@ -242,7 +242,7 @@ test('Revision Endurance: "stint" has horizontal handles in static mode only', a
   await expect(handle(page, 'n')).toHaveCount(1);
   await expect(handle(page, 's')).toHaveCount(1);
   await expect(page.getByTestId('position-marker')).toHaveAccessibleName(
-    'A formula sets Width, so resizing cannot change it.',
+    '“stint” keeps its Width when resized: a formula sets it.',
   );
 
   await keys(page, 's');
