@@ -302,7 +302,7 @@ for (const answer of ['Load the version on disk', 'Keep mine and overwrite']) {
 
 test('renaming and deleting a widget does so to its files, and to no other', async ({ page }) => {
   test.slow();
-  const others = {
+  const others: Files = {
     '_Backups/Widgets_b1.djson': 'an older one',
     '.hidden': 'mine',
     '.git/config': 'repository',
@@ -314,6 +314,10 @@ test('renaming and deleting a widget does so to its files, and to no other', asy
   });
   await openPicked(page, 'folder', 'Widgets');
   await fileState(page, 'saved');
+  // Written by others, and no change of the dashboard.
+  others['_Backups/Widgets_b2.djson'] = 'another';
+  others['.hidden'] = 'changed';
+  await putFiles(page, 'Widgets', others);
 
   await fileAction(page, 'Spare', 'Rename');
   const field = page.getByRole('textbox', { name: 'Name of Spare' });
@@ -375,10 +379,13 @@ test('a save that fails says why, and the next one that works removes it', async
     await undo(page);
     await expect(speed(page)).toBeVisible();
   }
+  const failures = () => page.evaluate<number>('window.failures');
+  const before = await failures();
   await rename(page, 'pace');
+  // More than the change and its new pictures ask for: it is tried again by itself.
+  await expect.poll(failures, { timeout: 45_000 }).toBeGreaterThan(before + 2);
   await page.evaluate('window.failWith = null');
 
-  // It is tried again by itself.
   await expect(failure).toHaveCount(0, { timeout: 25_000 });
   await fileState(page, 'saved');
   expect(await fileText(page, 'Editing', 'Editing.djson')).toContain('"Name":"pace"');
@@ -406,6 +413,8 @@ test('a change made during a save is saved after it, one save at a time', async 
   await rename(page, 'second', 'first');
   await saved(page);
   await comeBack(page);
+  // Longer than the pause before a save.
+  await page.waitForTimeout(1500);
   expect(await waiting()).toBe(1);
 
   await page.evaluate('window.beforeWrite = null; window.go()');

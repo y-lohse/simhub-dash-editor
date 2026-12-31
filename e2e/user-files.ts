@@ -16,6 +16,7 @@ export async function useUserFiles(page: Page) {
   await page.addInitScript(`
     window.changes = [];
     window.failWith = null;
+    window.failures = 0;
     const pick = async (kind) => {
       const name = window.nextPick;
       if (name === undefined) throw new DOMException('cancelled', 'AbortError');
@@ -37,7 +38,10 @@ export async function useUserFiles(page: Page) {
 
     const { createWritable } = FileSystemFileHandle.prototype;
     FileSystemFileHandle.prototype.createWritable = async function (...args) {
-      if (window.failWith !== null) throw new DOMException('no', window.failWith);
+      if (window.failWith !== null) {
+        window.failures++;
+        throw new DOMException('no', window.failWith);
+      }
       if (window.beforeWrite) await window.beforeWrite(this.name);
       window.changes.push('write ' + this.name);
       return createWritable.apply(this, args);

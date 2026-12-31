@@ -72,6 +72,12 @@ async function osDrop(page: Page, paths: string[]) {
   }
 }
 
+/** Dropped files can be written once the user allows it, which this Chromium never does. */
+async function expectSavingRefused(page: Page, name: string) {
+  await expect(page.getByRole('alert')).toHaveText(`Changes are not saved to ${name}`);
+  await expect(page.getByRole('button', { name: 'Allow saving' })).toBeVisible();
+}
+
 test('opens Revision Endurance from a .simhubdash file', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('Open a .simhubdash file').setInputFiles(simhubdash);
@@ -89,12 +95,14 @@ test('opens Revision Endurance dropped from the OS as a .simhubdash file', async
   await page.goto('/');
   await osDrop(page, [simhubdash]);
   await expectRevisionEndurance(page);
+  await expectSavingRefused(page, 'Revision Endurance.simhubdash');
 });
 
 test('opens Revision Endurance dropped from the OS as a folder', async ({ page }) => {
   await page.goto('/');
   await osDrop(page, [folder]);
   await expectRevisionEndurance(page);
+  await expectSavingRefused(page, 'Revision Endurance');
   await expectRevisionEnduranceWidgets(page);
 });
 
