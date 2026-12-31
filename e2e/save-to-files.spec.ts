@@ -474,7 +474,8 @@ test('the pictures are redrawn some time after the last change, also after a rel
   await expect(speed(page, 'velocity')).toBeVisible();
 
   const picture = () => fileText(page, 'Editing', 'Editing.djson.png');
-  await expect.poll(picture, { timeout: 40_000 }).toMatch(/PNG/);
+  // A file that is being replaced cannot be read for a moment.
+  await expect.poll(() => picture().catch(() => ''), { timeout: 40_000 }).toMatch(/PNG/);
   await fileState(page, 'saved');
   expect(await changesOnDisk(page)).not.toContain('write Editing.djson');
 

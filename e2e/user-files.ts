@@ -91,6 +91,8 @@ export function filesIn(page: Page, folder: string): Promise<Files> {
     const files = {};
     const walk = async (parent, path) => {
       for await (const [name, handle] of parent.entries()) {
+        // Chrome's own, there only while it writes.
+        if (name.endsWith('.crswap')) continue;
         if (handle.kind === 'directory') await walk(handle, path + name + '/');
         else {
           const bytes = new Uint8Array(await (await handle.getFile()).arrayBuffer());
