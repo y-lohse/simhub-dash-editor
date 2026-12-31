@@ -253,13 +253,18 @@ test('a file changed outside is loaded when nothing is unsaved', async ({ page }
   await expect(question(page)).toHaveCount(0);
   expect(await changesOnDisk(page)).toEqual([]);
 
+  // The notice goes with the next change.
+  await rename(page, 'next', 'outside');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await fileState(page, 'saved');
+
   // One that cannot be read leaves the open dashboard, and is not overwritten.
   await putFiles(page, 'Editing', { 'Editing.djson': '{ half' });
   await comeBack(page);
   await expect(page.getByRole('alert').filter({ hasText: 'Not saved to Editing' })).toContainText(
     'the version on disk cannot be opened',
   );
-  await expect(speed(page, 'outside')).toBeVisible();
+  await expect(speed(page, 'next')).toBeVisible();
   expect(await fileText(page, 'Editing', 'Editing.djson')).toBe('{ half');
 });
 
@@ -276,6 +281,8 @@ for (const answer of ['Load the version on disk', 'Keep mine and overwrite']) {
     await rename(page, 'mine');
 
     await expect(question(page)).toBeVisible();
+    // Keys meant for the editor answer nothing.
+    await page.keyboard.press('Enter');
     await page.keyboard.press('Escape');
     await undo(page);
     await expect(question(page)).toBeVisible();

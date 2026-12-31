@@ -71,7 +71,7 @@ function Form({ folderName, nameProblemOf, onCancel, onCreate }: Omit<Props, 'op
           />
         ) : (
           <Text style={{ overflowWrap: 'anywhere' }}>
-            It is named “{folderName}”, after its folder, and saved there.
+            “{folderName}” is named after its folder and saved there.
           </Text>
         )}
         <Group grow align="flex-start">

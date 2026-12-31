@@ -22,14 +22,14 @@ export function ChangedOutsideDialog({ asking, name, onChoose }: Props) {
       size="lg"
     >
       <Stack>
-        <Text>
+        {/* Neither answer is focused: the question can come up while the user is typing. */}
+        <Text data-autofocus tabIndex={-1} style={{ outline: 'none' }}>
           “{name}” was changed by another program, and you have changes that are not saved to it
           yet. Only one of the two versions can be kept.
         </Text>
         <Group justify="flex-end" gap="sm">
           <Button
             variant="default"
-            data-autofocus
             onClick={() => {
               onChoose('disk');
             }}

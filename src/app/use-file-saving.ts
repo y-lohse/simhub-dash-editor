@@ -49,7 +49,9 @@ export function useFileSaving(
   onUnreadable: (error: string) => void,
 ): FileSaving {
   const [reported, setReported] = useState<{ id: number; status: FileStatus } | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [reloaded, setReloaded] = useState<{ version: DashboardPackage; name: string } | null>(
+    null,
+  );
   const current = useRef<{ id: number; saver: FileSaver } | null>(null);
   const latest = useRef(opened);
   const reloads = useRef(0);
@@ -89,7 +91,7 @@ export function useFileSaving(
           );
         });
         if (instead !== null && latest.current?.id === newId) {
-          setNotice(`“${name}” was changed outside the editor. The new version is loaded.`);
+          setReloaded({ version: loaded.dashboardPackage, name });
         }
       },
       onUnreadable,
@@ -164,9 +166,13 @@ export function useFileSaving(
       const { place, known, planned } = document.place;
       return { handle: place.handle, known, planned };
     }, []),
-    notice,
+    // Until the next change, which shows that it was seen.
+    notice:
+      reloaded !== null && reloaded.version === present
+        ? `“${reloaded.name}” was changed outside the editor. The new version is loaded.`
+        : null,
     dismiss: () => {
-      setNotice(null);
+      setReloaded(null);
     },
   };
 }
