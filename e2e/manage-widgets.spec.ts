@@ -14,6 +14,7 @@ import {
   toggle,
   treeItem,
 } from './editor';
+import { withoutUserFiles } from './user-files';
 
 // The dashboard of widget-canvas.spec.ts: Dial.djson is shown by "left", passed 1 and drawn green, by
 // "right" in the group "box", passed 2 and drawn blue, and by "inner" in Outer.djson. Its fill is red
@@ -115,6 +116,7 @@ test('a new widget with a bound text, placed twice with two values, and undone',
   page,
 }) => {
   await recordTexts(page);
+  await withoutUserFiles(page);
   await page.goto('/');
   await page.getByRole('button', { name: 'New dashboard' }).first().click();
   const dialog = page.getByRole('dialog');
