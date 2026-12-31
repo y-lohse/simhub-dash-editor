@@ -1,7 +1,9 @@
 import { Alert, Box, Button, Group, Stack, Text, Title } from '@mantine/core';
 import {
+  memo,
   useCallback,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ChangeEvent,
@@ -26,6 +28,7 @@ import {
   hasUnexportedChanges,
   markExported,
   newDocument,
+  type Edit,
   type GuideEdit,
   type OpenDocument,
 } from './open-document';
@@ -35,9 +38,17 @@ import { droppedPlace, newFolderProblem, pickFile, pickFolder, savesToFiles } fr
 import type { Place } from './place';
 import { ReplaceDialog } from './ReplaceDialog';
 import { SaveContext } from './save-context';
+import type { SaveStatus } from './saver';
+import type { TestState } from './test-state';
 import { useExport } from './use-export';
 import { useFileSaving } from './use-file-saving';
 import { useSaving } from './use-saving';
+import { useStableCallback } from './use-stable-callback';
+
+// Drawing it takes long enough to be seen, so it is drawn only for what it shows: not when a save
+// starts or ends.
+const Editor = memo(DashboardView);
+const SAVED: SaveStatus = { kind: 'saved' };
 
 export function App() {
   // The open dashboard stays while another one loads, and when that one cannot be opened.
@@ -231,6 +242,36 @@ export function App() {
     else folderInput.current?.click();
   };
 
+  const onNew = useStableCallback(askNew);
+  const onOpenFile = useStableCallback(openFile);
+  const onOpenFolder = useStableCallback(openFolder);
+  const onExport = useStableCallback(() => {
+    requestExport(false);
+  });
+  const onEdit = useCallback(
+    (edit: Edit, gesture?: Gesture) => {
+      if (openedId === undefined) return;
+      setOpened((document) => editDocument(document, openedId, edit, gesture));
+    },
+    [openedId],
+  );
+  const onTestStateChange = useCallback(
+    (change: Partial<TestState>) => {
+      if (openedId === undefined) return;
+      setOpened((document) => changeTestState(document, openedId, change));
+    },
+    [openedId],
+  );
+  const fileName = opened?.place?.place.name;
+  const { status: fileStatus, allow } = fileSaving;
+  const fileProblem =
+    fileStatus?.kind === 'failed' || fileStatus?.kind === 'not-allowed' ? fileStatus : null;
+  const userFile = useMemo(
+    () =>
+      fileName === undefined ? null : { name: fileName, problem: fileProblem, onAllow: allow },
+    [fileName, fileProblem, allow],
+  );
+
   // Only file drags: text dragged within a field keeps its default behaviour.
   const hasFiles = (event: DragEvent) => event.dataTransfer.types.includes('Files');
 
@@ -330,37 +371,23 @@ export function App() {
       ) : (
         <>
           <SaveContext value={saveStatus}>
-            <DashboardView
+            <Editor
               key={opened.id}
               dashboardPackage={opened.history.present.dashboardPackage}
               guides={opened.history.present.guides}
               onEditGuides={changeGuides}
               warnings={opened.warnings}
               testState={opened.testState}
-              onTestStateChange={(change) => {
-                setOpened((document) => changeTestState(document, opened.id, change));
-              }}
-              saveStatus={saveStatus}
-              userFile={
-                opened.place === null
-                  ? null
-                  : {
-                      name: opened.place.place.name,
-                      status: fileSaving.status,
-                      onAllow: fileSaving.allow,
-                    }
-              }
-              onExport={() => {
-                requestExport(false);
-              }}
+              onTestStateChange={onTestStateChange}
+              saveStatus={saveStatus.kind === 'failed' ? saveStatus : SAVED}
+              userFile={userFile}
+              onExport={onExport}
               takeMomentRef={takeMoment}
-              onEdit={(edit, gesture) => {
-                setOpened((document) => editDocument(document, opened.id, edit, gesture));
-              }}
+              onEdit={onEdit}
               onHistory={changeHistory}
-              onNew={askNew}
-              onOpenFile={openFile}
-              onOpenFolder={openFolder}
+              onNew={onNew}
+              onOpenFile={onOpenFile}
+              onOpenFolder={onOpenFolder}
             />
           </SaveContext>
           <ReplaceDialog

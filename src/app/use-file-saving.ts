@@ -152,9 +152,9 @@ export function useFileSaving(
         await open.saver.save();
       }
     },
-    allow: () => {
+    allow: useCallback(() => {
       current.current?.saver.allow();
-    },
+    }, []),
     choose: (version) => {
       current.current?.saver.choose(version);
     },
