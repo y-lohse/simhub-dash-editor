@@ -1,4 +1,4 @@
-import { Switch, Text } from '@mantine/core';
+import { Box, Group, Switch, Text } from '@mantine/core';
 import { memo, useContext, useId, type ReactNode } from 'react';
 import type { Item } from '../model/dashboard';
 import { withBrush } from '../model/gradient';
@@ -26,6 +26,7 @@ import type { Setting } from './setting-table';
 import type { ActionPick } from './use-action-pick';
 import { useSettingEdit, type OnEdit, type SettingEdit } from './use-setting-edit';
 import type { Edit } from './open-document';
+import { TypographyChoice } from './TypographyChoice';
 import { WeightField } from './WeightField';
 
 interface Props {
@@ -102,6 +103,50 @@ function Field({ targets, settings, label, shortLabel, onEdit, extra, action }: 
     edit.write(value, prepare);
   };
 
+  const note =
+    shown.unreadable === null
+      ? null
+      : several
+        ? `${String(shown.unreadableItems)} of ${String(items.length)} items ${shown.unreadableItems === 1 ? 'has' : 'have'} a value that cannot be used.`
+        : `The file has ${shown.unreadable}, which cannot be used.`;
+  const control = (
+    <Control
+      items={items}
+      holder={targets[0].location.fileName}
+      id={id}
+      label={label}
+      setting={setting}
+      shown={shown}
+      edit={edit}
+      onChoose={once}
+    />
+  );
+  const reset = (
+    <ResetButton
+      name={label.toLowerCase()}
+      onReset={shown.resettable && setting.control !== 'image' ? edit.reset : null}
+    />
+  );
+  if (setting.section === 'typography') {
+    return (
+      <Box data-untouched={shown.untouched || undefined}>
+        <Group gap={2} wrap="nowrap" align="flex-start">
+          <Box style={{ flex: 1, minWidth: 0 }} title={shown.mixed ? 'Mixed' : label}>
+            {control}
+          </Box>
+          <Group wrap="nowrap" gap={2} mt={4}>
+            {reset}
+            {extra}
+          </Group>
+        </Group>
+        {note !== null && (
+          <Text size="xs" c="dimmed">
+            {note}
+          </Text>
+        )}
+      </Box>
+    );
+  }
   return (
     <FieldRow
       untouched={shown.untouched}
@@ -124,32 +169,10 @@ function Field({ targets, settings, label, shortLabel, onEdit, extra, action }: 
           </Text>
         )
       }
-      note={
-        shown.unreadable === null
-          ? null
-          : several
-            ? `${String(shown.unreadableItems)} of ${String(items.length)} items ${shown.unreadableItems === 1 ? 'has' : 'have'} a value that cannot be used.`
-            : `The file has ${shown.unreadable}, which cannot be used.`
-      }
-      control={
-        <Control
-          items={items}
-          holder={targets[0].location.fileName}
-          id={id}
-          label={label}
-          setting={setting}
-          shown={shown}
-          edit={edit}
-          onChoose={once}
-        />
-      }
+      note={note}
+      control={control}
       extra={extra}
-      reset={
-        <ResetButton
-          name={label.toLowerCase()}
-          onReset={shown.resettable && setting.control !== 'image' ? edit.reset : null}
-        />
-      }
+      reset={reset}
     />
   );
 }
@@ -303,6 +326,9 @@ function Control({
     }
     case 'choice':
     case 'weight': {
+      if (setting.control === 'choice' && setting.section === 'typography') {
+        return <TypographyChoice setting={setting} shown={shown} onChoose={onChoose} />;
+      }
       const choice = {
         id,
         label,

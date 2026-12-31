@@ -14,6 +14,7 @@ export const SECTIONS = [
   { id: 'effects', title: 'Effects', folded: true },
   { id: 'blinking', title: 'Blinking', folded: true },
   { id: 'refresh', title: 'Update rate', folded: true },
+  { id: 'typography', title: 'Typography', folded: false },
   { id: 'own', title: null, folded: false },
 ] as const;
 
@@ -108,6 +109,7 @@ const effect = { set: null, section: 'effects', kinds: DRAWABLE } as const;
 const blinking = { set: null, section: 'blinking', kinds: MODELLED } as const;
 const refresh = { set: null, section: 'refresh', kinds: MODELLED } as const;
 const text = { set: null, section: 'own', kinds: ['TextItem'] } as const;
+const typography = { ...text, section: 'typography' } as const;
 const padding = { set: 'Padding', section: 'own', kinds: ['TextItem'] } as const;
 const ellipse = { set: null, section: 'own', kinds: ['EllipseItem'] } as const;
 const image = { set: null, section: 'own', kinds: ['ImageItem'] } as const;
@@ -222,28 +224,28 @@ export const SETTINGS: readonly Setting[] = [
   { key: 'MinimumRefreshIntervalMS', label: 'Minimum time (ms)', ...refresh, ...number(0) },
   { key: 'Text', label: 'Text', ...text, control: 'lines' },
   { key: 'TextColor', label: 'Text colour', ...text, control: 'colour' },
-  { key: 'Font', label: 'Font', ...text, control: 'font' },
+  { key: 'Font', label: 'Font', ...typography, control: 'font' },
   // SimHub draws no text at a size of 0 or less.
-  { key: 'FontSize', label: 'Size', ...text, ...number(1) },
-  { key: 'FontWeight', label: 'Weight', ...text, control: 'weight', options: WEIGHTS },
+  { key: 'FontSize', label: 'Size', ...typography, ...number(1) },
+  { key: 'FontWeight', label: 'Weight', ...typography, control: 'weight', options: WEIGHTS },
   {
     key: 'FontStyle',
     label: 'Style',
-    ...text,
+    ...typography,
     control: 'choice',
     options: ['Normal', 'Italic', 'Oblique'].map((name) => ({ value: name, label: name })),
   },
   {
     key: 'HorizontalAlignment',
     label: 'Horizontal align',
-    ...text,
+    ...typography,
     control: 'choice',
     options: numbered('Left', 'Centre', 'Right'),
   },
   {
     key: 'VerticalAlignment',
     label: 'Vertical align',
-    ...text,
+    ...typography,
     control: 'choice',
     options: numbered('Top', 'Middle', 'Bottom'),
   },
