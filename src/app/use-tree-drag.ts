@@ -13,7 +13,7 @@ export const ITEM_DRAG = 'application/x-simhub-items';
 /** How far each level of the list is indented, in pixels. */
 export const INDENT = 16;
 
-const OPEN_AFTER_MS = 600;
+export const OPEN_AFTER_MS = 600;
 const SCROLL_EDGE = 24;
 const SCROLL_STEP = 10;
 

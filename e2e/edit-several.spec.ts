@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { png } from '../src/model/test-fixtures/pictures';
 import { expectNoConsoleErrors, exported, itemIn, open } from './canvas';
-import { treeItem } from './editor';
+import { screenRow, treeItem } from './editor';
 
 // An 800 × 480 screen: the texts "first" (red, at 20,40, with an undeclared key), "second" (green,
 // at 60,120, Opacity 95) and "third" (hidden, at 100,200, no colour of its own); the text "speed",
@@ -244,10 +244,7 @@ test('what is typed for one selection never reaches another', async ({ page }) =
 });
 
 async function showMore(page: Page) {
-  await page
-    .getByRole('navigation', { name: 'Screens' })
-    .getByRole('button', { name: 'More', exact: true })
-    .click();
+  await screenRow(page, 'More').click();
   await expect(page.getByRole('heading', { name: 'Items on More' })).toBeVisible();
 }
 

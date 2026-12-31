@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { fileRow, openTestValues } from './editor';
+import { fileName, openTestValues } from './editor';
 
 // Variables Speed (computes), Pressed (a hardware call without a test value), Startup (computed
 // once, a syntax error) and one with a long name and an unknown function. The widget "gauge" has a
@@ -85,11 +85,11 @@ test('marks the variables of the shown file only', async ({ page }) => {
   await expect(marks(page)).toHaveCount(3);
   await expect(mark(page, 'Speed')).toHaveCount(0);
 
-  await fileRow(page, 'Gauge').click();
+  await fileName(page, 'Gauge').click();
   await expect(row(page, 'Speed')).toHaveAccessibleDescription(/unknownthing/);
   await expect(marks(page)).toHaveCount(1);
 
-  await fileRow(page, 'FailingVariables').click();
+  await fileName(page, 'FailingVariables').click();
   await expect(value(page, 'Speed')).toHaveText('12');
   await expect(marks(page)).toHaveCount(3);
   await expect(mark(page, 'Speed')).toHaveCount(0);

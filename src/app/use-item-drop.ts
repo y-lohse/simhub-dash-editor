@@ -8,11 +8,13 @@ export function useItemDrop(onItemDrop: (() => void) | null) {
     onItemDrop !== null && event.dataTransfer.types.includes(ITEM_DRAG);
   return {
     /** Whether items are held over the row. */
-    over: over && onItemDrop !== null,
+    over,
+    dropping: over && onItemDrop !== null,
+    onDragEnter: (event: DragEvent) => {
+      if (event.dataTransfer.types.includes(ITEM_DRAG)) setOver(true);
+    },
     onDragOver: (event: DragEvent) => {
-      if (!taken(event)) return;
-      event.preventDefault();
-      setOver(true);
+      if (taken(event)) event.preventDefault();
     },
     onDragLeave: (event: DragEvent) => {
       const to = event.relatedTarget;

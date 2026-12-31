@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { exported, expectNoConsoleErrors, keys, open as openFolder } from './canvas';
-import { screensOf, treeItem } from './editor';
+import { fileRow, screenRow, screenNames, toggle, treeItem } from './editor';
 
 // Screens "Race" (shown with "Back" as its background layer), "Pits" and "Back"; the widgets "page"
 // and "bound" of "Race" show the second screen of Inner.djson ("Speed", "Laps"), "bound" by a
@@ -12,12 +12,7 @@ expectNoConsoleErrors();
 
 const open = (page: Page) => openFolder(page, fixture);
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Screens' });
-const screens = (page: Page, file = 'ScreenList') => screensOf(page, file).getByRole('button');
-const screen = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
-const row = (page: Page, name: string) =>
-  nav(page)
-    .getByRole('listitem')
-    .filter({ has: page.getByRole('button', { name, exact: true }) });
+const screens = (page: Page, file = 'ScreenList') => screenNames(page, file);
 const add = (page: Page, file = 'ScreenList') =>
   nav(page).getByRole('button', { name: `Add a screen to ${file}`, exact: true });
 const entry = (page: Page, name: string) => page.getByRole('menuitem', { name, exact: true });
@@ -27,7 +22,7 @@ const undo = (page: Page) => keys(page, 'ControlOrMeta+z');
 const redo = (page: Page) => keys(page, 'ControlOrMeta+Shift+z');
 
 async function choose(page: Page, name: string, action: string) {
-  await row(page, name).click({ button: 'right' });
+  await screenRow(page, name).click({ button: 'right' });
   await entry(page, action).click();
   await expect(page.getByRole('menu')).toHaveCount(0);
 }
@@ -75,18 +70,18 @@ test('a new screen and a duplicate are shown at once, and undo brings back what 
 
   await add(page).click();
   await expect(screens(page)).toHaveText(['Race', 'Pits', 'Back', 'Screen 4']);
-  await expect(screen(page, 'Screen 4')).toHaveAttribute('aria-pressed', 'true');
+  await expect(screenRow(page, 'Screen 4')).toHaveAttribute('aria-selected', 'true');
 
   await undo(page);
   await expect(screens(page)).toHaveText(['Race', 'Pits', 'Back']);
-  await expect(screen(page, 'Race')).toHaveAttribute('aria-pressed', 'true');
+  await expect(screenRow(page, 'Race')).toHaveAttribute('aria-selected', 'true');
   await redo(page);
-  await expect(screen(page, 'Screen 4')).toHaveAttribute('aria-pressed', 'true');
+  await expect(screenRow(page, 'Screen 4')).toHaveAttribute('aria-selected', 'true');
   await undo(page);
 
   await choose(page, 'Race', 'Duplicate');
   await expect(screens(page)).toHaveText(['Race', 'Race 2', 'Pits', 'Back']);
-  await expect(screen(page, 'Race 2')).toHaveAttribute('aria-pressed', 'true');
+  await expect(screenRow(page, 'Race 2')).toHaveAttribute('aria-selected', 'true');
   await expect(treeItem(page, 'TextItem', 'clock')).toHaveAttribute('aria-selected', 'false');
   const { Screens, Metadata } = await written(page);
   expect(Screens[1]?.ScreenId).not.toBe(Screens[0]?.ScreenId);
@@ -95,7 +90,7 @@ test('a new screen and a duplicate are shown at once, and undo brings back what 
 
   await undo(page);
   await expect(screens(page)).toHaveText(['Race', 'Pits', 'Back']);
-  await expect(screen(page, 'Race')).toHaveAttribute('aria-pressed', 'true');
+  await expect(screenRow(page, 'Race')).toHaveAttribute('aria-selected', 'true');
   await treeItem(page, 'TextItem', 'clock').click();
   expect(await clock(page)).toBeGreaterThan(before);
 });
@@ -119,20 +114,20 @@ test('deleting removes the references, shows a neighbour and undo brings all bac
   await expect(screens(page)).toHaveText(['Race', 'Pits', 'Back']);
   expect(await exported(page, 'ScreenList.djson')).toBe(original);
 
-  await expect(screen(page, 'Race')).toHaveAttribute('aria-pressed', 'true');
+  await expect(screenRow(page, 'Race')).toHaveAttribute('aria-selected', 'true');
   await choose(page, 'Race', 'Delete');
-  await expect(screen(page, 'Pits')).toHaveAttribute('aria-pressed', 'true');
+  await expect(screenRow(page, 'Pits')).toHaveAttribute('aria-selected', 'true');
   await undo(page);
-  await expect(screen(page, 'Race')).toHaveAttribute('aria-pressed', 'true');
+  await expect(screenRow(page, 'Race')).toHaveAttribute('aria-selected', 'true');
   await treeItem(page, 'TextItem', 'clock').click();
   expect(await clock(page)).toBeGreaterThan(before);
 
-  await screen(page, 'Pits').click();
+  await screenRow(page, 'Pits').click();
   await choose(page, 'Pits', 'Delete');
-  await expect(screen(page, 'Back')).toHaveAttribute('aria-pressed', 'true');
+  await expect(screenRow(page, 'Back')).toHaveAttribute('aria-selected', 'true');
   await undo(page);
   await expect(screens(page)).toHaveText(['Race', 'Pits', 'Back']);
-  await expect(screen(page, 'Pits')).toHaveAttribute('aria-pressed', 'true');
+  await expect(screenRow(page, 'Pits')).toHaveAttribute('aria-selected', 'true');
 });
 
 test('the last screen of a file cannot be deleted', async ({ page }) => {
@@ -140,7 +135,7 @@ test('the last screen of a file cannot be deleted', async ({ page }) => {
   await choose(page, 'Back', 'Delete');
   await choose(page, 'Pits', 'Delete');
   await expect(screens(page)).toHaveText(['Race']);
-  await row(page, 'Race').click({ button: 'right' });
+  await screenRow(page, 'Race').click({ button: 'right' });
   await expect(entry(page, 'Delete')).toBeDisabled();
   await expect(page.getByRole('menu')).toContainText(
     'The last screen of a file cannot be deleted.',
@@ -149,8 +144,8 @@ test('the last screen of a file cannot be deleted', async ({ page }) => {
 
 /** Picks the screen `name` up and holds it over the upper or lower half of `target`. */
 async function dragScreen(page: Page, name: string, target: string, half: 'upper' | 'lower') {
-  const from = await row(page, name).boundingBox();
-  const to = await row(page, target).boundingBox();
+  const from = await screenRow(page, name).boundingBox();
+  const to = await screenRow(page, target).boundingBox();
   if (from === null || to === null) throw new Error('Not in view');
   const y = to.y + to.height * (half === 'upper' ? 0.25 : 0.75);
   await page.mouse.move(from.x + 30, from.y + from.height / 2);
@@ -169,7 +164,7 @@ test('screens are reordered by dragging, widget numbers following', async ({ pag
   await page.mouse.up();
   await expect(line(page)).toHaveCount(0);
   await expect(screens(page)).toHaveText(['Pits', 'Back', 'Race']);
-  await expect(screen(page, 'Race')).toHaveAttribute('aria-pressed', 'true');
+  await expect(screenRow(page, 'Race')).toHaveAttribute('aria-selected', 'true');
   // The selection stays with its screen, and so does the running value.
   await expect(treeItem(page, 'TextItem', 'clock')).toHaveAttribute('aria-selected', 'true');
   expect(await clock(page)).toBeGreaterThan(before);
@@ -180,6 +175,7 @@ test('screens are reordered by dragging, widget numbers following', async ({ pag
   await undo(page);
   await expect(screens(page)).toHaveText(['Race', 'Pits', 'Back']);
 
+  await toggle(fileRow(page, 'Inner'));
   await dragScreen(page, 'Laps', 'Speed', 'upper');
   await expect(line(page)).toHaveAttribute('data-edge', 'top');
   await page.mouse.up();
@@ -203,9 +199,10 @@ test('Esc leaves a screen drag, and screen and item drags stay apart', async ({ 
   await expect(screens(page)).toHaveText(['Race', 'Pits', 'Back']);
 
   // A screen over the items, and over another file's screens, drops nowhere.
-  const from = await row(page, 'Back').boundingBox();
+  await toggle(fileRow(page, 'Inner'));
+  const from = await screenRow(page, 'Back').boundingBox();
   const item = await treeItem(page, 'TextItem', 'clock').boundingBox();
-  const other = await row(page, 'Speed').boundingBox();
+  const other = await screenRow(page, 'Speed').boundingBox();
   if (from === null || item === null || other === null) throw new Error('Not in view');
   for (const target of [item, other]) {
     await page.mouse.move(from.x + 30, from.y + from.height / 2);
@@ -222,20 +219,20 @@ test('Esc leaves a screen drag, and screen and item drags stay apart', async ({ 
   // Items dragged onto a screen still go there, with no line between the screens.
   await page.mouse.move(item.x + 60, item.y + 8);
   await page.mouse.down();
-  const pits = await row(page, 'Pits').boundingBox();
+  const pits = await screenRow(page, 'Pits').boundingBox();
   if (pits === null) throw new Error('Not in view');
   await page.mouse.move(pits.x + 40, pits.y + pits.height / 2);
   await page.mouse.move(pits.x + 41, pits.y + pits.height / 2);
   await expect(line(page)).toHaveCount(0);
   await page.mouse.up();
   await expect(treeItem(page, 'TextItem', 'clock')).toHaveCount(0);
-  await screen(page, 'Pits').click();
+  await screenRow(page, 'Pits').click();
   await expect(treeItem(page, 'TextItem', 'clock')).toHaveCount(1);
 });
 
 test('screens are moved, duplicated and deleted by keyboard', async ({ page }) => {
   await open(page);
-  await screen(page, 'Pits').focus();
+  await screenRow(page, 'Pits').focus();
   await page.keyboard.press('Shift+F10');
   await expect(page.getByRole('menu')).toBeVisible();
   await expect(entry(page, 'Move up')).toBeVisible();
@@ -257,10 +254,10 @@ test('many screens stay within reach in a small window', async ({ page }) => {
   await page.getByLabel('Open a dashboard folder').setInputFiles(fixture);
   for (let number = 4; number <= 15; number++) {
     await add(page).click();
-    await expect(screen(page, `Screen ${String(number)}`)).toBeInViewport();
+    await expect(screenRow(page, `Screen ${String(number)}`)).toBeInViewport();
   }
   await add(page, 'Inner').scrollIntoViewIfNeeded();
   await add(page, 'Inner').click();
-  await expect(screen(page, 'Screen 3')).toBeInViewport();
+  await expect(screenRow(page, 'Screen 3')).toBeInViewport();
   await expect(treeItem(page, 'TextItem', 'clock')).toHaveCount(0);
 });

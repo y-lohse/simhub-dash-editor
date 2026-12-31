@@ -1,7 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { items, openProblems, openTestValues, toggle, topLevelItems, treeItem } from './editor';
+import {
+  items,
+  openProblems,
+  openTestValues,
+  screenRow,
+  toggle,
+  topLevelItems,
+  treeItem,
+} from './editor';
 
 // Items in file order: a layer "back" holding a broken text "broken" and a text "fine", then a
 // text "front".
@@ -50,10 +58,7 @@ test('selecting acts on the screen the game shows', async ({ page }) => {
     .getByRole('group', { name: 'DataCorePlugin.GameData.LapInvalidated', exact: true })
     .getByRole('switch')
     .check();
-  await expect(page.getByRole('button', { name: 'Garage', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(screenRow(page, 'Garage')).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('tab', { name: 'Properties' }).click();
   const item = treeItem(page, 'RectangleItem', 'Garage box');
   await item.click();

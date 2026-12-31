@@ -1,5 +1,4 @@
 // The Properties tab's settings of the dashboard, of a widget or of a screen.
-import { Divider } from '@mantine/core';
 import { useMemo } from 'react';
 import { parseColor } from '../model/color';
 import type { DashboardPackage, Screen } from '../model/dashboard';
@@ -72,14 +71,12 @@ export function ScreenSettingsSection({
           onEdit={onEdit}
         />
       )}
-      {showsFile && inspected !== null && <Divider my="md" />}
       {inspected !== null && (
         <ScreenSettingsPanel
           // What was typed for one screen is not kept for another.
           key={`${fileIdentity(file)}/${inspected.identity}`}
           inspected={inspected}
           isMain={file === main}
-          underWidget={showsFile}
           roles={rolesApply.has(file.fileName)}
           ignoredHere={rolesIgnoredHere && file === shownFile}
           onCanvas={elsewhere ? screenLabel(shownScreen.Name, shown.screenIndex) : null}

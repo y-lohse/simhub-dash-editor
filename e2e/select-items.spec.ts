@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { items, openProblems, openTestValues, toggle, treeItem } from './editor';
+import { items, openProblems, openTestValues, screenRow, toggle, treeItem } from './editor';
 
 // The fixture is 800 × 480. Screen "Race", back to front: 0 "panel" and 1 "front", which overlap;
 // 2 "cluster", a group turned by 30° about (540, 140) holding 2.0 "needle", turned by 20° itself,
@@ -84,7 +84,12 @@ async function expectSelected(page: Page, ...paths: string[]) {
     .poll(() => attributes('[data-testid="selected-outline"]', 'data-path'))
     .toEqual(sorted);
   await expect
-    .poll(() => attributes('[role="treeitem"][aria-selected="true"]', 'data-value'))
+    .poll(() =>
+      attributes(
+        '[role="tree"][aria-label="Items"] [role="treeitem"][aria-selected="true"]',
+        'data-value',
+      ),
+    )
     .toEqual(sorted);
 }
 
@@ -338,7 +343,7 @@ test('outlines and clicks stay right when zoomed and panned; Space + drag pans',
 
 test('the outline follows a moving item; a blinking item is hit while hidden', async ({ page }) => {
   await open(page);
-  await page.getByRole('button', { name: 'Moving' }).click();
+  await screenRow(page, 'Moving').click();
   await treeItem(page, 'RectangleItem', 'mover').click();
   const lefts = new Set<number>();
   await expect
@@ -357,10 +362,7 @@ test('double-clicking a widget shows the screen it shows, for editing', async ({
   await click(page, 730, 410);
   await expectSelected(page, '5');
   await doubleClick(page, 730, 410);
-  await expect(page.getByRole('button', { name: 'High', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(screenRow(page, 'High')).toHaveAttribute('aria-selected', 'true');
   await expect(treeItem(page, 'RectangleItem', 'high')).toBeVisible();
   await expectSelected(page);
 });
@@ -396,7 +398,7 @@ test('the shortcuts listen once, however often the screen renders', async ({ pag
     };
   `);
   await open(page);
-  await page.getByRole('button', { name: 'Moving' }).click();
+  await screenRow(page, 'Moving').click();
   await treeItem(page, 'RectangleItem', 'mover').click();
   await expect(selected(page)).toHaveCount(1);
   const listeners = await page.evaluate<number>('window.keyListeners');

@@ -1,16 +1,13 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { openProblems } from './editor';
+import { openProblems, screenRow } from './editor';
 
 const regression = fileURLToPath(new URL('../fixtures/regression', import.meta.url));
 
 async function openImagesScreen(page: Page) {
   await page.goto('/');
   await page.getByLabel('Open a dashboard folder').setInputFiles(regression);
-  await page
-    .getByRole('list', { name: 'Screens of regression' })
-    .getByRole('button', { name: 'Images', exact: true })
-    .click();
+  await screenRow(page, 'Images').click();
 }
 
 /** The canvas pixel at a point given in base pixels (the fixture is 1280 wide). */

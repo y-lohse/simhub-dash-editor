@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { strFromU8, unzipSync } from 'fflate';
-import { items, toggle, topLevelItems, treeItem } from './editor';
+import { fileRow, items, screenRow, toggle, topLevelItems, treeItem } from './editor';
 
 // The fixture is described in select-items.spec.ts.
 const fixture = fileURLToPath(new URL('./fixtures/Selection', import.meta.url));
@@ -26,8 +26,6 @@ const menu = (page: Page) => page.getByRole('menu');
 const entry = (page: Page, label: string) =>
   menu(page).getByRole('menuitem', { name: new RegExp(`^${label}`) });
 const rectangle = (page: Page, name: string) => treeItem(page, 'RectangleItem', name);
-const screenButton = (page: Page, name: string) =>
-  page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name });
 
 async function open(page: Page) {
   await page.goto('/');
@@ -196,7 +194,7 @@ test('cut and paste on another screen keeps the place and the snapshot', async (
   expect(names((await exported(page))[0])).not.toContain('front');
   await expect(selected(page)).toHaveCount(0);
 
-  await screenButton(page, 'Moving').click();
+  await screenRow(page, 'Moving').click();
   // The live loop changes the shown screen a frame later.
   await expect(topLevelItems(page)).toHaveCount(2);
   await command(page, 'v');
@@ -207,11 +205,13 @@ test('cut and paste on another screen keeps the place and the snapshot', async (
   expect((await exported(page))[1]).toHaveLength(2);
   await command(page, 'z');
   expect(names((await exported(page))[0])).toEqual(original);
-  await screenButton(page, 'Race').click();
+  await screenRow(page, 'Race').click();
   await expectSelected(page, '1');
 
   // What was copied stays as it was when the original changes or goes.
   await command(page, 'c');
+  // Away from the screen's row, which has these keys for itself.
+  await page.evaluate('document.activeElement.blur()');
   await keys(page, 'ArrowRight', 'Delete');
   await command(page, 'v');
   const again = (await exported(page))[0]?.at(-1);
@@ -233,10 +233,10 @@ test('paste into a rotated group keeps the place on screen', async ({ page }) =>
 
 test('a formula that keeps a pasted item from its place is named', async ({ page }) => {
   await open(page);
-  await screenButton(page, 'Moving').click();
+  await screenRow(page, 'Moving').click();
   await rectangle(page, 'mover').click();
   await command(page, 'c');
-  await screenButton(page, 'Race').click();
+  await screenRow(page, 'Race').click();
   await toggle(treeItem(page, 'GroupItem', 'cluster'));
   await rectangle(page, 'needle').click();
   await command(page, 'v');
@@ -349,7 +349,8 @@ test('a widget is not pasted into its own file', async ({ page }) => {
   await open(page);
   await treeItem(page, 'WidgetItem', 'gauge').click();
   await command(page, 'c');
-  await screenButton(page, 'High').click();
+  await toggle(fileRow(page, 'Gauge'));
+  await screenRow(page, 'High').click();
   await command(page, 'v');
   await expect(notice(page)).toContainText('A widget cannot contain itself');
   expect((await exported(page, 'Gauge.djson'))[1]).toHaveLength(1);

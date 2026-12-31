@@ -1,6 +1,17 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { fileRow, items, openProblems, status, toggle, topLevelItems, treeItem } from './editor';
+import {
+  fileName,
+  fileRow,
+  items,
+  openProblems,
+  screenNames,
+  screensOf,
+  status,
+  toggle,
+  topLevelItems,
+  treeItem,
+} from './editor';
 
 const problems = fileURLToPath(new URL('./fixtures/Problems', import.meta.url));
 const fixture = fileURLToPath(new URL('../fixtures/revision-endurance/', import.meta.url));
@@ -13,10 +24,10 @@ async function expectRevisionEndurance(page: Page) {
   ).toBeVisible();
   await expect(status(page)).toContainText('1024 × 768');
 
-  const mainScreens = page.getByRole('list', { name: 'Screens of Revision Endurance' });
-  await expect(mainScreens.getByRole('button')).toHaveText(['Main', 'Garage']);
-  await expect(mainScreens.getByRole('button', { name: 'Main' })).toHaveAttribute(
-    'aria-pressed',
+  const mainScreens = screensOf(page, 'Revision Endurance');
+  await expect(screenNames(page, 'Revision Endurance')).toHaveText(['Main', 'Garage']);
+  await expect(mainScreens.getByRole('treeitem', { name: 'Main' })).toHaveAttribute(
+    'aria-selected',
     'true',
   );
 
@@ -31,20 +42,17 @@ async function expectRevisionEndurance(page: Page) {
     tower.getByRole('treeitem').filter({ hasText: 'best label' }).first(),
   ).toBeAttached();
 
-  await mainScreens.getByRole('button', { name: 'Garage' }).click();
+  await mainScreens.getByRole('treeitem', { name: 'Garage' }).click();
   await expect(topLevelItems(page)).toHaveCount(2);
   await expect(items(page)).toContainText('ready');
   await expect(items(page)).toContainText('date');
 }
 
 async function expectRevisionEnduranceWidgets(page: Page) {
-  const navigation = page.getByRole('navigation', { name: 'Screens' });
   for (const widget of ['Brake Indicator', 'Setting', 'Timing Row', 'Tyre Indicator']) {
-    await expect(
-      navigation.getByRole('heading', { level: 3, name: widget, exact: true }),
-    ).toBeVisible();
+    await expect(fileRow(page, widget)).toBeVisible();
   }
-  await fileRow(page, 'Timing Row').click();
+  await fileName(page, 'Timing Row').click();
   await expect(topLevelItems(page)).toHaveCount(5);
   await expect(items(page)).toContainText('best');
 }
@@ -112,9 +120,7 @@ test('shows warnings and unsupported items', async ({ page }) => {
     `Problems.djson: 1 text item has Font "Arial", which is not one of the dashboard's loaded fonts (Turret Road); drawn with sans-serif.`,
   ]);
 
-  await expect(
-    page.getByRole('list', { name: 'Screens of Problems' }).getByRole('button').first(),
-  ).toHaveText('Main');
+  await expect(screenNames(page, 'Problems').first()).toHaveText('Main');
   const unsupported = items(page)
     .getByRole('treeitem')
     .filter({ hasText: /unsupported: \S*DialGaugeItem/ });

@@ -3,13 +3,24 @@ import { expect, type Locator, type Page } from '@playwright/test';
 /** The list of screens. */
 export const screenNav = (page: Page) => page.getByRole('navigation', { name: 'Screens' });
 
-/** The name in the row of the dashboard or a widget, which opens it with its settings. */
+const screenTree = (page: Page) => screenNav(page).getByRole('tree', { name: 'Screens' });
+
 export const fileRow = (page: Page, name: string): Locator =>
-  screenNav(page).getByRole('heading', { level: 3 }).getByRole('button', { name, exact: true });
+  screenTree(page).getByRole('treeitem', { level: 1, name, exact: true });
+
+/** An expanded file includes its screens, which can have the same name as the file. */
+export const fileName = (page: Page, name: string): Locator =>
+  fileRow(page, name).getByText(name, { exact: true }).first();
+
+export const screenRow = (page: Page, name: string): Locator =>
+  screenTree(page).getByRole('treeitem', { level: 2, name, exact: true });
 
 /** The screens under the row of the file called `name`. */
 export const screensOf = (page: Page, name: string): Locator =>
-  screenNav(page).getByRole('list', { name: `Screens of ${name}`, exact: true });
+  fileRow(page, name).getByRole('group', { name: `Screens of ${name}`, exact: true });
+
+export const screenNames = (page: Page, file: string) =>
+  screensOf(page, file).getByRole('treeitem').locator('[data-row-name]');
 
 /** Picks an entry in the menu of a file's row. */
 export async function fileAction(page: Page, name: string, action: string) {

@@ -54,7 +54,12 @@ async function expectSelected(page: Page, ...paths: string[]) {
     .poll(() => attributes('[data-testid="selected-outline"]', 'data-path'))
     .toEqual(sorted);
   await expect
-    .poll(() => attributes('[role="treeitem"][aria-selected="true"]', 'data-value'))
+    .poll(() =>
+      attributes(
+        '[role="tree"][aria-label="Items"] [role="treeitem"][aria-selected="true"]',
+        'data-value',
+      ),
+    )
     .toEqual(sorted);
 }
 

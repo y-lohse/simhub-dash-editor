@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { exported, expectNoConsoleErrors, keys, open as openFolder } from './canvas';
-import { fileRow, openTestValues, saved, treeItem } from './editor';
+import { fileName, fileRow, openTestValues, saved, screenRow, toggle, treeItem } from './editor';
 
 // "Race" (red box; driving and pits) and "Practice" (green box; driving and idle) over a black
 // dashboard, "Frame" (blue bar on top) and "Pit warning" (yellow box in the middle), and the widget
@@ -32,8 +32,6 @@ const centre = (page: Page) => colourAt(page, 400, 240);
 const boxOnly = (page: Page) => colourAt(page, 220, 140);
 const top = (page: Page) => colourAt(page, 400, 40);
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Screens' });
-const screen = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
 const settings = (page: Page) => page.getByRole('region', { name: 'Screen settings' });
 const dashboardSettings = (page: Page) => page.getByRole('region', { name: 'Dashboard settings' });
 const field = (page: Page, name: string) => settings(page).getByLabel(name, { exact: true });
@@ -46,7 +44,7 @@ const undo = async (page: Page) => {
 };
 
 async function select(page: Page, name: string) {
-  await screen(page, name).click();
+  await screenRow(page, name).click();
   await expect(settings(page).getByRole('heading', { name, exact: true })).toBeVisible();
 }
 
@@ -81,7 +79,7 @@ test('a pit warning overlay with a formula shows over the screen, and undo takes
   await field(page, 'Kind').selectOption({ label: 'Overlay' });
   await expect(settings(page)).toContainText('Empty: always shown.');
   await expect(field(page, 'Background')).toHaveCount(0);
-  await expect(screen(page, 'Pit warning')).toHaveAccessibleDescription('Overlay screen');
+  await expect(screenRow(page, 'Pit warning')).toHaveAccessibleDescription('Overlay screen');
 
   await settings(page).getByRole('button', { name: 'Add formula to trigger formula' }).click();
   const formula = editor(page).getByRole('textbox', { name: 'Formula text' });
@@ -97,7 +95,7 @@ test('a pit warning overlay with a formula shows over the screen, and undo takes
     .getByRole('switch')
     .check();
   await page.getByRole('tab', { name: 'Properties' }).click();
-  await expect(screen(page, 'Practice')).toHaveAttribute('aria-pressed', 'true');
+  await expect(screenRow(page, 'Practice')).toHaveAttribute('aria-selected', 'true');
   await expect(settings(page)).toContainText('The canvas shows “Practice”.');
   await expect.poll(() => centre(page)).toBe(GREEN);
   await editor(page)
@@ -162,8 +160,8 @@ test('editing roles and the on/off formula keeps the edited screen on the canvas
 
   // The canvas followed the game; editing the screen's settings keeps it there.
   await settings(page).getByRole('checkbox', { name: 'Driving' }).uncheck();
-  await expect(screen(page, 'Race')).toHaveAccessibleDescription('Shows when: Pits');
-  await expect(screen(page, 'Race')).toHaveAttribute('aria-pressed', 'true');
+  await expect(screenRow(page, 'Race')).toHaveAccessibleDescription('Shows when: Pits');
+  await expect(screenRow(page, 'Race')).toHaveAttribute('aria-selected', 'true');
   await expect.poll(() => centre(page)).toBe(RED);
   expect((await written(page)).Metadata).toMatchObject({
     InGameScreensIndexs: [1],
@@ -173,9 +171,9 @@ test('editing roles and the on/off formula keeps the edited screen on the canvas
   await saved(page);
   const reopened = await page.context().newPage();
   await reopened.goto('/');
-  await expect(screen(reopened, 'Practice')).toHaveAttribute('aria-pressed', 'true');
+  await expect(screenRow(reopened, 'Practice')).toHaveAttribute('aria-selected', 'true');
   await expect.poll(() => centre(reopened)).toBe(GREEN);
-  await expect(screen(reopened, 'Race')).toHaveAccessibleDescription('Shows when: Pits');
+  await expect(screenRow(reopened, 'Race')).toHaveAccessibleDescription('Shows when: Pits');
   await reopened.close();
   await undo(page);
   await expect(settings(page).getByRole('checkbox', { name: 'Driving' })).toBeChecked();
@@ -186,7 +184,7 @@ test('editing roles and the on/off formula keeps the edited screen on the canvas
   await expect(result(page, 'On/off formula')).toHaveText('0');
   // Picked by hand it stays on the canvas.
   await expect.poll(() => centre(page)).toBe(GREEN);
-  await expect(screen(page, 'Practice')).toHaveAccessibleDescription(
+  await expect(screenRow(page, 'Practice')).toHaveAccessibleDescription(
     'Shows when: Driving, Idle, has an on/off formula',
   );
 
@@ -202,7 +200,7 @@ test('the screen settings give way to items, the dashboard and the buttons', asy
   await expect(settings(page).getByRole('heading', { name: 'Race', exact: true })).toBeVisible();
   await expect(dashboardSettings(page)).toHaveCount(0);
 
-  await fileRow(page, 'ScreenSettings').click();
+  await fileName(page, 'ScreenSettings').click();
   await expect(dashboardSettings(page)).toBeVisible();
   await expect(settings(page)).toHaveCount(0);
 
@@ -253,7 +251,8 @@ test('the screen settings give way to items, the dashboard and the buttons', asy
 });
 
 test('a widget file no item gives roles offers none', async ({ page }) => {
-  await fileRow(page, 'Page').click();
+  await toggle(fileRow(page, 'Page'));
+  await select(page, 'Page one');
   await expect(settings(page)).toContainText('No item showing this file does.');
   await expect(settings(page).getByRole('checkbox')).toHaveCount(0);
   for (const name of ['Kind', 'Background screen']) await expect(field(page, name)).toHaveCount(0);

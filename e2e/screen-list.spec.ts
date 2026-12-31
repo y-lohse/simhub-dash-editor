@@ -3,7 +3,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { at, exported, expectNoConsoleErrors, keys, open as openFolder } from './canvas';
 import {
   fileAction,
+  fileName,
   fileRow,
+  screenNames,
+  toggle,
   items,
   openTestValues,
   screenNav,
@@ -25,7 +28,7 @@ test.beforeEach(async ({ page }) => {
 
 const path = (page: Page) => page.getByRole('navigation', { name: 'Opened widget' });
 const screen = (page: Page, file: string, name: string) =>
-  screensOf(page, file).getByRole('button', { name, exact: true });
+  screensOf(page, file).getByRole('treeitem', { name, exact: true });
 const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const dashboardSettings = (page: Page) => region(page, 'Dashboard settings');
 const widgetSettings = (page: Page) => region(page, 'Widget settings');
@@ -39,49 +42,103 @@ const undo = async (page: Page) => {
 
 /** The names of the rows that the canvas shows, and of those whose settings Properties shows. */
 async function expectRows(page: Page, { canvas, settings }: { canvas: string; settings: string }) {
-  await expect(screenNav(page).locator('[aria-pressed="true"]')).toHaveText([canvas]);
-  await expect(screenNav(page).locator('[aria-current="true"]')).toHaveText([settings]);
+  await expect(screenNav(page).locator('[aria-selected="true"]')).toHaveAttribute(
+    'aria-label',
+    canvas,
+  );
+  await expect(screenNav(page).locator('[aria-current="true"]')).toHaveAttribute(
+    'aria-label',
+    settings,
+  );
 }
 
-test('a widget with one screen is one row, and its screens show under it from the second on', async ({
+test('folding changes neither canvas nor settings; showing a screen unfolds its file', async ({
   page,
 }) => {
-  await expect(screenNav(page).getByRole('heading', { level: 3 })).toHaveText([
-    'Widgets',
-    'Dial',
-    'Hidden',
-    'Outer',
-    'Spare',
-  ]);
-  await expect(screenNav(page).getByRole('list')).toHaveCount(2);
-  await expect(screensOf(page, 'Widgets').getByRole('button')).toHaveText(['Race', 'Pits']);
-  await expect(screensOf(page, 'Outer').getByRole('button')).toHaveText(['Open', 'Closed']);
-  await expect(fileRow(page, 'Widgets')).toHaveAccessibleDescription('Dashboard');
-  await expect(fileRow(page, 'Outer')).toHaveAccessibleDescription('Widget');
+  const dashboard = fileRow(page, 'Widgets');
+  const outer = fileRow(page, 'Outer');
+  await expect(screenNav(page).getByRole('treeitem', { level: 1 })).toHaveCount(5);
+  await expect(screenNav(page).getByRole('treeitem', { expanded: false })).toHaveCount(4);
+  await expect(screenNames(page, 'Widgets')).toHaveText(['Race', 'Pits']);
+  await expect(dashboard.getByRole('img', { name: 'Dashboard' })).toBeVisible();
+  await expect(outer.getByRole('img', { name: 'Widget' })).toHaveText('❖');
+  await toggle(outer);
+  await expect(screenNames(page, 'Outer')).toHaveText(['Open', 'Closed']);
+  await toggle(outer);
+  await expect(screensOf(page, 'Outer')).toHaveCount(0);
+  await expectRows(page, { canvas: 'Race', settings: 'Race' });
+  await toggle(dashboard);
+  await expect(screenSettings(page).getByRole('heading', { name: 'Race' })).toBeVisible();
+  await expect(path(page)).toHaveCount(0);
+  await fileName(page, 'Outer').click();
+  await expectRows(page, { canvas: 'Open', settings: 'Outer' });
+  await expect(outer).toHaveAttribute('aria-expanded', 'true');
+  await expect(dashboard).toHaveAttribute('aria-expanded', 'false');
+  await toggle(outer);
+  await expect(screensOf(page, 'Outer')).toHaveCount(0);
+  await expect(widgetSettings(page)).toContainText('Outer.djson');
+});
 
-  await fileRow(page, 'Spare').click();
+test('arrows move and fold without opening; Enter opens and F2 renames', async ({ page }) => {
+  const dashboard = fileRow(page, 'Widgets');
+  const dial = fileRow(page, 'Dial');
+  await dashboard.focus();
+  await keys(page, 'ArrowRight');
+  await expect(screen(page, 'Widgets', 'Race')).toBeFocused();
+  await keys(page, 'ArrowDown', 'ArrowDown');
+  await expect(dial).toBeFocused();
+  await keys(page, 'ArrowRight', 'ArrowRight');
+  await expect(screen(page, 'Dial', 'Dial')).toBeFocused();
+  await keys(page, 'ArrowLeft', 'ArrowLeft');
+  await expect(dial).toBeFocused();
+  await expect(dial).toHaveAttribute('aria-expanded', 'false');
+  await keys(page, 'ArrowUp');
+  await expect(screen(page, 'Widgets', 'Pits')).toBeFocused();
+  await expectRows(page, { canvas: 'Race', settings: 'Race' });
+  await keys(page, 'Enter');
+  await expectRows(page, { canvas: 'Pits', settings: 'Pits' });
+  await keys(page, 'F2');
+  await expect(page.getByRole('textbox', { name: 'Name of Pits' })).toBeFocused();
+});
+
+test('Delete on a row leaves the item selected on the canvas', async ({ page }) => {
+  const item = treeItem(page, 'WidgetItem', 'left');
+  await item.click();
+  await expect(item).toHaveAttribute('aria-selected', 'true');
+  await fileRow(page, 'Dial').focus();
+  await keys(page, 'Delete', 'Backspace');
+  await screen(page, 'Widgets', 'Race').focus();
+  await keys(page, 'Delete');
+  // The item is still there to be copied; the copy's name begins with its own.
+  await keys(page, 'ControlOrMeta+d');
+  await expect(item).toHaveCount(2);
+});
+
+test('adding, undoing and deleting keep a widget and its only screen separate', async ({
+  page,
+}) => {
+  await fileName(page, 'Spare').click();
   await expect(path(page)).toHaveText(/Spare\.djson/);
   await itemsOn(page, 'Spare');
-  await expectRows(page, { canvas: 'Spare', settings: 'Spare' });
-
+  await expectRows(page, { canvas: 'Lonely', settings: 'Spare' });
   await fileAction(page, 'Spare', 'Add screen');
-  await expect(screensOf(page, 'Spare').getByRole('button')).toHaveText(['Lonely', 'Screen 2']);
+  await expect(screenNames(page, 'Spare')).toHaveText(['Lonely', 'Screen 2']);
   await itemsOn(page, 'Screen 2');
   await expectRows(page, { canvas: 'Screen 2', settings: 'Screen 2' });
   await expect(fileRow(page, 'Spare')).toBeFocused();
 
   // From the row, which had the focus.
   await keys(page, 'ControlOrMeta+z');
-  await expect(screensOf(page, 'Spare')).toHaveCount(0);
+  await expect(screenNames(page, 'Spare')).toHaveText(['Lonely']);
   await itemsOn(page, 'Spare');
-  await expectRows(page, { canvas: 'Spare', settings: 'Spare' });
+  await expectRows(page, { canvas: 'Lonely', settings: 'Lonely' });
   await expect(fileRow(page, 'Spare')).toBeFocused();
   await keys(page, 'ControlOrMeta+Shift+z');
-  await expect(screensOf(page, 'Spare').getByRole('button')).toHaveText(['Lonely', 'Screen 2']);
+  await expect(screenNames(page, 'Spare')).toHaveText(['Lonely', 'Screen 2']);
 
   await screen(page, 'Spare', 'Lonely').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
-  await expect(screensOf(page, 'Spare')).toHaveCount(0);
+  await expect(screenNames(page, 'Spare')).toHaveText(['Screen 2']);
   await expect(fileRow(page, 'Spare')).toBeFocused();
   await itemsOn(page, 'Spare');
   // The row still renames the widget.
@@ -90,11 +147,13 @@ test('a widget with one screen is one row, and its screens show under it from th
 });
 
 test('the only screen of a widget can be duplicated from its row', async ({ page }) => {
-  await fileAction(page, 'Spare', 'Duplicate screen');
-  await expect(screensOf(page, 'Spare').getByRole('button')).toHaveText(['Lonely', 'Lonely 2']);
+  await toggle(fileRow(page, 'Spare'));
+  await screen(page, 'Spare', 'Lonely').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Duplicate', exact: true }).click();
+  await expect(screenNames(page, 'Spare')).toHaveText(['Lonely', 'Lonely 2']);
   await itemsOn(page, 'Lonely 2');
   await undo(page);
-  await expect(screensOf(page, 'Spare')).toHaveCount(0);
+  await expect(screenNames(page, 'Spare')).toHaveText(['Lonely']);
 });
 
 test('the dashboard’s row opens its settings, with an item selected too', async ({ page }) => {
@@ -109,7 +168,7 @@ test('the dashboard’s row opens its settings, with an item selected too', asyn
   // No row has the settings that Properties shows.
   await expect(screenNav(page).locator('[aria-current="true"]')).toHaveCount(0);
 
-  await fileRow(page, 'Widgets').click();
+  await fileName(page, 'Widgets').click();
   await expect(dashboardSettings(page).getByRole('heading', { name: 'Widgets' })).toBeVisible();
   await expect(dashboardSettings(page)).toContainText('Dashboard · Widgets.djson');
   await expect(page.getByLabel('Inspected item')).toHaveCount(0);
@@ -137,7 +196,7 @@ test('the dashboard’s row is what Properties is opened for, unlike a screen’
   await screen(page, 'Widgets', 'Pits').click();
   await itemsOn(page, 'Pits');
   await expect(tab).toHaveAttribute('aria-selected', 'true');
-  await fileRow(page, 'Widgets').click();
+  await fileName(page, 'Widgets').click();
   await expect(tab).toHaveAttribute('aria-selected', 'false');
   await expect(dashboardSettings(page)).toBeVisible();
 });
@@ -147,7 +206,7 @@ test('a widget with several screens has settings of its own, apart from its scre
 }) => {
   await screen(page, 'Widgets', 'Pits').click();
   await itemsOn(page, 'Pits');
-  await fileRow(page, 'Outer').click();
+  await fileName(page, 'Outer').click();
   await expect(path(page)).toBeVisible();
   await expect(widgetSettings(page)).toContainText('Widget · Outer.djson');
   await expect(screenSettings(page)).toHaveCount(0);
@@ -157,7 +216,7 @@ test('a widget with several screens has settings of its own, apart from its scre
   await screen(page, 'Outer', 'Closed').click();
   await expect(widgetSettings(page)).toHaveCount(0);
   await expectRows(page, { canvas: 'Closed', settings: 'Closed' });
-  await fileRow(page, 'Outer').click();
+  await fileName(page, 'Outer').click();
   await expect(widgetSettings(page)).toBeVisible();
   await expectRows(page, { canvas: 'Closed', settings: 'Outer' });
 
@@ -168,7 +227,7 @@ test('a widget with several screens has settings of its own, apart from its scre
   await expect(path(page)).toBeVisible();
 
   // The dashboard's row goes back to the screen the widget was opened from.
-  await fileRow(page, 'Widgets').click();
+  await fileName(page, 'Widgets').click();
   await expect(path(page)).toHaveCount(0);
   await expect(dashboardSettings(page)).toBeVisible();
   await expectRows(page, { canvas: 'Race', settings: 'Widgets' });
@@ -185,24 +244,20 @@ test('the dashboard’s row goes back to a screen neither first nor the game’s
   await page.mouse.dblclick(...(await at(page, 70, 70)));
   await expect(path(page)).toHaveText(/Dial\.djson/);
 
-  await fileRow(page, 'Widgets').click();
+  await fileName(page, 'Widgets').click();
   await expect(path(page)).toHaveCount(0);
   await expectRows(page, { canvas: 'Pits', settings: 'Widgets' });
 });
 
-test('a widget with one screen shows both settings, and its row renames the widget', async ({
+test('a widget with one screen opens its own settings and each row names its own target', async ({
   page,
 }) => {
-  await fileRow(page, 'Spare').click();
-  const headings = page.getByRole('tabpanel', { name: 'Properties' }).getByRole('heading');
-  await expect(headings).toHaveText(['Spare', 'Lonely', 'Update rate']);
+  await fileName(page, 'Spare').click();
   await expect(widgetSettings(page)).toContainText('Widget · Spare.djson');
-  await expect(screenSettings(page)).toContainText('The only screen of Spare.djson');
+  await expect(screenSettings(page)).toHaveCount(0);
   const widget = widgetSettings(page).getByRole('textbox', { name: 'Name', exact: true });
   const only = screenSettings(page).getByRole('textbox', { name: 'Name', exact: true });
   await expect(widget).toHaveValue('Spare');
-  await expect(only).toHaveValue('Lonely');
-
   await fileRow(page, 'Spare').press('F2');
   const field = page.getByRole('textbox', { name: 'Name of Spare', exact: true });
   await expect(field).toBeFocused();
@@ -210,9 +265,10 @@ test('a widget with one screen shows both settings, and its row renames the widg
   await field.press('Enter');
   await expect(fileRow(page, 'Extra')).toBeFocused();
   await expect(widget).toHaveValue('Extra');
+  await screen(page, 'Extra', 'Lonely').click();
+  await expect(widgetSettings(page)).toHaveCount(0);
   await expect(only).toHaveValue('Lonely');
 
-  // The screen's name, which the list does not show.
   await only.fill('   ');
   await expect(screenSettings(page)).toContainText('A screen needs a name.');
   await only.fill('Alone');
@@ -228,6 +284,25 @@ test('a widget with one screen shows both settings, and its row renames the widg
   await expect(fileRow(page, 'Spare')).toBeVisible();
 });
 
+test('holding items over a folded widget reveals its screens without opening it', async ({
+  page,
+}) => {
+  const outer = fileRow(page, 'Outer');
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await expect(outer).toBeInViewport({ ratio: 1 });
+  const from = await items(page).getByText('left', { exact: true }).boundingBox();
+  const to = await outer.boundingBox();
+  if (!from || !to) throw new Error('Not in view');
+  await page.mouse.move(from.x + 5, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 20, to.y + to.height / 2);
+  await page.mouse.move(to.x + 21, to.y + to.height / 2);
+  await expect(screenNames(page, 'Outer')).toHaveText(['Open', 'Closed']);
+  await expect(path(page)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+});
+
 test('items dropped on the row of a widget go to its only screen', async ({ page }) => {
   await fileRow(page, 'Spare').scrollIntoViewIfNeeded();
   const from = await items(page).getByText('left', { exact: true }).boundingBox();
@@ -240,7 +315,7 @@ test('items dropped on the row of a widget go to its only screen', async ({ page
   await page.mouse.move(to.x + 21, to.y + to.height / 2);
   await page.mouse.up();
   await expect(treeItem(page, 'WidgetItem', 'left')).toHaveCount(0);
-  await fileRow(page, 'Spare').click();
+  await fileName(page, 'Spare').click();
   await itemsOn(page, 'Spare');
   await expect(treeItem(page, 'WidgetItem', 'left')).toHaveCount(1);
 });
@@ -303,16 +378,16 @@ test('the menu of a row is the same by right-click, by its button and by keyboar
     await keys(page, 'Escape');
     await expect(page.getByRole('menu')).toHaveCount(0);
   };
-  const own = ['Open', /^Rename/, 'Duplicate', 'Delete', 'Add screen'];
+  const own = [/^Rename/, 'Duplicate', 'Delete', 'Add screen'];
   for (const [name, expected] of [
-    ['Spare', [...own, 'Duplicate screen']],
+    ['Spare', own],
     ['Outer', own],
     ['Widgets', ['Add screen']],
   ] as const) {
     await button(name).click();
     await expect(entries).toHaveText([...expected]);
     await closed();
-    await fileRow(page, name).click({ button: 'right' });
+    await fileName(page, name).click({ button: 'right' });
     await expect(entries).toHaveText([...expected]);
     await closed();
     await fileRow(page, name).focus();

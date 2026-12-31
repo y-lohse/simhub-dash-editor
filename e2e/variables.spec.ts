@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { strFromU8, unzipSync } from 'fflate';
-import { fileRow, status, treeItem } from './editor';
+import { fileName, fileRow, status, treeItem } from './editor';
 
 // A main screen with the text "shown" (no formula), a widget item "row" passing `Value` to
 // Row.djson, and the variables Speed, Held and a JavaScript one.
@@ -68,11 +68,11 @@ test('Variables stays beside the screens when switching files and selecting item
   page,
 }) => {
   await open(page);
-  await fileRow(page, 'Row').click();
+  await fileName(page, 'Row').click();
   await expect(value(page, 'Value')).toHaveText('12');
   await expect(fileRow(page, 'Row')).toBeInViewport();
   await expect(row(page, 'Value')).toBeInViewport();
-  await fileRow(page, 'Variables').click();
+  await fileName(page, 'Variables').click();
   await expect(value(page, 'Speed')).toHaveText('12');
   await treeItem(page, 'TextItem', 'shown').click();
   await expect(row(page, 'Speed')).toBeVisible();
@@ -94,7 +94,7 @@ test('Variables keeps the list above the selected settings on the right', async 
 
 test('Variables explains a passed number only while it replaces the formula', async ({ page }) => {
   await open(page);
-  await fileRow(page, 'Row').click();
+  await fileName(page, 'Row').click();
   await row(page, 'Value').click();
   const displayed = settings(page).getByLabel('Result', { exact: true });
   const text = 'The dashboard passes this value, so the formula is not used.';
@@ -208,7 +208,7 @@ test('adds, uses, renames, reorders and deletes a variable, undoing each', async
 
 test('renames in a widget file and in what is passed to it', async ({ page }) => {
   await open(page);
-  await fileRow(page, 'Row').click();
+  await fileName(page, 'Row').click();
   // What the item "row" passes, as the first one showing the file.
   await expect(value(page, 'Value')).toHaveText('12');
   await row(page, 'Value').click();

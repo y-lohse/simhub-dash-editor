@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoConsoleErrors, keys } from './canvas';
-import { fileAction, fileRow, saved, treeItem } from './editor';
+import { fileAction, fileName, fileRow, saved, treeItem } from './editor';
 
 // Dial.djson is shown by "left" and by "right"; see widget-canvas.spec.ts.
 const fixture = fileURLToPath(new URL('./fixtures/Widgets', import.meta.url));
@@ -18,7 +18,7 @@ test('a widget keeps its guides when renamed or brought back; a duplicate has it
   await page.goto('/');
   await page.getByLabel('Open a dashboard folder').setInputFiles(fixture);
   await expect(treeItem(page, 'WidgetItem', 'left')).toBeVisible({ timeout: 30_000 });
-  await fileRow(page, 'Dial').click();
+  await fileName(page, 'Dial').click();
   await expect(page.getByRole('navigation', { name: 'Opened widget' })).toBeVisible();
   await page.getByRole('button', { name: 'Add a vertical guide' }).focus();
   await keys(page, 'Enter');
@@ -37,7 +37,7 @@ test('a widget keeps its guides when renamed or brought back; a duplicate has it
   await expect(guide(page)).toBeVisible();
   await saved(page);
   await page.reload();
-  await fileRow(page, 'Clock').click();
+  await fileName(page, 'Clock').click();
   await expect(guide(page)).toBeVisible();
 
   await fileAction(page, 'Clock', 'Delete');
@@ -56,7 +56,7 @@ test('a widget keeps its guides when renamed or brought back; a duplicate has it
   await guide(page).focus();
   await keys(page, 'Delete');
   await expect(guide(page)).toHaveCount(0);
-  await fileRow(page, 'Clock').click();
+  await fileName(page, 'Clock').click();
   await expect(guide(page)).toBeVisible();
   // The copy with its guides is one step.
   await keys(page, 'Control+z');

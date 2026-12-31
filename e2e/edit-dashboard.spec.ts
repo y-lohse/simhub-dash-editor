@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { strFromU8, unzipSync } from 'fflate';
-import { items, openTestValues, toggle, treeItem } from './editor';
+import { items, openTestValues, screenRow, toggle, treeItem } from './editor';
 
 // Two screens, "Race" (driving) and "Garage" (idle). On "Race": a layer "back" holding "count",
 // which shows a variable counting the frames; "title", which shows activescreenname(); "speed",
@@ -60,8 +60,6 @@ const drawnText = async (page: Page) => (await page.evaluate<string[]>('window.d
 const frames = async (page: Page) => Number(/frames (\d+)/.exec(await drawnText(page))?.[1] ?? NaN);
 
 const canvas = (page: Page) => page.getByRole('img', { name: 'Screen preview' });
-const screen = (page: Page, name: string) =>
-  page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name, exact: true });
 const speed = (page: Page) =>
   page.getByRole('textbox', { name: 'DataCorePlugin.GameData.SpeedKmh' });
 const nameField = (page: Page) => page.getByRole('textbox', { name: /^Name of / });
@@ -93,15 +91,15 @@ test('renaming a screen shows on the canvas while everything else keeps running'
   const loaded = await resources(page);
   await page.evaluate('window.sawLoading = false');
 
-  await screen(page, 'Race').dblclick();
+  await screenRow(page, 'Race').dblclick();
   await expect(nameField(page)).toBeFocused();
   await expect(nameField(page)).toHaveValue('Race');
   await page.keyboard.type('Stint 2');
   await page.keyboard.press('Enter');
 
   await expect.poll(() => drawnText(page)).toContain('on Stint 2');
-  await expect(screen(page, 'Stint 2')).toBeFocused();
-  await expect(screen(page, 'Stint 2')).toHaveAttribute('aria-pressed', 'true');
+  await expect(screenRow(page, 'Stint 2')).toBeFocused();
+  await expect(screenRow(page, 'Stint 2')).toHaveAttribute('aria-selected', 'true');
   expect(await frames(page)).toBeGreaterThan(counted);
   expect(await drawnText(page)).toContain('speed 42');
   await expect(speed(page)).toHaveValue('42');
@@ -112,20 +110,20 @@ test('renaming a screen shows on the canvas while everything else keeps running'
 
 test('the shown screen stays through a rename', async ({ page }) => {
   await openFolder(page);
-  await screen(page, 'Garage').click();
+  await screenRow(page, 'Garage').click();
   await expect.poll(() => drawnText(page)).toContain('on Garage');
-  await screen(page, 'Garage').press('F2');
+  await screenRow(page, 'Garage').press('F2');
   await page.keyboard.type('Box');
   await page.keyboard.press('Enter');
   await expect.poll(() => drawnText(page)).toContain('on Box');
 
-  await screen(page, 'Race').click();
+  await screenRow(page, 'Race').click();
   await expect.poll(() => drawnText(page)).toContain('on Race');
-  await screen(page, 'Box').press('F2');
+  await screenRow(page, 'Box').press('F2');
   await page.keyboard.type('Pits');
   await page.keyboard.press('Enter');
-  await expect(screen(page, 'Pits')).toBeVisible();
-  await expect(screen(page, 'Race')).toHaveAttribute('aria-pressed', 'true');
+  await expect(screenRow(page, 'Pits')).toBeVisible();
+  await expect(screenRow(page, 'Race')).toHaveAttribute('aria-selected', 'true');
 });
 
 test('an edit keeps the zoom, and the keys that zoom do nothing while a name is typed', async ({
@@ -153,7 +151,7 @@ test('an edit keeps the zoom, and the keys that zoom do nothing while a name is 
       window.prevented.push(event.defaultPrevented);
     }, true);
   `);
-  await screen(page, 'Race').dblclick();
+  await screenRow(page, 'Race').dblclick();
   await page.keyboard.press('Control+0');
   // Control itself, then the 0: only the browser's own zoom is prevented.
   expect(await page.evaluate('window.prevented')).toEqual([false, true]);
@@ -229,11 +227,11 @@ test('Esc writes nothing, leaving the field accepts, and only an item may lose i
     window.addEventListener('keydown', () => { window.outerKeys++; });
   `);
 
-  await screen(page, 'Garage').dblclick();
+  await screenRow(page, 'Garage').dblclick();
   await page.keyboard.type('Nope');
   await page.keyboard.press('Escape');
   await expect(nameField(page)).toHaveCount(0);
-  await expect(screen(page, 'Garage')).toBeFocused();
+  await expect(screenRow(page, 'Garage')).toBeFocused();
   expect(await page.evaluate('window.outerKeys')).toBe(0);
 
   // Refused on Enter with a reason, and not written on leaving either.
@@ -242,9 +240,9 @@ test('Esc writes nothing, leaving the field accepts, and only an item may lose i
   await page.keyboard.press('Enter');
   await expect(page.getByText('A screen needs a name.')).toBeVisible();
   await expect(nameField(page)).toBeFocused();
-  await screen(page, 'Race').click();
+  await screenRow(page, 'Race').click();
   await expect(nameField(page)).toHaveCount(0);
-  await expect(screen(page, 'Garage')).toBeVisible();
+  await expect(screenRow(page, 'Garage')).toBeVisible();
 
   await speedItem(page).press('F2');
   await page.keyboard.type('Nope');
@@ -252,8 +250,8 @@ test('Esc writes nothing, leaving the field accepts, and only an item may lose i
   await expect(speedItem(page)).toBeFocused();
   await speedItem(page).press('F2');
   await nameField(page).fill('velocity');
-  await screen(page, 'Garage').click();
-  await screen(page, 'Race').click();
+  await screenRow(page, 'Garage').click();
+  await screenRow(page, 'Race').click();
   const velocity = treeItem(page, 'TextItem', 'velocity');
   await expect(velocity).toBeVisible();
 
@@ -293,21 +291,21 @@ test('opening a dashboard starts everything over, also the same one again', asyn
   await expect(treeItem(page, 'TextItem', 'velocity')).toBeVisible();
   await expect.poll(() => frames(page)).toBeGreaterThan(60);
   const counted = await frames(page);
-  await screen(page, 'Garage').click();
+  await screenRow(page, 'Garage').click();
 
   await openFolder(page);
   await discardChanges(page);
   await expect.poll(() => frames(page)).toBeLessThan(counted);
   await expect(speedItem(page)).toBeVisible();
   await expect(items(page).getByRole('treeitem', { selected: true })).toHaveCount(0);
-  await expect(screen(page, 'Race')).toHaveAttribute('aria-pressed', 'true');
+  await expect(screenRow(page, 'Race')).toHaveAttribute('aria-selected', 'true');
   expect(await drawnText(page)).not.toContain('speed 42');
   await openTestValues(page);
   await expect(speed(page)).toHaveValue('0');
 });
 
 async function renameScreenTo(page: Page, from: string, to: string) {
-  await screen(page, from).press('F2');
+  await screenRow(page, from).press('F2');
   await page.keyboard.type(to);
   await page.keyboard.press('Enter');
   await expect.poll(() => drawnText(page)).toContain(`on ${to}`);
@@ -324,7 +322,7 @@ test('undo and redo take renames back and forth, on the canvas too', async ({ pa
   await expect.poll(() => drawnText(page)).toContain('on first');
   await page.keyboard.press('Control+z');
   await expect.poll(() => drawnText(page)).toContain('on Race');
-  await expect(screen(page, 'Race')).toBeVisible();
+  await expect(screenRow(page, 'Race')).toBeVisible();
   await page.keyboard.press('Control+Shift+Z');
   await expect.poll(() => drawnText(page)).toContain('on first');
   // The emulated browser says Windows.
@@ -338,7 +336,7 @@ test('in a text field the shortcut leaves the dashboard alone', async ({ page })
   await expect.poll(() => drawnText(page)).toContain('on Race');
   await renameScreenTo(page, 'Race', 'first');
 
-  await screen(page, 'first').press('F2');
+  await screenRow(page, 'first').press('F2');
   // One character: the browser may make several undo steps of a word while the page changes.
   await page.keyboard.type('x');
   await expect(nameField(page)).toHaveValue('x');
@@ -346,16 +344,16 @@ test('in a text field the shortcut leaves the dashboard alone', async ({ page })
   // The field undid its own typing.
   await expect(nameField(page)).toHaveValue('first');
   await page.keyboard.press('Escape');
-  await expect(screen(page, 'first')).toBeFocused();
+  await expect(screenRow(page, 'first')).toBeFocused();
 
   await openTestValues(page);
   await speed(page).fill('42');
   await speed(page).press('Control+z');
-  await expect(screen(page, 'first')).toBeVisible();
+  await expect(screenRow(page, 'first')).toBeVisible();
 
   await speed(page).blur();
   await page.keyboard.press('Control+z');
-  await expect(screen(page, 'Race')).toBeVisible();
+  await expect(screenRow(page, 'Race')).toBeVisible();
 });
 
 test('undo leaves test values, the screen and the zoom alone', async ({ page }) => {
@@ -364,20 +362,20 @@ test('undo leaves test values, the screen and the zoom alone', async ({ page }) 
   await renameScreenTo(page, 'Race', 'first');
   await openTestValues(page);
   await speed(page).fill('42');
-  await screen(page, 'Garage').click();
+  await screenRow(page, 'Garage').click();
   await expect.poll(() => drawnText(page)).toContain('on Garage');
   await page.getByRole('button', { name: 'Zoom to 100%' }).click();
 
   await page.keyboard.press('Control+z');
 
-  await expect(screen(page, 'Race')).toBeVisible();
-  await expect(screen(page, 'Garage')).toHaveAttribute('aria-pressed', 'true');
+  await expect(screenRow(page, 'Race')).toBeVisible();
+  await expect(screenRow(page, 'Garage')).toHaveAttribute('aria-selected', 'true');
   await expect.poll(() => drawnText(page)).toContain('on Garage');
   await expect(speed(page)).toHaveValue('42');
   await expect(page.getByLabel('Zoom level')).toHaveText('100%');
 
-  await screen(page, 'Race').click();
-  await expect(screen(page, 'Race')).toHaveAttribute('aria-pressed', 'true');
+  await screenRow(page, 'Race').click();
+  await expect(screenRow(page, 'Race')).toHaveAttribute('aria-selected', 'true');
   await expect.poll(() => drawnText(page)).toContain('on Race');
   await expect.poll(() => drawnText(page)).toContain('speed 42');
 });
@@ -387,17 +385,17 @@ test('an edit keeps the decoded images and the fonts; another dashboard releases
 }) => {
   await openFolder(page, regression);
   await expect(canvas(page)).toBeVisible();
-  await screen(page, 'Images').click();
+  await screenRow(page, 'Images').click();
   await expect(items(page)).toBeVisible();
   const loaded = await resources(page);
   const fonts = await fontCount(page);
   expect(loaded.decodes).toBeGreaterThan(0);
   await page.evaluate('window.sawLoading = false');
 
-  await screen(page, 'Images').press('F2');
+  await screenRow(page, 'Images').press('F2');
   await page.keyboard.type('Pictures');
   await page.keyboard.press('Enter');
-  await expect(screen(page, 'Pictures')).toBeVisible();
+  await expect(screenRow(page, 'Pictures')).toBeVisible();
   await items(page).getByRole('treeitem').first().dblclick();
   await page.keyboard.type('renamed');
   await page.keyboard.press('Enter');

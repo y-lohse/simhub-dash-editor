@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { openProblems } from './editor';
+import { openProblems, screenRow } from './editor';
 
 const regression = fileURLToPath(new URL('../fixtures/regression', import.meta.url));
 const problems = fileURLToPath(new URL('./fixtures/Problems', import.meta.url));
@@ -79,7 +79,7 @@ test('draws the derived D-DIN family with the bundled ink and no font warning', 
   })()`);
   await page.goto('/');
   await page.getByLabel('Open a dashboard folder').setInputFiles(regression);
-  await page.getByRole('button', { name: 'Text fonts and wrapping', exact: true }).click();
+  await screenRow(page, 'Text fonts and wrapping').click();
   await expect(page.getByRole('img', { name: 'Screen preview' })).toBeVisible();
 
   const bundledWidth = await width(page, '700 32px "D-DIN DINCondensed"', text);

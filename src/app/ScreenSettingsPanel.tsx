@@ -40,8 +40,6 @@ interface Props {
   inspected: InspectedScreen;
   /** Whether the file is the main one; a widget file has no layer screens drawn. */
   isMain: boolean;
-  /** Whether it stands under the settings of the widget whose only screen it is. */
-  underWidget: boolean;
   /** Whether roles and the on/off formula have an effect. */
   roles: boolean;
   /** Whether the widget item opened on the canvas ignores them. */
@@ -57,7 +55,7 @@ interface Props {
  */
 export const ScreenSettingsPanel = memo(Panel);
 
-function Panel({ inspected, isMain, underWidget, roles, ignoredHere, onCanvas, actions }: Props) {
+function Panel({ inspected, isMain, roles, ignoredHere, onCanvas, actions }: Props) {
   const { file, screen, screenIndex, status, formula } = inspected;
   const kind = screenKind(screen);
   const screens = file.dashboard.Screens ?? [];
@@ -225,11 +223,11 @@ function Panel({ inspected, isMain, underWidget, roles, ignoredHere, onCanvas, a
   return (
     <Stack gap={6} component="section" aria-label="Screen settings">
       <div>
-        <Title order={underWidget ? 3 : 2} fz="md" style={{ overflowWrap: 'anywhere' }}>
+        <Title order={2} fz="md" style={{ overflowWrap: 'anywhere' }}>
           {screenLabel(screen.Name, screenIndex)}
         </Title>
         <Text size="xs" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
-          {underWidget ? 'The only screen of' : 'Screen of'} {file.fileName}
+          Screen of {file.fileName}
         </Text>
       </div>
       {onCanvas !== null && (
@@ -365,7 +363,7 @@ function Panel({ inspected, isMain, underWidget, roles, ignoredHere, onCanvas, a
           />
         </>
       )}
-      <Title order={underWidget ? 4 : 3} fz="xs" c="dimmed">
+      <Title order={3} fz="xs" c="dimmed">
         Update rate
       </Title>
       {limit('Skipped frames', 'RenderingSkip', true)}

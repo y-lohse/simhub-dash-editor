@@ -1,23 +1,24 @@
-import { Box, Group, Text } from '@mantine/core';
-import { useEffect, useRef, useState } from 'react';
+import { Box, Group, Text, Tree } from '@mantine/core';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { DashboardFile } from '../model/dashboard';
 import { widgetName } from '../model/edit-widgets';
 import { screenIdentity } from '../model/screen-identity';
+import { SectionHeader } from './SectionHeader';
 import { FileRow, type FileActions } from './FileRow';
 import { ItemMenu, type ItemMenuEntry } from './ItemMenu';
 import { RenameField } from './RenameField';
-import { RowName, rowStyle } from './RowName';
+import { RowName, rowKey, rowStyle } from './RowName';
 import { screenMarks } from './screen-marks';
 import type { SettingsTarget } from './settings-target';
 import type { ScreenRef } from './shown-screen';
+import { treeNameOffset, treeRow } from './TreeRow';
+import { INDENT } from './use-tree-drag';
 import { useItemDrop } from './use-item-drop';
 import { useRowRename } from './use-row-rename';
 import { useScreenDrag, type DropLine } from './use-screen-drag';
 
 interface Props {
   file: DashboardFile;
-  /** Whether the file's row stands for its one screen too. */
-  oneRow: boolean;
   fileActions: FileActions;
   /** Whether roles and screen formulas have an effect in the file. */
   roles: boolean;
@@ -36,13 +37,49 @@ interface Props {
 
 const LAST_SCREEN = 'The last screen of a file cannot be deleted.';
 
-/**
- * A file's row and, indented under it, its screens, each a button that shows it; a double-click or F2
- * renames it, dragging reorders them and a right-click has the other actions.
- */
+export function ScreenTree({ children, onAdd }: { children: ReactNode; onAdd: () => void }) {
+  return (
+    <Box
+      component="nav"
+      aria-label="Screens"
+      px="xs"
+      pb="xs"
+      mah="35%"
+      style={{
+        flexShrink: 0,
+        overflow: 'auto',
+        borderBottom: '1px solid var(--mantine-color-default-border)',
+      }}
+    >
+      <SectionHeader title="Screens" addLabel="Add a widget" onAdd={onAdd} />
+      <ul
+        role="tree"
+        aria-label="Screens"
+        data-ignores-delete
+        className={Tree.classes.root}
+        onKeyDown={(event) => {
+          const row = event.target;
+          if (!(row instanceof HTMLElement) || row.role !== 'treeitem') return;
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            const rows = [
+              ...event.currentTarget.querySelectorAll<HTMLElement>('[role="treeitem"]'),
+            ];
+            rows[rows.indexOf(row) + (event.key === 'ArrowDown' ? 1 : -1)]?.focus();
+          } else if (event.key === 'ArrowLeft') {
+            row.parentElement?.closest<HTMLElement>('[role="treeitem"]')?.focus();
+          } else if (event.key !== 'ArrowRight') return;
+          event.preventDefault();
+          event.stopPropagation();
+        }}
+      >
+        {children}
+      </ul>
+    </Box>
+  );
+}
+
 export function ScreenList({
   file,
-  oneRow,
   fileActions,
   roles,
   shown,
@@ -57,7 +94,7 @@ export function ScreenList({
   const { fileName } = file;
   const screens = file.dashboard.Screens ?? [];
   const drag = useScreenDrag(screens.length, onMove);
-  const fileButton = useRef<HTMLButtonElement>(null);
+  const fileRow = useRef<HTMLLIElement>(null);
   const ownSettings = settings?.file === file ? settings : null;
   const isShown = (screenIndex: number) =>
     shown.fileName === fileName && shown.screenIndex === screenIndex;
@@ -67,38 +104,38 @@ export function ScreenList({
     disabled,
     run,
   });
-  const only = oneRow ? screens[0] : undefined;
+  const widget = fileActions.widget !== null;
+  const shownScreen = shown.fileName === fileName ? screens[shown.screenIndex] : undefined;
+  const identity =
+    shownScreen === undefined ? null : screenIdentity(shownScreen, shown.screenIndex);
+  const [previous, setPrevious] = useState(identity);
+  const [expanded, setExpanded] = useState(!widget || identity !== null);
+  if (previous !== identity) {
+    setPrevious(identity);
+    if (identity !== null) setExpanded(true);
+  }
   return (
-    <>
-      <FileRow
-        {...fileActions}
-        fileName={fileName}
-        button={fileButton}
-        only={
-          only === undefined
-            ? null
-            : {
-                isShown: isShown(0),
-                marks: screenMarks(only, roles),
-                onItemDrop: itemDrop({ fileName, screenIndex: 0 }),
-                onDuplicate: () => {
-                  onDuplicate(0);
-                },
-              }
-        }
-        settingsShown={ownSettings?.showsFile === true}
-      />
+    <FileRow
+      {...fileActions}
+      fileName={fileName}
+      row={fileRow}
+      expanded={expanded}
+      setExpanded={setExpanded}
+      onItemDrop={widget && screens.length === 1 ? itemDrop({ fileName, screenIndex: 0 }) : null}
+      multiple={screens.length > 1}
+      settingsShown={ownSettings?.showsFile === true}
+    >
       {screens.length === 0 && (
         <Text size="sm" pl={18}>
           No screens.
         </Text>
       )}
-      {screens.length > 0 && only === undefined && (
+      {screens.length > 0 && (
         <Box
           component="ul"
           m={0}
           p={0}
-          pl={12}
+          role="group"
           aria-label={`Screens of ${widgetName(fileName)}`}
           {...drag.list}
         >
@@ -131,7 +168,7 @@ export function ScreenList({
                   disabled: screens.length === 1,
                   run: () => {
                     // The screen's own row, which had the focus, goes.
-                    fileButton.current?.focus();
+                    fileRow.current?.focus();
                     onDelete(screenIndex);
                   },
                 },
@@ -147,7 +184,7 @@ export function ScreenList({
           ))}
         </Box>
       )}
-    </>
+    </FileRow>
   );
 }
 
@@ -182,73 +219,93 @@ function ScreenRow({
 }: RowProps) {
   const drop = useItemDrop(onItemDrop);
   const [menu, setMenu] = useState(false);
-  // Typed as `Group` types its ref; the element is the `li`.
-  const row = useRef<HTMLDivElement>(null);
+  const row = useRef<HTMLLIElement>(null);
   // A screen just added or moved to may be out of view in a long list.
   useEffect(() => {
     if (isShown) row.current?.scrollIntoView({ block: 'nearest' });
   }, [isShown]);
-  const button = useRef<HTMLButtonElement>(null);
-  const rename = useRowRename(button);
+  const rename = useRowRename(row);
 
   return (
     <ItemMenu entries={entries} hint={hint} opened={menu} onOpenChange={setMenu}>
-      <Group
+      <li
         ref={row}
-        component="li"
-        pos="relative"
-        draggable={!rename.renaming}
-        wrap="nowrap"
-        gap="xs"
-        px={6}
-        style={{ listStyle: 'none', ...rowStyle(isShown, settingsShown, drop.over) }}
-        onDragStart={drag.onDragStart}
-        onDragEnd={drag.onDragEnd}
-        onDragOver={(event) => {
-          drag.onDragOver(event);
-          drop.onDragOver(event);
-        }}
-        onDragLeave={drop.onDragLeave}
-        onDrop={(event) => {
-          drag.onDrop(event);
-          drop.onDrop(event);
+        role="treeitem"
+        aria-level={2}
+        className={Tree.classes.node}
+        aria-label={label}
+        aria-description={marks?.description}
+        aria-current={settingsShown || undefined}
+        aria-selected={isShown}
+        tabIndex={-1}
+        onKeyDown={(event) => {
+          rowKey(event, onSelect, rename.start);
         }}
       >
-        {rename.renaming ? (
-          <RenameField
-            name={name}
-            label={`Name of ${label}`}
-            emptyRefusal="A screen needs a name."
-            onAccept={onRename}
-            onClose={rename.onClose}
-          />
-        ) : (
-          <RowName
-            button={button}
-            label={label}
-            heading={false}
-            title={null}
-            description={marks?.description}
-            marks={marks}
-            onCanvas={isShown}
-            settingsShown={settingsShown}
-            onClick={onSelect}
-            onRename={rename.start}
-          />
-        )}
-        {dropLine !== null && (
-          <Box
-            data-testid="screen-drop-line"
-            data-edge={dropLine}
-            pos="absolute"
-            left={0}
-            right={0}
-            h={2}
-            bg="var(--mantine-primary-color-filled)"
-            style={{ [dropLine]: -1, pointerEvents: 'none' }}
-          />
-        )}
-      </Group>
+        <Group
+          className={Tree.classes.label}
+          onClick={() => {
+            row.current?.focus();
+            onSelect();
+          }}
+          onDoubleClick={rename.start}
+          pos="relative"
+          draggable={!rename.renaming}
+          {...treeRow}
+          pl={INDENT + treeNameOffset}
+          mih="calc(1lh + 4px * var(--mantine-scale))"
+          style={rowStyle(isShown, settingsShown, drop.dropping)}
+          onDragStart={drag.onDragStart}
+          onDragEnd={drag.onDragEnd}
+          onDragOver={(event) => {
+            drag.onDragOver(event);
+            drop.onDragOver(event);
+          }}
+          onDragEnter={drop.onDragEnter}
+          onDragLeave={drop.onDragLeave}
+          onDrop={(event) => {
+            drag.onDrop(event);
+            drop.onDrop(event);
+          }}
+        >
+          {rename.renaming ? (
+            <RenameField
+              name={name}
+              label={`Name of ${label}`}
+              emptyRefusal="A screen needs a name."
+              onAccept={onRename}
+              onClose={rename.onClose}
+            />
+          ) : (
+            <RowName label={label} />
+          )}
+          {marks !== null && (
+            <Text
+              component="span"
+              size="xs"
+              c="dimmed"
+              truncate
+              maw="60%"
+              aria-hidden
+              title={marks.description}
+            >
+              {marks.text}
+            </Text>
+          )}
+          {dropLine !== null && (
+            <Box
+              data-testid="screen-drop-line"
+              data-edge={dropLine}
+              pos="absolute"
+              left={0}
+              right={0}
+              h={2}
+              bg="var(--mantine-primary-color-filled)"
+              style={{ [dropLine]: -1, pointerEvents: 'none' }}
+            />
+          )}
+        </Group>
+      </li>
     </ItemMenu>
   );
 }

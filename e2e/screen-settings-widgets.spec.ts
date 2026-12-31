@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { canvas, expectNoConsoleErrors, frame, keys, open } from './canvas';
-import { fileRow, treeItem } from './editor';
+import { toggle, fileRow, fileName, screenRow, treeItem } from './editor';
 
 // Lamp.djson, whose screen is on for the value 2, shown as "one" (passed 1), "two" (passed 2) and
 // "plain" (passed 2, without screen roles and activation).
@@ -53,7 +53,14 @@ test('picking a widget in the list takes the arrange buttons away', async ({ pag
   await treeItem(page, 'RectangleItem', 'bulb').click();
   await expect(arrange(page)).toBeVisible();
 
-  await fileRow(page, 'Lamp').click();
+  await fileName(page, 'Lamp').click();
+  const widgetSettings = page.getByRole('region', { name: 'Widget settings' });
+  await expect(widgetSettings).toBeVisible();
+  await expect(settings(page)).toHaveCount(0);
+  await expect(arrange(page)).toHaveCount(0);
+
+  await screenRow(page, 'Lit').click();
+  await expect(widgetSettings).toHaveCount(0);
   await expect(result(page)).toHaveText('true');
   await expect(arrange(page)).toHaveCount(0);
   // The selection under the settings goes first, then the widget, whose settings these are.
@@ -63,4 +70,18 @@ test('picking a widget in the list takes the arrange buttons away', async ({ pag
   await expect(path(page)).toContainText('two');
   await keys(page, 'Escape');
   await expect(path(page)).toHaveCount(0);
+});
+
+test('a single screen unfolds with its role and formula marks only on the screen', async ({
+  page,
+}) => {
+  await open(page, fixture);
+  const lamp = fileRow(page, 'Lamp');
+  await expect(lamp).toHaveAttribute('aria-expanded', 'false');
+  await expect(lamp).not.toContainText(/Driving|Idle|ƒ/);
+  await expect(lamp).toHaveAccessibleDescription('Widget');
+  await toggle(lamp);
+  const lit = screenRow(page, 'Lit');
+  await expect(lit).toContainText('Driving · Idle · ƒ');
+  await expect(lit).toHaveAccessibleDescription('Shows when: Driving, Idle, has an on/off formula');
 });
