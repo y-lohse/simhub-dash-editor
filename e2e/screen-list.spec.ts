@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { at, exported, expectNoConsoleErrors, keys, open as openFolder } from './canvas';
 import {
+  expectCanvasFile,
   fileAction,
   fileName,
   fileRow,
@@ -26,7 +27,6 @@ test.beforeEach(async ({ page }) => {
   await openFolder(page, fixture);
 });
 
-const path = (page: Page) => page.getByRole('navigation', { name: 'Opened widget' });
 const screen = (page: Page, file: string, name: string) =>
   screensOf(page, file).getByRole('treeitem', { name, exact: true });
 const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
@@ -69,14 +69,16 @@ test('folding changes neither canvas nor settings; showing a screen unfolds its 
   await expectRows(page, { canvas: 'Race', settings: 'Race' });
   await toggle(dashboard);
   await expect(screenSettings(page).getByRole('heading', { name: 'Race' })).toBeVisible();
-  await expect(path(page)).toHaveCount(0);
+  await itemsOn(page, 'Race');
   await fileName(page, 'Outer').click();
   await expectRows(page, { canvas: 'Open', settings: 'Outer' });
   await expect(outer).toHaveAttribute('aria-expanded', 'true');
   await expect(dashboard).toHaveAttribute('aria-expanded', 'false');
   await toggle(outer);
   await expect(screensOf(page, 'Outer')).toHaveCount(0);
-  await expect(widgetSettings(page)).toContainText('Outer.djson');
+  await expect(
+    widgetSettings(page).getByRole('heading', { name: 'Outer', exact: true }),
+  ).toBeVisible();
 });
 
 test('arrows move and fold without opening; Enter opens and F2 renames', async ({ page }) => {
@@ -118,7 +120,7 @@ test('adding, undoing and deleting keep a widget and its only screen separate', 
   page,
 }) => {
   await fileName(page, 'Spare').click();
-  await expect(path(page)).toHaveText(/Spare\.djson/);
+  await expectCanvasFile(page, 'Spare');
   await itemsOn(page, 'Spare');
   await expectRows(page, { canvas: 'Lonely', settings: 'Spare' });
   await fileAction(page, 'Spare', 'Add screen');
@@ -170,7 +172,7 @@ test('the dashboard’s row opens its settings, with an item selected too', asyn
 
   await fileName(page, 'Widgets').click();
   await expect(dashboardSettings(page).getByRole('heading', { name: 'Widgets' })).toBeVisible();
-  await expect(dashboardSettings(page)).toContainText('Dashboard · Widgets.djson');
+  await expect(dashboardSettings(page)).not.toContainText('Dashboard · Widgets.djson');
   await expect(page.getByLabel('Inspected item')).toHaveCount(0);
   await expect(screenSettings(page)).toHaveCount(0);
   await expect(page.getByRole('button', { name: /settings/i })).toHaveCount(0);
@@ -207,8 +209,11 @@ test('a widget with several screens has settings of its own, apart from its scre
   await screen(page, 'Widgets', 'Pits').click();
   await itemsOn(page, 'Pits');
   await fileName(page, 'Outer').click();
-  await expect(path(page)).toBeVisible();
-  await expect(widgetSettings(page)).toContainText('Widget · Outer.djson');
+  await expectCanvasFile(page, 'Outer');
+  await expect(
+    widgetSettings(page).getByRole('heading', { name: 'Outer', exact: true }),
+  ).toBeVisible();
+  await expect(widgetSettings(page)).not.toContainText('Outer.djson');
   await expect(screenSettings(page)).toHaveCount(0);
   await expectRows(page, { canvas: 'Open', settings: 'Outer' });
 
@@ -224,11 +229,11 @@ test('a widget with several screens has settings of its own, apart from its scre
   await page.evaluate('document.activeElement.blur()');
   await keys(page, 'Escape');
   await expectRows(page, { canvas: 'Closed', settings: 'Closed' });
-  await expect(path(page)).toBeVisible();
+  await expectCanvasFile(page, 'Outer');
 
   // The dashboard's row goes back to the screen the widget was opened from.
   await fileName(page, 'Widgets').click();
-  await expect(path(page)).toHaveCount(0);
+  await expectCanvasFile(page, 'Widgets');
   await expect(dashboardSettings(page)).toBeVisible();
   await expectRows(page, { canvas: 'Race', settings: 'Widgets' });
 });
@@ -242,10 +247,10 @@ test('the dashboard’s row goes back to a screen neither first nor the game’s
   await keys(page, 'ControlOrMeta+v');
   await expect(treeItem(page, 'WidgetItem', 'left')).toHaveCount(1);
   await page.mouse.dblclick(...(await at(page, 70, 70)));
-  await expect(path(page)).toHaveText(/Dial\.djson/);
+  await expectCanvasFile(page, 'Dial');
 
   await fileName(page, 'Widgets').click();
-  await expect(path(page)).toHaveCount(0);
+  await expectCanvasFile(page, 'Widgets');
   await expectRows(page, { canvas: 'Pits', settings: 'Widgets' });
 });
 
@@ -253,7 +258,9 @@ test('a widget with one screen opens its own settings and each row names its own
   page,
 }) => {
   await fileName(page, 'Spare').click();
-  await expect(widgetSettings(page)).toContainText('Widget · Spare.djson');
+  await expect(
+    widgetSettings(page).getByRole('heading', { name: 'Spare', exact: true }),
+  ).toBeVisible();
   await expect(screenSettings(page)).toHaveCount(0);
   const widget = widgetSettings(page).getByRole('textbox', { name: 'Name', exact: true });
   const only = screenSettings(page).getByRole('textbox', { name: 'Name', exact: true });
@@ -298,7 +305,7 @@ test('holding items over a folded widget reveals its screens without opening it'
   await page.mouse.move(to.x + 20, to.y + to.height / 2);
   await page.mouse.move(to.x + 21, to.y + to.height / 2);
   await expect(screenNames(page, 'Outer')).toHaveText(['Open', 'Closed']);
-  await expect(path(page)).toHaveCount(0);
+  await expectCanvasFile(page, 'Widgets');
   await page.keyboard.press('Escape');
   await page.mouse.up();
 });

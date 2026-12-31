@@ -14,15 +14,9 @@ interface Options {
 }
 
 /**
- * Goes back to a canvas above the shown one, selecting the widget item that was opened on it; Esc
- * goes back by one.
+ * Esc returns to the preceding canvas and selects the widget item opened there.
  */
-export function useWidgetBack({
-  screenPick,
-  shows,
-  select,
-  escGoesBack,
-}: Options): (level: number) => void {
+export function useWidgetBack({ screenPick, shows, select, escGoesBack }: Options): void {
   const { above } = screenPick.pick;
   const back = (level: number) => {
     const canvas = above[level];
@@ -46,5 +40,4 @@ export function useWidgetBack({
     },
     { capture: true },
   );
-  return back;
 }

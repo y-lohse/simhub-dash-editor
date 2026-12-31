@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import { canvas, exported, expectNoConsoleErrors, frame, itemIn, keys } from './canvas';
 import {
+  expectCanvasFile,
   fileAction,
   fileName,
   fileRow,
@@ -26,7 +27,6 @@ const RED = '255,0,0';
 expectNoConsoleErrors();
 test.slow();
 
-const path = (page: Page) => page.getByRole('navigation', { name: 'Opened widget' });
 const received = (page: Page) => page.getByRole('group', { name: 'Values received' });
 const line = (page: Page, name: string) => received(page).getByRole('group', { name, exact: true });
 const editor = (page: Page) => page.getByRole('region', { name: 'Formula editor' });
@@ -143,7 +143,7 @@ test('a new widget with a bound text, placed twice with two values, and undone',
   await dialog.getByRole('textbox', { name: 'Height' }).fill('100');
   await dialog.getByRole('button', { name: 'Create' }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(path(page)).toHaveText(/^Mine›Tag\.djson/);
+  await expectCanvasFile(page, 'Tag');
   await expect(page.getByRole('group', { name: 'Status' })).toContainText('200 × 100');
 
   // A variable the dashboard may give, and a text showing it.
@@ -165,8 +165,8 @@ test('a new widget with a bound text, placed twice with two values, and undone',
   await type(page, '[variable.Label]');
   await expectTexts(page, ['own']);
 
-  await path(page).getByRole('button', { name: 'Mine', exact: true }).click();
-  await expect(path(page)).toHaveCount(0);
+  await fileName(page, 'Mine').click();
+  await expectCanvasFile(page, 'Mine');
   for (const [index, left] of [20, 300].entries()) {
     await draw(page, 800, 'Widget', [left, 20, left + 200, 120]);
     const file = page.getByLabel('Inspected item').getByRole('combobox', { name: 'Widget file' });
@@ -236,7 +236,7 @@ test('renames the opened widget, which stays open with its values', async ({ pag
   await open(page);
   await expectColour(page, 800, 70, 70, GREEN);
   await fileName(page, 'Dial').click();
-  await expect(path(page)).toHaveText(/^Widgets›left/);
+  await expectCanvasFile(page, 'Dial');
   await expectColour(page, 200, 50, 50, GREEN);
   await fileRow(page, 'Dial').focus();
   await keys(page, 'F2');
@@ -248,7 +248,7 @@ test('renames the opened widget, which stays open with its values', async ({ pag
   await field.fill('Clock');
   await field.press('Enter');
   await expect(fileRow(page, 'Clock')).toBeFocused();
-  await expect(path(page)).toHaveText(/^Widgets›left/);
+  await expectCanvasFile(page, 'Clock');
   await expectColour(page, 200, 50, 50, GREEN);
   await treeItem(page, 'TextItem', 'count').click();
   // The widget's own count goes on with the dashboard's.
@@ -262,7 +262,7 @@ test('renames the opened widget, which stays open with its values', async ({ pag
   expect(main).not.toMatch(/dial\.djson/i);
   expect(itemIn(main, 'right')['FileName']).toBe('Clock.djson');
 
-  await path(page).getByRole('button', { name: 'Widgets', exact: true }).click();
+  await fileName(page, 'Widgets').click();
   await expectColour(page, 800, 350, 70, BLUE);
   await undo(page);
   await expect(fileRow(page, 'Dial')).toBeVisible();
@@ -287,10 +287,10 @@ test('renames the opened widget in its settings', async ({ page }) => {
 test('duplicates a widget, opens the copy, and undoes it', async ({ page }) => {
   await open(page);
   await fileAction(page, 'Dial', 'Duplicate');
-  await expect(path(page)).toHaveText(/^Widgets›Dial 2\.djson/);
+  await expectCanvasFile(page, 'Dial 2');
   await expectColour(page, 200, 50, 50, RED);
   await undo(page);
-  await expect(path(page)).toHaveCount(0);
+  await expectCanvasFile(page, 'Widgets');
   await expect(fileRow(page, 'Dial 2')).toHaveCount(0);
   await expectColour(page, 800, 70, 70, GREEN);
 });
@@ -299,19 +299,19 @@ test('asks before deleting a widget in use, and undo brings all of it back', asy
   await open(page);
   await expectColour(page, 800, 70, 70, GREEN);
   await fileName(page, 'Dial').click();
-  await expect(path(page)).toHaveText(/^Widgets›left/);
+  await expectCanvasFile(page, 'Dial');
   await fileAction(page, 'Dial', 'Delete');
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('3 items use this widget');
   await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await keys(page, 'Escape');
   await expect(dialog).toHaveCount(0);
-  await expect(path(page)).toHaveText(/^Widgets›left/);
+  await expectCanvasFile(page, 'Dial');
 
   await fileAction(page, 'Dial', 'Delete');
   await dialog.getByRole('button', { name: 'Delete' }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(path(page)).toHaveCount(0);
+  await expectCanvasFile(page, 'Widgets');
   await expect(fileRow(page, 'Dial')).toHaveCount(0);
   await treeItem(page, 'WidgetItem', 'left').click();
   await expect(page.getByLabel('Inspected item')).toContainText(
@@ -324,7 +324,7 @@ test('asks before deleting a widget in use, and undo brings all of it back', asy
 
   await undo(page);
   await expect(fileRow(page, 'Dial')).toBeVisible();
-  await expect(path(page)).toHaveText(/^Widgets›left/);
+  await expectCanvasFile(page, 'Dial');
   await expectColour(page, 200, 50, 50, GREEN);
 
   // One that no item shows goes at once.
@@ -339,7 +339,7 @@ test('a copied widget item cannot be pasted into its own renamed widget', async 
   await treeItem(page, 'WidgetItem', 'left').click();
   await keys(page, 'Control+c');
   await fileName(page, 'Dial').click();
-  await expect(path(page)).toHaveText(/^Widgets›left/);
+  await expectCanvasFile(page, 'Dial');
   await fileName(page, 'Dial').dblclick();
   const field = page.getByRole('textbox', { name: 'Name of Dial' });
   await field.fill('Clock');
@@ -382,14 +382,16 @@ test('a widget screen’s settings follow a rename and close with a delete', asy
   await fileAction(page, 'Round', 'Delete');
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
   await expect(fileRow(page, 'Round')).toHaveCount(0);
-  await expect(settings).toContainText('Screen of Widgets.djson');
+  await expectCanvasFile(page, 'Widgets');
+  await expect(settings.getByRole('heading', { name: 'Race' })).toBeVisible();
+  await expect(settings).not.toContainText('Widgets.djson');
 
   // Opening a widget shows its own settings, whatever screen's were open.
   await screenRow(page, 'Pits').click();
   await expect(settings.getByRole('heading', { name: 'Pits' })).toBeVisible();
   await fileName(page, 'Spare').click();
   await expect(settings).toHaveCount(0);
-  await expect(widgetSettings).toContainText('Spare.djson');
+  await expect(widgetSettings.getByRole('heading', { name: 'Spare', exact: true })).toBeVisible();
 });
 
 test('manages widgets by keyboard in a narrow window', async ({ page }) => {

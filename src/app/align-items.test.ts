@@ -380,7 +380,7 @@ describe('a blocked item', () => {
   it('is refused for its formula in live mode only', () => {
     const items = [free, rectangle(50, 50, 10, 10, { Name: 'bound', ...formula('Left') })];
     expect(refusal(items, ['0', '1'], 'left')).toBe(
-      '“bound”: A formula sets Left, so moving cannot change it.',
+      '“bound” cannot move sideways: a formula sets Left.',
     );
     expect(refusal(items, ['0', '1'], 'top')).toBeNull();
     expect(positions(after(items, ['0', '1'], 'left', false), '1')).toEqual([[0, 50]]);
@@ -393,13 +393,13 @@ describe('a blocked item', () => {
       [50, 0],
       [50, 50],
     ]);
-    expect(refusal(items, ['0', '1'], 'left')).toContain('It is locked');
+    expect(refusal(items, ['0', '1'], 'left')).toContain('it is locked');
   });
 
   it('counts how many more are blocked', () => {
     const locked = rectangle(50, 0, 10, 10, { Name: 'a', IsFreezed: true });
     expect(refusal([free, locked, locked], ['0', '1', '2'], 'left')).toBe(
-      "“a”: It is locked, by its own padlock or a container's, so it cannot be moved. 1 more item is blocked too.",
+      '“a” cannot be moved: it is locked. 1 more item is blocked too.',
     );
   });
 
@@ -409,9 +409,7 @@ describe('a blocked item', () => {
       rectangle(10, 0, 20, 20, { Name: 'one' }),
       rectangle(30, 0, 20, 20, { Name: 'two' }),
     );
-    expect(refusal([stack], ['0.0', '0.1'], 'top')).toContain(
-      'The group “stack” lines this item up',
-    );
+    expect(refusal([stack], ['0.0', '0.1'], 'top')).toContain('the group “stack” sets Top');
     expect(positions(after([stack], ['0.0', '0.1'], 'left'), '0.0', '0.1')).toEqual([
       [10, 0],
       [10, 0],
@@ -423,7 +421,7 @@ describe('a blocked item', () => {
       free,
       layer([rectangle(50, 50, 10, 10), rectangle(70, 70, 10, 10, { IsFreezed: true })]),
     ];
-    expect(refusal(items, ['0', '1'], 'left')).toContain('It is locked');
+    expect(refusal(items, ['0', '1'], 'left')).toContain('it is locked');
   });
 
   it('blocks distributing when it is between the outer ones', () => {
@@ -432,7 +430,9 @@ describe('a blocked item', () => {
       rectangle(12, 0, 10, 10, { Name: 'b', IsFreezed: true }),
       rectangle(90, 0, 10, 10),
     ];
-    expect(refusal(items, ['0', '1', '2'], 'horizontally')).toContain('“b”: It is locked');
+    expect(refusal(items, ['0', '1', '2'], 'horizontally')).toContain(
+      '“b” cannot be moved: it is locked',
+    );
     expect(refusal(items, ['0', '1', '2'], 'vertically')).toBeNull();
   });
 });

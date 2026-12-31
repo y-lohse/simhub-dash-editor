@@ -19,6 +19,9 @@ export const screenRow = (page: Page, name: string): Locator =>
 export const screensOf = (page: Page, name: string): Locator =>
   fileRow(page, name).getByRole('group', { name: `Screens of ${name}`, exact: true });
 
+export const expectCanvasFile = (page: Page, name: string) =>
+  expect(screensOf(page, name).getByRole('treeitem', { selected: true })).toHaveCount(1);
+
 export const screenNames = (page: Page, file: string) =>
   screensOf(page, file).getByRole('treeitem').locator('[data-row-name]');
 

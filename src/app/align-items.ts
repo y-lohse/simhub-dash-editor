@@ -12,7 +12,7 @@ import { itemShape } from '../renderer/item-box';
 import { outlineCorners, type ItemOutline } from '../renderer/item-outlines';
 import { itemLabel } from '../renderer/item-properties';
 import { contentsMatrix } from '../renderer/kept-places';
-import { blockedSentence, named } from './position-hint';
+import { blockedSentence } from './position-hint';
 import type { ScreenRef } from './shown-screen';
 
 export type Arrangement =
@@ -275,7 +275,7 @@ function blockedReason(
   const [first] = blocked;
   if (first === undefined) return null;
   const others = new Set(blocked.map(({ path }) => path)).size - 1;
-  const reason = `${named(first.item)}: ${blockedSentence(first, first.path, live)}`;
+  const reason = blockedSentence(first, live);
   if (others === 0) return reason;
   return `${reason} ${String(others)} more ${others === 1 ? 'item is' : 'items are'} blocked too.`;
 }

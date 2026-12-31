@@ -1,7 +1,15 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { canvas, expectNoConsoleErrors, frame, keys, selected } from './canvas';
-import { fileName, items, openProblems, openTestValues, screenRow, treeItem } from './editor';
+import {
+  expectCanvasFile,
+  fileName,
+  items,
+  openProblems,
+  openTestValues,
+  screenRow,
+  treeItem,
+} from './editor';
 
 // An 800 × 480 dashboard. Its screen "Race" shows Dial.djson (200 × 100) as "left", passed 1, and in
 // the group "box" as "right", passed 2 and naming the file in another case; "outer", passed 2, shows
@@ -25,10 +33,6 @@ const BLACK = '0,0,0';
 expectNoConsoleErrors();
 test.slow();
 
-const path = (page: Page) => page.getByRole('navigation', { name: 'Opened widget' });
-const back = (page: Page, name: string) =>
-  path(page).getByRole('button', { name, exact: true }).click();
-const note = (page: Page) => path(page).getByRole('note');
 const zoom = (page: Page) => page.getByLabel('Zoom level');
 const panel = (page: Page) => page.getByLabel('Inspected item');
 const undo = async (page: Page) => {
@@ -69,7 +73,7 @@ const doubleClick = async (page: Page, width: number, x: number, y: number) => {
 async function openLeft(page: Page) {
   await expectColour(page, 800, 70, 70, GREEN);
   await doubleClick(page, 800, 70, 70);
-  await expect(path(page)).toHaveText(/^Widgets›left/);
+  await expectCanvasFile(page, 'Dial');
   await expect(treeItem(page, 'RectangleItem', 'mark')).toBeVisible();
 }
 
@@ -104,16 +108,14 @@ test('Revision Endurance: a text edited in the TC widget changes in all its copi
   await page.getByRole('tab', { name: 'Properties' }).click();
   // Clicks go through a locked item, which the list opens.
   await fileName(page, 'Setting').click();
-  await expect(path(page)).toHaveText(/^Revision Endurance›TC/);
-  await back(page, 'Revision Endurance');
+  await expectCanvasFile(page, 'Setting');
+  await expect.poll(() => drawn(page)).toEqual(['4', 'TC']);
+  await fileName(page, 'Revision Endurance').click();
   await expect.poll(() => drawn(page)).toEqual(expect.arrayContaining(['TC', 'ABS', 'BB']));
   await page.getByRole('button', { name: 'Unlock TC', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Lock TC', exact: true })).toBeVisible();
   await doubleClick(page, 1024, 250, 120);
-  await expect(path(page)).toHaveText(/^Revision Endurance›TC/);
-  await expect(note(page)).toHaveText(
-    'Setting.djson with the values of “TC” on Main. 3 items use this widget: a change shows in all of them.',
-  );
+  await expectCanvasFile(page, 'Setting');
   await expect.poll(() => drawn(page)).toEqual(['4', 'TC']);
   await expect(page.getByRole('group', { name: 'Status' })).toContainText('153 × 242');
 
@@ -133,8 +135,13 @@ test('Revision Endurance: a text edited in the TC widget changes in all its copi
   ).toHaveText('"TC!"');
   await expect.poll(() => drawn(page)).toEqual(['4', 'TC!']);
 
-  await back(page, 'Revision Endurance');
-  await expect(path(page)).toHaveCount(0);
+  await page
+    .getByRole('region', { name: 'Formula editor' })
+    .getByRole('button', { name: 'Close' })
+    .click();
+  // Leave the label, its group, then the widget.
+  await keys(page, 'Escape', 'Escape', 'Escape');
+  await expectCanvasFile(page, 'Revision Endurance');
   await expect(treeItem(page, 'WidgetItem', 'TC')).toHaveAttribute('aria-selected', 'true');
   await expect.poll(() => drawn(page)).toEqual(expect.arrayContaining(['TC!', 'ABS!', 'BB!']));
   await undo(page);
@@ -149,13 +156,12 @@ test('a widget opens with the values of the copy double-clicked, and an edit is 
   await expectColour(page, 800, 350, 70, BLUE);
   await doubleClick(page, 800, 350, 70);
   await expect(selected(page)).toHaveAttribute('data-path', '1.0');
-  await expect(path(page)).toHaveCount(0);
+  await expectCanvasFile(page, 'Widgets');
   await doubleClick(page, 800, 350, 70);
-  await expect(path(page)).toHaveText(/^Widgets›right/);
-  await expect(note(page)).toContainText('3 items use this widget');
+  await expectCanvasFile(page, 'Dial');
   await expectColour(page, 200, 50, 50, BLUE);
   await keys(page, 'Escape');
-  await expect(path(page)).toHaveCount(0);
+  await expectCanvasFile(page, 'Widgets');
   await expect(selected(page)).toHaveAttribute('data-path', '1.0');
 
   await openLeft(page);
@@ -169,9 +175,9 @@ test('a widget opens with the values of the copy double-clicked, and an edit is 
   // Esc clears the selection first.
   await keys(page, 'Escape');
   await expect(selected(page)).toHaveCount(0);
-  await expect(path(page)).toHaveCount(1);
+  await expectCanvasFile(page, 'Dial');
   await keys(page, 'Escape');
-  await expect(path(page)).toHaveCount(0);
+  await expectCanvasFile(page, 'Widgets');
   for (const x of [20, 300]) await expectColour(page, 800, x + 123, 70, BLACK);
   await expectColour(page, 800, 20 + 50 + 123, 275, BLACK);
   await undo(page);
@@ -186,13 +192,13 @@ test('what counts in a widget goes on when it is opened and left', async ({ page
   const result = panel(page).getByRole('group', { name: 'Text', exact: true }).getByLabel('Result');
   // A restart or a second computation in a frame would leave the two counts apart.
   await expect(result).toHaveText('"behind 0"');
-  await back(page, 'Widgets');
+  await fileName(page, 'Widgets').click();
   await openLeft(page);
   await treeItem(page, 'TextItem', 'count').click();
   await expect(result).toHaveText('"behind 0"');
 });
 
-test('a widget in a widget: the path goes back to any level, and the views come back', async ({
+test('a widget in a widget: no line above the canvas, Esc goes up one level, the dashboard row goes home, and the views come back', async ({
   page,
 }) => {
   await openFolder(page, fixture);
@@ -200,21 +206,30 @@ test('a widget in a widget: the path goes back to any level, and the views come 
   await page.getByRole('button', { name: 'Zoom out' }).click();
   const zoomed = await zoom(page).textContent();
   await doubleClick(page, 800, 120, 275);
-  await expect(path(page)).toHaveText(/^Widgets›outer/);
+  await expectCanvasFile(page, 'Outer');
+  await expect(page.getByRole('main').getByRole('navigation')).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('note')).toHaveCount(0);
   await expect(zoom(page)).not.toHaveText(zoomed ?? '');
   await doubleClick(page, 300, 100, 75);
-  await expect(path(page)).toHaveText(/^Widgets›outer›inner/);
-  await expect(note(page)).toContainText('Dial.djson with the values of “inner” on Open.');
+  await expectCanvasFile(page, 'Dial');
+  await expect(page.getByRole('main').getByRole('navigation')).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('note')).toHaveCount(0);
   await expectColour(page, 200, 50, 50, GREEN);
 
   await keys(page, 'Escape');
-  await expect(path(page)).toHaveText(/^Widgets›outer/);
+  await expectCanvasFile(page, 'Outer');
   await expect(treeItem(page, 'WidgetItem', 'inner')).toHaveAttribute('aria-selected', 'true');
-  await doubleClick(page, 300, 100, 75);
-  await expect(path(page)).toHaveText(/^Widgets›outer›inner/);
-  await back(page, 'Widgets');
-  await expect(path(page)).toHaveCount(0);
+  await keys(page, 'Escape', 'Escape');
+  await expectCanvasFile(page, 'Widgets');
   await expect(treeItem(page, 'WidgetItem', 'outer')).toHaveAttribute('aria-selected', 'true');
+  await expect(zoom(page)).toHaveText(zoomed ?? '');
+  await doubleClick(page, 800, 120, 275);
+  await expectCanvasFile(page, 'Outer');
+  await doubleClick(page, 300, 100, 75);
+  await expectCanvasFile(page, 'Dial');
+  await fileName(page, 'Widgets').click();
+  await expectCanvasFile(page, 'Widgets');
+  await expect(page.getByRole('region', { name: 'Dashboard settings' })).toBeVisible();
   await expect(zoom(page)).toHaveText(zoomed ?? '');
 });
 
@@ -228,7 +243,7 @@ test('a screen picked by hand stays with the same widget copy', async ({ page })
   await doubleClick(page, 800, 120, 275);
   await screenRow(page, 'Closed').click();
   await expectColour(page, 300, 150, 75, MAGENTA);
-  await expect(path(page)).toHaveText(/^Widgets›outer/);
+  await expectCanvasFile(page, 'Outer');
   await screenRow(page, 'Open').click();
   await expect(screenRow(page, 'Open')).toHaveAttribute('aria-selected', 'true');
   await expectColour(page, 300, 100, 75, GREEN);
@@ -239,8 +254,8 @@ test('a screen picked by hand stays with the same widget copy', async ({ page })
   await speed.fill('200');
   await speed.blur();
   await frame(page);
-  await expect(path(page)).toHaveText(/^Widgets›outer/);
-  await back(page, 'Widgets');
+  await expectCanvasFile(page, 'Outer');
+  await fileName(page, 'Widgets').click();
   await expect(screenRow(page, 'Race')).toHaveAttribute('aria-selected', 'true');
   await expect(treeItem(page, 'WidgetItem', 'outer')).toHaveAttribute('aria-selected', 'true');
 });
@@ -248,26 +263,22 @@ test('a screen picked by hand stays with the same widget copy', async ({ page })
 test('opened from the list: the first copy, a hidden one, or none', async ({ page }) => {
   await openFolder(page, fixture);
   await fileName(page, 'Dial').click();
-  await expect(path(page)).toHaveText(/^Widgets›left/);
+  await expectCanvasFile(page, 'Dial');
   await expectColour(page, 200, 50, 50, GREEN);
 
   await fileName(page, 'Hidden').click();
-  await expect(path(page)).toHaveText(/^Widgets›ghost/);
-  await expect(note(page)).toContainText('The dashboard hides it now. One item uses this widget.');
+  await expectCanvasFile(page, 'Hidden');
   await expectColour(page, 100, 50, 50, GREEN);
 
   await fileName(page, 'Spare').click();
-  await expect(path(page)).toHaveText(/^Widgets›Spare\.djson/);
-  await expect(note(page)).toHaveText(
-    'Spare.djson on its own, with the values of its own variables. No item uses this widget.',
-  );
+  await expectCanvasFile(page, 'Spare');
   await expectColour(page, 100, 50, 50, CYAN);
   // The widget’s own settings close first, leaving those of the shown screen.
   await keys(page, 'Escape');
   await expect(page.getByRole('region', { name: 'Screen settings' })).toContainText('Lonely');
-  await expect(path(page)).toHaveCount(1);
+  await expectCanvasFile(page, 'Spare');
   await keys(page, 'Escape');
-  await expect(path(page)).toHaveCount(0);
+  await expectCanvasFile(page, 'Widgets');
   await expect(screenRow(page, 'Race')).toHaveAttribute('aria-selected', 'true');
 });
 
@@ -280,9 +291,9 @@ test('undo that takes the opened widget away goes back to where it was', async (
   await expect(selected(page)).toHaveCount(1);
   const copy = await selected(page).getAttribute('data-path');
   await doubleClick(page, 800, 70, 70);
-  await expect(path(page)).toHaveCount(1);
+  await expectCanvasFile(page, 'Dial');
   await undo(page);
-  await expect(path(page)).toHaveCount(0);
+  await expectCanvasFile(page, 'Widgets');
   await expect(screenRow(page, 'Race')).toHaveAttribute('aria-selected', 'true');
   await expectColour(page, 800, 70, 70, GREEN);
   expect(copy).not.toBe('0');
@@ -303,7 +314,7 @@ test('Esc on the opacity slider takes its change back and stays on the item', as
   // With the item no longer selected, Esc would leave the widget.
   await slider.press('Escape');
   await expect(mark).toHaveAttribute('aria-selected', 'true');
-  await expect(path(page)).toHaveText(/^Widgets›left/);
+  await expectCanvasFile(page, 'Dial');
 });
 
 test('adding, grouping and dragging work in a widget, and their Esc stays in it', async ({
@@ -319,7 +330,7 @@ test('adding, grouping and dragging work in a widget, and their Esc stays in it'
   await expect(rectangle).toHaveAttribute('aria-pressed', 'true');
   await keys(page, 'Escape');
   await expect(rectangle).toHaveAttribute('aria-pressed', 'false');
-  await expect(path(page)).toHaveCount(1);
+  await expectCanvasFile(page, 'Dial');
 
   await keys(page, 'r');
   await expect(page.getByTestId('add-layer')).toBeVisible();
@@ -342,9 +353,9 @@ test('adding, grouping and dragging work in a widget, and their Esc stays in it'
   await keys(page, 'Escape');
   await expect(selected(page)).toHaveAttribute('points', corner ?? '');
   await page.mouse.up();
-  await expect(path(page)).toHaveCount(1);
+  await expectCanvasFile(page, 'Dial');
 
-  await back(page, 'Widgets');
+  await keys(page, 'Escape', 'Escape');
   await expect(treeItem(page, 'WidgetItem', 'left')).toHaveAttribute('aria-selected', 'true');
   // The new rectangle covers the corner of each copy.
   for (const x of [20, 300]) {
@@ -378,7 +389,7 @@ test('a formula error in a widget is marked, and its problem leads to it', async
     .click();
   await expect(formula).toBeFocused();
   await expect(mark).toHaveText('[variable.none] * [variable.Value]');
-  await expect(path(page)).toHaveCount(1);
+  await expectCanvasFile(page, 'Hidden');
 });
 
 test('static mode and the variables are those of the opened widget', async ({ page }) => {
@@ -387,12 +398,12 @@ test('static mode and the variables are those of the opened widget', async ({ pa
   await page.getByText('Static', { exact: true }).click();
   await expectColour(page, 200, 50, 50, '128,128,128');
   await keys(page, 'Escape');
-  await expect(path(page)).toHaveCount(0);
+  await expectCanvasFile(page, 'Widgets');
   await expect(treeItem(page, 'WidgetItem', 'left')).toHaveAttribute('aria-selected', 'true');
   // Between the widgets, once the dashboard is drawn.
   await expectColour(page, 800, 260, 70, BLACK);
   await doubleClick(page, 800, 70, 70);
-  await expect(path(page)).toHaveText(/^Widgets›left/);
+  await expectCanvasFile(page, 'Dial');
   await page.getByText('Live', { exact: true }).click();
   await expectColour(page, 200, 50, 50, GREEN);
 
@@ -405,7 +416,7 @@ test('static mode and the variables are those of the opened widget', async ({ pa
   await expect(page.getByRole('region', { name: 'Variable settings' })).toBeVisible();
   await keys(page, 'Escape');
   await expect(page.getByRole('region', { name: 'Variable settings' })).toHaveCount(0);
-  await expect(path(page)).toHaveCount(1);
+  await expectCanvasFile(page, 'Dial');
   await keys(page, 'Escape');
-  await expect(path(page)).toHaveCount(0);
+  await expectCanvasFile(page, 'Widgets');
 });

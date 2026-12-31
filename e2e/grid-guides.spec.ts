@@ -1,7 +1,15 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { at, expectNoConsoleErrors, exported, keys, moveTo, open, press } from './canvas';
-import { fileName, saved, screenRow, screensOf, status, treeItem } from './editor';
+import {
+  expectCanvasFile,
+  fileName,
+  saved,
+  screenRow,
+  screensOf,
+  status,
+  treeItem,
+} from './editor';
 
 // An 800 × 480 screen; see move-items.spec.ts.
 const moving = fileURLToPath(new URL('./fixtures/Moving', import.meta.url));
@@ -268,7 +276,7 @@ test('an opened widget gets a grid of its own size', async ({ page }) => {
   await page.getByLabel('Open a dashboard folder').setInputFiles(widgets);
   await expect(treeItem(page, 'WidgetItem', 'left')).toBeVisible({ timeout: 20_000 });
   await fileName(page, 'Dial').click();
-  await expect(page.getByRole('navigation', { name: 'Opened widget' })).toBeVisible();
+  await expectCanvasFile(page, 'Dial');
   await openDialog(page);
   await expect(dialog(page)).toContainText('200 × 100');
   await fill(page, { Columns: '2', Rows: '2', 'Left margin': '4' });

@@ -8,12 +8,12 @@
 - **What is opened is a way of items,** from a screen of the dashboard through widget items to the last one, each by its id. The canvases on the way are held as they were left (`src/app/opened-widgets.ts`).
 - **Everything on the way is held:** the screen each item is on, and the widget file each one shows. The dashboard goes on with the screen the widget is on, as with one picked by hand, whatever the game does meanwhile. So a formula cannot take away the canvas being edited.
 - **The opened widget follows the screen its item shows.** This is what following the game means there (0041). A screen of the file picked in the list is shown instead, for the same copy, and is held by the same rule; the item's own choice goes on being made.
-- **A hidden widget is computed while it is open,** as are the hidden items and layers it is in, but nothing beside it in them. The path says that the dashboard hides it. Its timers run meanwhile.
+- **A hidden widget is computed while it is open,** as are the hidden items and layers it is in, but nothing beside it in them. Its timers run meanwhile.
 - **From the list, the first item naming the file is opened:** in the main file, in the order of the file, or else in a widget the main file shows. When only a widget that the dashboard does not show has such an item, that widget runs on its own variables. Without any item, so does the file itself. A screen of a file already on the way is shown there, for the same copy.
-- **Going back** selects the widget item and brings back the zoom and position the canvas was left with. The canvas follows the game again if it did and that still shows the screen with the item; otherwise the screen is held.
+- **Esc selects the widget item on return.** Clicking the dashboard or a parent widget in the list of screens returns to that file and shows its settings (0042). Both ways bring back the zoom and position the canvas was left with. The canvas follows the game again if it did and that still shows the screen with the item; otherwise the screen is held.
 - **The way closes by itself** down to the canvas whose item is deleted or no longer names the file, by an edit or an undo. A deleted screen of the opened file gives its place to the nearest one. An undo does not open anything again.
 - **Esc goes back one level only when it has nothing else to do.** Each use of Esc calls `preventDefault`, as the next listener may already see the state the first one left.
-- **The note counts items, by the name they write:** in every file and container, in any spelling, also inside items of an unknown type. An item in a widget shown twice is one item. One that gets the file only from a formula is not counted.
+- **The list of screens shows which file is open.** No path, copy description or use count takes space above the canvas.
 
 **Rejected.**
 

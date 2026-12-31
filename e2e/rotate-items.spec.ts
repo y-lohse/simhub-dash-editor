@@ -195,7 +195,7 @@ test('a layer, several items and a Rotation formula in live mode offer none', as
   await expect(selected(page)).toHaveCount(1);
   await expect(zones(page)).toHaveCount(0);
   await expect(page.getByTestId('position-marker')).toHaveAccessibleName(
-    'A formula sets Rotation, so turning cannot change it.',
+    '“bound” cannot be turned: a formula sets Rotation.',
   );
   await keys(page, 's');
   await expect(zones(page)).toHaveCount(4);
