@@ -204,7 +204,7 @@ function Panel({
       <Stack key={setting.key} gap={0}>
         {input}
         {formula && (
-          <Text size="xs" c="dimmed" ml={CONTROL_OFFSET}>
+          <Text size="xs" c="dimmed" ml={setting.section === 'typography' ? 0 : CONTROL_OFFSET}>
             Has a formula, shown in live mode.
           </Text>
         )}

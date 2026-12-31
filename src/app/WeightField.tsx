@@ -1,4 +1,3 @@
-import { Text } from '@mantine/core';
 import { useContext } from 'react';
 import type { Item } from '../model/dashboard';
 import { settingState } from '../model/item-settings';
@@ -22,7 +21,13 @@ export function WeightField({
   const [name = ''] = names;
   const faces = names.size === 1 ? fonts?.weights.get(name) : undefined;
   return (
-    <>
+    <div
+      title={
+        faces === undefined || choice.value === null
+          ? undefined
+          : 'Weight · ✓ marks the weights of this font'
+      }
+    >
       <ChoiceField
         {...choice}
         options={options.map((option) =>
@@ -31,11 +36,6 @@ export function WeightField({
             : option,
         )}
       />
-      {faces !== undefined && (
-        <Text size="xs" c="dimmed">
-          ✓ marks the weights of this font.
-        </Text>
-      )}
-    </>
+    </div>
   );
 }

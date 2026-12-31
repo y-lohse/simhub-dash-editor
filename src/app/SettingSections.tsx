@@ -1,4 +1,4 @@
-import { Accordion, ActionIcon, Stack, Text, Title } from '@mantine/core';
+import { Accordion, ActionIcon, Group, Stack, Text, Title } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 import { SECTIONS, type Setting } from './setting-table';
 
@@ -82,14 +82,18 @@ export function SettingSections({
       );
     } else {
       const heading = id === 'own' ? ownTitle : title;
-      (id === 'own' ? own : unfolded).push(
+      (id === 'own' || id === 'typography' ? own : unfolded).push(
         <Stack key={id} component="section" gap={6} aria-label={heading ?? undefined}>
           {heading !== null && (
             <Title order={3} fz="sm">
               {heading}
             </Title>
           )}
-          {fields(section)}
+          {id === 'typography' ? (
+            <Typography settings={section} field={field} together={together} />
+          ) : (
+            fields(section)
+          )}
           {id === 'own' && afterOwn}
         </Stack>,
       );
@@ -175,5 +179,24 @@ function SetFields({
         </Stack>
       )}
     </Stack>
+  );
+}
+
+function Typography({ settings, field, together }: Pick<Props, 'settings' | 'field' | 'together'>) {
+  const row = (...keys: Setting['key'][]) => {
+    const entries = keys.flatMap((key) => settings.filter((setting) => setting.key === key));
+    if (!together(entries)) return entries.map(field);
+    return (
+      <Group grow wrap="nowrap" gap={6} align="flex-start">
+        {entries.map(field)}
+      </Group>
+    );
+  };
+  return (
+    <>
+      {settings.filter(({ key }) => key === 'Font').map(field)}
+      {row('FontWeight', 'FontSize')}
+      {row('HorizontalAlignment', 'VerticalAlignment', 'FontStyle')}
+    </>
   );
 }

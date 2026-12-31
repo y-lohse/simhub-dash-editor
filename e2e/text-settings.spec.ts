@@ -25,7 +25,7 @@ const instrument = `
   });
   const fillText = CanvasRenderingContext2D.prototype.fillText;
   CanvasRenderingContext2D.prototype.fillText = function (text, x, y) {
-    window.drawn.push({ text, x: Math.round(x), font: this.font, colour: this.fillStyle });
+    window.drawn.push({ text, x: Math.round(x), y: Math.round(y), font: this.font, colour: this.fillStyle });
     return fillText.call(this, text, x, y);
   };
 `;
@@ -33,6 +33,7 @@ const instrument = `
 interface Drawn {
   text: string;
   x: number;
+  y: number;
   font: string;
   colour: string;
 }
@@ -44,7 +45,10 @@ const drawnAs = async (page: Page, text: string) =>
 const panel = (page: Page) => page.getByLabel('Inspected item');
 const field = (page: Page, name: string) => panel(page).getByRole('textbox', { name, exact: true });
 const list = (page: Page, name: string) => panel(page).getByRole('combobox', { name, exact: true });
-const own = (page: Page) => panel(page).getByRole('region', { name: 'Text', exact: true });
+const typography = (page: Page) => panel(page).getByRole('region', { name: 'Typography' });
+const italic = (page: Page) => typography(page).getByRole('button', { name: 'Italic' });
+const align = (page: Page, name: string) =>
+  typography(page).locator('label').filter({ hasText: name });
 const card = (page: Page, name: string) => panel(page).getByRole('group', { name, exact: true });
 const select = (page: Page, name: string) => treeItem(page, 'TextItem', name).click();
 const monospaced = (page: Page) =>
@@ -110,7 +114,8 @@ test('text, font, size and alignment change the canvas, undo and export', async 
   await expect(text).toHaveValue('Hello\nthere');
 
   // Enter makes a new line; keys of the canvas are typed.
-  await text.press('Control+End');
+  await text.selectText();
+  await text.press('ArrowRight');
   await text.press('Enter');
   await text.pressSequentially('sS');
   await expect(canvasMode(page).getByRole('radio', { name: 'Live' })).toBeChecked();
@@ -141,7 +146,7 @@ test('text, font, size and alignment change the canvas, undo and export', async 
   await expect.poll(async () => (await drawnAs(page, 'Hello'))?.font).toContain('60px');
 
   const left = (await drawnAs(page, 'Hello'))?.x ?? 0;
-  await list(page, 'Horizontal align').selectOption('Right');
+  await align(page, 'Right').click();
   await expect.poll(async () => (await drawnAs(page, 'Hello'))?.x).toBeGreaterThan(left);
 
   expect(await exported(page, 'title')).toBe(
@@ -159,6 +164,7 @@ test('text, font, size and alignment change the canvas, undo and export', async 
   await expect.poll(async () => (await drawnAs(page, 'Hello'))?.font).toContain('40px');
   await undo(page);
   await expect(font).toHaveValue('Turret Road');
+  await expect.poll(async () => (await drawnAs(page, 'Hello'))?.font).toContain('Turret Road');
   await undo(page);
   await expect(text).toHaveValue('Hello\nthere');
   expect(await exported(page, 'title')).toBe(item(original, 'title'));
@@ -173,7 +179,8 @@ test('a visit of the text field is one step; Esc and no change write nothing', a
   await expect(text).toHaveValue('Hello\nthere');
   await expect(treeItem(page, 'TextItem', 'title')).toHaveAttribute('aria-selected', 'true');
   // Typed and taken back: the line breaks stay as the file has them.
-  await text.press('Control+End');
+  await text.selectText();
+  await text.press('ArrowRight');
   await text.pressSequentially('x');
   await text.press('Backspace');
   await blur(page);
@@ -188,8 +195,8 @@ test('a visit of the text field is one step; Esc and no change write nothing', a
 test('another font name can be typed and is warned about next to the field', async ({ page }) => {
   await select(page, 'title');
   const font = field(page, 'Font').or(list(page, 'Font'));
-  const warning = own(page).getByText(/This text has Font "Comic"/);
-  await expect(own(page).getByText(/This text has/)).toHaveCount(0);
+  const warning = typography(page).getByText(/This text has Font "Comic"/);
+  await expect(typography(page).getByText(/This text has/)).toHaveCount(0);
 
   await font.fill('Comic');
   // Every font stays in the list while typing, and so does "Add font…".
@@ -223,8 +230,8 @@ test('weights are marked, unknown values shown, padding edited one by one', asyn
   const weights = list(page, 'Weight').locator('option');
   await expect(weights.filter({ hasText: '✓' })).toHaveText(['Normal ✓', 'Medium ✓']);
   await list(page, 'Weight').selectOption({ label: 'Medium ✓' });
-  await list(page, 'Style').selectOption('Italic');
-  await list(page, 'Vertical align').selectOption('Bottom');
+  await italic(page).click();
+  await align(page, 'Bottom').click();
   await list(page, 'Wrapping').selectOption('Wrap');
   await field(page, 'Text colour').fill('#ffff0000');
   await field(page, 'Text colour').press('Enter');
@@ -258,10 +265,10 @@ test('weights are marked, unknown values shown, padding edited one by one', asyn
 
   await select(page, 'odd');
   await expect(list(page, 'Weight').locator('option:checked')).toHaveText('DemiBold');
-  await expect(list(page, 'Horizontal align').locator('option:checked')).toHaveText('3');
+  await expect(typography(page).getByText('3', { exact: true })).toBeVisible();
   await expect(panel(page)).not.toContainText('cannot be used');
   await expect(weights.filter({ hasText: '✓' })).toHaveCount(0);
-  await expect(own(page)).toContainText('This text has Font "Arial"');
+  await expect(typography(page)).toContainText('This text has Font "Arial"');
   expect(await exported(page, 'odd')).toBe(item(original, 'odd'));
 });
 
@@ -382,4 +389,90 @@ test('the shadow of several texts is edited together', async ({ page }) => {
   await undo(page);
   await expect.poll(() => red(page)).toBe(0);
   expect(await exported(page, 'odd')).toBe(item(original, 'odd'));
+});
+
+test('weight, italic and vertical alignment each redraw and undo in one step', async ({ page }) => {
+  await select(page, 'title');
+  const hello = () => drawnAs(page, 'Hello');
+  const before = await hello();
+  await list(page, 'Weight').selectOption({ label: 'Medium ✓' });
+  await expect.poll(async () => (await hello())?.font).toContain('500');
+  const medium = await hello();
+  await italic(page).click();
+  await expect.poll(async () => (await hello())?.font).toContain('italic 500');
+  const slanted = await hello();
+  const top = typography(page).getByRole('radio', { name: 'Top' });
+  await top.press('ArrowDown');
+  await expect(typography(page).getByRole('radio', { name: 'Middle' })).toBeChecked();
+  await expect.poll(async () => (await hello())?.y).toBeGreaterThan(slanted?.y ?? 0);
+  expect(await exported(page, 'title')).toBe(
+    changed('title', (props) => {
+      props['FontWeight'] = 'Medium';
+      props['FontStyle'] = 'Italic';
+      props['VerticalAlignment'] = 1;
+    }),
+  );
+  for (const previous of [slanted, medium, before]) {
+    await undo(page);
+    await expect.poll(hello).toEqual(previous);
+  }
+  expect(await exported(page, 'title')).toBe(item(original, 'title'));
+});
+
+test('mixed alignments select nothing and a click aligns both texts', async ({ page }) => {
+  await select(page, 'title');
+  await treeItem(page, 'TextItem', 'gauge').click({ modifiers: ['ControlOrMeta'] });
+  const block = typography(page);
+  await expect(block.getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(block.getByRole('radiogroup', { name: 'Horizontal align' })).toHaveAttribute(
+    'title',
+    'Mixed',
+  );
+  await expect(block.getByRole('radiogroup', { name: 'Vertical align' })).toHaveAttribute(
+    'title',
+    'Mixed',
+  );
+  await expect(italic(page)).toHaveAttribute('title', 'Mixed');
+  await align(page, 'Centre').click();
+  await align(page, 'Middle').click();
+  for (const name of ['title', 'gauge']) {
+    expect(await exported(page, name)).toBe(
+      changed(name, (props) => {
+        props['HorizontalAlignment'] = 1;
+        props['VerticalAlignment'] = 1;
+      }),
+    );
+  }
+  await block.getByRole('radio', { name: 'Centre' }).press('ArrowRight');
+  await expect(block.getByRole('radio', { name: 'Right' })).toBeChecked();
+});
+
+test('Oblique survives selection, toggles off and can be chosen again', async ({ page }) => {
+  await select(page, 'gauge');
+  await expect(italic(page)).toHaveAttribute('aria-pressed', 'true');
+  await expect(italic(page)).toHaveAttribute('title', 'Oblique');
+  const block = typography(page);
+  await expect(block.getByRole('button', { name: /Add formula/ })).toHaveCount(2);
+  await expect(block.getByRole('button', { name: 'Reset style' })).toBeVisible();
+  const font = async () => (await drawnAs(page, '12:34'))?.font;
+  const slanted = await font();
+  expect(slanted).toMatch(/italic|oblique/);
+  expect(await exported(page, 'gauge')).toBe(item(original, 'gauge'));
+  await italic(page).click();
+  await expect(italic(page)).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(font).not.toBe(slanted);
+  const upright = await font();
+  await expect(block.getByRole('button', { name: 'Reset style' })).toHaveCount(0);
+  const normal = changed('gauge', (props) => {
+    props['FontStyle'] = 'Normal';
+  });
+  expect(await exported(page, 'gauge')).toBe(normal);
+  await typography(page).getByRole('button', { name: 'Style', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Oblique' }).click();
+  await expect(italic(page)).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(font).toBe(slanted);
+  expect(await exported(page, 'gauge')).toBe(item(original, 'gauge'));
+  await undo(page);
+  await expect.poll(font).toBe(upright);
+  expect(await exported(page, 'gauge')).toBe(normal);
 });

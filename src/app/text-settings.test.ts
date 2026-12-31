@@ -24,7 +24,9 @@ const written = (item: Item) =>
   serializeDjson({ Screens: [{ Items: [item] }] }).replace(/\s*\n\s*|(?<=":) /g, '');
 
 const own = SETTINGS.filter(
-  (setting) => setting.section === 'own' && setting.kinds.includes('TextItem'),
+  (setting) =>
+    (setting.section === 'own' || setting.section === 'typography') &&
+    setting.kinds.includes('TextItem'),
 );
 
 function row(key: Setting['key']): Setting {

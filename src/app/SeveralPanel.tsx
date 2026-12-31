@@ -73,7 +73,7 @@ export const SeveralPanel = memo(function SeveralPanel({
           {...(setting.control === 'action' ? { action } : {})}
         />
         {bound > 0 && (
-          <Text size="xs" c="dimmed" ml={CONTROL_OFFSET}>
+          <Text size="xs" c="dimmed" ml={setting.section === 'typography' ? 0 : CONTROL_OFFSET}>
             {`${String(bound)} of ${count} items ${bound === 1 ? 'has' : 'have'} a formula, shown in live mode.`}
           </Text>
         )}
