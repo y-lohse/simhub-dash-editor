@@ -45,7 +45,7 @@ export async function droppedPlace(dataTransfer: DataTransfer): Promise<Place | 
     return null;
   }
   // Chrome refuses some folders, which can still be read as before.
-  const handle = await item.getAsFileSystemHandle().catch(() => null);
+  const handle = (await item.getAsFileSystemHandle().catch(() => null)) ?? null;
   if (handle === null || (handle.kind === 'file' && !isSimhubdash(handle.name))) return null;
   await askToWrite(handle);
   return placeOf(handle);

@@ -9,13 +9,12 @@ import { expect, type Page } from '@playwright/test';
 export type Files = Record<string, string>;
 
 /**
- * Replaces the pickers and the permission. `window.writes` and `window.removals` list what the page
- * changes on disk since it was loaded.
+ * Replaces the pickers and the permission. `window.changes` lists what the page changes on disk since it
+ * was loaded.
  */
 export async function useUserFiles(page: Page) {
   await page.addInitScript(`
-    window.writes = [];
-    window.removals = [];
+    window.changes = [];
     window.failWith = null;
     const pick = async (kind) => {
       const name = window.nextPick;
@@ -40,13 +39,13 @@ export async function useUserFiles(page: Page) {
     FileSystemFileHandle.prototype.createWritable = async function (...args) {
       if (window.failWith !== null) throw new DOMException('no', window.failWith);
       if (window.beforeWrite) await window.beforeWrite(this.name);
-      window.writes.push(this.name);
+      window.changes.push('write ' + this.name);
       return createWritable.apply(this, args);
     };
     window.writeOutside = createWritable;
     const { removeEntry } = FileSystemDirectoryHandle.prototype;
     FileSystemDirectoryHandle.prototype.removeEntry = async function (name, options) {
-      window.removals.push(name);
+      window.changes.push('remove ' + name);
       return removeEntry.call(this, name, options);
     };
     window.removeOutside = removeEntry;
@@ -147,11 +146,8 @@ export const setPermission = (page: Page, permission: string, answer = 'granted'
 export const fileState = (page: Page, state: string) =>
   expect(page.locator('[data-file-state]')).toHaveAttribute('data-file-state', state);
 
-/** What the page wrote and removed since it was loaded or this was last asked. */
-export const changesOnDisk = (page: Page) =>
-  page.evaluate<{ writes: string[]; removals: string[] }>(
-    `({ writes: window.writes.splice(0), removals: window.removals.splice(0) })`,
-  );
+/** What the page wrote and removed, in order, since it was loaded or this was last asked. */
+export const changesOnDisk = (page: Page) => page.evaluate<string[]>('window.changes.splice(0)');
 
 /** The user comes back to the page, and it has looked at the files. */
 export async function comeBack(page: Page) {

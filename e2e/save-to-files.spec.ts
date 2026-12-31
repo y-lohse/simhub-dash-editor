@@ -84,13 +84,13 @@ test('a folder: only the changed file is written, and undo gives its first conte
   const files = await filesIn(page, 'Editing');
   expect(files['Editing.djson']).toContain('"Name":"velocity"');
   expect({ ...files, 'Editing.djson': '' }).toEqual({ ...editing, 'Editing.djson': '' });
-  expect(await changesOnDisk(page)).toEqual({ writes: ['Editing.djson'], removals: [] });
+  expect(await changesOnDisk(page)).toEqual(['write Editing.djson']);
 
   await undo(page);
   await expect(speed(page)).toBeVisible();
   await fileState(page, 'saved');
   expect(await filesIn(page, 'Editing')).toEqual(editing);
-  expect(await changesOnDisk(page)).toEqual({ writes: ['Editing.djson'], removals: [] });
+  expect(await changesOnDisk(page)).toEqual(['write Editing.djson']);
 });
 
 test('a .simhubdash: saved, and saved to again after a reload', async ({ page }) => {
@@ -128,10 +128,10 @@ test('opening and changing nothing writes nothing, also after a reload', async (
     await fileState(page, 'saved');
     await screenRow(page, 'Garage').click();
     await saved(page);
-    expect(await changesOnDisk(page)).toEqual({ writes: [], removals: [] });
+    expect(await changesOnDisk(page)).toEqual([]);
     await page.reload();
     await fileState(page, 'saved');
-    expect(await changesOnDisk(page)).toEqual({ writes: [], removals: [] });
+    expect(await changesOnDisk(page)).toEqual([]);
     await page.evaluate(`new Promise((done) => {
       indexedDB.open('simhub-dash-editor').onsuccess = ({ target }) => {
         const transaction = target.result.transaction('dashboard', 'readwrite');
@@ -251,7 +251,7 @@ test('a file changed outside is loaded when nothing is unsaved', async ({ page }
   await expect(page.getByRole('alert')).toContainText('“Editing” was changed outside the editor.');
   await fileState(page, 'saved');
   await expect(question(page)).toHaveCount(0);
-  expect(await changesOnDisk(page)).toEqual({ writes: [], removals: [] });
+  expect(await changesOnDisk(page)).toEqual([]);
 
   // One that cannot be read leaves the open dashboard, and is not overwritten.
   await putFiles(page, 'Editing', { 'Editing.djson': '{ half' });
@@ -289,7 +289,7 @@ for (const answer of ['Load the version on disk', 'Keep mine and overwrite']) {
     if (mine) expect(files['Editing.djson']).toContain('"Name":"mine"');
     else expect(files['Editing.djson']).toBe(outside);
     expect(files['More.djson']).toBe('{"Screens":[]}');
-    expect((await changesOnDisk(page)).removals).toEqual([]);
+    expect((await changesOnDisk(page)).join()).not.toContain('remove');
   });
 }
 
@@ -311,11 +311,18 @@ test('renaming and deleting a widget does so to its files, and to no other', asy
   await fileAction(page, 'Spare', 'Rename');
   const field = page.getByRole('textbox', { name: 'Name of Spare' });
   await expect(field).toBeFocused();
-  // The case alone, which is the same file on Windows and on a Mac.
+  // The case alone. On Windows and on a Mac it is the same file, so the old one has to go first.
   await field.fill('SPARE');
   await field.press('Enter');
   await expect(fileName(page, 'SPARE')).toBeVisible();
   await fileState(page, 'saved');
+  const changes = await changesOnDisk(page);
+  expect(changes).toHaveLength(4);
+  for (const name of ['djson', 'djson.carclasses']) {
+    const removed = changes.indexOf(`remove Spare.${name}`);
+    expect(changes.indexOf(`write SPARE.${name}`)).toBe(removed + 1);
+    expect(removed).toBeGreaterThanOrEqual(0);
+  }
   const renamed = Object.fromEntries(
     Object.entries({ ...widgets, 'Spare.djson.carclasses': '[]' }).map(([path, text]) => [
       path.replace('Spare', 'SPARE'),
@@ -346,6 +353,7 @@ test('renaming and deleting a widget does so to its files, and to no other', asy
 });
 
 test('a save that fails says why, and the next one that works removes it', async ({ page }) => {
+  test.slow();
   await putFiles(page, 'Editing', editing);
   await openPicked(page, 'folder', 'Editing');
   await fileState(page, 'saved');
@@ -363,10 +371,9 @@ test('a save that fails says why, and the next one that works removes it', async
   await rename(page, 'pace');
   await page.evaluate('window.failWith = null');
 
-  // By itself, or when the user comes back.
-  await comeBack(page);
+  // It is tried again by itself.
+  await expect(failure).toHaveCount(0, { timeout: 25_000 });
   await fileState(page, 'saved');
-  await expect(failure).toHaveCount(0);
   expect(await fileText(page, 'Editing', 'Editing.djson')).toContain('"Name":"pace"');
 
   await removeFile(page, '', 'Editing');
@@ -397,7 +404,7 @@ test('a change made during a save is saved after it, one save at a time', async 
   await page.evaluate('window.beforeWrite = null; window.go()');
   await fileState(page, 'saved');
   expect(await fileText(page, 'Editing', 'Editing.djson')).toContain('"Name":"second"');
-  expect((await changesOnDisk(page)).writes).toEqual(['Editing.djson', 'Editing.djson']);
+  expect(await changesOnDisk(page)).toEqual(['write Editing.djson', 'write Editing.djson']);
 });
 
 test('a save cut off by a reload is finished without a question', async ({ page }) => {
@@ -407,7 +414,7 @@ test('a save cut off by a reload is finished without a question', async ({ page 
   await fileState(page, 'saved');
   // The first file is written, the second never.
   await page.evaluate(`
-    window.beforeWrite = () => window.writes.length === 0
+    window.beforeWrite = () => window.changes.length === 0
       ? undefined
       : new Promise(() => { window.stuck = true; });
   `);
@@ -455,19 +462,53 @@ test('the pictures are redrawn some time after the last change, also after a rel
   await openPicked(page, 'folder', 'Editing');
   await rename(page, 'velocity');
   await fileState(page, 'saved');
-  expect((await changesOnDisk(page)).writes).toEqual(['Editing.djson']);
+  expect(await changesOnDisk(page)).toEqual(['write Editing.djson']);
   await page.reload();
   await expect(speed(page, 'velocity')).toBeVisible();
 
   const picture = () => fileText(page, 'Editing', 'Editing.djson.png');
   await expect.poll(picture, { timeout: 40_000 }).toMatch(/PNG/);
   await fileState(page, 'saved');
-  expect((await changesOnDisk(page)).writes).not.toContain('Editing.djson');
+  expect(await changesOnDisk(page)).not.toContain('write Editing.djson');
 
   // The next change leaves them until they are redrawn.
   const drawn = await picture();
   await rename(page, 'pace', 'velocity');
   await fileState(page, 'saved');
-  expect((await changesOnDisk(page)).writes).toEqual(['Editing.djson']);
+  expect(await changesOnDisk(page)).toEqual(['write Editing.djson']);
   expect(await picture()).toBe(drawn);
+});
+
+test('an update of the editor that writes files otherwise does not rewrite them', async ({
+  page,
+}) => {
+  test.slow();
+  await putFiles(page, 'Editing', editing);
+  await openPicked(page, 'folder', 'Editing');
+  await fileState(page, 'saved');
+  await saved(page);
+  // The browser's copy as an earlier version of the editor would have written it.
+  await page.evaluate(`(async () => {
+    const database = await new Promise((done) => {
+      indexedDB.open('simhub-dash-editor').onsuccess = ({ target }) => done(target.result);
+    });
+    const objects = (mode) => database.transaction('dashboard', mode).objectStore('dashboard');
+    const record = await new Promise((done) => {
+      objects('readonly').get('open').onsuccess = ({ target }) => done(target.result);
+    });
+    const file = record.files.find(({ path }) => path === 'Editing.djson');
+    file.bytes = new TextEncoder().encode(new TextDecoder().decode(file.bytes) + '\\n');
+    const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', file.bytes));
+    record.place.known.find(({ path }) => path === 'Editing.djson').content =
+      Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join('');
+    await new Promise((done) => {
+      objects('readwrite').put(record, 'open').transaction.oncomplete = done;
+    });
+  })()`);
+
+  await page.reload();
+
+  await fileState(page, 'saved');
+  expect(await changesOnDisk(page)).toEqual([]);
+  expect(await filesIn(page, 'Editing')).toEqual(editing);
 });

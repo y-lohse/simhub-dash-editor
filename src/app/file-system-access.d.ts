@@ -6,7 +6,10 @@ interface FileSystemHandle {
 }
 
 interface DataTransferItem {
-  getAsFileSystemHandle?(): Promise<FileSystemDirectoryHandle | FileSystemFileHandle | null>;
+  /** Undefined for a file made by a script. */
+  getAsFileSystemHandle?(): Promise<
+    FileSystemDirectoryHandle | FileSystemFileHandle | null | undefined
+  >;
 }
 
 interface Window {
