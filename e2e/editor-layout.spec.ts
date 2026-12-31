@@ -10,6 +10,7 @@ import {
   topLevelItems,
   treeItem,
 } from './editor';
+import { withoutUserFiles } from './user-files';
 
 // Items in file order: a layer "back" holding a broken text "broken" and a text "fine", then a
 // text "front".
@@ -87,6 +88,7 @@ test('a problem click reveals and selects its item and shows Properties', async 
 });
 
 test('the File menu opens a file or a folder', async ({ page }) => {
+  await withoutUserFiles(page);
   await open(page);
   for (const [name, path, shown] of [
     ['Open .simhubdash…', revisionEndurance, 'Revision Endurance'],

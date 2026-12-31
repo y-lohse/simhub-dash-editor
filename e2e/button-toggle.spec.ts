@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { at, expectNoConsoleErrors, exported, keys, open, press } from './canvas';
+import { withoutUserFiles } from './user-files';
 
 // An 800 × 480 screen of 100 × 100 buttons, white, and blue when pressed: the toggle buttons
 // "first" at 20,20 and "second" at 140,20, "momentary" at 260,20, a toggle repeated at 20,140 and
@@ -49,6 +50,7 @@ const holdB = async (page: Page) => {
 expectNoConsoleErrors();
 
 test.beforeEach(async ({ page }) => {
+  await withoutUserFiles(page);
   await open(page, fixture);
   await shows(page, [FIRST], [OFF]);
 });
