@@ -59,3 +59,25 @@ test('one limited item marks Update rate for the selection until both limits are
   await several.getByRole('button', { name: 'Reset minimum time (ms)' }).click();
   await expect(rate).not.toContainText('●');
 });
+
+test('a formula alone marks folded Blinking for one item', async ({ page }) => {
+  await open(page, fileURLToPath(new URL('./fixtures/Adding', import.meta.url)));
+  await page
+    .getByRole('group', { name: 'Add an item' })
+    .getByRole('button', { name: 'Rectangle', exact: true })
+    .click();
+  await click(page, 380, 60);
+  const blinking = panel(page).getByRole('button', { name: /^Blinking/ });
+  await expect(blinking).toHaveAccessibleName('Blinking');
+  await blinking.click();
+  await panel(page).getByRole('button', { name: 'Add formula to blink', exact: true }).click();
+  const formula = page.getByRole('textbox', { name: 'Formula text' });
+  await formula.press('Control+a');
+  await formula.pressSequentially('false');
+  await expect(
+    panel(page).getByRole('button', { name: 'Edit formula of blink', exact: true }),
+  ).toBeVisible();
+  await blinking.click();
+  await expect(blinking).toHaveAttribute('aria-expanded', 'false');
+  await expect(blinking.getByTitle('Has changed settings or formulas')).toHaveText('●');
+});
