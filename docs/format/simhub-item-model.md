@@ -168,8 +168,9 @@ The keys of the types marked M3 or later are **assumed**, from the public dashbo
 ## New items
 The keys and starting values the editor writes for an item it adds are one table, `NEW_ITEMS` in `src/model/new-items.ts`, which marks each value's source: `corpus`, `public` (public dashboards, as cited under the item's type here), `docs` (a fact recorded here) or `ours` (the editor's choice). Besides the table each item has its box, `Visible` true, `BlinkPhasisInverted` false, `Name`, `RenderingSkip` 0 and `MinimumRefreshIntervalMS` 0, and a widget a new `WidgetUniqueInstanceId`.
 
-- **Verified** (owner, SimHub, 26 December 2026): the dashboard holding them loads without errors, and each type is drawn as the editor draws it (owner screenshot of 26 December 2026, "New items"). The case is the `New items` screen of `fixtures/regression/`.
-- **Assumed**: a new text's `FontSize` is 50 (Dash Studio, "Defaults of omitted keys"). `Segoe UI` is a Windows font public dashboards use ([package.md](package.md), "Fonts"); which font Dash Studio gives a new text is not recorded. A rectangle's 2 px border is what Dash Studio gives a new one ("Seen in SimHub", RectangleItem).
+- **Verified** (owner, SimHub, 26 December 2026): the dashboard holding the December 2026 starting values loads without errors, and each type is drawn as the editor draws it (owner screenshot of 26 December 2026, "New items"). The case is the `New items` screen of `fixtures/regression/`.
+- **Assumed**: a new text's `FontSize` is 50 (Dash Studio, "Defaults of omitted keys"). `Segoe UI` is a Windows font public dashboards use ([package.md](package.md), "Fonts"); which font Dash Studio gives a new text is not recorded.
+- The editor chooses no border for new rectangles and buttons (no `BorderStyle`: widths default to 0) and no outline for new ellipses (explicit `EllipseThickness` 0: no default is recorded). Dash Studio gives a new rectangle a 2 px border (**verified**, "Seen in SimHub", RectangleItem). The verified screen keeps its 2 px borders and outline.
 - **Verified** (owner screenshot of 26 December 2026, "New items"): a `WidgetItem` without `FileName` and an `ImageItem` without `Image` draw nothing.
 
 ## Dashboard-level

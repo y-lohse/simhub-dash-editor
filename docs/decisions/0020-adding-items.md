@@ -5,6 +5,7 @@
 **Decision.**
 
 - **The starting settings are one table** (`src/model/new-items.ts`), each value with its source. The values that are not SimHub's are chosen to be seen on a dark and on a light background.
+- **New rectangles and buttons have no border, and ellipses no outline.** Their fills show the shapes; a border or outline can be added in Properties.
 - **A click centres the default size on the point.** A movement under 4 CSS pixels is a click.
 - **A drag draws in whole pixels of the item's container,** at least 1 × 1, along the container's axes. Both corners snap (0016); in a container turned by other than quarter turns nothing does.
 - **The item goes in front, in the container the selection is in:** the one entered by double-click, or the one of an item chosen in the list.

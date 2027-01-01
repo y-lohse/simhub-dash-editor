@@ -24,12 +24,6 @@ const CLEAR = '#00FFFFFF';
 const GREY = '#FF808080';
 const WHITE = '#FFFFFFFF';
 const AMBER = '#FFFFCB31';
-const BORDER = {
-  BorderTop: 2,
-  BorderBottom: 2,
-  BorderLeft: 2,
-  BorderRight: 2,
-};
 
 export const NEW_ITEMS = {
   TextItem: {
@@ -52,7 +46,6 @@ export const NEW_ITEMS = {
     settings: {
       IsRectangleItem: [true, 'corpus'],
       BackgroundColor: [GREY, 'ours'],
-      BorderStyle: [BORDER, 'docs'],
     },
   },
   EllipseItem: {
@@ -61,7 +54,7 @@ export const NEW_ITEMS = {
     settings: {
       FillColor: [GREY, 'ours'],
       EllipseColor: [WHITE, 'ours'],
-      EllipseThickness: [2, 'ours'],
+      EllipseThickness: [0, 'ours'],
       BackgroundColor: [CLEAR, 'corpus'],
     },
   },
@@ -161,7 +154,6 @@ export const NEW_ITEMS = {
       ChildAlignmentVertical: [0, 'corpus'],
       Childrens: [[], 'corpus'],
       BackgroundColor: [GREY, 'ours'],
-      BorderStyle: [BORDER, 'ours'],
     },
   },
   WidgetItem: {

@@ -70,11 +70,17 @@ describe('newItem', () => {
     expect(id()).not.toBe(id());
   });
 
+  it('starts rectangles and buttons without borders and ellipses without an outline', () => {
+    expect(newItem('RectangleItem', 'r', box, false).props).not.toHaveProperty('BorderStyle');
+    expect(newItem('ButtonItem', 'b', box, false).props).not.toHaveProperty('BorderStyle');
+    expect(newItem('EllipseItem', 'e', box, false).props).toMatchObject({ EllipseThickness: 0 });
+  });
+
   it('shares no object with the table', () => {
-    const item = newItem('RectangleItem', 'r', box, false);
-    if (item.kind !== 'RectangleItem' || item.props.BorderStyle === undefined) throw new Error();
-    item.props.BorderStyle.BorderTop = 9;
-    expect(NEW_ITEMS.RectangleItem.settings.BorderStyle[0].BorderTop).toBe(2);
+    const item = newItem('ButtonItem', 'b', box, false);
+    if (item.kind !== 'ButtonItem') throw new Error();
+    expect(item.props.Childrens).not.toBe(NEW_ITEMS.ButtonItem.settings.Childrens[0]);
+    expect(item.props.Childrens).toEqual([]);
   });
 });
 
@@ -106,7 +112,7 @@ describe('addItem', () => {
 });
 
 // The screen "New items" of fixtures/regression/, seen in SimHub, holds each type
-// exactly as the editor adds it, placed by a click. UPDATE_FIXTURE=1 writes it again.
+// as verified in December 2026. UPDATE_FIXTURE=1 writes it again.
 describe('the "New items" screen of fixtures/regression', () => {
   const file = new URL('../../fixtures/regression/regression.djson', import.meta.url);
   const SCREEN_NAME = 'New items';
@@ -121,7 +127,17 @@ describe('the "New items" screen of fixtures/regression', () => {
     KINDS.map((kind, index) => {
       const { left, top } = cell(index);
       const size = NEW_ITEMS[kind].size;
-      return newItem(kind, `${NEW_ITEMS[kind].label} 1`, { left, top: top + 30, ...size }, false);
+      const item = newItem(
+        kind,
+        `${NEW_ITEMS[kind].label} 1`,
+        { left, top: top + 30, ...size },
+        false,
+      );
+      if (item.kind === 'RectangleItem' || item.kind === 'ButtonItem') {
+        item.props.BorderStyle = { BorderTop: 2, BorderBottom: 2, BorderLeft: 2, BorderRight: 2 };
+      }
+      if (item.kind === 'EllipseItem') item.props.EllipseThickness = 2;
+      return item;
     });
 
   const nameOf = ({ props }: Item) => {
@@ -156,8 +172,10 @@ describe('the "New items" screen of fixtures/regression', () => {
   }
   // Without the one value that is new every time.
   const comparable = ({ props }: Item) =>
-    Object.entries(props).map(([key, value]: [string, unknown]) =>
-      key === 'WidgetUniqueInstanceId' ? [key, typeof value] : [key, value],
+    Object.fromEntries(
+      Object.entries(props).map(([key, value]: [string, unknown]) =>
+        key === 'WidgetUniqueInstanceId' ? [key, typeof value] : [key, value],
+      ),
     );
 
   if (process.env['UPDATE_FIXTURE'] === '1') {
@@ -194,7 +212,7 @@ describe('the "New items" screen of fixtures/regression', () => {
     }
   }
 
-  it('is what the editor adds', () => {
+  it('matches the items verified in SimHub', () => {
     const items = screen()?.Items?.filter((item) => !nameOf(item).startsWith('label: '));
 
     expect(items?.map(comparable)).toEqual(expected().map(comparable));
