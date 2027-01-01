@@ -271,6 +271,53 @@ describe('buttonAtPoint', () => {
     expect([toggles(0), toggles(1)]).toEqual([false, true]);
   });
 
+  // So that a toggle button clicked in one place is not pressed in the others.
+  it('names each copy of a layer and each instance of a widget apart', () => {
+    const $type = (kind: string) => `${MODELS}.${kind}, SimHub.Plugins`;
+    const repeated: Item = {
+      kind: 'Layer',
+      props: {
+        $type: $type('Layer'),
+        Repetitions: 1,
+        RepeatTopOffset: 0,
+        RepeatLeftOffset: 100,
+        Childrens: [button({ Left: 0, Top: 0, Width: 20, Height: 20 })],
+      },
+    };
+    const instance = (Left: number): Item => ({
+      kind: 'WidgetItem',
+      props: {
+        $type: $type('WidgetItem'),
+        Left,
+        Top: 40,
+        Width: 20,
+        Height: 20,
+        FileName: 'Widget.djson',
+        InitialScreenIndex: 0,
+      },
+    });
+    const widgets = new Map([
+      [
+        'widget.djson',
+        {
+          dashboard: {
+            BaseWidth: 20,
+            BaseHeight: 20,
+            Screens: [{ Items: [button({ Left: 0, Top: 0, Width: 20, Height: 20 })] }],
+          },
+          images,
+        },
+      ],
+    ]);
+    const screen = { Items: [repeated, instance(0), instance(100)] };
+    const key = (x: number, y: number) =>
+      buttonAtPoint(BASE, [{ screen, ...NO_WIDGETS }], { ...NO_WIDGETS, widgets, images }, { x, y })
+        ?.key;
+    const keys = [key(10, 10), key(110, 10), key(10, 50), key(110, 50)];
+    expect(keys).not.toContain(undefined);
+    expect(new Set(keys).size).toBe(4);
+  });
+
   it('goes into groups and buttons', () => {
     const nested = button({ Left: 10, Top: 10, Width: 20, Height: 20 }, 2);
     const item = button({ Childrens: [nested] });
