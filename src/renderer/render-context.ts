@@ -22,6 +22,7 @@ export type RenderContext = Pick<
   | 'fill'
   | 'stroke'
   | 'globalAlpha'
+  | 'globalCompositeOperation'
   | 'filter'
   | 'fillStyle'
   | 'strokeStyle'

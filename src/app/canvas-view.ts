@@ -131,6 +131,26 @@ export interface VisiblePart {
   css: Box;
 }
 
+/** All of the canvas area, in device pixels from the dashboard's top-left corner. */
+export function wholeArea(placement: Placement, area: Size, devicePixelRatio: number): Box {
+  return {
+    left: 0 - Math.round(placement.left * devicePixelRatio),
+    top: 0 - Math.round(placement.top * devicePixelRatio),
+    width: Math.ceil(area.width * devicePixelRatio),
+    height: Math.ceil(area.height * devicePixelRatio),
+  };
+}
+
+/** Where a part of `whole`, which is the canvas area, lies in it, in CSS pixels. */
+export function partInArea(part: Box, whole: Box, devicePixelRatio: number): Box {
+  return {
+    left: (part.left - whole.left) / devicePixelRatio,
+    top: (part.top - whole.top) / devicePixelRatio,
+    width: part.width / devicePixelRatio,
+    height: part.height / devicePixelRatio,
+  };
+}
+
 export function visiblePart(
   placement: Placement,
   base: Size,

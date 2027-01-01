@@ -246,6 +246,12 @@ describe('buttonAtPoint', () => {
     expect(at([screen], 150, 30)).toBeNull();
   });
 
+  it('finds a button up to the edge of the screen only', () => {
+    const item = button({ Left: -20 });
+    expect(at([{ Items: [item] }], 5, 30)).toBe(pressedKey(item, '0'));
+    expect(at([{ Items: [item] }], -5, 30)).toBeNull();
+  });
+
   it('takes the frontmost button, of the screen drawn last', () => {
     const [under, over] = [button({}, 1), button({}, 2)];
     expect(at([{ Items: [under, over] }], 30, 30)).toBe(pressedKey(over, '1'));

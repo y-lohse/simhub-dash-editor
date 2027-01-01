@@ -301,8 +301,11 @@ describe('itemAtPoint', () => {
     expect(hit(rounded, 195, 195)).toBe('0.0');
   });
 
-  it('hits nothing outside the screen', () => {
-    expect(hit([rect([-20, 0, 50, 50])], -5, 10)).toBeNull();
+  it('hits an item where it lies outside the screen, and one that lies there altogether', () => {
+    const items = [rect([-20, 0, 50, 50]), rect([500, 400, 50, 50])];
+    expect(hit(items, -5, 10)).toBe('0');
+    expect(hit(items, 510, 410)).toBe('1');
+    expect(hit(items, -30, 10)).toBeNull();
   });
 
   it('hits an item in the hidden half of its blink, and those in a layer in it', () => {
