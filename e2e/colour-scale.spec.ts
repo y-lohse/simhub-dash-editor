@@ -58,4 +58,10 @@ test('a rectangle follows a tyre temperature on a colour scale, with undo', asyn
   await page.keyboard.press('Control+z');
   await expect(end).toHaveValue('100');
   await expect.poll(() => boxColour(page)).toBe('217,0,38');
+
+  // Emptying the formula does not throw the scale away with it.
+  await formula(page).press('Control+a');
+  await formula(page).press('Delete');
+  await expect(formula(page)).toHaveText('');
+  await expect(end).toHaveValue('100');
 });
