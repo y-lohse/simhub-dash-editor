@@ -81,8 +81,10 @@ export function SelectedFormula({
   const number = shown?.results[index]?.number ?? null;
   const { rewrite } = session;
   const scaleField = useMemo(
-    (): ScaleField | null => (scalable ? { state: formatState, scale, number, rewrite } : null),
-    [scalable, formatState, scale, number, rewrite],
+    // Also without a formula: choosing the scale writes one.
+    (): ScaleField | null =>
+      scalable ? { locked: locked !== null, scale, number, rewrite } : null,
+    [scalable, locked, scale, number, rewrite],
   );
   if (property === null) return null;
   const setting = SETTINGS.find((one) => one.key === property);

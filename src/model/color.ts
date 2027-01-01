@@ -15,6 +15,15 @@ export function parseColor(text: string): Color | null {
   return { a: channel(1), r: channel(3), g: channel(5), b: channel(7) };
 }
 
+/**
+ * Reads a colour as a user types it: also without `#`, and with six digits for an opaque one. What
+ * a file has is read by `parseColor`.
+ */
+export function parseTypedColor(typed: string): Color | null {
+  const digits = typed.trim().replace(/^#/, '');
+  return parseColor(`#${digits.length === 6 ? 'FF' : ''}${digits}`);
+}
+
 /** Writes `#AARRGGBB` in upper case, the form SimHub writes. */
 export function formatColor(color: Color): string {
   const channels = [color.a, color.r, color.g, color.b];

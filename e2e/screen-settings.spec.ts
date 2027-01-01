@@ -34,17 +34,13 @@ test('change a role, switch screens with an on/off formula and show a pit overla
   await settings.getByRole('button', { name: 'Add formula to on/off formula' }).click();
   await expect(formula).toBeFocused();
   await page.keyboard.insertText('if([LapInvalidated], 0, 1)');
-  await expect(
-    settings.getByRole('group', { name: 'On/off formula' }).getByLabel('Result'),
-  ).toHaveText('1');
+  await expect(settings.getByRole('textbox', { name: 'On/off formula' })).toHaveValue('Yes');
 
   await screenRow(page, 'Pit warning').click();
   await settings.getByLabel('Kind', { exact: true }).selectOption({ label: 'Overlay' });
   await settings.getByRole('button', { name: 'Add formula to trigger formula' }).click();
   await formula.pressSequentially('[IsInPitLane]');
-  await expect(
-    settings.getByRole('group', { name: 'Trigger formula' }).getByLabel('Result'),
-  ).toHaveText('0');
+  await expect(settings.getByRole('textbox', { name: 'Trigger formula' })).toHaveValue('No');
   await openTestValues(page);
   await page
     .getByRole('tabpanel', { name: 'Test values' })

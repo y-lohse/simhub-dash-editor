@@ -920,7 +920,7 @@ export function DashboardView({
                           live={!drawsStatic}
                           onEdit={onEdit}
                           openFormula={formula.property}
-                          onOpenFormula={formula.open}
+                          onToggleFormula={formula.toggle}
                         />
                       </WidgetFilesContext>
                     </FontFilesContext>

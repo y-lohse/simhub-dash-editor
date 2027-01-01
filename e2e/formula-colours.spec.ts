@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoConsoleErrors } from './canvas';
-import { treeItem } from './editor';
+import { treeItem, writeFormula } from './editor';
 
 // The fixture of formula-editor.spec.ts.
 const fixture = fileURLToPath(new URL('./fixtures/Formulas', import.meta.url));
@@ -30,6 +30,8 @@ test('a colour in a formula is picked from its swatch, in one undo step', async 
   await page.getByLabel('Open a dashboard folder').setInputFiles(fixture);
   await treeItem(page, 'TextItem', 'label').click();
   await page.getByRole('button', { name: 'Add formula to background', exact: true }).click();
+  await expect(formula(page)).toBeFocused();
+  await writeFormula(page, "'#FF202060'");
   await expect(formula(page)).toHaveText("'#FF202060'");
 
   await editor(page).getByRole('button', { name: 'Pick colour #FF202060' }).click();
