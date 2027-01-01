@@ -121,7 +121,7 @@ function keepInView(placement: Placement, base: Size, area: Size, least: number)
   };
 }
 
-/** A part of the canvas area and what it shows of the placed dashboard, on whole device pixels. */
+/** The part of the placed dashboard that lies in the canvas area, on whole device pixels. */
 export interface VisiblePart {
   /** Device pixels per dashboard pixel. */
   pixelRatio: number;
@@ -131,28 +131,26 @@ export interface VisiblePart {
   css: Box;
 }
 
-/** All of the canvas area, which starts left of or above the dashboard at a negative offset. */
-export function wholeArea(placement: Placement, area: Size, devicePixelRatio: number): VisiblePart {
-  const width = Math.ceil(area.width * devicePixelRatio);
-  const height = Math.ceil(area.height * devicePixelRatio);
+/** All of the canvas area, in device pixels from the dashboard's top-left corner. */
+export function wholeArea(placement: Placement, area: Size, devicePixelRatio: number): Box {
   return {
-    pixelRatio: placement.scale * devicePixelRatio,
-    drawing: {
-      left: 0 - Math.round(placement.left * devicePixelRatio),
-      top: 0 - Math.round(placement.top * devicePixelRatio),
-      width,
-      height,
-    },
-    css: {
-      left: 0,
-      top: 0,
-      width: width / devicePixelRatio,
-      height: height / devicePixelRatio,
-    },
+    left: 0 - Math.round(placement.left * devicePixelRatio),
+    top: 0 - Math.round(placement.top * devicePixelRatio),
+    width: Math.ceil(area.width * devicePixelRatio),
+    height: Math.ceil(area.height * devicePixelRatio),
   };
 }
 
-/** The part of the canvas area in which the screen lies. */
+/** Where a part of `whole`, which is the canvas area, lies in it, in CSS pixels. */
+export function partInArea(part: Box, whole: Box, devicePixelRatio: number): Box {
+  return {
+    left: (part.left - whole.left) / devicePixelRatio,
+    top: (part.top - whole.top) / devicePixelRatio,
+    width: part.width / devicePixelRatio,
+    height: part.height / devicePixelRatio,
+  };
+}
+
 export function visiblePart(
   placement: Placement,
   base: Size,

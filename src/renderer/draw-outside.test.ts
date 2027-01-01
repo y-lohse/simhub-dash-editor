@@ -56,17 +56,21 @@ type Parsed = ReturnType<typeof parse>;
 function drawn({ dashboard, screen }: Parsed, more: Partial<ScreenAssets<Canvas>> = {}, ratio = 1) {
   const canvas = createCanvas(1, 1);
   const around = Math.round(AROUND * ratio);
-  drawOutside(canvas, dashboard, screen, { ...ASSETS, ...more }, ratio, {
+  const part = drawOutside(canvas, dashboard, screen, { ...ASSETS, ...more }, ratio, {
     left: -around,
     top: -around,
     width: Math.round(base.width * ratio) + 2 * around,
     height: Math.round(base.height * ratio) + 2 * around,
   });
+  if (part === null) throw new Error('Nothing drawn outside');
+  const { left, top, width, height } = part;
   const ctx = canvas.getContext('2d');
   return {
-    canvas,
-    /** At a device pixel from the screen's top-left corner. */
-    at: (x: number, y: number) => [...ctx.getImageData(x + around, y + around, 1, 1).data],
+    /** At a device pixel from the screen's top-left corner; clear where the canvas ends. */
+    at: (x: number, y: number) =>
+      x < left || y < top || x >= left + width || y >= top + height
+        ? CLEAR
+        : [...ctx.getImageData(x - left, y - top, 1, 1).data],
   };
 }
 
@@ -188,10 +192,9 @@ describe('drawOutside', () => {
   it('leaves the canvas empty and draws nothing when no item shows outside', () => {
     const canvas = createCanvas(1, 1);
     const getContext = vi.spyOn(canvas, 'getContext');
-    const part = { left: -50, top: -50, width: 300, height: 200 };
-    const draw = ({ dashboard, screen }: Parsed, within = part) => {
+    const area = { left: -50, top: -50, width: 300, height: 200 };
+    const draw = ({ dashboard, screen }: Parsed, within = area) =>
       drawOutside(canvas, dashboard, screen, ASSETS, 1, within);
-    };
     const inside = [
       box([0, 0, 200, 100]),
       // Turned onto the screen's own edges, which rounding takes a hair past them.
@@ -200,17 +203,20 @@ describe('drawOutside', () => {
       box([-20, 0, 50, 50], { Opacity: 0 }),
       group([0, 0, 40, 40], { Childrens: [box([-30, 0, 20, 20])] }),
     ];
-    draw(parse(...inside));
+    expect(draw(parse(...inside))).toBeNull();
     expect(canvas.width).toBe(0);
     // Outside the screen, and outside the area.
-    draw(parse(box([-90, 0, 30, 30])));
+    expect(draw(parse(box([-90, 0, 30, 30])))).toBeNull();
     // The area holds only what is inside the screen.
-    draw(parse(box([-20, 0, 50, 50])), { left: 10, top: 10, width: 50, height: 50 });
+    const zoomedIn = { left: 10, top: 10, width: 50, height: 50 };
+    expect(draw(parse(box([-20, 0, 50, 50])), zoomedIn)).toBeNull();
     expect(getContext).not.toHaveBeenCalled();
 
-    draw(parse(box([-20, 0, 50, 50])));
-    expect(canvas.width).toBe(300);
-    draw(parse(...inside));
+    // No larger than the items that reach outside, as far as the area goes.
+    const part = draw(parse(...inside, box([-80.5, 0, 90, 50]), box([0, 90, 20.5, 20])));
+    expect(part).toEqual({ left: -50, top: 0, width: 71, height: 110 });
+    expect([canvas.width, canvas.height]).toEqual([71, 110]);
+    expect(draw(parse(...inside))).toBeNull();
     expect(canvas.width).toBe(0);
   });
 

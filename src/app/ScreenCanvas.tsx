@@ -8,7 +8,7 @@ import { drawScreen } from '../renderer/draw-screen';
 import { newPictureMemory } from '../renderer/picture-memory';
 import { baseSize, type ScreenAssets } from '../renderer/render-screen';
 import { BEHIND_SCREEN, SURROUND } from './canvas-surround';
-import { visiblePart, wholeArea } from './canvas-view';
+import { partInArea, visiblePart, wholeArea } from './canvas-view';
 import type { Box } from '../renderer/geometry';
 import type { NewItemKind } from '../model/new-items';
 import { AddLayer } from './AddLayer';
@@ -158,10 +158,10 @@ export function ScreenCanvas({
     const { pixelRatio, drawing, css } = visiblePart(placement, base, area, area.devicePixelRatio);
     layOut(canvas, css);
     onWarnings(drawScreen(canvas, dashboard, drawn, shown, pixelRatio, drawing).warnings);
-    const around = wholeArea(placement, area, area.devicePixelRatio);
-    layOut(outside, around.css);
+    const whole = wholeArea(placement, area, area.devicePixelRatio);
     const assetsOutside = { ...shown, pictures: outsidePictures };
-    drawOutside(outside, dashboard, drawn, assetsOutside, pixelRatio, around.drawing);
+    const part = drawOutside(outside, dashboard, drawn, assetsOutside, pixelRatio, whole);
+    if (part !== null) layOut(outside, partInArea(part, whole, area.devicePixelRatio));
   }, [dashboard, drawn, shown, outsidePictures, placement, area, onWarnings]);
 
   return (
