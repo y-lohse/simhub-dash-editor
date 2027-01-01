@@ -1,14 +1,4 @@
-import {
-  Button,
-  Divider,
-  Group,
-  Modal,
-  Radio,
-  SimpleGrid,
-  Stack,
-  Text,
-  TextInput,
-} from '@mantine/core';
+import { Button, Group, Modal, Radio, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 import { useId, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { Size } from '../renderer/geometry';
@@ -140,8 +130,7 @@ function Form({ grid, size }: { grid: GridControl; size: Size }) {
           {field('columns', 'gap', 'Column gap')}
           {field('rows', 'gap', 'Row gap')}
         </SimpleGrid>
-        <Divider />
-        <Stack gap="xs" role="group" aria-labelledby={marginsTitle}>
+        <Stack gap="xs" mt="lg" role="group" aria-labelledby={marginsTitle}>
           <Text id={marginsTitle} size="sm" fw={600}>
             Margins
           </Text>
@@ -153,6 +142,7 @@ function Form({ grid, size }: { grid: GridControl; size: Size }) {
           </SimpleGrid>
         </Stack>
         <Radio.Group
+          mt="lg"
           label="Guides already on this screen"
           value={typed.replace ? 'replace' : 'add'}
           onChange={(value) => {
