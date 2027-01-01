@@ -3,14 +3,13 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { strFromU8, unzipSync } from 'fflate';
 import { expectNoConsoleErrors } from './canvas';
-import { saved, treeItem } from './editor';
+import { openTestValues, saved, treeItem } from './editor';
 import { withoutUserFiles } from './user-files';
 
 const editing = fileURLToPath(new URL('./fixtures/Editing', import.meta.url));
 
 expectNoConsoleErrors();
 
-// Creating is in new-dashboard.spec.ts, and opening by the inputs in most others.
 test('a browser that cannot save to files opens, reloads and exports as before', async ({
   page,
 }) => {
@@ -28,12 +27,18 @@ test('a browser that cannot save to files opens, reloads and exports as before',
   await expect(sentence).toHaveCount(0);
   await page.keyboard.type('velocity');
   await page.keyboard.press('Enter');
+  await openTestValues(page);
+  const speed = page.getByRole('textbox', { name: 'DataCorePlugin.GameData.SpeedKmh' });
+  await speed.fill('42');
   await saved(page);
   await expect(page.locator('[data-file-state]')).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Allow saving' })).toHaveCount(0);
   await page.reload();
   await expect(treeItem(page, 'TextItem', 'velocity')).toBeVisible();
+
+  await openTestValues(page);
+  await expect(speed).toHaveValue('42');
 
   // Its changes are in no file yet.
   await page.getByRole('button', { name: 'File', exact: true }).click();
@@ -45,9 +50,19 @@ test('a browser that cannot save to files opens, reloads and exports as before',
   await question.getByRole('button', { name: 'Cancel' }).click();
   await expect(question).toHaveCount(0);
 
+  await expect(speed).toHaveValue('42');
+  await page.getByRole('region', { name: 'Canvas' }).drop({
+    files: fileURLToPath(
+      new URL('../fixtures/revision-endurance/Revision Endurance.simhubdash', import.meta.url),
+    ),
+  });
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export to SimHub' }).click();
+  await question.getByRole('button', { name: 'Export and open' }).click();
   const files = unzipSync(readFileSync(await (await download).path()));
+  await expect(
+    page.getByRole('heading', { name: 'Revision Endurance', exact: true }).first(),
+  ).toBeVisible();
+  expect(files['Editing\\Editing.djson.png']).toBeDefined();
   const djson = files['Editing\\Editing.djson'];
   expect(djson === undefined ? '' : strFromU8(djson)).toContain('"Name":"velocity"');
 });

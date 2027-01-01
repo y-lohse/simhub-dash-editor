@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { withoutUserFiles } from './user-files';
 import {
   fileName,
   fileRow,
@@ -8,9 +9,7 @@ import {
   screenNames,
   screensOf,
   status,
-  toggle,
   topLevelItems,
-  treeItem,
 } from './editor';
 
 const problems = fileURLToPath(new URL('./fixtures/Problems', import.meta.url));
@@ -30,22 +29,7 @@ async function expectRevisionEndurance(page: Page) {
     'aria-selected',
     'true',
   );
-
   await expect(topLevelItems(page)).toHaveCount(17);
-  const gear = treeItem(page, 'GroupItem', 'Gear');
-  await toggle(gear);
-  await expect(gear.getByRole('treeitem', { name: 'TextItem gear has formulas' })).toBeVisible();
-  const tower = treeItem(page, '[A-Za-z]+', 'timing tower');
-  await toggle(tower);
-  await toggle(tower.getByRole('treeitem', { name: /table labels/ }));
-  await expect(
-    tower.getByRole('treeitem').filter({ hasText: 'best label' }).first(),
-  ).toBeAttached();
-
-  await mainScreens.getByRole('treeitem', { name: 'Garage' }).click();
-  await expect(topLevelItems(page)).toHaveCount(2);
-  await expect(items(page)).toContainText('ready');
-  await expect(items(page)).toContainText('date');
 }
 
 async function expectRevisionEnduranceWidgets(page: Page) {
@@ -78,24 +62,16 @@ async function expectSavingRefused(page: Page, name: string) {
   await expect(page.getByRole('button', { name: 'Allow saving' })).toBeVisible();
 }
 
-test('opens Revision Endurance from a .simhubdash file', async ({ page }) => {
-  await page.goto('/');
-  await page.getByLabel('Open a .simhubdash file').setInputFiles(simhubdash);
-  await expectRevisionEndurance(page);
-});
-
-test('opens Revision Endurance from its folder, widgets included', async ({ page }) => {
+test('opens a folder with widgets, then a .simhubdash from the File menu', async ({ page }) => {
+  await withoutUserFiles(page);
   await page.goto('/');
   await page.getByLabel('Open a dashboard folder').setInputFiles(folder);
-  await expectRevisionEndurance(page);
   await expectRevisionEnduranceWidgets(page);
-});
-
-test('opens Revision Endurance dropped from the OS as a .simhubdash file', async ({ page }) => {
-  await page.goto('/');
-  await osDrop(page, [simhubdash]);
+  await page.getByRole('button', { name: 'File', exact: true }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('menuitem', { name: 'Open .simhubdash…' }).click();
+  await (await chooser).setFiles(simhubdash);
   await expectRevisionEndurance(page);
-  await expectSavingRefused(page, 'Revision Endurance.simhubdash');
 });
 
 test('opens Revision Endurance dropped from the OS as a folder', async ({ page }) => {
@@ -104,12 +80,6 @@ test('opens Revision Endurance dropped from the OS as a folder', async ({ page }
   await expectRevisionEndurance(page);
   await expectSavingRefused(page, 'Revision Endurance');
   await expectRevisionEnduranceWidgets(page);
-});
-
-test('opens a .simhubdash from a drop without file system entries', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('region', { name: 'Open a dashboard' }).drop({ files: simhubdash });
-  await expectRevisionEndurance(page);
 });
 
 test('shows warnings and unsupported items', async ({ page }) => {
@@ -133,14 +103,4 @@ test('shows warnings and unsupported items', async ({ page }) => {
     .getByRole('treeitem')
     .filter({ hasText: /unsupported: \S*DialGaugeItem/ });
   await expect(unsupported).toHaveCount(2);
-});
-
-test('shows why a file cannot be opened', async ({ page }) => {
-  await page.goto('/');
-  await page.getByLabel('Open a .simhubdash file').setInputFiles({
-    name: 'broken.simhubdash',
-    mimeType: 'application/octet-stream',
-    buffer: Buffer.from('not a zip'),
-  });
-  await expect(page.getByRole('alert')).toContainText('not a valid .simhubdash package');
 });

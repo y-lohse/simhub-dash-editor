@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { digest } from './digest';
-import { compareWithDisk, unsavedChanges, type KnownFile } from './known-files';
-import type { DiskFile, OutputFile } from './place';
+import { compareWithDisk, reopenedPlace, unsavedChanges, type KnownFile } from './known-files';
+import { placeOf, type DiskFile, type OutputFile } from './place';
+import { folder } from './test-fixtures/folder';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 
@@ -115,6 +116,31 @@ describe('compareWithDisk', () => {
       ['c', ''],
     ]);
   });
+});
+
+it('does not rewrite a saved file when the editor now writes the same dashboard differently', async () => {
+  const place = placeOf(folder);
+  const path = 'Dash.djson';
+  const written = (text: string) => ({
+    folderName: folder.name,
+    main: path,
+    files: [{ path, bytes: bytes(text) }],
+  });
+  const old = '{"BaseWidth":800}\n';
+  const restored = written('{"BaseWidth":800}');
+  const saved = await known(path, old, await digest(bytes(old)));
+  const reopened = await reopenedPlace(
+    place,
+    { handle: folder, known: [saved], planned: [] },
+    written(old),
+    restored,
+  );
+
+  const changes = (outputs: OutputFile[]) =>
+    unsavedChanges(outputs, reopened.known, place.isDashboards);
+  expect(changes(await place.outputs(restored))).toEqual({ writes: [], removals: [] });
+  const edited = await place.outputs(written('{"BaseWidth":900}'));
+  expect(changes(edited).writes).toEqual(edited);
 });
 
 describe('unsavedChanges', () => {

@@ -8,11 +8,14 @@ import {
   createdDocument,
   editDocument,
   editGuides,
+  filePicturesAreOld,
   hasUnexportedChanges,
   markExported,
   newDocument,
+  packageForFiles,
   picturesAreCurrent,
   restoredDocument,
+  withDrawnPictures,
   type OpenDocument,
 } from './open-document';
 
@@ -87,6 +90,17 @@ describe('picturesAreCurrent', () => {
     const exported = markExported(edited, 3, edited.history.present.dashboardPackage) ?? document;
     expect(hasUnexportedChanges(exported)).toBe(false);
     expect(picturesAreCurrent(exported)).toBe(false);
+  });
+
+  it('keeps the last pictures on disk until the next ones are drawn, but not after undo', () => {
+    const files = [{ path: 'Test.djson.png', bytes: new Uint8Array([1]) }];
+    const drawn =
+      withDrawnPictures(edited, 3, edited.history.present.dashboardPackage, files) ?? edited;
+    expect(filePicturesAreOld(drawn)).toBe(false);
+    const next = editDocument(drawn, 3, change) ?? drawn;
+    expect(filePicturesAreOld(next)).toBe(true);
+    expect(packageForFiles(next).otherFiles).toEqual(files);
+    expect(packageForFiles(changeDocument(drawn, 3, undone) ?? drawn)).toEqual(dashboardPackage);
   });
 
   it('is false for a dashboard made here, and as saved for a restored one', () => {

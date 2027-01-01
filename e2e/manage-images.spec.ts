@@ -4,7 +4,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { jpgHeaders, png } from '../src/model/test-fixtures/pictures';
 import { at, corners, expectNoConsoleErrors, itemIn, open, selected } from './canvas';
-import { fileName, items, saved, screenRow, topLevelItems, treeItem } from './editor';
+import { fileName, saved, screenRow, topLevelItems, treeItem } from './editor';
 
 // An 800 × 480 screen with the widget "panel" (560–760 × 280–440) of "Panel.djson", whose one
 // screen holds the image item "slot" (20–120 × 20–120) with no picture. Neither file has images.
@@ -289,20 +289,6 @@ test('several files dropped on the canvas make several items in one step', async
   await expect(selected(page)).toHaveCount(2);
   await undo(page);
   await expect(topLevelItems(page)).toHaveCount(1);
-});
-
-test('a dashboard dropped on the canvas opens', async ({ page }, testInfo) => {
-  await open(page, fixture);
-  const { path } = await download(page, testInfo, 'whole.simhubdash');
-  await items(page).getByRole('treeitem').first().dblclick();
-  await page.keyboard.type('renamed');
-  await page.keyboard.press('Enter');
-  await dropOnCanvas(page, 100, 100, {
-    name: 'again.simhubdash',
-    bytes: new Uint8Array(readFileSync(path)),
-  });
-  // It asks, as any dashboard that would replace one with changes does.
-  await expect(page.getByRole('dialog', { name: 'Open another dashboard?' })).toBeVisible();
 });
 
 test('a new image can be added from the list of an image item of a widget', async ({
