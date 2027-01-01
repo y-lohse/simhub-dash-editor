@@ -65,6 +65,14 @@ describe('rowValue', () => {
     });
   });
 
+  it('shows the written value a setting keeps while its formula has never given one', () => {
+    const result = shownResult({ result: 'abc', problems: ['"abc" is not a number'] });
+    expect(rowValue(result, [], false, 20).text).toBe('20');
+    expect(rowValue(null, ['JavaScript formulas are not supported'], false, true).text).toBe('Yes');
+    // Without a failure the written value is not what the setting gets.
+    expect(rowValue(null, [], false, 20).text).toBe('');
+  });
+
   it("gives the frame's problems for a formula that never computed", () => {
     expect(rowValue(null, [], false)).toEqual(plain(''));
     expect(rowValue(null, ['JavaScript formulas are not supported'], false)).toMatchObject({

@@ -142,7 +142,7 @@ export function formatLiveValue(value: LiveValue): string {
 }
 
 /** A property value as the field of its setting shows it. */
-function settingText(value: LiveValue): string {
+export function settingText(value: LiveValue): string {
   if (typeof value === 'string') return value;
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   if (typeof value === 'number') return String(value);

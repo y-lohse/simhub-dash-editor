@@ -164,6 +164,15 @@ function Panel({
     shown?.results[bindings.findIndex((binding) => binding.property === property)] ?? null;
   const problemsOf = (property: string) =>
     ownProblems.filter((problem) => problem.property === property).map((problem) => problem.reason);
+  // A formula that never gave anything leaves the setting its written value.
+  const writtenValue = (property: string) => {
+    const setting = SETTINGS.find((one) => one.key === property);
+    const written = setting === undefined ? undefined : settingState(item, setting.key);
+    const value = written?.state === 'set' ? written.value : undefined;
+    return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
+      ? value
+      : undefined;
+  };
   const formulaRow = (name: string, property: string, bare: boolean) => (
     <FormulaRow
       key={property}
@@ -178,7 +187,12 @@ function Panel({
       onRemove={null}
       unused={undefined}
       dimmed={false}
-      {...rowValue(resultOf(property), problemsOf(property), isColourSetting(item.kind, property))}
+      {...rowValue(
+        resultOf(property),
+        problemsOf(property),
+        isColourSetting(item.kind, property),
+        writtenValue(property),
+      )}
     />
   );
 
