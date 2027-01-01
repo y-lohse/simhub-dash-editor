@@ -1,20 +1,9 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { expectNoConsoleErrors } from './canvas';
+import { expectNoConsoleErrors, centreRed } from './canvas';
 import { openTestValues, screenRow, treeItem } from './editor';
 
 const fixture = fileURLToPath(new URL('./fixtures/ScreenSwitching', import.meta.url));
-
-/** The red channel at the centre of the screen canvas: each screen fills it with its own red. */
-const centreRed = async (page: Page) =>
-  Number(
-    await page.evaluate(`(() => {
-      const canvas = document.querySelector('canvas[aria-label="Screen preview"]');
-      if (canvas === null || canvas.width < 2) return -1;
-      const pixel = canvas.getContext('2d').getImageData(canvas.width / 2, canvas.height / 2, 1, 1);
-      return pixel.data[0];
-    })()`),
-  );
 
 const RED = { Race: 0xff, Garage: 0x20, Broken: 0xc0 };
 

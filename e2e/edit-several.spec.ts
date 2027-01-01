@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { click, expectNoConsoleErrors, exported, itemIn, open } from './canvas';
-import { treeItem } from './editor';
+import { treeItem, undoOutsideFields } from './editor';
 
 const fixture = fileURLToPath(new URL('./fixtures/Several', import.meta.url));
 const original = readFileSync(`${fixture}/Several.djson`, 'utf8');
@@ -20,12 +20,6 @@ async function selectTexts(page: Page) {
     );
   }
   await expect(panel(page)).toContainText('3 items selected');
-}
-
-/** The fields keep the undo keys to themselves. */
-async function undo(page: Page) {
-  await page.evaluate('document.activeElement.blur()');
-  await page.keyboard.press('Control+z');
 }
 
 const valuesIn = (djson: string, key: string) => NAMES.map((name) => itemIn(djson, name)[key]);
@@ -73,7 +67,7 @@ test('several items move relative to their own positions without changing a form
   const after = await text(page);
   expect(valuesIn(after, 'Left')).toEqual([30, 70, 110]);
   expect(itemIn(after, 'speed')).toEqual({ ...itemIn(original, 'speed'), Left: 30 });
-  await undo(page);
+  await undoOutsideFields(page);
   await expect(left).toHaveAttribute('placeholder', 'Mixed');
   expect(await text(page)).toBe(before);
 });
@@ -105,7 +99,7 @@ test('one use of the colour picker is one step, and Esc takes it back', async ({
   await expect(colour).toHaveValue('#E6FF0000');
   await field(page, 'Left').click();
   expect(valuesIn(await text(page), 'TextColor')).toEqual(NAMES.map(() => '#E6FF0000'));
-  await undo(page);
+  await undoOutsideFields(page);
   await expect(colour).toHaveAttribute('placeholder', 'Mixed');
   expect(await text(page)).toBe(before);
 });

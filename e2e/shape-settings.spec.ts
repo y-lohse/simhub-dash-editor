@@ -1,19 +1,9 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { expectNoConsoleErrors, open } from './canvas';
+import { expectNoConsoleErrors, open, pixel } from './canvas';
 import { treeItem } from './editor';
 
 const fixture = fileURLToPath(new URL('./fixtures/ShapeSettings', import.meta.url));
-/** The colour of the screen preview at a point in base pixels. */
-const pixel = (page: Page, x: number, y: number) =>
-  page.evaluate<string>(`(() => {
-    const canvas = document.querySelector('canvas[aria-label="Screen preview"]');
-    if (canvas === null) return '';
-    const scale = canvas.width / 800;
-    const data = canvas.getContext('2d')
-      .getImageData(Math.round(${String(x)} * scale), Math.round(${String(y)} * scale), 1, 1).data;
-    return [...data.slice(0, 3)].map((c) => c.toString(16).padStart(2, '0')).join('');
-  })()`);
 const expectPixel = (page: Page, x: number, y: number, colour: string) =>
   expect.poll(() => pixel(page, x, y)).toBe(colour);
 

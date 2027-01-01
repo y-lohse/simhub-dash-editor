@@ -1,4 +1,4 @@
-// What the specs that move and resize items on the canvas share.
+// What the specs that work on the canvas share.
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { strFromU8, unzipSync } from 'fflate';
@@ -28,6 +28,42 @@ export async function open(page: Page, folder: string) {
 
 export const frame = (page: Page) =>
   page.evaluate('new Promise((done) => requestAnimationFrame(() => setTimeout(done)))');
+
+/** The colour of the screen preview at a point of an 800 × 480 dashboard, as `rrggbb`. */
+export const pixel = (page: Page, x: number, y: number) =>
+  page.evaluate<string>(`(() => {
+    const canvas = document.querySelector('canvas[aria-label="Screen preview"]');
+    if (canvas === null) return '';
+    const scale = canvas.width / 800;
+    const data = canvas.getContext('2d')
+      .getImageData(Math.round(${String(x)} * scale), Math.round(${String(y)} * scale), 1, 1).data;
+    return [...data.slice(0, 3)].map((c) => c.toString(16).padStart(2, '0')).join('');
+  })()`);
+
+/** The red channel at the centre of the screen canvas; -1 before a draw. */
+export const centreRed = async (page: Page) =>
+  Number(
+    await page.evaluate(`(() => {
+      const canvas = document.querySelector('canvas[aria-label="Screen preview"]');
+      if (canvas === null || canvas.width < 2) return -1;
+      const pixel = canvas.getContext('2d').getImageData(canvas.width / 2, canvas.height / 2, 1, 1);
+      return pixel.data[0];
+    })()`),
+  );
+
+/** The canvas pixels of the row from y 20 to 120 of an 800 × 480 dashboard. */
+export const topRow = (page: Page) =>
+  page.evaluate<string>(`(() => {
+    const canvas = document.querySelector('[aria-label="Screen preview"]');
+    if (canvas === null || canvas.width <= 300) return 'none';
+    const ratio = canvas.width / 800;
+    const row = document.createElement('canvas');
+    row.width = 760;
+    row.height = 100;
+    row.getContext('2d').drawImage(
+      canvas, 20 * ratio, 20 * ratio, 760 * ratio, 100 * ratio, 0, 0, 760, 100);
+    return row.toDataURL();
+  })()`);
 
 /** Where a dashboard point of an 800 × 480 screen is on the page, while all of it is in view. */
 export async function at(page: Page, x: number, y: number): Promise<[number, number]> {

@@ -37,6 +37,7 @@ These are the rules PRs are reviewed against. Changing them takes a separate PR 
   - What only a real browser can show, such as the focus, dropping files, or losing work on a reload, and that would do real harm if it broke.
 - Edge cases, disabled states, variants of a key or an item type, undo steps and the written JSON are unit tests. Logic that is hard to reach from one moves out of the component.
 - Before adding a browser test, extend or replace the one the feature has. A pull request that adds one says why a unit test cannot do it.
+- On 1 January 2027 the suite had 76 browser tests besides the image comparisons. A pull request that raises the number says why.
 
 ## Authored visual fixtures
 - `fixtures/regression/` holds settled behaviour: cases verified in SimHub, or assumed in `docs/format/` with a solid source. It is never loaded into SimHub.

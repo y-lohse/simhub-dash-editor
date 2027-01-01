@@ -17,7 +17,7 @@ npm run build      # typecheck and build to dist/
 npm test           # unit tests (Vitest)
 npm run lint       # ESLint
 npm run check      # typecheck, lint, format check and unit tests
-npm run test:e2e   # Playwright smoke test (first run: npx playwright install chromium)
+npm run test:e2e   # Playwright browser tests (first run: npx playwright install chromium)
 npm run format     # apply Prettier
 npm run render -- <.simhubdash or folder> [screen]  # PNG of each screen in render-output/
 npm run fixture:package  # rebuild fixtures/to-confirm.simhubdash; commit it with any fixtures/to-confirm change
