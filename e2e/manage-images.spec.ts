@@ -3,8 +3,8 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { strFromU8, unzipSync } from 'fflate';
 import { png } from '../src/model/test-fixtures/pictures';
-import { at, expectNoConsoleErrors, itemIn, open, selected } from './canvas';
-import { fileName, treeItem } from './editor';
+import { at, expectNoConsoleErrors, itemIn, open, selected, pixel } from './canvas';
+import { fileName, treeItem, undoOutsideFields } from './editor';
 
 // An 800 × 480 screen with the widget "panel" (560–760 × 280–440) of "Panel.djson", whose one
 // screen holds the image item "slot" (20–120 × 20–120) with no picture. Neither file has images.
@@ -66,21 +66,6 @@ async function act(page: Page, image: string, action: string) {
   await page.getByRole('menuitem', { name: action }).click();
 }
 
-async function undo(page: Page) {
-  await page.evaluate('document.activeElement.blur()');
-  await page.keyboard.press('Control+z');
-}
-
-/** The colour of the screen preview at a point in base pixels. */
-const pixel = (page: Page, x: number, y: number) =>
-  page.evaluate<string>(`(() => {
-    const canvas = document.querySelector('canvas[aria-label="Screen preview"]');
-    if (canvas === null) return '';
-    const scale = canvas.width / 800;
-    const data = canvas.getContext('2d')
-      .getImageData(Math.round(${String(x)} * scale), Math.round(${String(y)} * scale), 1, 1).data;
-    return [...data.slice(0, 3)].map((c) => c.toString(16).padStart(2, '0')).join('');
-  })()`);
 const expectPixel = (page: Page, x: number, y: number, colour: string) =>
   expect.poll(() => pixel(page, x, y)).toBe(colour);
 
@@ -143,7 +128,7 @@ test('an image is dropped, used in a widget, replaced and deleted', async ({ pag
   expect(itemIn(exported.djson('Panel.djson'), 'slot')).not.toHaveProperty('Image');
   expect(itemIn(exported.djson('Pictures.djson'), 'Image 1')).not.toHaveProperty('Image');
 
-  await undo(page);
+  await undoOutsideFields(page);
   await expect(rows(page)).toContainText('2 uses');
 });
 

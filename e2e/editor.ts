@@ -49,6 +49,21 @@ export async function openProblems(page: Page) {
     .click();
 }
 
+/** Replaces the whole formula in the formula editor by typing it. */
+export async function writeFormula(page: Page, text: string) {
+  const formula = page
+    .getByRole('region', { name: 'Formula editor' })
+    .getByRole('textbox', { name: 'Formula text' });
+  await formula.press('Control+a');
+  await formula.pressSequentially(text);
+}
+
+/** Undo from outside any field, as a field keeps the undo keys to itself. */
+export async function undoOutsideFields(page: Page) {
+  await page.evaluate('document.activeElement.blur()');
+  await page.keyboard.press('Control+z');
+}
+
 export const openTestValues = (page: Page) =>
   page.getByRole('tab', { name: 'Test values' }).click();
 

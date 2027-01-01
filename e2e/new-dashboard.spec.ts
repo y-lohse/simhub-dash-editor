@@ -6,7 +6,7 @@ import { treeItem } from './editor';
 import { expectNoConsoleErrors } from './canvas';
 import { withoutUserFiles } from './user-files';
 
-// An 800 × 480 screen with the items "title", "speed" and "box"; see properties.spec.ts.
+// An 800 × 480 screen with the items "title", "speed" and "box".
 const fixture = fileURLToPath(new URL('./fixtures/Properties', import.meta.url));
 
 const title = (page: Page) => page.getByRole('heading', { level: 1 });

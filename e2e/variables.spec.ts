@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoConsoleErrors } from './canvas';
-import { treeItem } from './editor';
+import { treeItem, writeFormula } from './editor';
 
 // A main screen with the text "shown" (no formula), a widget item "row" passing `Value` to
 // Row.djson, and the variables Speed, Held and a JavaScript one.
@@ -15,16 +15,10 @@ const value = (page: Page, name: string) => row(page, name).getByTestId('variabl
 const settings = (page: Page) => page.getByRole('region', { name: 'Variable settings' });
 const nameField = (page: Page) => settings(page).getByRole('textbox', { name: 'Name' });
 const editor = (page: Page) => page.getByRole('region', { name: 'Formula editor' });
-const formula = (page: Page) => editor(page).getByRole('textbox', { name: 'Formula text' });
 const result = (page: Page) => editor(page).getByLabel('Result', { exact: true });
 const inspected = (page: Page) => page.getByLabel('Inspected item');
 const tab = (page: Page, name: 'Properties' | 'Variables') =>
   page.getByRole('tab', { name, exact: true }).click();
-
-async function write(page: Page, text: string) {
-  await formula(page).press('Control+a');
-  await formula(page).pressSequentially(text);
-}
 
 expectNoConsoleErrors();
 
@@ -38,13 +32,13 @@ test('a variable is added, used, renamed and deleted', async ({ page }) => {
     .getByRole('button', { name: /^Add a variable to / })
     .click();
   await expect(nameField(page)).toBeFocused();
-  await write(page, '[variable.Speed] * 2');
+  await writeFormula(page, '[variable.Speed] * 2');
   await expect(value(page, 'Variable1')).toHaveText('24');
 
   await tab(page, 'Properties');
   await treeItem(page, 'TextItem', 'shown').click();
   await inspected(page).getByRole('button', { name: 'Add formula to text', exact: true }).click();
-  await write(page, "'now ' + [variable.Variable1]");
+  await writeFormula(page, "'now ' + [variable.Variable1]");
   await expect(result(page)).toHaveText('"now 24"');
 
   // Renamed, the formula that reads it follows.

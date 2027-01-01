@@ -1,25 +1,11 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { expectNoConsoleErrors } from './canvas';
+import { expectNoConsoleErrors, topRow } from './canvas';
 import { openTestValues } from './editor';
 
 // 800 × 480: texts bound to SpeedKmh in the top row, the gear text below, and a white box at
 // (40–200, 280–440) shown by LapInvalidated.
 const fixture = fileURLToPath(new URL('./fixtures/TestValues', import.meta.url));
-
-/** The canvas pixels in the row of the speed texts. */
-const speedText = (page: Page) =>
-  page.evaluate<string>(`(() => {
-    const canvas = document.querySelector('[aria-label="Screen preview"]');
-    if (canvas === null || canvas.width <= 300) return 'none';
-    const ratio = canvas.width / 800;
-    const row = document.createElement('canvas');
-    row.width = 760;
-    row.height = 100;
-    row.getContext('2d').drawImage(
-      canvas, 20 * ratio, 20 * ratio, 760 * ratio, 100 * ratio, 0, 0, 760, 100);
-    return row.toDataURL();
-  })()`);
 
 /** The red channel in the box shown by LapInvalidated. */
 const boxRed = (page: Page) =>
@@ -40,10 +26,10 @@ test('a test value changes the canvas, and reset restores it', async ({ page }) 
   const panel = page.getByRole('complementary', { name: 'Properties and test values' });
   const speed = panel.getByRole('textbox', { name: 'DataCorePlugin.GameData.SpeedKmh' });
   await expect(speed).toHaveValue('0');
-  const start = await speedText(page);
+  const start = await topRow(page);
 
   await speed.fill('212.5');
-  await expect.poll(() => speedText(page)).not.toBe(start);
+  await expect.poll(() => topRow(page)).not.toBe(start);
   const invalidated = panel.getByRole('switch', {
     name: 'DataCorePlugin.GameData.LapInvalidated',
   });
@@ -54,5 +40,5 @@ test('a test value changes the canvas, and reset restores it', async ({ page }) 
   await expect(speed).toHaveValue('0');
   await expect(invalidated).not.toBeChecked();
   await expect.poll(() => boxRed(page)).toBe(0);
-  await expect.poll(() => speedText(page)).toBe(start);
+  await expect.poll(() => topRow(page)).toBe(start);
 });

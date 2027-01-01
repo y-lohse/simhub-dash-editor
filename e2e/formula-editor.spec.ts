@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoConsoleErrors } from './canvas';
-import { treeItem } from './editor';
+import { treeItem, undoOutsideFields, writeFormula } from './editor';
 
 // An 800 × 480 screen: the texts "label" (no formula) and "flags" (a formula), the rectangles "box"
 // and "script" (a JavaScript formula on Left).
@@ -15,18 +15,6 @@ const formula = (page: Page) => editor(page).getByRole('textbox', { name: 'Formu
 const result = (page: Page) => editor(page).getByLabel('Result', { exact: true });
 const button = (page: Page, name: string) => panel(page).getByRole('button', { name, exact: true });
 const left = (page: Page) => panel(page).getByRole('textbox', { name: 'Left', exact: true });
-
-/** Replaces the whole formula by typing it. */
-async function write(page: Page, text: string) {
-  await formula(page).press('Control+a');
-  await formula(page).pressSequentially(text);
-}
-
-/** Undo from outside any field. */
-async function undo(page: Page) {
-  await page.evaluate('document.activeElement.blur()');
-  await page.keyboard.press('Control+z');
-}
 
 /** The pixels of the box of "label", to compare two pictures of the same size. */
 const labelPixels = (page: Page) =>
@@ -71,7 +59,7 @@ test('a formula is written, shows its result on the canvas, and is undone', asyn
   await expect(formula(page)).toBeFocused();
   await expect(result(page)).toHaveText('"hello"');
   const hello = await settledPixels(page);
-  await write(page, "'bye ' + 'now'");
+  await writeFormula(page, "'bye ' + 'now'");
   await expect(result(page)).toHaveText('"bye now"');
   await expect.poll(() => labelPixels(page)).not.toBe(hello);
 
@@ -79,7 +67,7 @@ test('a formula is written, shows its result on the canvas, and is undone', asyn
   await treeItem(page, 'RectangleItem', 'box').click();
   await expect(editor(page)).toHaveCount(0);
   await expect(button(page, 'Add formula to background')).toBeVisible();
-  await undo(page);
+  await undoOutsideFields(page);
   await treeItem(page, 'TextItem', 'label').click();
   await expect(button(page, 'Add formula to text')).toBeVisible();
   await expect.poll(() => labelPixels(page)).toBe(written);
@@ -100,7 +88,7 @@ test("the editor's undo and the app's stay apart", async ({ page }) => {
   await left(page).fill('30');
   await left(page).press('Enter');
   await button(page, 'Add formula to background').click();
-  await write(page, "'Teal'");
+  await writeFormula(page, "'Teal'");
   await expect(result(page)).toHaveText('"Teal"');
   for (let i = 0; i < 12; i++) await formula(page).press('Control+z');
   await expect(formula(page)).toHaveText("'#FF202060'");
@@ -109,9 +97,9 @@ test("the editor's undo and the app's stay apart", async ({ page }) => {
   // An undo from outside shows the formula it gives, not what was typed.
   await treeItem(page, 'TextItem', 'flags').click();
   await button(page, 'Edit formula of text').click();
-  await write(page, "'new'");
+  await writeFormula(page, "'new'");
   await expect(result(page)).toHaveText('"new"');
-  await undo(page);
+  await undoOutsideFields(page);
   await expect(result(page)).toHaveText('"clear"');
   await expect(formula(page)).toContainText('[Flag_Yellow]');
 });
