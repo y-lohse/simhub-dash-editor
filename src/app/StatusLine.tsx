@@ -7,7 +7,7 @@ interface Props {
   guides: GuideControl;
   baseSize: string;
   view: CanvasView;
-  /** Where the dragged items are, or their size; null without a drag. */
+  /** Where the dragged items are, or their size, shown over `baseSize`; null without a drag. */
   position: string | null;
   snapping: boolean;
   onSnappingChange: (snapping: boolean) => void;
@@ -57,16 +57,26 @@ export function StatusLine({
         style={{ flexShrink: 0, borderTop: border, rowGap: 2, whiteSpace: 'nowrap' }}
         mih={28}
       >
-        <Group wrap="nowrap" gap="sm">
+        <Box pos="relative">
           <Text size="xs" c="dimmed">
             {baseSize}
           </Text>
+          {/* Over the line, as a drag that wrapped it would move the canvas. */}
           {position !== null && (
-            <Text size="xs" data-testid="move-position">
+            <Text
+              size="xs"
+              pos="absolute"
+              top={0}
+              left={0}
+              pr="sm"
+              bg="var(--mantine-color-body)"
+              style={{ zIndex: 1 }}
+              data-testid="move-position"
+            >
               {position}
             </Text>
           )}
-        </Group>
+        </Box>
         <Group wrap="nowrap" gap="xs">
           <GuidesMenu control={guides} />
           <Switch
