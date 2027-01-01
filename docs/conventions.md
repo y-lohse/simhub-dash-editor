@@ -32,6 +32,11 @@ These are the rules PRs are reviewed against. Changing them takes a separate PR 
 - Committed fixtures are authored by us and minimal, or are the repo owner's own dashboards. Never commit third-party dashboards.
 - Keep text snapshots small enough to review by eye. Screen PNG baselines are allowed and reviewed visually.
 - A bug fix comes with a test that fails without it.
+- **Unit tests are the default.** A browser test (`e2e/`) is for one of two things:
+  - The main flow of a feature, one test for each. A feature is something the user would name, such as "resizing items" or "the formula editor". An issue or a pull request is not a feature: most of them change one that exists.
+  - What only a real browser can show, such as the focus, dropping files, or losing work on a reload, and that would do real harm if it broke.
+- Edge cases, disabled states, variants of a key or an item type, undo steps and the written JSON are unit tests. Logic that is hard to reach from one moves out of the component.
+- Before adding a browser test, extend or replace the one the feature has. A pull request that adds one says why a unit test cannot do it.
 
 ## Authored visual fixtures
 - `fixtures/regression/` holds settled behaviour: cases verified in SimHub, or assumed in `docs/format/` with a solid source. It is never loaded into SimHub.
