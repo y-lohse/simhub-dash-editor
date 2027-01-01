@@ -12,7 +12,7 @@ const GRAB = 3;
 
 /** The guides across the whole canvas area. A press next to one goes to what lies under it. */
 export function GuideLines({
-  control: { guides, lines, typed, type, focused },
+  control: { locked, guides, lines, typed, type, focused },
   drag: { dragged, removing, handlers },
   placement,
   area,
@@ -62,6 +62,7 @@ export function GuideLines({
           guide={guide}
           placement={placement}
           area={area}
+          locked={locked}
           panning={panning}
           hidden={removing && guide === changing}
         />
@@ -75,10 +76,12 @@ const GuideLine = memo(function GuideLine({
   guide: { id, axis, at },
   placement,
   area,
+  locked,
   panning,
   hidden,
 }: {
   guide: Guide;
+  locked: boolean;
   placement: Placement;
   area: Area;
   panning: boolean;
@@ -93,10 +96,10 @@ const GuideLine = memo(function GuideLine({
   const inView = position >= 0 && position <= (vertical ? area.width : area.height);
   return (
     <div
-      role="button"
-      tabIndex={inView ? 0 : -1}
+      role={locked ? 'img' : 'button'}
+      tabIndex={locked ? undefined : inView ? 0 : -1}
       className={classes['guide']}
-      aria-label={`${vertical ? 'Vertical' : 'Horizontal'} guide at ${String(at)}`}
+      aria-label={`${vertical ? 'Vertical' : 'Horizontal'} guide at ${String(at)}${locked ? ', locked' : ''}`}
       {...{ [GUIDE_ATTRIBUTE]: id }}
       style={{
         ...(vertical
@@ -104,7 +107,7 @@ const GuideLine = memo(function GuideLine({
           : { left: 0, top: start - GRAB, width: length, height: width + 2 * GRAB }),
         cursor: vertical ? 'ew-resize' : 'ns-resize',
         opacity: hidden ? 0 : 1,
-        ...(panning ? { pointerEvents: 'none' } : {}),
+        ...(locked || panning ? { pointerEvents: 'none' } : {}),
       }}
     >
       <div

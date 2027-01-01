@@ -1,8 +1,10 @@
-import { Box, Button, Group, Switch, Text, Title, UnstyledButton } from '@mantine/core';
-import { useState, type ReactNode } from 'react';
+import { Box, Button, Group, Menu, Switch, Text, Title, UnstyledButton } from '@mantine/core';
+import { useRef, useState, type ReactNode } from 'react';
 import { ZOOM_STEP, type CanvasView } from './use-canvas-view';
+import type { GuideControl } from './use-guides';
 
 interface Props {
+  guides: GuideControl;
   baseSize: string;
   view: CanvasView;
   /** Where the dragged items are, or their size; null without a drag. */
@@ -19,6 +21,7 @@ interface Props {
  * problem count that opens the problem lists.
  */
 export function StatusLine({
+  guides,
   baseSize,
   view,
   position,
@@ -48,10 +51,11 @@ export function StatusLine({
         role="group"
         aria-label="Status"
         justify="space-between"
-        wrap="nowrap"
+        gap="xs"
         px="sm"
-        h={28}
-        style={{ flexShrink: 0, borderTop: border }}
+        py={2}
+        style={{ flexShrink: 0, borderTop: border, rowGap: 2, whiteSpace: 'nowrap' }}
+        mih={28}
       >
         <Group wrap="nowrap" gap="sm">
           <Text size="xs" c="dimmed">
@@ -63,14 +67,17 @@ export function StatusLine({
             </Text>
           )}
         </Group>
-        <Switch
-          size="xs"
-          label="Snap"
-          checked={snapping}
-          onChange={(event) => {
-            onSnappingChange(event.currentTarget.checked);
-          }}
-        />
+        <Group wrap="nowrap" gap="xs">
+          <GuidesMenu control={guides} />
+          <Switch
+            size="xs"
+            label="Snap"
+            checked={snapping}
+            onChange={(event) => {
+              onSnappingChange(event.currentTarget.checked);
+            }}
+          />
+        </Group>
         <ZoomControls view={view} />
         <UnstyledButton
           fz="xs"
@@ -86,6 +93,48 @@ export function StatusLine({
         </UnstyledButton>
       </Group>
     </>
+  );
+}
+
+function GuidesMenu({ control }: { control: GuideControl }) {
+  const button = useRef<HTMLButtonElement>(null);
+  return (
+    <Menu
+      transitionProps={{ duration: 0 }}
+      position="top"
+      returnFocus={false}
+      onClose={() => button.current?.focus()}
+    >
+      <Menu.Target>
+        <Button ref={button} size="compact-xs" variant="subtle" color="gray">
+          Guides
+        </Button>
+      </Menu.Target>
+      <Menu.Dropdown>
+        <Menu.CheckboxItem
+          checked={control.visible}
+          onChange={control.setVisible}
+          closeMenuOnClick
+          rightSection={
+            <Text size="xs" c="dimmed">
+              Shift + R
+            </Text>
+          }
+        >
+          Show rulers and guides
+        </Menu.CheckboxItem>
+        <Menu.CheckboxItem checked={control.locked} onChange={control.setLocked} closeMenuOnClick>
+          Lock guides
+        </Menu.CheckboxItem>
+        <Menu.Divider />
+        <Menu.Item onClick={control.grid.open} aria-haspopup="dialog">
+          Guides from a grid…
+        </Menu.Item>
+        <Menu.Item disabled={!control.hasGuides} onClick={control.deleteAll}>
+          Delete all guides
+        </Menu.Item>
+      </Menu.Dropdown>
+    </Menu>
   );
 }
 

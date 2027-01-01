@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DashboardPackage } from '../model/dashboard';
 import { asNewScreen, screenIdentity } from '../model/screen-identity';
 import { NOTHING_KEPT } from './editor-file';
-import { newGuide, NO_GUIDES, withGuide } from './guides';
+import { deleteAllGuides, newGuide, NO_GUIDES, withGuide } from './guides';
 import { startHistory, undone } from './history';
 import {
   changeDocument,
@@ -42,6 +42,15 @@ const document: OpenDocument = {
   history: startHistory(dashboardPackage, NO_GUIDES),
 };
 const change = () => ({ ...dashboardPackage, folderName: 'Changed' });
+
+it('deletes all guides of the shown screen only in one undo step', () => {
+  const guides = { a: [newGuide('x', 10), newGuide('y', 20)], b: [newGuide('x', 10)] };
+  const opened = { ...document, history: startHistory(dashboardPackage, guides) };
+  const cleared = editGuides(opened, 3, deleteAllGuides('a')) ?? opened;
+  expect(cleared.history.present.guides).toEqual({ a: [], b: guides.b });
+  expect(undone(cleared.history).present).toBe(opened.history.present);
+  expect(editGuides(cleared, 3, deleteAllGuides('a'))).toBe(cleared);
+});
 
 describe('hasUnexportedChanges', () => {
   const edited = editDocument(document, 3, change) ?? document;

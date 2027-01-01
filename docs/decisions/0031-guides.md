@@ -10,11 +10,13 @@
 - **Saved, they name the file and the `ScreenId`,** as identities are new after a reload. Where the `ScreenId` is missing or repeated in the file, they name the screen's place instead. Where they are saved: 0045.
 - **A drag changes nothing until it is let go.** Esc, a lost pointer and a release in another window leave the guide where it was. Let go on its ruler or outside the canvas, it is removed; a new one is then not added.
 - **The pointer only drags a guide, it does not select one** (owner, December 2026). A click goes to what lies under it, as if the guide were not there, and dragging a guide leaves the selected items selected. A double-click types the position only where no item lies under it.
-- **With the keyboard, the focus selects a guide.** It is a button on the page, so Delete, Enter and Tab need nothing more, and only the guide with the focus is deleted.
+- **With the keyboard, the focus selects an unlocked guide.** It is a button on the page, so Delete, Enter and Tab need nothing more, and only the guide with the focus is deleted.
 - **A guide is grabbed within 3 px of its line.** The zones at the corners and the handles of selected items lie over it.
 - **A guide wins at the same distance,** also between the two axes when only one can snap (decision 0016). Otherwise it is one more line in the list of targets, so the Snap switch, Cmd/Ctrl, blocked values and turned groups work as for items. Hidden guides are not in the list. A guide itself does not snap.
 - **The rulers lie over the canvas area,** 16 px wide: the room a fitted dashboard keeps to the edges anyway. Showing or hiding them moves nothing.
-- **Whether both are shown is a setting of the editor,** kept in `localStorage` as the Snap switch is, not one of the dashboard.
+- **The Guides menu beside Snap** shows or hides rulers and guides together (Shift + R), locks guides, opens the grid dialog and deletes all guides of the shown screen in one undo step, even when hidden or locked.
+- **A locked guide is only a line to look at and snap to.** The pointer passes through it and Tab skips it. Dragging from a ruler, typing on a ruler and making a grid still work; the new guides are locked too.
+- **Visibility and locking are independent settings of the editor,** kept in `localStorage` like Snap, not in `dash-editor.json`.
 
 **Rejected.**
 

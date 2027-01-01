@@ -4,7 +4,7 @@
 
 **Decision.**
 
-- **The dialog opens from the corner where the rulers meet,** so it cannot be opened while rulers and guides are hidden: a grid never makes guides that are not seen.
+- **The dialog opens from the Guides menu beside Snap.** Opening it shows the rulers and guides if hidden, so the preview is always visible. It leaves the lock alone. Closing it returns focus to the Guides button.
 - **It is modal, without a shade, and covers the right panel exactly,** with the panel's background and border, so that it reads as a thing of its own and hides nothing of the canvas. It takes the panel's place from the panel's element; with the panel collapsed, the place it has when expanded. The shortcuts and the canvas are off while it is open. It closes when the shown screen changes under it, as the live screen choice can do.
 - **What is typed is only drawn.** Neither the dashboard, the guides, the history nor the saved record change before Create guides, and nothing snaps to it.
 - **Values are whole numbers of pixels, 0 or more; an empty field is 0.** Each column and row needs at least 1 px between the margins and gaps. With 0 columns the column gap and the side margins count for nothing, and the same for rows.
