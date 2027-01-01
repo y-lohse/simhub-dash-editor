@@ -273,7 +273,7 @@ describe('buttonAtPoint', () => {
 
   // So that a toggle button clicked in one place is not pressed in the others.
   it('names each copy of a layer and each instance of a widget apart', () => {
-    const $type = (kind: string) => `${MODELS}.${kind}, SimHub.Plugins`;
+    const $type = <Kind extends string>(kind: Kind) => `${MODELS}.${kind}, SimHub.Plugins` as const;
     const repeated: Item = {
       kind: 'Layer',
       props: {
