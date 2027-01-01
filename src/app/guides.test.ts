@@ -13,7 +13,6 @@ import {
   screenIdentities,
   withGridGuides,
   withGuide,
-  withoutGuides,
   type Guides,
 } from './guides';
 import { fromStored, toStored } from './stored-dashboard';
@@ -146,13 +145,6 @@ describe('the guides of a grid', () => {
     const same = [newGuide('y', 20), newGuide('x', 10)];
     expect(withGridGuides(guides, 'a', same, true)).toBe(guides);
     expect(withGridGuides(guides, 'a', [newGuide('x', 10)], false)).toBe(guides);
-  });
-
-  it('can all be removed from a screen', () => {
-    const removed = withoutGuides(guides, 'a');
-    expect(places(removed, 'a')).toEqual([]);
-    expect(removed['b']).toBe(guides['b']);
-    expect(withoutGuides(removed, 'a')).toBe(removed);
   });
 });
 

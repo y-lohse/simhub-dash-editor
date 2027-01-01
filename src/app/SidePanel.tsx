@@ -1,7 +1,11 @@
 import { ActionIcon, Box } from '@mantine/core';
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode, type Ref } from 'react';
 
 const KEY_STEP = 20;
+
+export const PANEL_BORDER = '1px solid var(--mantine-color-default-border)';
+/** On a collapsed panel's element: the width it has when expanded. */
+export const EXPANDED_WIDTH = 'data-expanded-width';
 
 interface Props {
   side: 'left' | 'right';
@@ -13,6 +17,8 @@ interface Props {
   collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
   children: ReactNode;
+  /** The panel's own element, for what is placed over it. */
+  ref?: Ref<HTMLDivElement>;
 }
 
 /**
@@ -28,6 +34,7 @@ export function SidePanel({
   collapsed,
   onCollapsedChange,
   children,
+  ref,
 }: Props) {
   const [width, setWidth] = useState(defaultWidth);
   const drag = useRef<{ startX: number; startWidth: number } | null>(null);
@@ -35,12 +42,13 @@ export function SidePanel({
   // Moving the edge towards this direction widens the panel.
   const outward = side === 'left' ? 1 : -1;
   const name = label.toLowerCase();
-  const border = '1px solid var(--mantine-color-default-border)';
 
   return (
     <Box
       component="aside"
       aria-label={label}
+      ref={ref}
+      {...{ [EXPANDED_WIDTH]: collapsed ? width : undefined }}
       style={{
         display: 'flex',
         flexDirection: side === 'left' ? 'row-reverse' : 'row',
@@ -48,8 +56,8 @@ export function SidePanel({
         minWidth: collapsed ? 'auto' : minWidth,
         flexShrink: collapsed ? 0 : 1,
         minHeight: 0,
-        borderLeft: side === 'right' ? border : undefined,
-        borderRight: side === 'left' ? border : undefined,
+        borderLeft: side === 'right' ? PANEL_BORDER : undefined,
+        borderRight: side === 'left' ? PANEL_BORDER : undefined,
       }}
     >
       {collapsed && (

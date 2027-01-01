@@ -25,6 +25,17 @@ function wholeNumber(text: string): number | null {
   return /^\d*$/.test(typed) ? Number(typed) : null;
 }
 
+/**
+ * The text of a field after `steps` by key, never one the field refuses by itself; null leaves a
+ * text that is no whole number as it is.
+ */
+export function stepGridText(field: keyof GridTexts, text: string, steps: number): string | null {
+  const value = wholeNumber(text);
+  if (value === null) return null;
+  const max = field === 'count' ? MAX_GRID_COUNT : Number.MAX_SAFE_INTEGER;
+  return String(Math.min(max, Math.max(0, value + steps)));
+}
+
 /** The columns or rows typed for a screen `length` pixels long. */
 export function readGridAxis(length: number, texts: GridTexts): GridAxisRead {
   const count = wholeNumber(texts.count);

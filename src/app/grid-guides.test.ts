@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readGridAxis, type GridTexts } from './grid-guides';
+import { readGridAxis, stepGridText, type GridTexts } from './grid-guides';
 
 const read = (length: number, texts: Partial<GridTexts>) =>
   readGridAxis(length, { count: '', gap: '', before: '', after: '', ...texts });
@@ -75,5 +75,32 @@ describe('readGridAxis', () => {
         problems: { [field]: 'Type a whole number, 0 or more.' },
       });
     }
+  });
+});
+
+describe('stepGridText', () => {
+  it('steps from a value, by 1 or 10', () => {
+    expect(stepGridText('count', '4', 1)).toBe('5');
+    expect(stepGridText('gap', ' 12 ', -1)).toBe('11');
+    expect(stepGridText('before', '12', 10)).toBe('22');
+    expect(stepGridText('after', '12', -10)).toBe('2');
+  });
+
+  it('counts an empty field as 0 and does not go below 0', () => {
+    expect(stepGridText('gap', '', 1)).toBe('1');
+    expect(stepGridText('gap', '', -1)).toBe('0');
+    expect(stepGridText('count', '0', -1)).toBe('0');
+    expect(stepGridText('before', '3', -10)).toBe('0');
+  });
+
+  it('stops columns and rows at the most allowed, but not margins and gaps', () => {
+    expect(stepGridText('count', '100', 1)).toBe('100');
+    expect(stepGridText('count', '95', 10)).toBe('100');
+    expect(stepGridText('count', '500', -1)).toBe('100');
+    expect(stepGridText('gap', '100', 1)).toBe('101');
+  });
+
+  it.each(['-1', '2.5', 'two'])('leaves “%s” alone', (text) => {
+    expect(stepGridText('count', text, 1)).toBeNull();
   });
 });

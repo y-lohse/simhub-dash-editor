@@ -2,6 +2,7 @@ import { TextInput, type TextInputProps } from '@mantine/core';
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { SettingValue } from '../model/item-settings';
+import { keySteps } from './key-steps';
 
 interface Props {
   id: string;
@@ -81,25 +82,18 @@ export function DraftField({
       onKeyDown={(event) => {
         // Enter and Esc also end the composition of a character.
         if (event.nativeEvent.isComposing) return;
+        const steps = onStep === undefined ? null : keySteps(event);
         if (event.key === 'Enter') accept();
-        else if (
-          onStep !== undefined &&
-          (event.key === 'ArrowUp' || event.key === 'ArrowDown') &&
-          // Those are the browser's.
-          !event.altKey &&
-          !event.ctrlKey &&
-          !event.metaKey
-        ) {
+        else if (onStep !== undefined && steps !== null) {
           // The caret stays where it is.
           event.preventDefault();
           const pending = typed === null || typed === text ? undefined : parse(typed);
           if (pending === undefined && typed !== null && typed !== text) return;
-          const steps = event.shiftKey ? 10 : 1;
           // Drawn before the next press is handled, which may already be waiting and would else
           // step from the old value.
           flushSync(() => {
             setDraft(null);
-            onStep(event.key === 'ArrowUp' ? steps : -steps, pending);
+            onStep(steps, pending);
           });
         } else if (event.key === 'Escape') {
           // The canvas has its own use for Esc.

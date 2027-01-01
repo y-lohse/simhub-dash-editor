@@ -61,10 +61,6 @@ export function withGridGuides(
   return places(next) === places(present) ? guides : { ...guides, [screen]: next };
 }
 
-export function withoutGuides(guides: Guides, screen: string): Guides {
-  return guidesOf(guides, screen).length === 0 ? guides : { ...guides, [screen]: NONE };
-}
-
 /** An edit that gives copied screens guides of their own; `copies` pairs each with its original. */
 export function copyGuides(
   copies: readonly (readonly [original: string, copy: string])[],

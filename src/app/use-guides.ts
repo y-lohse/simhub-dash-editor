@@ -7,7 +7,6 @@ import {
   withGridGuides,
   withGuide,
   withoutGuide,
-  withoutGuides,
   type Guide,
   type Guides,
 } from './guides';
@@ -62,9 +61,6 @@ export interface GridControl {
   /** Shows what `create` would give; null shows the screen's guides. Nothing is changed. */
   readonly preview: (grid: Grid | null) => void;
   readonly create: (grid: Grid) => void;
-  readonly removeAll: () => void;
-  /** Whether the screen has guides to remove. */
-  readonly any: boolean;
 }
 
 const NONE: readonly Guide[] = [];
@@ -173,11 +169,9 @@ export function useGuides(
     [all, screen, guides, typedGrid],
   );
   const opened = gridOf !== null;
-  const any = guidesOf(all, screen).length > 0;
   const grid = useMemo(
     (): GridControl => ({
       opened,
-      any,
       open: () => {
         setGridOf({ screen, preview: null });
       },
@@ -191,12 +185,8 @@ export function useGuides(
         onEdit((current) => withGridGuides(current, screen, made, replace));
         setGridOf(null);
       },
-      removeAll: () => {
-        onEdit((current) => withoutGuides(current, screen));
-        setGridOf(null);
-      },
     }),
-    [opened, any, screen, onEdit],
+    [opened, screen, onEdit],
   );
 
   return useMemo(

@@ -38,7 +38,7 @@ test('snap an item to guides from a ruler and a grid, then delete only the guide
   const dialog = page.getByRole('dialog', { name: 'Guides from a grid' });
   await grid.click();
   await dialog.getByRole('textbox', { name: 'Rows', exact: true }).fill('1');
-  await dialog.getByRole('textbox', { name: 'Top margin' }).fill('283');
+  await dialog.getByRole('textbox', { name: 'Top' }).fill('283');
   await dialog.getByRole('radio', { name: 'Keep and add' }).check();
   await dialog.getByRole('button', { name: 'Create guides' }).click();
   await expect(dialog).toHaveCount(0);
