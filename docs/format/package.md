@@ -99,6 +99,26 @@ What the editor writes when widget files are created, renamed, duplicated and de
 - **A duplicate** is named `<name> 2`, or the next number that is free. Its dashboard `Id`, its screens' `ScreenId` and its items' `Sid`, `Id` and `WidgetUniqueInstanceId` are new; its screens use each other as layers as the original's do. **Assumed** that SimHub wants these unique, as for copied items ("Names and ids on items" in `simhub-item-model.md`).
 - **A missing file**: the items naming a deleted widget keep `FileName`.
 
+## The editor's own file
+
+`dash-editor.json`, directly in the dashboard's folder, holds what the editor needs and SimHub has no place for (`src/app/editor-file.ts`; why: `docs/decisions/0045-the-editors-own-file.md`). It is no part of SimHub's format, and is there only when it has something to hold.
+
+```json
+{
+  "version": 1,
+  "guides": {
+    "My dash.djson": {
+      "<ScreenId>": { "x": [100, 400], "y": [240] }
+    }
+  }
+}
+```
+
+- `guides`: for each `.djson` and screen, the lines placed to align items, in dashboard pixels: `x` the vertical ones, `y` the horizontal ones, in ascending order. Files are sorted by name; screens are in the file's order, and only those with guides are listed.
+- A screen whose `ScreenId` is missing or repeated in its file is named `#` and its place, counted from 1: `#2`. A `ScreenId` that itself starts with `#` is written with one more, so the two cannot be mistaken for each other.
+- Any other key is kept as it is.
+- SimHub imports a dashboard that has the file. **Assumed**: a licence text in the same place does not hinder it ("Fonts"). It also keeps the file when it saves and exports the dashboard (**guess**). `fixtures/to-confirm/` has one to check both.
+
 ## Dashboard settings
 
 | Setting | `.djson` | `.djson.metadata` |
