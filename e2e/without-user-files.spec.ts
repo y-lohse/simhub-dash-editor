@@ -51,6 +51,12 @@ test('a browser that cannot save to files opens, reloads and exports as before',
   await expect(question).toHaveCount(0);
 
   await expect(speed).toHaveValue('42');
+  await page.getByRole('button', { name: 'Add a vertical guide' }).press('Enter');
+  const position = page.getByRole('textbox', { name: 'Left of the guide' });
+  await expect(position).toBeFocused();
+  await position.fill('123');
+  await position.press('Enter');
+  await expect(page.getByRole('button', { name: 'Vertical guide at 123' })).toBeVisible();
   await page.getByRole('region', { name: 'Canvas' }).drop({
     files: fileURLToPath(
       new URL('../fixtures/revision-endurance/Revision Endurance.simhubdash', import.meta.url),
@@ -63,6 +69,7 @@ test('a browser that cannot save to files opens, reloads and exports as before',
     page.getByRole('heading', { name: 'Revision Endurance', exact: true }).first(),
   ).toBeVisible();
   expect(files['Editing\\Editing.djson.png']).toBeDefined();
-  const djson = files['Editing\\Editing.djson'];
-  expect(djson === undefined ? '' : strFromU8(djson)).toContain('"Name":"velocity"');
+  const text = (name: string) => strFromU8(files[`Editing\\${name}`] ?? new Uint8Array());
+  expect(text('Editing.djson')).toContain('"Name":"velocity"');
+  expect(text('dash-editor.json')).toContain('"x": [123]');
 });

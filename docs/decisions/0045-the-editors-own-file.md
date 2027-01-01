@@ -21,6 +21,7 @@
 
 - A screen without a `ScreenId` of its own is named by its place. If another program moves it, its guides go to the screen now at that place.
 - If the files also changed outside since an old record was made, its guides are part of the unsaved changes that the question is about. Loading the version on disk drops them.
+- When another program damages the file while changes here are unsaved, the user is asked as for any file. Keeping his version writes over the damaged one.
 - In a `.simhubdash`, a moved guide writes the whole file again, as any change does.
 
 **Rejected.**
