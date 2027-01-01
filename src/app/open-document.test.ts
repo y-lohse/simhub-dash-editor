@@ -12,6 +12,7 @@ import {
   editGuides,
   filePicturesAreOld,
   hasUnexportedChanges,
+  markDownloaded,
   markExported,
   newDocument,
   packageForFiles,
@@ -21,6 +22,8 @@ import {
   withDrawnPictures,
   type OpenDocument,
 } from './open-document';
+import { placeOf } from './place';
+import { folder } from './test-fixtures/folder';
 
 const dashboardPackage: DashboardPackage = {
   folderName: 'Test',
@@ -53,6 +56,14 @@ describe('hasUnexportedChanges', () => {
     expect(hasUnexportedChanges(exported)).toBe(false);
     expect(hasUnexportedChanges(changeDocument(exported, 3, undone) ?? exported)).toBe(true);
     expect(hasUnexportedChanges(changeDocument(edited, 3, undone) ?? edited)).toBe(false);
+  });
+
+  it('stays true after a download when the dashboard has a folder or file', () => {
+    const place = { place: placeOf(folder), known: [], planned: [], originals: new Map() };
+    const kept = { ...edited, place };
+    const exported = savedPackage(kept);
+    expect(markDownloaded(kept, 3, exported)).toBe(kept);
+    expect(hasUnexportedChanges(markDownloaded(edited, 3, exported) ?? edited)).toBe(false);
   });
 
   it('is not changed by test values', () => {

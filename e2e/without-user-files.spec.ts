@@ -34,6 +34,7 @@ test('a browser that cannot save to files opens, reloads and exports as before',
   await expect(page.locator('[data-file-state]')).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Allow saving' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Export to SimHub' })).toBeVisible();
   await page.reload();
   await expect(treeItem(page, 'TextItem', 'velocity')).toBeVisible();
 

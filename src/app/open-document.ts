@@ -155,6 +155,18 @@ export function markExported(
   return { ...document, exported };
 }
 
+/**
+ * The document after `exported` was downloaded. A download does not bring the user's folder or file
+ * up to date, so for a dashboard with one it changes nothing.
+ */
+export function markDownloaded(
+  document: OpenDocument | null,
+  id: number,
+  exported: DashboardPackage,
+): OpenDocument | null {
+  return document?.place != null ? document : markExported(document, id, exported);
+}
+
 export function changeTestState(
   document: OpenDocument | null,
   id: number,

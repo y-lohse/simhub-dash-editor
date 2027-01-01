@@ -75,6 +75,7 @@ test('a folder: only the changed file is written, also after a reload', async ({
   await openPicked(page, 'folder', 'Editing');
   await fileState(page, 'saved');
   expect(await changesOnDisk(page)).toEqual([]);
+  await expect(page.getByRole('button', { name: 'Export to SimHub' })).toHaveCount(0);
 
   await rename(page, 'velocity');
   await fileState(page, 'saved');
