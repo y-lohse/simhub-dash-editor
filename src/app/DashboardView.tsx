@@ -286,6 +286,7 @@ export function DashboardView({
   const screenItems = selectedScreen?.Items ?? [];
   // Before the other hooks that read keys (see `useGuides` and `useTool`).
   const guideControl = useGuides(guides, shownIdentity, canvasView, onEditGuides);
+  const [rightPanel, setRightPanel] = useState<HTMLDivElement | null>(null);
   const tool = useTool();
   const [selectionMemory] = useState<SelectionMemory>(() => new WeakMap());
   const itemMove = useItemMove(dashboardPackage, shown, !drawsStatic, onEdit, selectionMemory);
@@ -586,6 +587,7 @@ export function DashboardView({
       <TurnIntoWidgetDialog {...itemActions.intoWidget} />
       <GridGuidesDialog
         grid={guideControl.grid}
+        panel={rightPanel}
         size={selectedFile === undefined ? null : baseSize(selectedFile.dashboard)}
       />
       <DeleteWidgetDialog
@@ -867,6 +869,7 @@ export function DashboardView({
         </Box>
 
         <SidePanel
+          ref={setRightPanel}
           side="right"
           label="Properties and test values"
           defaultWidth={380}

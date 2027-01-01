@@ -1,26 +1,58 @@
-import { Button, Group, Modal, Radio, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
-import { useState } from 'react';
+import {
+  Button,
+  Divider,
+  Group,
+  Modal,
+  Radio,
+  SimpleGrid,
+  Stack,
+  Text,
+  TextInput,
+} from '@mantine/core';
+import { useId, useState } from 'react';
+import { flushSync } from 'react-dom';
 import type { Size } from '../renderer/geometry';
-import { MAX_GRID_COUNT, readGridAxis, type GridAxisRead, type GridTexts } from './grid-guides';
+import { readGridAxis, stepGridText, type GridAxisRead, type GridTexts } from './grid-guides';
 import { newGuide } from './guides';
+import { keySteps } from './key-steps';
+import { PANEL_BORDER } from './SidePanel';
 import type { Grid, GridControl } from './use-guides';
+import { usePanelPlace } from './use-panel-place';
 
 const EMPTY: GridTexts = { count: '', gap: '', before: '', after: '' };
 const NOTHING = 'Type a number of columns or rows.';
 
-/** Beside the canvas, which shows the guides as they are typed. */
-export function GridGuidesDialog({ grid, size }: { grid: GridControl; size: Size | null }) {
+interface Props {
+  grid: GridControl;
+  size: Size | null;
+  /** The right panel, which the dialog covers. */
+  panel: HTMLElement | null;
+}
+
+/** Over the right panel, beside the canvas, which shows the guides as they are typed. */
+export function GridGuidesDialog({ grid, size, panel }: Props) {
+  const opened = grid.opened && size !== null;
+  const place = usePanelPlace(panel, opened);
   return (
     <Modal
-      opened={grid.opened && size !== null}
+      opened={opened && place !== null}
       onClose={grid.close}
       title="Guides from a grid"
       closeButtonProps={{ 'aria-label': 'Close' }}
-      size={340}
-      // At the edge: the default room would be taken from the canvas.
-      xOffset={8}
+      radius={0}
+      // The default one moves the dialog, which would show the panel around it.
+      transitionProps={{ transition: 'fade' }}
       overlayProps={{ backgroundOpacity: 0 }}
-      styles={{ inner: { justifyContent: 'flex-end' } }}
+      styles={{
+        inner: { ...place, right: 'auto', bottom: 'auto', padding: 0 },
+        content: {
+          flex: 1,
+          height: '100%',
+          maxHeight: '100%',
+          borderLeft: PANEL_BORDER,
+          boxShadow: 'none',
+        },
+      }}
     >
       {/* Mounted with the dialog, so that it starts empty each time. */}
       {size !== null && <Form grid={grid} size={size} />}
@@ -42,6 +74,7 @@ function Form({ grid, size }: { grid: GridControl; size: Size }) {
   const [typed, setTyped] = useState({ columns: EMPTY, rows: EMPTY, replace: true });
   // That nothing was asked for is said only once the user has tried to create.
   const [tried, setTried] = useState(false);
+  const marginsTitle = useId();
   const columns = readGridAxis(size.width, typed.columns);
   const rows = readGridAxis(size.height, typed.rows);
   const nothing = columns.positions?.length === 0 && rows.positions?.length === 0;
@@ -62,7 +95,6 @@ function Form({ grid, size }: { grid: GridControl; size: Size }) {
     return (
       <TextInput
         label={label}
-        description={key === 'count' ? `0 to ${String(MAX_GRID_COUNT)}` : undefined}
         placeholder="0"
         inputMode="numeric"
         autoComplete="off"
@@ -71,6 +103,18 @@ function Form({ grid, size }: { grid: GridControl; size: Size }) {
         error={problems[key] ?? (empty ? NOTHING : null)}
         onChange={(event) => {
           change({ ...typed, [axis]: { ...typed[axis], [key]: event.currentTarget.value } });
+        }}
+        onKeyDown={(event) => {
+          const steps = event.nativeEvent.isComposing ? null : keySteps(event);
+          if (steps === null) return;
+          // The caret stays where it is.
+          event.preventDefault();
+          const next = stepGridText(key, typed[axis][key], steps);
+          if (next === null) return;
+          // Drawn before the next press is handled, which would else step from the old value.
+          flushSync(() => {
+            change({ ...typed, [axis]: { ...typed[axis], [key]: next } });
+          });
         }}
       />
     );
@@ -87,19 +131,24 @@ function Form({ grid, size }: { grid: GridControl; size: Size }) {
       }}
     >
       <Stack gap="sm">
-        <Text size="sm" c="dimmed">
-          On this {size.width} × {size.height} screen, in pixels.
-        </Text>
         <SimpleGrid cols={2} spacing="sm">
           {field('columns', 'count', 'Columns')}
           {field('rows', 'count', 'Rows')}
           {field('columns', 'gap', 'Column gap')}
           {field('rows', 'gap', 'Row gap')}
-          {field('columns', 'before', 'Left margin')}
-          {field('rows', 'before', 'Top margin')}
-          {field('columns', 'after', 'Right margin')}
-          {field('rows', 'after', 'Bottom margin')}
         </SimpleGrid>
+        <Divider />
+        <Stack gap="xs" role="group" aria-labelledby={marginsTitle}>
+          <Text id={marginsTitle} size="sm" fw={600}>
+            Margins
+          </Text>
+          <SimpleGrid cols={2} spacing="sm">
+            {field('rows', 'before', 'Top')}
+            {field('rows', 'after', 'Bottom')}
+            {field('columns', 'before', 'Left')}
+            {field('columns', 'after', 'Right')}
+          </SimpleGrid>
+        </Stack>
         <Radio.Group
           label="Guides already on this screen"
           value={typed.replace ? 'replace' : 'add'}
@@ -118,9 +167,6 @@ function Form({ grid, size }: { grid: GridControl; size: Size }) {
           </Button>
           <Button type="submit">Create guides</Button>
         </Group>
-        <Button variant="subtle" color="red" disabled={!grid.any} onClick={grid.removeAll}>
-          Remove all guides of this screen
-        </Button>
       </Stack>
     </form>
   );
