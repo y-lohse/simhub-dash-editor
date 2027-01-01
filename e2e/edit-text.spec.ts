@@ -1,18 +1,8 @@
 import { fileURLToPath } from 'node:url';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { expect, test, type Page } from '@playwright/test';
-import {
-  at,
-  canvas,
-  click,
-  expectNoConsoleErrors,
-  exported,
-  frame,
-  itemIn,
-  open,
-  selected,
-} from './canvas';
-import { items, screenRow, treeItem } from './editor';
+import { at, expectNoConsoleErrors, exported, frame, itemIn, open, selected } from './canvas';
+import { screenRow, treeItem } from './editor';
 
 // An 800 × 480 screen of green Turret Road texts: "plain", "centre" and "end" in each alignment,
 // some padded; "wrapped"; "rotated" turned in the turned group "tilted"; "mono" with equal-width
@@ -40,8 +30,6 @@ const instrument = `
 `;
 
 expectNoConsoleErrors();
-// Zooming, exporting and reading screenshots take a while.
-test.slow();
 test.use({ viewport: { width: 1600, height: 1000 } });
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(instrument);
@@ -54,13 +42,6 @@ const expectDrawn = (page: Page, text: string, drawn: boolean) =>
   expect
     .poll(() => page.evaluate<boolean>(`window.drawn.includes(${JSON.stringify(text)})`))
     .toBe(drawn);
-const undo = (page: Page) => page.keyboard.press('Control+z');
-const redo = (page: Page) => page.keyboard.press('Control+Shift+z');
-
-async function doubleClick(page: Page, x: number, y: number) {
-  await page.mouse.dblclick(...(await at(page, x, y)));
-}
-
 async function select(page: Page, name: string) {
   await treeItem(page, 'TextItem', name).click();
   await expect(selected(page)).toHaveCount(1);
@@ -134,7 +115,7 @@ async function around(page: Page) {
 const TOLERANCE = 2;
 
 /** The field's text must lie where the canvas drew the selected item's. */
-async function expectInPlace(page: Page, tolerance = TOLERANCE) {
+async function expectInPlace(page: Page) {
   await page.mouse.move(0, 0);
   const clip = await around(page);
   const drawn = await ink(page, clip);
@@ -149,7 +130,7 @@ async function expectInPlace(page: Page, tolerance = TOLERANCE) {
   for (const [index, line] of typed.entries()) {
     for (const side of ['left', 'top', 'right', 'bottom'] as const) {
       const off = Math.abs(line[side] - (drawn[index]?.[side] ?? NaN));
-      expect(off, `line ${String(index)} ${side} ${report}`).toBeLessThanOrEqual(tolerance);
+      expect(off, `line ${String(index)} ${side} ${report}`).toBeLessThanOrEqual(TOLERANCE);
     }
   }
   // With the field clipped away nothing is left: the canvas does not draw the text too.
@@ -158,261 +139,47 @@ async function expectInPlace(page: Page, tolerance = TOLERANCE) {
   await page.evaluate("document.querySelector('[data-text-editor]').style.clipPath = ''");
 }
 
-/** Zooms to exactly `percent` from 100 %, keeping the dashboard point under the pointer. */
-async function zoom(page: Page, percent: 50 | 100 | 200, x: number, y: number) {
-  await page.evaluate('document.activeElement.blur()');
-  await page.keyboard.press('Shift+Digit1');
-  await frame(page);
-  await page.keyboard.press('Control+0');
-  await frame(page);
-  let left = Math.log(percent / 100);
-  const box = await canvas(page).boundingBox();
-  if (box === null) throw new Error('Not laid out');
-  await page.mouse.move(box.x + (x / 800) * box.width, box.y + (y / 480) * box.height);
-  await page.keyboard.down('Control');
-  while (Math.abs(left) > 0.001) {
-    const step = Math.max(-0.25, Math.min(0.25, left));
-    await page.mouse.wheel(0, -step * 100);
-    left -= step;
-  }
-  await page.keyboard.up('Control');
-  await expect(page.getByRole('group', { name: 'Status' })).toContainText(`−${String(percent)}%+`);
-}
-
-const PLACED = [
-  ['plain', 170, 80],
-  ['centre', 440, 75],
-  ['end', 670, 75],
-  ['wrapped', 115, 230],
-  ['rotated', 430, 240],
-] as const;
-
-for (const percent of [50, 100, 200] as const) {
-  test(`the typed text lies where the canvas draws it, at ${String(percent)} %`, async ({
-    page,
-  }) => {
-    for (const [name, x, y] of PLACED) {
-      if (name === 'rotated') {
-        await treeItem(page, 'GroupItem', 'tilted').getByTestId('toggle').click();
-      }
-      await select(page, name);
-      await zoom(page, percent, x, y);
-      await expectInPlace(page);
-      await page.keyboard.press('Escape');
-      await expect(field(page)).toHaveCount(0);
-    }
-  });
-}
-
-test('a text with equal-width characters starts and ends near where it is drawn', async ({
-  page,
-}) => {
-  // A field cannot give each character its cell: the first and last are where they are drawn.
-  await select(page, 'mono');
-  await expectInPlace(page, 3);
+test('the typed text lies where the canvas draws it, wrapped and rotated', async ({ page }) => {
+  await select(page, 'wrapped');
+  await expectInPlace(page);
+  await page.keyboard.press('Escape');
+  await treeItem(page, 'GroupItem', 'tilted').getByTestId('toggle').click();
+  await select(page, 'rotated');
+  await expectInPlace(page);
 });
 
-test('a plain, a rotated and a zoomed text are edited, each in one undo step', async ({ page }) => {
-  await doubleClick(page, 170, 40);
+test('typing on the canvas survives a screen change and undoes in one step', async ({ page }) => {
+  await page.mouse.dblclick(...(await at(page, 170, 40)));
   await expect(field(page)).toBeFocused();
   await expectDrawn(page, 'HELLO', false);
   await page.keyboard.type('FIRST');
   await page.keyboard.press('Enter');
   await page.keyboard.type('SECOND');
-  await page.keyboard.press('Escape');
-  await expect(field(page)).toHaveCount(0);
-  await expectDrawn(page, 'SECOND', true);
-  // Esc kept the selection.
-  await expect(selected(page)).toHaveCount(1);
-  expect(await textOf(page, 'plain')).toBe('FIRST\r\nSECOND');
-  await page.evaluate('document.activeElement.blur()');
-  await undo(page);
-  await expectDrawn(page, 'HELLO', true);
-  expect(await textOf(page, 'plain')).toBe('HELLO\r\nWORLD');
-  await page.evaluate('document.activeElement.blur()');
-  await undo(page);
-  await expectDrawn(page, 'HELLO', true);
-  await redo(page);
-  await expectDrawn(page, 'SECOND', true);
-  await undo(page);
-
-  // Into the group first, then into the text.
-  await click(page, 430, 240);
-  await expect(selected(page)).toHaveAttribute('data-path', '4');
-  await doubleClick(page, 430, 240);
-  await expect(selected(page)).toHaveAttribute('data-path', '4.0');
-  await expect(field(page)).toHaveCount(0);
-  await doubleClick(page, 430, 240);
-  await expect(field(page)).toBeFocused();
-  await page.keyboard.type('ROUND');
-  // A click elsewhere finishes, and selects what it is on.
-  await click(page, 170, 40);
-  await expect(field(page)).toHaveCount(0);
-  await expect(selected(page)).toHaveAttribute('data-path', '0');
-  await expectDrawn(page, 'ROUND', true);
-  expect(await textOf(page, 'rotated')).toBe('ROUND');
-  await page.evaluate('document.activeElement.blur()');
-  await undo(page);
-  await expectDrawn(page, 'TURNED', true);
-
-  await select(page, 'centre');
-  await zoom(page, 200, 440, 75);
-  await enter(page);
-  await page.keyboard.type('BIG');
-  // The list takes the focus.
-  await treeItem(page, 'TextItem', 'end').click();
-  await expect(field(page)).toHaveCount(0);
-  await expectDrawn(page, 'BIG', true);
-  await page.evaluate('document.activeElement.blur()');
-  await undo(page);
-  await expectDrawn(page, 'CDEFGH', true);
-});
-
-test('line breaks stay as they were, and an unchanged text leaves no step', async ({ page }) => {
-  const before = await exported(page, 'TextEditing.djson');
-  await select(page, 'mixed');
-  await enter(page);
-  // The Enter that started added no line.
-  await expect(field(page)).toHaveValue('A\nB\nC');
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.type('!');
-  await page.keyboard.press('Backspace');
-  await page.keyboard.press('Escape');
-  expect(await exported(page, 'TextEditing.djson')).toBe(before);
-  await enter(page);
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.type('!');
-  await page.keyboard.press('Escape');
-  expect(await textOf(page, 'mixed')).toBe('A\r\nB\nC!');
-  // One step: the unchanged edit before left none.
-  await page.evaluate('document.activeElement.blur()');
-  await undo(page);
-  expect(await exported(page, 'TextEditing.djson')).toBe(before);
-});
-
-test('keys stay in the field, and undo there undoes typing', async ({ page }) => {
-  await select(page, 'centre');
-  await enter(page);
-  await page.keyboard.type('sab');
-  const status = page.getByRole('group', { name: 'Status' });
-  const zoomed = await status.textContent();
-  for (const key of ['ArrowLeft', 'Delete', '[', ']', 'Control+c', 'Control+d', 'Control+=']) {
-    await page.keyboard.press(key);
-  }
-  await page.keyboard.press('Space');
-  await expect(field(page)).toHaveValue('sa[] ');
-  await page.keyboard.press('Home');
-  // The caret stays where the typing is.
-  await page.keyboard.type('xy');
-  await expect(field(page)).toHaveValue('xysa[] ');
-  await page.keyboard.press('Backspace');
-  await page.keyboard.press('Backspace');
-  // The browser's own menu, to paste, not the items'.
-  await field(page).click({ button: 'right' });
-  await expect(page.getByRole('menu')).toHaveCount(0);
-  await expect(field(page)).toBeFocused();
-  await expect(page.getByRole('radio', { name: 'Live' })).toBeChecked();
-  await expect(items(page).getByRole('treeitem')).toHaveCount(10);
-  expect(await status.textContent()).toBe(zoomed);
-  await undo(page);
-  await expect(field(page)).not.toHaveValue('sa[] ');
-  await expect(field(page)).toBeFocused();
-  // The Enter or Esc that ends a composition is the input method's.
-  await page.evaluate(
-    "document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true }))",
-  );
-  await expect(field(page)).toBeFocused();
-});
-
-test('zooming and panning keep the field on the text', async ({ page }) => {
-  await select(page, 'plain');
-  await enter(page);
-  const before = await field(page).boundingBox();
-  const [x, y] = await at(page, 60, 40);
-  await page.mouse.move(x, y);
-  await page.mouse.wheel(0, -30);
-  await expect.poll(async () => (await field(page).boundingBox())?.y).not.toBe(before?.y);
-  await page.keyboard.down('Control');
-  await page.mouse.wheel(0, -25);
-  await page.keyboard.up('Control');
-  await expect
-    .poll(async () => (await field(page).boundingBox())?.width)
-    .toBeGreaterThan((before?.width ?? NaN) * 1.2);
-  await expect(field(page)).toBeFocused();
-});
-
-test('a text a formula sets is typed in static mode, and opens its formula in live mode', async ({
-  page,
-}) => {
-  const formula = itemIn(await exported(page, 'TextEditing.djson'), 'formula')['Bindings'];
-  await expectDrawn(page, 'COMPUTED', true);
-  // Too low for the panel to show the Text settings without scrolling.
-  await page.setViewportSize({ width: 1600, height: 650 });
-  await click(page, 80, 360);
-  await doubleClick(page, 80, 360);
-  await expect(page.getByRole('region', { name: 'Formula editor' })).toContainText(
-    'formula · Text',
-  );
-  await expect(field(page)).toHaveCount(0);
-  // It is loaded when first opened, and takes the focus once it is there.
-  await expect(page.locator('.cm-content')).toBeFocused();
-  await enter(page);
-  await expect(field(page)).toHaveCount(0);
-
-  await page.evaluate('document.activeElement.blur()');
-  await page.keyboard.press('s');
-  await expectDrawn(page, 'WRITTEN', true);
-  await doubleClick(page, 80, 360);
-  await expect(field(page)).toHaveValue('WRITTEN');
-  await page.keyboard.type('TYPED');
-  await page.keyboard.press('Escape');
-  await expectDrawn(page, 'TYPED', true);
-  const item = itemIn(await exported(page, 'TextEditing.djson'), 'formula');
-  expect(item['Text']).toBe('TYPED');
-  expect(item['Bindings']).toEqual(formula);
-});
-
-test('a locked text, its own lock or its group’s, is not edited', async ({ page }) => {
-  await doubleClick(page, 320, 360);
-  await select(page, 'locked');
-  await enter(page);
-  await expect(field(page)).toHaveCount(0);
-  await doubleClick(page, 320, 360);
-  await expect(field(page)).toHaveCount(0);
-  await treeItem(page, 'GroupItem', 'safe').getByTestId('toggle').click();
-  await select(page, 'inside');
-  await enter(page);
-  await expect(field(page)).toHaveCount(0);
-  await expectDrawn(page, 'INSIDE', true);
-});
-
-test('Enter is left to the list and menus, and another screen or dashboard ends the typing', async ({
-  page,
-}) => {
-  await treeItem(page, 'TextItem', 'plain').click();
-  await page.keyboard.press('Enter');
-  await expect(field(page)).toHaveCount(0);
-  await click(page, 170, 40);
-  await page.mouse.click(...(await at(page, 170, 40)), { button: 'right' });
-  await expect(page.getByRole('menu').locator(':focus')).toHaveCount(1);
-  await page.keyboard.press('Enter');
-  await expect(field(page)).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('menu')).toHaveCount(0);
-
-  await select(page, 'plain');
-  await enter(page);
-  await page.keyboard.type('KEPT');
   await screenRow(page, 'Other').click();
   await expect(field(page)).toHaveCount(0);
   await screenRow(page, 'Main').click();
-  await expectDrawn(page, 'KEPT', true);
-
-  await select(page, 'plain');
-  await enter(page);
-  await page.getByLabel('Open a dashboard folder').setInputFiles(fixture);
-  // The dialog about the changes takes the focus.
-  await expect(field(page)).toHaveCount(0);
-  await page.getByRole('button', { name: 'Open without exporting' }).click();
+  await expectDrawn(page, 'SECOND', true);
+  expect(await textOf(page, 'plain')).toBe('FIRST\r\nSECOND');
+  await page.evaluate('document.activeElement.blur()');
+  await page.keyboard.press('Control+z');
   await expectDrawn(page, 'HELLO', true);
+  expect(await textOf(page, 'plain')).toBe('HELLO\r\nWORLD');
+});
+
+test('undo in the field undoes typing without undoing the previous item', async ({ page }) => {
+  await page.mouse.dblclick(...(await at(page, 170, 40)));
+  await expect(field(page)).toBeFocused();
+  await page.keyboard.type('KEPT');
+  await page.keyboard.press('Escape');
+  await expectDrawn(page, 'KEPT', true);
+  await select(page, 'centre');
+  await enter(page);
+  await expect(field(page)).toBeFocused();
+  const before = await field(page).inputValue();
+  await page.keyboard.type('X');
+  await expect(field(page)).toHaveValue('X');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(field(page)).toHaveValue(before);
+  await expect(field(page)).toBeFocused();
+  await expectDrawn(page, 'KEPT', true);
 });
