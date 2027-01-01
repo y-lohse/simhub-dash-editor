@@ -91,6 +91,16 @@ test("the editor's undo and the app's stay apart", async ({ page }) => {
   await open(page, fixture);
   await treeItem(page, 'TextItem', 'label').click();
   // A change before the session, which a dashboard undo would revert.
+  const before = await left(page).inputValue();
+  await left(page).fill('30');
+  await left(page).press('Enter');
+  // ƒ twice with nothing typed is no undo step: one undo still takes the change above back.
+  await button(page, 'Add formula to background').click();
+  await expect(formula(page)).toBeFocused();
+  await button(page, 'Add formula to background').click();
+  await expect(editor(page)).toHaveCount(0);
+  await undoOutsideFields(page);
+  await expect(left(page)).toHaveValue(before);
   await left(page).fill('30');
   await left(page).press('Enter');
   await button(page, 'Add formula to background').click();
