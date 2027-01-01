@@ -92,6 +92,9 @@ function Form({ grid, size }: { grid: GridControl; size: Size }) {
   const field = (axis: 'columns' | 'rows', key: keyof GridTexts, label: string) => {
     const { problems } = axis === 'columns' ? columns : rows;
     const empty = tried && nothing && axis === 'columns' && key === 'count';
+    const write = (text: string) => {
+      change({ ...typed, [axis]: { ...typed[axis], [key]: text } });
+    };
     return (
       <TextInput
         label={label}
@@ -102,7 +105,7 @@ function Form({ grid, size }: { grid: GridControl; size: Size }) {
         value={typed[axis][key]}
         error={problems[key] ?? (empty ? NOTHING : null)}
         onChange={(event) => {
-          change({ ...typed, [axis]: { ...typed[axis], [key]: event.currentTarget.value } });
+          write(event.currentTarget.value);
         }}
         onKeyDown={(event) => {
           const steps = event.nativeEvent.isComposing ? null : keySteps(event);
@@ -113,7 +116,7 @@ function Form({ grid, size }: { grid: GridControl; size: Size }) {
           if (next === null) return;
           // Drawn before the next press is handled, which would else step from the old value.
           flushSync(() => {
-            change({ ...typed, [axis]: { ...typed[axis], [key]: next } });
+            write(next);
           });
         }}
       />
