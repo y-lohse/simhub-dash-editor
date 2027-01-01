@@ -180,7 +180,13 @@ export type NewItemKind = keyof typeof NEW_ITEMS;
  * A new item of `kind` in the box. With `drawn` the user chose the size, so a widget does not take
  * its file's. It has no id until it is inserted.
  */
-export function newItem(kind: NewItemKind, name: string, box: Box, drawn: boolean): Item {
+export function newItem(
+  kind: NewItemKind,
+  name: string,
+  box: Box,
+  drawn: boolean,
+  offeredFonts: readonly string[] = [],
+): Item {
   const start: NewItemStart = NEW_ITEMS[kind];
   const json: JsonObject = {
     $type: `SimHub.Plugins.OutputPlugins.GraphicalDash.Models.${kind}, SimHub.Plugins`,
@@ -197,6 +203,7 @@ export function newItem(kind: NewItemKind, name: string, box: Box, drawn: boolea
     RenderingSkip: 0,
     MinimumRefreshIntervalMS: 0,
   };
+  if (kind === 'TextItem' && offeredFonts[0] !== undefined) json['Font'] = offeredFonts[0];
   if (kind === 'WidgetItem' && drawn) json['AutoSize'] = false;
   // Read like an imported item, which types it without a cast and shares nothing with the table.
   const read = parseDjson(

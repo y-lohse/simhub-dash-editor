@@ -145,7 +145,7 @@ export async function loadFonts(fonts: FontFile[], fontSet: FontFaceSet): Promis
   return {
     families,
     simhubNames,
-    offered: [...offered],
+    offered: [...offered].sort((a, b) => a.localeCompare(b)),
     lineMetrics: metrics,
     weights,
     faces,

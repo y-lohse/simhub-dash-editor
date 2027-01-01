@@ -12,6 +12,7 @@
 - **A locked container gets nothing** (0010: a lock holds what is in it). The item goes into the closest container out that has no lock, or onto the screen, and a notice says so. Added inside, it could not be typed in, moved or deleted.
 - **A group that lines up its items places it,** at the end of the row or column, whatever box was drawn.
 - **A widget placed by a click takes its file's size** (`AutoSize`); a drawn one keeps the box drawn.
+- **A new text takes the first font in Properties,** on a widget’s canvas too. With no usable dashboard font it keeps the table’s `Segoe UI`.
 - **A new text left empty stays,** as any emptied text does. It is selected, listed, and one undo step away from gone.
 - **An image without a picture is marked by the editor's own layer,** not by the renderer: SimHub draws nothing there.
 
