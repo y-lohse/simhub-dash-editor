@@ -73,18 +73,19 @@ export function useSaving(
   return status;
 }
 
-async function restore(): Promise<{ document: OpenDocument | null; error: string | null }> {
+/** The dashboard the browser has, the reason it can't be read, or neither. */
+export async function restore(): Promise<{ document: OpenDocument | null; error: string | null }> {
   const record = await readSaved();
   if (record === undefined) return { document: null, error: null };
   const result = fromStored(record);
   if (!result.ok) return { document: null, error: result.error };
-  const place = await restoredPlace(record, result.dashboardPackage);
+  const place = await restoredPlace(record, result.saved);
   return { document: { ...restoredDocument(result), place }, error: null };
 }
 
 async function restoredPlace(
   record: unknown,
-  dashboardPackage: DashboardPackage,
+  saved: DashboardPackage,
 ): Promise<OpenedPlace | null> {
   const stored = placeIn(record);
   if (stored === null) return null;
@@ -92,7 +93,7 @@ async function restoredPlace(
   return reopenedPlace(
     placeOf(place.handle),
     place,
-    { folderName, main: dashboardPackage.main.fileName, files },
-    writtenDashboard(dashboardPackage),
+    { folderName, main: saved.main.fileName, files },
+    writtenDashboard(saved),
   );
 }

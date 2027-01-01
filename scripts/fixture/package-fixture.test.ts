@@ -15,6 +15,7 @@ describe('packageDashboardFolder', () => {
       'to-confirm\\OFL.txt',
       'to-confirm\\_SHFonts\\TurretRoad-Medium.ttf',
       'to-confirm\\_SHFonts\\TurretRoad-Regular.ttf',
+      'to-confirm\\dash-editor.json',
       'to-confirm\\to-confirm.djson',
       'to-confirm\\to-confirm.djson.metadata',
       'to-confirm\\to-confirm.djson.ressources',

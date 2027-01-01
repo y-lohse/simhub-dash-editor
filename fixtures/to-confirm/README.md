@@ -10,6 +10,7 @@ Every screen covers one topic. Each case is labelled by a grey text item above i
 - `to-confirm.djson.ressources`: a zip of images:
   - `arrow.png`: 64 × 32, opaque, points right, red square top-left.
 - `_SHFonts/TurretRoad-Regular.ttf`, `_SHFonts/TurretRoad-Medium.ttf`: the bundled font (family `Turret Road`), under the SIL Open Font License in `OFL.txt`. Every label uses it.
+- `dash-editor.json`: the editor's own file (`docs/format/package.md`, "The editor's own file"), with two guides through the middle of the screen. The open question is not on a screen: does SimHub import the dashboard with this file in it, and is the file still in the dashboard's folder and in the exported `.simhubdash` after Dash Studio saved and exported the dashboard?
 
 The JSON is indented for diffs; SimHub reads it like its own compact files. Edit it by hand, keeping each case inside its grid cell.
 
