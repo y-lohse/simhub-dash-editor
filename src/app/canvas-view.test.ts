@@ -9,6 +9,7 @@ import {
   visiblePart,
   wheelPixels,
   wheelZoomFactor,
+  wholeArea,
   zoomAt,
   zoomedOf,
 } from './canvas-view';
@@ -170,6 +171,39 @@ describe('visiblePart', () => {
     const part = visiblePart({ scale: 1, left: -700, top: 500 }, base, area, 2);
     expect(part.drawing).toEqual({ left: 1400, top: 0, width: 200, height: 200 });
     expect(part.css).toEqual({ left: 0, top: 500, width: 100, height: 100 });
+  });
+});
+
+describe('wholeArea', () => {
+  it('starts left of and above a fitted screen', () => {
+    // 1.21 × at 16, 58: 32 and 116 device pixels.
+    expect(wholeArea(fittedPlacement(base, area), area, 2)).toEqual({
+      pixelRatio: 2.42,
+      drawing: { left: -32, top: -116, width: 2000, height: 1200 },
+      css: { left: 0, top: 0, width: 1000, height: 600 },
+    });
+  });
+
+  it('starts inside a screen that is zoomed in, as the part with the screen does', () => {
+    const placement = { scale: 16, left: -5000.3, top: -2000.7 };
+    const whole = wholeArea(placement, area, 1.5);
+    expect(whole.drawing).toEqual({ left: 7500, top: 3001, width: 1500, height: 900 });
+    expect(whole).toEqual(visiblePart(placement, base, area, 1.5));
+  });
+
+  it('goes on past the edges of a screen moved partly out of view', () => {
+    const { drawing } = wholeArea({ scale: 1, left: -700, top: 500 }, area, 2);
+    expect(drawing).toEqual({ left: 1400, top: -1000, width: 2000, height: 1200 });
+  });
+
+  it('covers a last device pixel that the area ends in', () => {
+    const { drawing, css } = wholeArea(
+      { scale: 1, left: 0, top: 0 },
+      { width: 101, height: 50 },
+      1.5,
+    );
+    expect(drawing).toEqual({ left: 0, top: 0, width: 152, height: 75 });
+    expect(css).toEqual({ left: 0, top: 0, width: 152 / 1.5, height: 50 });
   });
 });
 

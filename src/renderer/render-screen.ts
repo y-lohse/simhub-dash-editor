@@ -113,7 +113,7 @@ export interface WidgetAssets<Bitmap> {
   images: ScreenAssets<Bitmap>['images'];
 }
 
-interface ActiveAssets<Bitmap> extends ScreenAssets<Bitmap> {
+export interface ActiveAssets<Bitmap> extends ScreenAssets<Bitmap> {
   /** Canvas pixels per dashboard pixel. */
   scale: number;
   activeScreens: Set<Screen>;
@@ -139,35 +139,42 @@ export function renderScreen<Bitmap extends Size>(
   if (assets.pictures !== undefined) startDrawing(assets.pictures);
   ctx.clearRect(0, 0, base.width, base.height);
   fillBackground(ctx, base, dashboard.BackgroundColor, 'The dashboard', warnings);
-  const { below, above } = assets.layerScreens;
-  const main = { screen, widgetScreens: assets.widgetScreens, layerCopies: assets.layerCopies };
-  for (const layer of [...below, main, ...above]) {
-    // docs/format/simhub-item-model.md, "Overlay and layer screens": backgrounds.
-    const ownBackground = layer === main && below.length === 0;
-    drawScreenLayer(
-      ctx,
-      base,
-      layer.screen,
-      ownBackground,
-      '',
-      {
-        ...assets,
-        scale: ctx.getTransform().a,
-        widgetScreens: layer.widgetScreens,
-        layerCopies: layer.layerCopies,
-        activeScreens: new Set([layer.screen]),
-        inLayerCopy: false,
-        copyBudget: newCopyBudget(),
-        copyWarnings,
-      },
-      warnings,
-    );
+  const layers = screenLayers(screen, assets, ctx.getTransform().a, copyWarnings);
+  for (const [index, layer] of layers.entries()) {
+    // The lowest is the screen itself when no layer is drawn under it:
+    // docs/format/simhub-item-model.md, "Overlay and layer screens", backgrounds.
+    const ownBackground = index === 0 && assets.layerScreens.below.length === 0;
+    drawScreenLayer(ctx, base, layer.screen, ownBackground, '', layer.assets, warnings);
   }
   const originalWarnings = new Set(warnings);
   for (const warning of new Set(copyWarnings)) {
     if (!originalWarnings.has(warning)) warnings.push(warning);
   }
   return { warnings };
+}
+
+/** The screen and the layer screens drawn with it, the lowest first, with what each is drawn with. */
+export function screenLayers<Bitmap>(
+  screen: Screen,
+  assets: ScreenAssets<Bitmap>,
+  scale: number,
+  copyWarnings: string[],
+): { screen: Screen; assets: ActiveAssets<Bitmap> }[] {
+  const { below, above } = assets.layerScreens;
+  const main = { screen, widgetScreens: assets.widgetScreens, layerCopies: assets.layerCopies };
+  return [...below, main, ...above].map((layer) => ({
+    screen: layer.screen,
+    assets: {
+      ...assets,
+      scale,
+      widgetScreens: layer.widgetScreens,
+      layerCopies: layer.layerCopies,
+      activeScreens: new Set([layer.screen]),
+      inLayerCopy: false,
+      copyBudget: newCopyBudget(),
+      copyWarnings,
+    },
+  }));
 }
 
 function drawScreenContents<Bitmap extends Size>(
@@ -244,7 +251,7 @@ function fillBackground(
  * `path` is the item's path for `widgetScreens`. `placed` is the box a parent GroupItem's layout
  * gives the item, instead of its own.
  */
-function renderItem<Bitmap extends Size>(
+export function renderItem<Bitmap extends Size>(
   ctx: ScreenContext<Bitmap>,
   base: Size,
   item: Item,
@@ -342,53 +349,58 @@ function layerChildrenBounds<Bitmap extends Size>(
   path: string,
   assets: ScreenAssets<Bitmap>,
 ): Box | null {
+  return children.reduce<Box | null>(
+    (bounds, child, index) =>
+      unionBox(bounds, itemBounds(child, `${path}.${String(index)}`, assets)),
+    null,
+  );
+}
+
+/** The box around all that is drawn of an item outside groups, in its container's coordinates. */
+export function itemBounds<Bitmap extends Size>(
+  item: Item,
+  path: string,
+  assets: ScreenAssets<Bitmap>,
+): Box | null {
   let bounds: Box | null = null;
   const include = (box: Box) => {
     if (!Object.values(box).every(Number.isFinite)) return;
     bounds = unionBox(bounds, box);
   };
-  for (const [index, child] of children.entries()) {
-    const props = sharedProperties(child);
-    if (props.Visible === false || opacityFraction(props) === 0) continue;
-    if (child.kind === 'Layer') {
-      const childPath = `${path}.${String(index)}`;
-      const repeated = layerRepetitions(child, itemLabel(child), []);
-      const { repetitions } = repeated;
-      if (repetitions < 0) continue;
-      const box = layerChildrenBounds(child.props.Childrens ?? [], childPath, assets);
-      if (box !== null) {
-        // Copies drawing the layer's own children are translations along the same vector; the
-        // endpoints bound them.
-        include(box);
-        include(transformedBounds(box, copyOffset(repeated, repetitions)));
-      }
-      for (let copy = 1; copy <= repetitions; copy++) {
-        const { children: copied, copyPath } = layerCopy(
-          child,
-          childPath,
-          copy,
-          assets.layerCopies,
-        );
-        if (copied === child.props.Childrens) continue;
-        const copyBox = layerChildrenBounds(copied, copyPath, assets);
-        if (copyBox !== null) include(transformedBounds(copyBox, copyOffset(repeated, copy)));
-      }
-      continue;
+  const props = sharedProperties(item);
+  if (props.Visible === false || opacityFraction(props) === 0) return null;
+  if (item.kind === 'Layer') {
+    const repeated = layerRepetitions(item, itemLabel(item), []);
+    const { repetitions } = repeated;
+    if (repetitions < 0) return null;
+    const box = layerChildrenBounds(item.props.Childrens ?? [], path, assets);
+    if (box !== null) {
+      // Copies drawing the layer's own children are translations along the same vector; the
+      // endpoints bound them.
+      include(box);
+      include(transformedBounds(box, copyOffset(repeated, repetitions)));
     }
-    const own = itemBox(child, undefined, assets.images, []);
-    if (!own.ok) continue;
-    const { box } = own;
-    const includeItem = (box: Box) => {
-      const painted = child.kind === 'Opaque' ? placeholderBounds(box) : box;
-      const drawn = transformedBounds(painted, itemTransform(props, box));
-      include(inflated(drawn, drawnBlurRadius(child)));
-    };
-    includeItem(box);
-    if (child.kind === 'WidgetItem' && child.props.AutoSize === true) {
-      const widget = widgetFile(child, assets.widgets);
-      const size = widget === undefined ? null : baseSize(widget.dashboard);
-      if (size !== null) includeItem({ ...box, ...size });
+    for (let copy = 1; copy <= repetitions; copy++) {
+      const { children: copied, copyPath } = layerCopy(item, path, copy, assets.layerCopies);
+      if (copied === item.props.Childrens) continue;
+      const copyBox = layerChildrenBounds(copied, copyPath, assets);
+      if (copyBox !== null) include(transformedBounds(copyBox, copyOffset(repeated, copy)));
     }
+    return bounds;
+  }
+  const own = itemBox(item, undefined, assets.images, []);
+  if (!own.ok) return null;
+  const { box } = own;
+  const includeItem = (box: Box) => {
+    const painted = item.kind === 'Opaque' ? placeholderBounds(box) : box;
+    const drawn = transformedBounds(painted, itemTransform(props, box));
+    include(inflated(drawn, drawnBlurRadius(item)));
+  };
+  includeItem(box);
+  if (item.kind === 'WidgetItem' && item.props.AutoSize === true) {
+    const widget = widgetFile(item, assets.widgets);
+    const size = widget === undefined ? null : baseSize(widget.dashboard);
+    if (size !== null) includeItem({ ...box, ...size });
   }
   return bounds;
 }
