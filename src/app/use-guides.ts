@@ -2,6 +2,7 @@ import { useLocalStorage } from '@mantine/hooks';
 import { useCallback, useMemo, useRef, useState, type RefObject } from 'react';
 import { pointerToDashboard } from './dashboard-point';
 import {
+  deleteAllGuides,
   guidesOf,
   newGuide,
   withGridGuides,
@@ -30,6 +31,11 @@ export interface TypedGuide {
 export interface GuideControl {
   /** Whether the rulers and the guides are shown. */
   readonly visible: boolean;
+  readonly setVisible: (visible: boolean) => void;
+  readonly locked: boolean;
+  readonly setLocked: (locked: boolean) => void;
+  readonly hasGuides: boolean;
+  readonly deleteAll: () => void;
   /** The shown screen's guides, none while they are hidden. */
   readonly guides: readonly Guide[];
   /** The lines to draw: `guides`, or what the grid being typed would make of them. */
@@ -82,6 +88,11 @@ export function useGuides(
     defaultValue: true,
     getInitialValueInEffect: false,
   });
+  const [locked, setLocked] = useLocalStorage({
+    key: 'simhub-dash-editor.guides-locked',
+    defaultValue: false,
+    getInitialValueInEffect: false,
+  });
   const [typing, setTyping] = useState<{ screen: string; typed: TypedGuide } | null>(null);
   const [focused, setFocused] = useState<{ id: number } | null>(null);
   const [gridOf, setGridOf] = useState<{ screen: string; preview: Grid | null } | null>(null);
@@ -89,7 +100,12 @@ export function useGuides(
   if (gridOf !== null && gridOf.screen !== screen) setGridOf(null);
   const draggingRef = useRef<(() => void) | null>(null);
   const pressed = usePointerHeld();
-  const guides = visible ? guidesOf(all, screen) : NONE;
+  const present = guidesOf(all, screen);
+  const guides = visible ? present : NONE;
+  const hasGuides = present.length > 0;
+  const deleteAll = useCallback(() => {
+    onEdit(deleteAllGuides(screen));
+  }, [onEdit, screen]);
 
   const put = useCallback(
     (guide: Guide) => {
@@ -173,6 +189,7 @@ export function useGuides(
     (): GridControl => ({
       opened,
       open: () => {
+        setVisible(true);
         setGridOf({ screen, preview: null });
       },
       close: () => {
@@ -186,12 +203,45 @@ export function useGuides(
         setGridOf(null);
       },
     }),
-    [opened, screen, onEdit],
+    [opened, screen, onEdit, setVisible],
   );
 
   return useMemo(
-    () => ({ visible, guides, lines, grid, put, remove, typed, type, focused, focus, draggingRef }),
-    [visible, guides, lines, grid, put, remove, typed, type, focused, focus],
+    () => ({
+      visible,
+      setVisible,
+      locked,
+      setLocked,
+      hasGuides,
+      deleteAll,
+      guides,
+      lines,
+      grid,
+      put,
+      remove,
+      typed,
+      type,
+      focused,
+      focus,
+      draggingRef,
+    }),
+    [
+      visible,
+      setVisible,
+      locked,
+      setLocked,
+      hasGuides,
+      deleteAll,
+      guides,
+      lines,
+      grid,
+      put,
+      remove,
+      typed,
+      type,
+      focused,
+      focus,
+    ],
   );
 }
 

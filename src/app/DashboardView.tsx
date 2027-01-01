@@ -822,6 +822,7 @@ export function DashboardView({
             />
           )}
           <StatusLine
+            guides={guideControl}
             baseSize={`${String(BaseWidth ?? '?')} × ${String(BaseHeight ?? '?')}`}
             view={canvasView}
             position={itemMove.position ?? itemResize.size}
