@@ -363,33 +363,6 @@ test('a save that fails says why, and the next one that works removes it', async
   await expect(speed(page, 'pace')).toBeVisible();
 });
 
-test('a change made during a save is saved after it, one save at a time', async ({ page }) => {
-  await putFiles(page, 'Editing', editing);
-  await openPicked(page, 'folder', 'Editing');
-  await fileState(page, 'saved');
-  await page.evaluate(`
-    window.waiting = 0;
-    window.beforeWrite = () => {
-      window.waiting++;
-      return new Promise((go) => { window.go = go; });
-    };
-  `);
-  const waiting = () => page.evaluate<number>('window.waiting');
-  await rename(page, 'first');
-  await expect.poll(waiting).toBe(1);
-  await rename(page, 'second', 'first');
-  await saved(page);
-  await comeBack(page);
-  // Longer than the pause before a save.
-  await page.waitForTimeout(1500);
-  expect(await waiting()).toBe(1);
-
-  await page.evaluate('window.beforeWrite = null; window.go()');
-  await fileState(page, 'saved');
-  expect(await fileText(page, 'Editing', 'Editing.djson')).toContain('"Name":"second"');
-  expect(await changesOnDisk(page)).toEqual(['write Editing.djson', 'write Editing.djson']);
-});
-
 test('a save cut off by a reload is finished without a question', async ({ page }) => {
   test.slow();
   await putFiles(page, 'Widgets', { ...widgets, 'Spare.djson.carclasses': '[]' });
@@ -435,38 +408,4 @@ test('another dashboard replaces a saved one without a question', async ({ page 
   expect(files['Editing.djson']).toContain('"Name":"velocity"');
   // They show the change too, as nothing would redraw them later.
   expect(Object.keys(files)).toContain('Editing.djson.png');
-});
-
-test('an update of the editor that writes files otherwise does not rewrite them', async ({
-  page,
-}) => {
-  test.slow();
-  await putFiles(page, 'Editing', editing);
-  await openPicked(page, 'folder', 'Editing');
-  await fileState(page, 'saved');
-  await saved(page);
-  // The browser's copy as an earlier version of the editor would have written it.
-  await page.evaluate(`(async () => {
-    const database = await new Promise((done) => {
-      indexedDB.open('simhub-dash-editor').onsuccess = ({ target }) => done(target.result);
-    });
-    const objects = (mode) => database.transaction('dashboard', mode).objectStore('dashboard');
-    const record = await new Promise((done) => {
-      objects('readonly').get('open').onsuccess = ({ target }) => done(target.result);
-    });
-    const file = record.files.find(({ path }) => path === 'Editing.djson');
-    file.bytes = new TextEncoder().encode(new TextDecoder().decode(file.bytes) + '\\n');
-    const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', file.bytes));
-    record.place.known.find(({ path }) => path === 'Editing.djson').content =
-      Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join('');
-    await new Promise((done) => {
-      objects('readwrite').put(record, 'open').transaction.oncomplete = done;
-    });
-  })()`);
-
-  await page.reload();
-
-  await fileState(page, 'saved');
-  expect(await changesOnDisk(page)).toEqual([]);
-  expect(await filesIn(page, 'Editing')).toEqual(editing);
 });

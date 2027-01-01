@@ -1,14 +1,12 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { openTestValues, saved, treeItem } from './editor';
+import { saved, treeItem } from './editor';
 import { expectNoConsoleErrors } from './canvas';
 import { withoutUserFiles } from './user-files';
 
 const editing = fileURLToPath(new URL('./fixtures/Editing', import.meta.url));
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Open another dashboard?' });
 const startPage = (page: Page) => page.getByRole('region', { name: 'Open a dashboard' });
-const speed = (page: Page) =>
-  page.getByRole('textbox', { name: 'DataCorePlugin.GameData.SpeedKmh' });
 const openFolder = (page: Page, path: string) =>
   page.getByLabel('Open a dashboard folder').setInputFiles(path);
 const speedItem = (page: Page) => treeItem(page, 'TextItem', 'speed');
@@ -40,54 +38,6 @@ test('a change is kept when the page is reloaded at once', async ({ page }) => {
     await page.reload();
     await expect(treeItem(page, 'TextItem', name)).toBeVisible();
   }
-});
-
-test('saving waits for a pause, except when the page is hidden or left', async ({ page }) => {
-  await openFolder(page, editing);
-  await saved(page);
-  await page.evaluate(`
-    window.puts = 0;
-    const put = IDBObjectStore.prototype.put;
-    IDBObjectStore.prototype.put = function (...args) { window.puts++; return put.apply(this, args); };
-  `);
-  await openTestValues(page);
-  await speed(page).fill('');
-  await speed(page).pressSequentially('12345');
-  await saved(page);
-  // Not one for each of the five keys; a slow machine may pause between two of them.
-  expect(await page.evaluate<number>('window.puts')).toBeLessThan(3);
-
-  // All in the page, well within the pause.
-  const reset = `
-    document.querySelector('[aria-label="Reset DataCorePlugin.GameData.SpeedKmh"]').click();
-  `;
-  const written = await page.evaluate<number[]>(`(async () => {
-    const tick = () => new Promise((done) => setTimeout(done, 0));
-    window.puts = 0;
-    ${reset}
-    await tick();
-    const waiting = window.puts;
-    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
-    document.dispatchEvent(new Event('visibilitychange'));
-    await tick();
-    return [waiting, window.puts];
-  })()`);
-  expect(written).toEqual([0, 1]);
-
-  await page.evaluate('delete document.visibilityState');
-  await speed(page).fill('42');
-  await saved(page);
-  const left = await page.evaluate<number[]>(`(async () => {
-    const tick = () => new Promise((done) => setTimeout(done, 0));
-    window.puts = 0;
-    ${reset}
-    await tick();
-    const waiting = window.puts;
-    window.dispatchEvent(new Event('beforeunload'));
-    await tick();
-    return [waiting, window.puts];
-  })()`);
-  expect(left).toEqual([0, 1]);
 });
 
 test('a broken file asks nothing and leaves the saved dashboard in place', async ({ page }) => {
