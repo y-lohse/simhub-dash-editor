@@ -1,8 +1,9 @@
 import type { DashboardPackage, PackageFile } from '../model/dashboard';
 import { withNeededImages } from '../model/edit-images';
 import { withPreviewPictures } from '../model/preview-pictures';
+import { NOTHING_KEPT, withEditorFile, type KeptData, type LoadedDashboard } from './editor-file';
 import { fromStoredGuides, NO_GUIDES, toStoredGuides, type Guides } from './guides';
-import { changedTo, startHistory, type Gesture, type History } from './history';
+import { changedTo, startHistory, type Gesture, type History, type Version } from './history';
 import type { OpenedPlace, OpenResult } from './known-files';
 import type { RestoreResult } from './stored-dashboard';
 import { newTestState, type TestState } from './test-state';
@@ -13,7 +14,9 @@ export interface OpenDocument {
   readonly history: History;
   /** What import reported. */
   readonly warnings: readonly string[];
-  /** The version last exported, opened or saved to the user's files; null when none of them is known. */
+  /** What the editor's own file holds besides the guides; null when it cannot be written. */
+  readonly keptData: KeptData | null;
+  /** The `savedPackage` last exported, opened or saved to the user's files; null when none is known. */
   readonly exported: DashboardPackage | null;
   /** The version that the preview pictures in its files show; null when they show an earlier one. */
   readonly pictured: DashboardPackage | null;
@@ -27,14 +30,15 @@ export interface OpenDocument {
 /** A dashboard just opened from the user's files. */
 export function newDocument(
   id: number,
-  dashboardPackage: DashboardPackage,
-  warnings: readonly string[],
+  { dashboardPackage, guides, keptData, warnings }: LoadedDashboard,
 ): OpenDocument {
+  const history = startHistory(dashboardPackage, guides);
   return {
     id,
-    history: startHistory(dashboardPackage, NO_GUIDES),
+    history,
     warnings,
-    exported: dashboardPackage,
+    keptData,
+    exported: savedPackage({ history, keptData }),
     pictured: dashboardPackage,
     testState: newTestState(),
     place: null,
@@ -44,24 +48,41 @@ export function newDocument(
 
 /** A dashboard made here, which no file of the user holds yet. */
 export function createdDocument(id: number, dashboardPackage: DashboardPackage): OpenDocument {
-  return { ...newDocument(id, dashboardPackage, []), exported: null, pictured: null };
+  const made = { dashboardPackage, guides: NO_GUIDES, keptData: NOTHING_KEPT, warnings: [] };
+  return { ...newDocument(id, made), exported: null, pictured: null };
 }
 
 /** The dashboard saved in the browser, as the first one of the page: `id` 0. */
 export function restoredDocument(restored: RestoreResult & { ok: true }): OpenDocument {
-  const { dashboardPackage, warnings, unexported, oldPictures, testState, guides } = restored;
+  const document = newDocument(0, restored);
   return {
-    ...newDocument(0, dashboardPackage, warnings),
-    history: startHistory(dashboardPackage, guides),
-    exported: unexported ? null : dashboardPackage,
-    pictured: oldPictures ? null : dashboardPackage,
-    testState,
+    ...document,
+    exported: restored.unexported ? null : document.exported,
+    pictured: restored.oldPictures ? null : document.pictured,
+    testState: restored.testState,
   };
 }
 
-// Undo returns the earlier package itself, so comparing objects is enough. Guides are not exported.
+const withFile = new WeakMap<Version, DashboardPackage>();
+
+/**
+ * The dashboard with the editor's own file, as it is saved and exported; the same object for the
+ * same version, and the dashboard itself when there is nothing for that file.
+ */
+export function savedPackage({
+  history: { present },
+  keptData,
+}: Pick<OpenDocument, 'history' | 'keptData'>): DashboardPackage {
+  const known = withFile.get(present);
+  if (known !== undefined) return known;
+  const result = withEditorFile(present.dashboardPackage, present.guides, keptData);
+  withFile.set(present, result);
+  return result;
+}
+
+// Undo returns the earlier version itself, so comparing objects is enough.
 export function hasUnexportedChanges(document: OpenDocument): boolean {
-  return document.history.present.dashboardPackage !== document.exported;
+  return savedPackage(document) !== document.exported;
 }
 
 /** Whether the dashboard is as its preview pictures show it, so that they are exported as they are. */
@@ -79,10 +100,10 @@ export function filePicturesAreOld(document: OpenDocument): boolean {
 
 const forFiles = new WeakMap<object, { present: DashboardPackage; result: DashboardPackage }>();
 
-/** The dashboard with its latest pictures; the same object while neither changes. */
+/** `savedPackage` with its latest pictures; the same object while neither changes. */
 export function packageForFiles(document: OpenDocument): DashboardPackage {
   const { drawn } = document;
-  const { dashboardPackage: present } = document.history.present;
+  const present = savedPackage(document);
   if (drawn === null || picturesAreCurrent(document)) return present;
   const known = forFiles.get(drawn);
   if (known?.present === present) return known.result;
@@ -100,20 +121,27 @@ export function withDrawnPictures(
   return document?.id === id ? { ...document, drawn: { of, files } } : document;
 }
 
-/** The same dashboard, read again from files that another program changed. */
+/**
+ * The same dashboard, read again from files that another program changed. Guides that the editor's
+ * file cannot hold, as it cannot be read, stay.
+ */
 export function reloadedDocument(
   id: number,
   document: OpenDocument,
   loaded: OpenResult & { ok: true },
 ): OpenDocument {
-  const { dashboardPackage, warnings, opened } = loaded;
   const { present } = document.history;
-  const guides = toStoredGuides(present.dashboardPackage, present.guides);
+  const guides =
+    loaded.keptData === null
+      ? fromStoredGuides(
+          loaded.dashboardPackage,
+          toStoredGuides(present.dashboardPackage, present.guides),
+        )
+      : loaded.guides;
   return {
-    ...newDocument(id, dashboardPackage, warnings),
-    history: startHistory(dashboardPackage, fromStoredGuides(dashboardPackage, guides)),
+    ...newDocument(id, { ...loaded, guides }),
     testState: document.testState,
-    place: opened,
+    place: loaded.opened,
   };
 }
 

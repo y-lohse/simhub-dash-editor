@@ -4,7 +4,7 @@ import type { DashboardPackage } from '../model/dashboard';
 import { withPreviewPictures } from '../model/preview-pictures';
 import { downloadSimhubdash } from './download-simhubdash';
 import { drawPictures } from './draw-pictures';
-import { picturesAreCurrent, type OpenDocument } from './open-document';
+import { picturesAreCurrent, savedPackage, type OpenDocument } from './open-document';
 
 /** The next frame of the open dashboard; null when it is closed before. */
 export type TakeMoment = () => Promise<LiveMoment | null>;
@@ -31,7 +31,7 @@ export function useExport(): Exporting {
     busy.current = true;
     setNotice(null);
     try {
-      const { dashboardPackage: present } = document.history.present;
+      const present = savedPackage(document);
       if (picturesAreCurrent(document)) {
         await downloadSimhubdash(present, onMade);
       } else {

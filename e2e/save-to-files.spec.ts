@@ -392,20 +392,38 @@ test('a save cut off by a reload is finished without a question', async ({ page 
   ]);
 });
 
-test('another dashboard replaces a saved one without a question', async ({ page }) => {
+test('another dashboard replaces a saved one without a question, and its guides come back', async ({
+  page,
+}) => {
+  test.slow();
   await putFiles(page, 'Editing', editing);
   await putFiles(page, 'Properties', properties);
   await openPicked(page, 'folder', 'Editing');
   await rename(page, 'velocity');
+  await page.getByRole('button', { name: 'Add a vertical guide' }).press('Enter');
+  const position = page.getByRole('textbox', { name: 'Left of the guide' });
+  await expect(position).toBeFocused();
+  await position.fill('123');
+  await position.press('Enter');
+  const guide = page.getByRole('button', { name: 'Vertical guide at 123' });
+  await expect(guide).toBeVisible();
+  const openNext = async (name: string) => {
+    await page.getByRole('button', { name: 'File', exact: true }).click();
+    await pickNext(page, name);
+    await page.getByRole('menuitem', { name: 'Open folder…' }).click();
+    await expect(title(page)).toHaveText(name);
+  };
   // At once, before the pause is over.
-  await page.getByRole('button', { name: 'File', exact: true }).click();
-  await pickNext(page, 'Properties');
-  await page.getByRole('menuitem', { name: 'Open folder…' }).click();
-
-  await expect(title(page)).toHaveText('Properties');
+  await openNext('Properties');
+  await expect(guide).toHaveCount(0);
   await expect(replaceQuestion(page)).toHaveCount(0);
   const files = await filesIn(page, 'Editing');
   expect(files['Editing.djson']).toContain('"Name":"velocity"');
   // They show the change too, as nothing would redraw them later.
   expect(Object.keys(files)).toContain('Editing.djson.png');
+
+  await openNext('Editing');
+  await expect(guide).toBeVisible();
+  await fileState(page, 'saved');
+  expect(await filesIn(page, 'Editing')).toEqual(files);
 });

@@ -1,11 +1,10 @@
-import type { DashboardPackage, PackageFile } from '../model/dashboard';
+import type { PackageFile } from '../model/dashboard';
 import { readDashboardFolder, readSimhubdash, type ReadResult } from '../model/dashboard-files';
 import { parseDashboardFiles } from '../model/parse-package';
 import type { PickedFile } from './dropped-files';
+import { takeEditorFile, type LoadedDashboard } from './editor-file';
 
-export type LoadResult =
-  | { ok: true; dashboardPackage: DashboardPackage; warnings: string[] }
-  | { ok: false; error: string };
+export type LoadResult = ({ ok: true } & LoadedDashboard) | { ok: false; error: string };
 
 /**
  * Loads what the user opened: a single `.simhubdash` file, or the files of a dashboard folder.
@@ -42,9 +41,6 @@ function parse(read: ReadResult): LoadResult {
   if (!read.ok) return { ok: false, error: read.error.message };
   const parsed = parseDashboardFiles(read.files);
   if (!parsed.ok) return { ok: false, error: parsed.error.message };
-  return {
-    ok: true,
-    dashboardPackage: parsed.dashboardPackage,
-    warnings: [...read.warnings, ...parsed.warnings],
-  };
+  const warnings = [...read.warnings, ...parsed.warnings];
+  return { ok: true, ...takeEditorFile(parsed.dashboardPackage, warnings) };
 }

@@ -6,7 +6,7 @@ import type { Guides } from './guides';
 /** One drag or one edited field: a symbol made when it starts and passed with each of its changes. */
 export type Gesture = symbol;
 
-/** What undo and redo bring back. The guides are no part of the dashboard (decision 0031). */
+/** What undo and redo bring back. The guides lie beside the package (decision 0045). */
 export interface Version {
   readonly dashboardPackage: DashboardPackage;
   readonly guides: Guides;
