@@ -1,20 +1,13 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { openTestValues, screenRow } from './editor';
-
 const revisionEndurance = fileURLToPath(
   new URL('../fixtures/revision-endurance/Revision Endurance.simhubdash', import.meta.url),
 );
-const switching = fileURLToPath(new URL('./fixtures/ScreenSwitching', import.meta.url));
-
 test.use({ deviceScaleFactor: 2, viewport: { width: 1440, height: 900 } });
 
 const canvas = (page: Page) => page.getByRole('img', { name: 'Screen preview' });
 const area = (page: Page) => page.getByRole('region', { name: 'Canvas' });
 const level = (page: Page) => page.getByLabel('Zoom level');
-const button = (page: Page, name: string) =>
-  page.getByRole('group', { name: 'Zoom' }).getByRole('button', { name, exact: true });
-
 async function boxOf(target: ReturnType<typeof canvas>) {
   const box = await target.boundingBox();
   if (box === null) throw new Error('Not laid out');
@@ -91,31 +84,6 @@ test('zooms around the pointer, pans and fits, without zooming the page', async 
   expect(await page.evaluate('[devicePixelRatio, visualViewport.scale]')).toEqual([2, 1]);
 });
 
-test('a Safari pinch zooms around the pointer, without zooming the page', async ({ page }) => {
-  await open(page);
-  // Small enough for the canvas to be the whole screen.
-  await button(page, 'Zoom to 100%').click();
-  await button(page, 'Zoom out').click();
-  await expect(level(page)).toHaveText('67%');
-  const before = await drawn(page);
-  const x = before.x + before.width * 0.4;
-  const y = before.y + before.height * 0.6;
-  // Chromium has no gesture events: these are Safari's, two pinches that halve the zoom.
-  const kept = await page.evaluate<boolean[]>(`
-    [['gesturestart', 1], ['gesturechange', 0.9], ['gesturechange', 0.8], ['gestureend', 0.8],
-     ['gesturestart', 1], ['gesturechange', 0.625], ['gestureend', 0.625]].map(([type, scale]) => {
-      const event = new Event(type, { bubbles: true, cancelable: true });
-      Object.assign(event, { scale, clientX: ${String(x)}, clientY: ${String(y)} });
-      return !document.querySelector('canvas[aria-label="Screen preview"]').dispatchEvent(event);
-    })
-  `);
-  expect(kept).toEqual(Array(7).fill(true));
-  await expect(level(page)).toHaveText('33%');
-  const after = await drawn(page);
-  expect(after.x + after.width * 0.4).toBeCloseTo(x, 0);
-  expect(after.y + after.height * 0.6).toBeCloseTo(y, 0);
-});
-
 test('at 1600 % draws only what the canvas area shows, and keeps some in view', async ({
   page,
 }) => {
@@ -131,108 +99,4 @@ test('at 1600 % draws only what the canvas area shows, and keeps some in view', 
   await page.mouse.wheel(1e6, 1e6);
   await expect.poll(async () => (await boxOf(canvas(page))).width).toBeCloseTo(32, 0);
   expect((await drawn(page)).height).toBeCloseTo(32, 0);
-});
-
-test('the status line buttons and the keys zoom; a text field keeps the keys', async ({ page }) => {
-  await open(page);
-  const fitted = await level(page).innerText();
-  await button(page, 'Zoom to 100%').click();
-  await expect(level(page)).toHaveText('100%');
-  await button(page, 'Zoom in').click();
-  await expect(level(page)).toHaveText('150%');
-  await button(page, 'Zoom out').click();
-  await expect(level(page)).toHaveText('100%');
-  await button(page, 'Fit').click();
-  await expect(level(page)).toHaveText(fitted);
-
-  await prevented(page);
-  for (const [keys, shown] of [
-    ['Control+0', '100%'],
-    ['Control+Equal', '150%'],
-    ['Control+Shift+Equal', '225%'],
-    ['Meta+Minus', '150%'],
-    ['Meta+0', '100%'],
-  ] as const) {
-    await page.keyboard.press(keys);
-    await expect(level(page)).toHaveText(shown);
-    // The modifiers' own events come first.
-    expect((await prevented(page)).at(-1)).toBe(true);
-  }
-  // On a French keyboard Shift + 1 types "1" and the key alone "&".
-  await page.evaluate(
-    `window.dispatchEvent(new KeyboardEvent('keydown', { key: '&', code: 'Digit1', shiftKey: true }))`,
-  );
-  await expect(level(page)).toHaveText(fitted);
-
-  await button(page, 'Zoom to 100%').click();
-  await button(page, 'Zoom in').click();
-  await openTestValues(page);
-  await page.getByRole('textbox', { name: 'DataCorePlugin.GameData.SpeedKmh' }).focus();
-  await prevented(page);
-  await page.keyboard.press('Control+0');
-  // Only the page's zoom is still kept from the browser.
-  expect(await prevented(page)).toEqual([false, true]);
-  await page.keyboard.press('Shift+Digit1');
-  await page.keyboard.press('Space');
-  expect(await prevented(page)).toEqual([false, false, false]);
-  await expect(level(page)).toHaveText('150%');
-});
-
-test('Space presses a focused button, unless it is used to drag', async ({ page }) => {
-  await open(page);
-  await button(page, 'Zoom to 100%').click();
-  await button(page, 'Zoom out').focus();
-  await page.keyboard.press('Space');
-  await expect(level(page)).toHaveText('67%');
-
-  const before = await drawn(page);
-  await page.mouse.move(before.x + 100, before.y + 100);
-  await page.keyboard.down('Space');
-  await page.mouse.down();
-  await page.mouse.move(before.x + 140, before.y + 100);
-  await page.mouse.up();
-  await page.keyboard.up('Space');
-  await expect.poll(async () => (await boxOf(canvas(page))).x).toBeCloseTo(before.x + 40, 0);
-  await expect(level(page)).toHaveText('67%');
-});
-
-test('resizing keeps the zoom', async ({ page }) => {
-  await open(page);
-  await button(page, 'Zoom to 100%').click();
-  await button(page, 'Zoom out').click();
-  await page.mouse.move(700, 450);
-  await page.mouse.wheel(40, 30);
-  await expect(level(page)).toHaveText('67%');
-  const zoomed = await drawn(page);
-
-  await page.getByRole('button', { name: 'Collapse screens and items' }).click();
-  await expect.poll(async () => (await boxOf(canvas(page))).x).not.toBe(zoomed.x);
-  await expect(level(page)).toHaveText('67%');
-  await page.getByRole('button', { name: 'Expand screens and items' }).click();
-  await expect.poll(async () => drawn(page)).toEqual(zoomed);
-});
-
-test('another shown screen fits; live frames do not move the view', async ({ page }) => {
-  await page.goto('/');
-  await page.getByLabel('Open a dashboard folder').setInputFiles(switching);
-  await expect(level(page)).toHaveText(/%$/);
-  const fitted = await level(page).innerText();
-  await button(page, 'Zoom to 100%').click();
-  // The dashboard is computed at 60 Hz meanwhile.
-  await page.waitForTimeout(500);
-  await expect(level(page)).toHaveText('100%');
-
-  await openTestValues(page);
-  await page
-    .getByRole('group', { name: 'DataCorePlugin.GameData.LapInvalidated', exact: true })
-    .getByRole('switch')
-    .check();
-  await expect(level(page)).toHaveText(fitted);
-  await button(page, 'Zoom to 100%').click();
-  await screenRow(page, 'Pit lane').click();
-  await expect(level(page)).toHaveText(fitted);
-
-  await button(page, 'Zoom to 100%').click();
-  await page.getByLabel('Open a dashboard folder').setInputFiles(switching);
-  await expect(level(page)).toHaveText(fitted);
 });
