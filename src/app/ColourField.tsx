@@ -1,5 +1,5 @@
 import type { TextInputProps } from '@mantine/core';
-import { formatColor, parseColor } from '../model/color';
+import { formatColor, parseTypedColor } from '../model/color';
 import { ColourPickerButton } from './ColourPickerButton';
 import { DraftField } from './DraftField';
 
@@ -37,9 +37,9 @@ export function ColourField({
         onAccept(String(value));
       }}
       onCancel={onCancel}
-      refusal="Use #AARRGGBB, transparency first"
+      refusal="Use #RRGGBB, or #AARRGGBB with transparency first"
       parse={(typed) => {
-        const color = parseColor(typed.trim());
+        const color = parseTypedColor(typed);
         return color === null ? undefined : formatColor(color);
       }}
       input={{

@@ -54,7 +54,8 @@ export interface VariableActions {
   readonly setFlag: (identity: string, flag: VariableFlag, on: boolean) => void;
   /** Writes the selected variable's formula. */
   readonly write: (text: string, gesture?: Gesture) => void;
-  readonly openFormula: () => void;
+  /** ƒ: opens the formula, or closes it when it is open. */
+  readonly toggleFormula: () => void;
   readonly closeFormula: () => void;
 }
 
@@ -221,12 +222,13 @@ export function useVariables({
           gesture ?? selection.gesture,
         );
       },
-      openFormula: () => {
-        setSelection((previous) =>
-          previous === null || previous.formulaOpen
-            ? previous
-            : { ...previous, gesture: Symbol(), formulaOpen: true, focusFormula: true },
-        );
+      toggleFormula: () => {
+        setSelection((previous) => {
+          if (previous === null) return previous;
+          return previous.formulaOpen
+            ? { ...previous, formulaOpen: false }
+            : { ...previous, gesture: Symbol(), formulaOpen: true, focusFormula: true };
+        });
       },
       closeFormula: () => {
         setSelection((previous) =>

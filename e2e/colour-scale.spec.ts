@@ -34,15 +34,15 @@ test('a rectangle follows a tyre temperature on a colour scale, with undo', asyn
   await treeItem(page, 'RectangleItem', 'box').click();
   await page.getByRole('button', { name: 'Add formula to background', exact: true }).click();
   await expect(formula(page)).toBeFocused();
-  await formula(page).press('Control+a');
-  await formula(page).pressSequentially('[TyreTemperatureFrontLeft]');
-  await temperature(page).fill('85');
 
-  // Valid at once: blue to red over 0 to 100.
+  // Chosen in the empty editor. Valid at once: blue to red over 0 to 100.
   await editor(page)
     .getByRole('radiogroup', { name: 'How the formula gives the colour' })
     .getByText('Colour scale')
     .click();
+  await formula(page).click();
+  await formula(page).pressSequentially('[TyreTemperatureFrontLeft]');
+  await temperature(page).fill('85');
   await expect.poll(() => boxColour(page)).toBe('217,0,38');
   await temperature(page).fill('0');
   await expect.poll(() => boxColour(page)).toBe('0,0,255');

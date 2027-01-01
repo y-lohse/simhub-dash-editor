@@ -24,7 +24,7 @@ import {
   type ScreenRole,
 } from '../model/screen-settings';
 import type { Gesture } from './history';
-import { shownResult, type ShownResult } from './item-inspection';
+import { shownScreenResult, type ShownResult } from './item-inspection';
 import type { Edit } from './open-document';
 import { screenLabel } from './ScreenList';
 import { sameTarget, settingsTarget, type SettingsTarget } from './settings-target';
@@ -76,7 +76,8 @@ export interface ScreenSettingsActions {
     readonly write: (key: ScreenLimitKey, value: number) => void;
     readonly restore: () => void;
   };
-  readonly openFormula: (key: ScreenFormulaKey) => void;
+  /** ƒ: opens the formula, or closes it when it is the open one. */
+  readonly toggleFormula: (key: ScreenFormulaKey) => void;
   readonly write: (text: string, gesture?: Gesture) => void;
   readonly removeFormula: () => void;
   readonly closeFormula: () => void;
@@ -159,8 +160,7 @@ export function useScreenSettings({
     if (of === undefined || !live || sampledScreen === null) return;
     const value = (key: ScreenFormulaKey): ShownResult | null => {
       const found = screenFormulaResult(state, of, index, key);
-      // A screen formula sets no property, so only its result is shown.
-      return found === null ? null : shownResult({ ...found, value: undefined });
+      return found === null ? null : shownScreenResult(found);
     };
     const next = {
       identity: sampledScreen,
@@ -401,8 +401,11 @@ function useScreenSettingsActions({
           restored(limit.current);
         },
       },
-      openFormula: (key) => {
-        if (formula?.key === key) return;
+      toggleFormula: (key) => {
+        if (formula?.key === key) {
+          setOpened((previous) => (previous === null ? previous : { ...previous, formula: null }));
+          return;
+        }
         const screens = fileNamed(dashboardPackage, fileName)?.dashboard.Screens;
         const added = screens?.[indexIn(dashboardPackage)]?.[key] === undefined;
         // The settings stay with the screen from here on, also those not picked in the list.

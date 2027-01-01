@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatColor, parseColor } from './color';
+import { formatColor, parseColor, parseTypedColor } from './color';
 
 describe('parseColor', () => {
   it('reads the alpha channel first', () => {
@@ -19,6 +19,32 @@ describe('parseColor', () => {
     'rejects %j',
     (text) => {
       expect(parseColor(text)).toBeNull();
+    },
+  );
+});
+
+describe('parseTypedColor', () => {
+  const orange = { a: 0xff, r: 0xff, g: 0x88, b: 0 };
+  const halfOrange = { a: 0x80, r: 0xff, g: 0x88, b: 0 };
+
+  it.each(['#FF8800', '#ff8800', 'FF8800', 'fF8800', '  #FF8800 '])(
+    'reads the six digits of %j as an opaque colour',
+    (text) => {
+      expect(parseTypedColor(text)).toEqual(orange);
+    },
+  );
+
+  it.each(['#80FF8800', '#80ff8800', '80FF8800', '80ff8800'])(
+    'reads the eight digits of %j with the transparency first',
+    (text) => {
+      expect(parseTypedColor(text)).toEqual(halfOrange);
+    },
+  );
+
+  it.each(['', '#', 'FFF', '#FFFF', 'FF880', 'FF88000', 'FF880000F', '##FF8800', 'GG8800', 'red'])(
+    'refuses %j',
+    (text) => {
+      expect(parseTypedColor(text)).toBeNull();
     },
   );
 });

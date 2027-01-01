@@ -58,7 +58,7 @@ export interface ItemOutline {
   readonly matrix: Matrix;
   /** Nothing of it is drawn, leaving blinking aside. */
   readonly hidden: boolean;
-  /** The screen's edge, then those of the groups it is in. */
+  /** The edges of the groups it is in; for `buttonAtPoint`, the screen's and the widgets' too. */
   readonly clips: readonly Clip[];
   /** Of a button: its `pressedKey`, whether it reacts to a press, and whether a click toggles it. */
   readonly button?: {
@@ -165,7 +165,9 @@ function walked(base: Size, screen: Screen, assets: OutlineAssets, intoWidgets: 
     extents: new Map(),
   };
   const edge = { matrix: IDENTITY, content: { left: 0, top: 0, ...base }, outer: null };
-  const root = { matrix: IDENTITY, clips: [edge], hidden: false, inLayerCopy: false };
+  // The editor shows what lies outside the screen; buttons are tried as in SimHub.
+  const clips = intoWidgets ? [edge] : [];
+  const root = { matrix: IDENTITY, clips, hidden: false, inLayerCopy: false };
   for (const [index, item] of (screen.Items ?? []).entries()) {
     addItem(item, String(index), undefined, root, walk);
   }

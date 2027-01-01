@@ -2,12 +2,11 @@ import { Checkbox, Stack, Text, Title } from '@mantine/core';
 import { memo, useEffect, useId } from 'react';
 import { variableNameProblem, type VariableFlag } from '../model/edit-variables';
 import { DraftField } from './DraftField';
-import { FormulaButton } from './FormulaButton';
-import { FormulaCard } from './FormulaCard';
+import { rowValue } from './formula-row';
+import { FormulaRow } from './FormulaRow';
 import { FieldRow } from './FieldRow';
 import type { SelectedVariable, VariableActions } from './use-variables';
 import { PASSED_NOTE } from './variable-display';
-import { variableMode } from './variable-mode';
 
 const nothing = () => undefined;
 
@@ -87,19 +86,19 @@ export const VariableSettingsPanel = memo(function VariableSettingsPanel({
           'Use the value passed by the dashboard',
           'OverrideWithParentDashboardVariableWhenAvailable',
         )}
-      <FormulaCard
-        name="Formula"
-        binding={{
-          property: 'ValueExpression',
-          mode: variableMode(variable),
-          formula: variable.ValueExpression?.Expression ?? null,
-        }}
-        result={result}
-        problems={selected.problems}
+      <FormulaRow
+        name="Value"
+        property="ValueExpression"
+        button="Variable"
+        verbatim={false}
         open={formulaOpen}
-        action={
-          <FormulaButton name="Variable" has open={formulaOpen} onClick={actions.openFormula} />
-        }
+        onToggle={actions.toggleFormula}
+        bare={false}
+        passed={null}
+        onRemove={null}
+        unused={undefined}
+        dimmed={false}
+        {...rowValue(result, selected.problems, false)}
       />
       {selected.passed && (
         <Text size="xs" c="dimmed">

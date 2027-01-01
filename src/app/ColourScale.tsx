@@ -21,8 +21,8 @@ import { pickerColor } from './picker-color';
 
 /** The colour scale of the open formula. */
 export interface ScaleField {
-  /** `missing`: there is no formula to scale. `locked`: the formula cannot be changed. */
-  readonly state: 'editable' | 'missing' | 'locked';
+  /** Whether the formula cannot be changed. */
+  readonly locked: boolean;
   /** Null while the formula gives the colour itself. */
   readonly scale: ColorGradientBindingProps | null;
   /** The formula's result as a number; null when it is none. */
@@ -49,7 +49,7 @@ const ROW = {
 
 /** Mount another one for another formula: what is half typed goes with it. */
 export function ColourScale({ field }: { field: ScaleField }) {
-  const { state, scale, number, rewrite } = field;
+  const { locked, scale, number, rewrite } = field;
   return (
     <Box px="sm" py={4}>
       <SegmentedControl
@@ -57,7 +57,7 @@ export function ColourScale({ field }: { field: ScaleField }) {
         aria-label="How the formula gives the colour"
         data={CHOICES}
         value={scale === null ? 'colour' : 'scale'}
-        disabled={state !== 'editable'}
+        disabled={locked}
         onChange={(value) => {
           rewrite(
             (item, property) =>
@@ -72,7 +72,7 @@ export function ColourScale({ field }: { field: ScaleField }) {
         <Box
           component="fieldset"
           aria-label="Colour scale"
-          disabled={state === 'locked'}
+          disabled={locked}
           m={0}
           p={0}
           pt={6}

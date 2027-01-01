@@ -49,7 +49,11 @@ test('a variable is added, used, renamed and deleted', async ({ page }) => {
   await expect(value(page, 'Double')).toHaveText('24');
   await tab(page, 'Properties');
   await treeItem(page, 'TextItem', 'shown').click();
-  await expect(inspected(page)).toContainText("'now ' + [variable.Double]");
+  await expect(inspected(page).getByRole('textbox', { name: 'Text', exact: true })).toHaveValue(
+    'now 24',
+  );
+  await inspected(page).getByRole('button', { name: 'Edit formula of text', exact: true }).click();
+  await expect(editor(page)).toContainText("'now ' + [variable.Double]");
 
   // Delete is the focused row's, not the selected item's.
   await tab(page, 'Variables');

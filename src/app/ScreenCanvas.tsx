@@ -3,10 +3,12 @@ import { itemAtPath } from '../model/containers';
 import type { Dashboard, Screen, WidgetItem } from '../model/dashboard';
 import { updateScreenItem } from '../model/edit-dashboard';
 import { withSetting } from '../model/item-settings';
+import { drawOutside } from '../renderer/draw-outside';
 import { drawScreen } from '../renderer/draw-screen';
 import { newPictureMemory } from '../renderer/picture-memory';
 import { baseSize, type ScreenAssets } from '../renderer/render-screen';
-import { visiblePart } from './canvas-view';
+import { BEHIND_SCREEN, SURROUND } from './canvas-surround';
+import { partInArea, visiblePart, wholeArea } from './canvas-view';
 import type { Box } from '../renderer/geometry';
 import type { NewItemKind } from '../model/new-items';
 import { AddLayer } from './AddLayer';
@@ -49,9 +51,17 @@ interface Props {
   onWarnings: (warnings: readonly string[]) => void;
 }
 
+function layOut(canvas: HTMLCanvasElement, { left, top, width, height }: Box): void {
+  canvas.style.left = `${String(left)}px`;
+  canvas.style.top = `${String(top)}px`;
+  canvas.style.width = `${String(width)}px`;
+  canvas.style.height = `${String(height)}px`;
+}
+
 /**
- * The screen as `view` places it in its container, clipped at the screen's edges. The canvas
- * covers only the part in view. Draws only when a prop or the placement changes.
+ * The screen as `view` places it in its container. Its canvas covers only the part in view and ends
+ * at the screen's edges; a second one has what its items show outside them. Draws only when a prop
+ * or the placement changes.
  */
 export function ScreenCanvas({
   dashboard,
@@ -74,6 +84,7 @@ export function ScreenCanvas({
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const outsideRef = useRef<HTMLCanvasElement>(null);
   const { placement, area, setArea } = view;
   const cursor = useCanvasGestures(containerRef, view);
   // Static mode draws what the file writes, in which nothing is pressed.
@@ -127,6 +138,7 @@ export function ScreenCanvas({
   );
 
   const [pictures] = useState(() => newPictureMemory<ImageBitmap | HTMLCanvasElement>());
+  const [outsidePictures] = useState(() => newPictureMemory<ImageBitmap | HTMLCanvasElement>());
   const shown = useMemo(
     () => ({ ...assets, pictures, ...(pressed === undefined ? {} : { pressed }) }),
     [assets, pictures, pressed],
@@ -135,18 +147,22 @@ export function ScreenCanvas({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (canvas === null || area === null) return;
+    const outside = outsideRef.current;
+    if (outside === null) return;
     const base = baseSize(dashboard);
     if (base === null || placement === null) {
+      outside.width = 0;
       onWarnings(drawScreen(canvas, dashboard, drawn, shown, 0).warnings);
       return;
     }
     const { pixelRatio, drawing, css } = visiblePart(placement, base, area, area.devicePixelRatio);
-    canvas.style.left = `${String(css.left)}px`;
-    canvas.style.top = `${String(css.top)}px`;
-    canvas.style.width = `${String(css.width)}px`;
-    canvas.style.height = `${String(css.height)}px`;
+    layOut(canvas, css);
     onWarnings(drawScreen(canvas, dashboard, drawn, shown, pixelRatio, drawing).warnings);
-  }, [dashboard, drawn, shown, placement, area, onWarnings]);
+    const whole = wholeArea(placement, area, area.devicePixelRatio);
+    const assetsOutside = { ...shown, pictures: outsidePictures };
+    const part = drawOutside(outside, dashboard, drawn, assetsOutside, pixelRatio, whole);
+    if (part !== null) layOut(outside, partInArea(part, whole, area.devicePixelRatio));
+  }, [dashboard, drawn, shown, outsidePictures, placement, area, onWarnings]);
 
   return (
     <div
@@ -154,6 +170,7 @@ export function ScreenCanvas({
       style={{
         position: 'absolute',
         inset: 0,
+        background: SURROUND,
         // Not `hidden`, which the browser scrolls to show a caret near the edge.
         overflow: 'clip',
         // The rulers' z-index counts in here only: notices and the floating bar lie over them.
@@ -166,8 +183,9 @@ export function ScreenCanvas({
         ref={canvasRef}
         role="img"
         aria-label="Screen preview"
-        style={{ position: 'absolute' }}
+        style={{ position: 'absolute', background: BEHIND_SCREEN }}
       />
+      <canvas ref={outsideRef} aria-hidden style={{ position: 'absolute' }} />
       {area !== null && placement !== null && placement.scale > 0 && (
         <SelectionLayer
           key={selection.screenKey}
