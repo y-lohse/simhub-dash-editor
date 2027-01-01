@@ -4,9 +4,8 @@ import { ITEM_ID, type Binding, type Item } from '../model/dashboard';
 import { updateItem } from '../model/edit-dashboard';
 import { withFormatString } from '../model/edit-formula';
 import { itemFormula, withItemFormula, withoutItemFormula } from '../model/item-formulas';
-import { SETTINGS } from './setting-table';
-import { startingFormula } from './formula-target';
 import type { Gesture } from './history';
+import { rewrittenFormula } from './rewritten-formula';
 import type { InspectedItem } from './use-item-inspection';
 import type { OnEdit } from './use-setting-edit';
 
@@ -29,8 +28,8 @@ export interface FormulaSession {
   readonly property: string | null;
   readonly binding: Binding | undefined;
   /**
-   * Opens the formula of a property of the inspected item, at `position` of its text when given; a
-   * setting without one gets one.
+   * Opens the formula of a property of the inspected item, at `position` of its text when given;
+   * empty for a setting without one.
    */
   readonly open: (property: string, position?: number) => void;
   /** ƒ: opens the formula, or closes it when it is the open one. */
@@ -100,9 +99,16 @@ export function useFormulaSession(inspected: InspectedItem | null, onEdit: OnEdi
 
   const rewrite = useCallback(
     (update: (item: Item, property: string) => Item, gesture: Gesture) => {
-      if (property !== null) edit((item) => update(item, property), gesture);
+      if (session === null || inspected === null) return;
+      const { property, added } = session;
+      const next = (item: Item) => rewrittenFormula(item, property, added, update);
+      edit(next, gesture);
+      setSession({
+        ...session,
+        bound: itemFormula(next(inspected.item), property) !== undefined,
+      });
     },
-    [property, edit],
+    [session, inspected, edit],
   );
 
   const scaled = binding?.kind === 'ColorGradient';
@@ -116,14 +122,10 @@ export function useFormulaSession(inspected: InspectedItem | null, onEdit: OnEdi
       }
       const gesture: Gesture = Symbol();
       const added = itemFormula(inspected.item, property) === undefined;
-      const setting = SETTINGS.find((one) => one.key === property);
-      const start =
-        added && setting !== undefined ? startingFormula(inspected.item, setting.key) : '';
-      if (start !== '') change(property, start, gesture);
-      const bound = !added || start !== '';
-      setSession({ key: inspected.key, property, gesture, added, bound, reveal });
+      // Nothing is written until something is typed: the setting keeps its fixed value.
+      setSession({ key: inspected.key, property, gesture, added, bound: !added, reveal });
     },
-    [inspected, session, change],
+    [inspected, session],
   );
 
   const toggle = useCallback(

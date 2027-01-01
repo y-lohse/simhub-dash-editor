@@ -1,4 +1,3 @@
-import { literalText } from '../formula/literal-text';
 import {
   BORDER_STYLE_TARGETS,
   ITEM_TARGETS,
@@ -8,7 +7,7 @@ import {
 } from '../live/bindable-properties';
 import type { Item } from '../model/dashboard';
 import { formulaBinding } from '../model/edit-formula';
-import { settingState, type SettingKey } from '../model/item-settings';
+import type { SettingKey } from '../model/item-settings';
 
 const SUB_TARGETS = new Map([
   ['BorderStyle', BORDER_STYLE_TARGETS],
@@ -37,15 +36,4 @@ export function takesFormat(item: Item, property: string): boolean {
 
 export function isColourSetting(kind: Item['kind'], property: string): boolean {
   return targetType(kind, property) === 'Color';
-}
-
-/** What a new formula starts with: the written value; empty when the file has none. */
-export function startingFormula(item: Item, key: SettingKey): string {
-  const setting = settingState(item, key);
-  if (setting.state !== 'set') return '';
-  const { value } = setting;
-  if (value === '') return '';
-  return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
-    ? literalText(value)
-    : '';
 }

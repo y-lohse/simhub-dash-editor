@@ -80,7 +80,7 @@ function passedResult(
   const { value: result, problems, failure, failed } = found;
   const shown = shownResult({ result, problems, ...(failure && { failure }) });
   // A formula that failed leaves the value it had, which is what `result` then is.
-  const gets = result === undefined ? null : plainText(result);
+  const gets = plainText(result);
   return failed === true
     ? { ...shown, result: null, type: null, value: shown.result, gets }
     : { ...shown, gets };
