@@ -91,6 +91,22 @@ describe('the settings of a type', () => {
     });
   });
 
+  it('write what SimHub reads for a button', () => {
+    expect(own('ButtonItem')).toMatchObject({
+      TriggerSimHubInputName: 'text',
+      TriggerControlMapperRoleName: 'text',
+      IsEnabled: 'switch',
+      ButtonStyle: [0, 1],
+      PressedOpacity: { min: 0, integer: true },
+      DisabledOpacity: { min: 0, integer: true },
+      Image: 'image',
+      PressedImage: 'image',
+      AutoSize: 'switch',
+      AutoSizeScale: positive,
+      ChildsPositioning: [0, 1, 2, 3],
+    });
+  });
+
   it('leaves the saved arcs and the other keys of an arc gauge alone', () => {
     const rest = { Value: 1, ValueSweep: 3.6, BackgroundStartAngle: 3.6, Odd: true };
     const gauge = read('ArcGaugeItem', rest);
