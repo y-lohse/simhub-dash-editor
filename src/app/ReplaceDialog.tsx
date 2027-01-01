@@ -26,7 +26,7 @@ const WORDS = {
   },
 };
 
-/** Asks before another dashboard replaces one with changes that were not exported. */
+/** Asks before another dashboard replaces one with unsaved changes. */
 export function ReplaceDialog({ asking, action, unsavedTo, onCancel, onDiscard, onExport }: Props) {
   const { title, doing, verb, Verb } = WORDS[action];
   return (
@@ -41,10 +41,8 @@ export function ReplaceDialog({ asking, action, unsavedTo, onCancel, onDiscard, 
       <Stack>
         <Text>
           The dashboard you have open has changes that{' '}
-          {unsavedTo === null
-            ? 'you have not exported'
-            : `are not saved to “${unsavedTo}” and that you have not exported`}
-          . The editor keeps only one dashboard, so {doing} loses them.
+          {unsavedTo === null ? 'you have not exported' : `are not saved to “${unsavedTo}”`}. The
+          editor keeps only one dashboard, so {doing} loses them.
         </Text>
         <Group justify="flex-end" gap="sm">
           <Button variant="default" onClick={onCancel} data-autofocus>

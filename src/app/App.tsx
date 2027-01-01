@@ -26,7 +26,7 @@ import {
   editDocument,
   editGuides,
   hasUnexportedChanges,
-  markExported,
+  markDownloaded,
   newDocument,
   savedPackage,
   type Edit,
@@ -205,7 +205,7 @@ export function App() {
     const onMade = () => {
       // Rendered at once, which starts saving it as exported.
       flushSync(() => {
-        setOpened((document) => markExported(document, opened.id, savedPackage(opened)));
+        setOpened((document) => markDownloaded(document, opened.id, savedPackage(opened)));
       });
     };
     void runExport(opened, onMade).then((done) => {

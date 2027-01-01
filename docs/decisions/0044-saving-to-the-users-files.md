@@ -16,7 +16,8 @@
 - **A save cut off** is finished the next time. Before the first file is written, the browser's copy notes what is about to be. So the editor tells its own half-finished save from a change made outside.
 - **Permission** is looked up before each save. Without it nothing is read or written, the top bar has the button that asks for it, and the changes wait in the browser's copy.
 - **Preview pictures** are redrawn after ten seconds without a change, or before another dashboard replaces the open one. They are kept beside the undo history, so that undo does not bring old ones back, except to the opened version with its own. Pictures that cannot be made leave the old ones.
-- **Replacing the open dashboard** first saves what waits, and asks only about changes that neither a file nor an export holds.
+- **Export is not saving.** The top bar has the export button only for a dashboard without a place; the File menu exports any dashboard, as a `.simhubdash` is the one file SimHub imports. An export of a dashboard with a place does not make its changes count as saved.
+- **Replacing the open dashboard** first saves what waits, and asks only about changes that no file holds: for a dashboard with a place its own files, otherwise an export.
 - **A `.simhubdash` is zipped in a worker,** as that takes 50 to 75 ms and would hold up the canvas. The worker is part of the page's own script: a page left open while a new version is published could not load it later. The images' own zip has a fixed time inside, so that the same images give the same bytes.
 
 **Decision: the browser's copy.** It is written as before, also for a dashboard with a place: it is what survives a lost permission or a crash.
@@ -25,7 +26,7 @@
 - **The record** (`src/app/stored-dashboard.ts`):
   - `version`: 1.
   - `folderName` and `files`: the dashboard folder as export writes it, without the zip around it. It is read back through import, so what export keeps is kept.
-  - `unexported`: whether there are changes that no file of the user holds.
+  - `unexported`: whether there are changes that are not saved, in that sense.
   - `testState`: inputs, cars and hardware values, as the app holds them. IndexedDB copies maps and bigints as they are.
   - `guides`: the guides that are not in `files`, which has the editor's own file (0045): those of records made before there was that file, and of a dashboard whose file cannot be read.
   - `place`, when it has one: the handle, what is known of the files, and what a save is about to write.

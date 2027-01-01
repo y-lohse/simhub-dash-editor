@@ -57,6 +57,8 @@ export function TopBar({
             <Menu.Item onClick={onNew}>New dashboard…</Menu.Item>
             <Menu.Item onClick={onOpenFile}>Open .simhubdash…</Menu.Item>
             <Menu.Item onClick={onOpenFolder}>Open folder…</Menu.Item>
+            <Menu.Divider />
+            <Menu.Item onClick={onExport}>Export .simhubdash…</Menu.Item>
           </Menu.Dropdown>
         </Menu>
         {file !== null && <FileSaveStatus file={file} />}
@@ -64,9 +66,11 @@ export function TopBar({
       </Group>
       <Group wrap="nowrap" gap="sm" style={{ flexShrink: 0 }}>
         <ModeControl mode={mode} onModeChange={onModeChange} />
-        <Button size="xs" onClick={onExport}>
-          Export to SimHub
-        </Button>
+        {file === null && (
+          <Button size="xs" onClick={onExport}>
+            Export to SimHub
+          </Button>
+        )}
       </Group>
     </Group>
   );

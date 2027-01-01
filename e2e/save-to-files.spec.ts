@@ -75,6 +75,7 @@ test('a folder: only the changed file is written, also after a reload', async ({
   await openPicked(page, 'folder', 'Editing');
   await fileState(page, 'saved');
   expect(await changesOnDisk(page)).toEqual([]);
+  await expect(page.getByRole('button', { name: 'Export to SimHub' })).toHaveCount(0);
 
   await rename(page, 'velocity');
   await fileState(page, 'saved');
@@ -196,8 +197,12 @@ test('permission lost, after a reload and while the page is open', async ({ page
   await saved(page);
   expect(await filesIn(page, 'Editing')).toEqual(editing);
 
-  // The changes are in no file, so replacing them asks.
+  // The changes are in no file of the folder, even once exported, so replacing them asks.
   await putFiles(page, 'Properties', properties);
+  await page.getByRole('button', { name: 'File', exact: true }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('menuitem', { name: 'Export .simhubdash…' }).click();
+  await download;
   await page.getByRole('button', { name: 'File', exact: true }).click();
   await pickNext(page, 'Properties');
   await page.getByRole('menuitem', { name: 'Open folder…' }).click();

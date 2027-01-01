@@ -58,7 +58,8 @@ test('an error is marked, found again from the problems, and warned of on export
 
   // Exported all the same, it is written as it is.
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export to SimHub' }).click();
+  await page.getByRole('button', { name: 'File', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Export .simhubdash…' }).click();
   await warning(page).getByRole('button', { name: 'Export anyway' }).click();
   await download;
 });
