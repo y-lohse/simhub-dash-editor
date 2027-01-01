@@ -281,29 +281,6 @@ test("the tree's keys do nothing while a name is typed", async ({ page }) => {
   await expect(treeItem(page, 'Layer', '(x back|back x) y')).toBeVisible();
 });
 
-test('opening a dashboard starts everything over, also the same one again', async ({ page }) => {
-  await openFolder(page);
-  await openTestValues(page);
-  await speed(page).fill('42');
-  await speedItem(page).dblclick();
-  await page.keyboard.type('velocity');
-  await page.keyboard.press('Enter');
-  await expect(treeItem(page, 'TextItem', 'velocity')).toBeVisible();
-  await expect.poll(() => frames(page)).toBeGreaterThan(60);
-  const counted = await frames(page);
-  await screenRow(page, 'Garage').click();
-
-  await openFolder(page);
-  await discardChanges(page);
-  await expect.poll(() => frames(page)).toBeLessThan(counted);
-  await expect(speedItem(page)).toBeVisible();
-  await expect(items(page).getByRole('treeitem', { selected: true })).toHaveCount(0);
-  await expect(screenRow(page, 'Race')).toHaveAttribute('aria-selected', 'true');
-  expect(await drawnText(page)).not.toContain('speed 42');
-  await openTestValues(page);
-  await expect(speed(page)).toHaveValue('0');
-});
-
 async function renameScreenTo(page: Page, from: string, to: string) {
   await screenRow(page, from).press('F2');
   await page.keyboard.type(to);

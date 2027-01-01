@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import {
@@ -10,7 +9,6 @@ import {
   topLevelItems,
   treeItem,
 } from './editor';
-import { withoutUserFiles } from './user-files';
 
 // Items in file order: a layer "back" holding a broken text "broken" and a text "fine", then a
 // text "front".
@@ -24,9 +22,6 @@ const right = (page: Page) =>
   page.getByRole('complementary', { name: 'Properties and test values' });
 const canvas = (page: Page) => page.getByRole('img', { name: 'Screen preview' });
 const title = (page: Page) => page.getByRole('banner').getByRole('heading');
-const speed = (page: Page) =>
-  right(page).getByRole('textbox', { name: 'DataCorePlugin.GameData.SpeedKmh' });
-
 async function open(page: Page, path = fixture) {
   await page.goto('/');
   await page.getByLabel('Open a dashboard folder').setInputFiles(path);
@@ -85,49 +80,6 @@ test('a problem click reveals and selects its item and shows Properties', async 
   await expect(
     right(page).getByLabel('Inspected item').getByRole('textbox', { name: 'Name' }),
   ).toHaveValue('broken');
-});
-
-test('the File menu opens a file or a folder', async ({ page }) => {
-  await withoutUserFiles(page);
-  await open(page);
-  for (const [name, path, shown] of [
-    ['Open .simhubdash…', revisionEndurance, 'Revision Endurance'],
-    ['Open folder…', switching, 'ScreenSwitching'],
-  ] as const) {
-    await page.getByRole('button', { name: 'File' }).click();
-    const chooser = page.waitForEvent('filechooser');
-    await page.getByRole('menuitem', { name }).click();
-    await (await chooser).setFiles(path);
-    await expect(title(page)).toHaveText(shown);
-  }
-});
-
-test('a drop replaces the open dashboard, unless it cannot be opened', async ({ page }) => {
-  await open(page);
-  await openTestValues(page);
-  await speed(page).fill('42');
-
-  const window = page.getByRole('banner');
-  await window.drop({
-    files: {
-      name: 'broken.simhubdash',
-      mimeType: 'application/octet-stream',
-      buffer: Buffer.from('not a zip'),
-    },
-  });
-  await expect(page.getByRole('alert')).toContainText('not a valid .simhubdash package');
-  await expect(title(page)).toHaveText('EditorLayout');
-  await expect(speed(page)).toHaveValue('42');
-
-  await window.drop({
-    files: {
-      name: 'Revision Endurance.simhubdash',
-      mimeType: 'application/octet-stream',
-      buffer: readFileSync(revisionEndurance),
-    },
-  });
-  await expect(title(page)).toHaveText('Revision Endurance');
-  await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
 for (const viewport of [

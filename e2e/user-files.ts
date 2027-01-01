@@ -16,7 +16,6 @@ export async function useUserFiles(page: Page) {
   await page.addInitScript(`
     window.changes = [];
     window.failWith = null;
-    window.failures = 0;
     const pick = async (kind) => {
       const name = window.nextPick;
       if (name === undefined) throw new DOMException('cancelled', 'AbortError');
@@ -39,7 +38,6 @@ export async function useUserFiles(page: Page) {
     const { createWritable } = FileSystemFileHandle.prototype;
     FileSystemFileHandle.prototype.createWritable = async function (...args) {
       if (window.failWith !== null) {
-        window.failures++;
         throw new DOMException('no', window.failWith);
       }
       if (window.beforeWrite) await window.beforeWrite(this.name);
@@ -123,11 +121,6 @@ export function repositoryFiles(folder: string): Files {
       .filter((path) => statSync(path).isFile())
       .map((path) => [relative(folder, path), readFileSync(path, 'latin1')]),
   );
-}
-
-export async function emptyFolder(page: Page, name: string) {
-  await page.evaluate(`navigator.storage.getDirectory().then((root) =>
-    root.getDirectoryHandle(${JSON.stringify(name)}, { create: true }).then(() => undefined))`);
 }
 
 /** What the next dialog gives; without it the dialog is cancelled. */
