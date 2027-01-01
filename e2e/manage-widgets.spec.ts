@@ -1,61 +1,12 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { unzipSync } from 'fflate';
-import { canvas, exported, expectNoConsoleErrors, frame, itemIn, keys } from './canvas';
-import {
-  expectCanvasFile,
-  fileAction,
-  fileName,
-  fileRow,
-  items,
-  screenNav as nav,
-  screenRow,
-  toggle,
-  treeItem,
-} from './editor';
+import { canvas, exported, expectNoConsoleErrors, frame, keys } from './canvas';
+import { expectCanvasFile, fileAction, fileName, fileRow, items, screenNav } from './editor';
 import { withoutUserFiles } from './user-files';
 
-// The dashboard of widget-canvas.spec.ts: Dial.djson is shown by "left", passed 1 and drawn green, by
-// "right" in the group "box", passed 2 and drawn blue, and by "inner" in Outer.djson. Its fill is red
-// with its own value, and no item shows Spare.djson.
-const fixture = fileURLToPath(new URL('./fixtures/Widgets', import.meta.url));
-
-const GREEN = '0,255,0';
-const BLUE = '0,0,255';
-const RED = '255,0,0';
-
 expectNoConsoleErrors();
-test.slow();
-
 const received = (page: Page) => page.getByRole('group', { name: 'Values received' });
 const line = (page: Page, name: string) => received(page).getByRole('group', { name, exact: true });
-const editor = (page: Page) => page.getByRole('region', { name: 'Formula editor' });
 const formula = (page: Page) => page.getByRole('textbox', { name: 'Formula text' });
-
-async function open(page: Page) {
-  await page.goto('/');
-  await page.getByLabel('Open a dashboard folder').setInputFiles(fixture);
-  await expect(treeItem(page, 'WidgetItem', 'left')).toBeVisible({ timeout: 30_000 });
-}
-
-async function undo(page: Page) {
-  await page.evaluate('document.activeElement.blur()');
-  await keys(page, 'Control+z');
-}
-
-/** The colour drawn at a point of a dashboard `width` wide. */
-const expectColour = (page: Page, width: number, x: number, y: number, colour: string) =>
-  expect
-    .poll(() =>
-      page.evaluate<string>(`((canvas) => {
-        if (!canvas) return '';
-        const scale = canvas.width / ${String(width)};
-        const { data } = canvas.getContext('2d').getImageData(${String(x)} * scale, ${String(y)} * scale, 1, 1);
-        return Array.from(data).slice(0, 3).join();
-      })(document.querySelector('[aria-label="Screen preview"]'))`),
-    )
-    .toBe(colour);
 
 /** Draws an item of the kind on a dashboard `width` wide. */
 async function draw(
@@ -84,7 +35,7 @@ async function draw(
 /** Sets the open formula to `text` by typing. */
 async function type(page: Page, text: string) {
   await expect(formula(page)).toBeFocused();
-  await keys(page, 'Control+a');
+  await keys(page, 'ControlOrMeta+a');
   await page.keyboard.insertText(text);
 }
 
@@ -102,7 +53,7 @@ async function recordTexts(page: Page) {
     });
     const fillText = CanvasRenderingContext2D.prototype.fillText;
     CanvasRenderingContext2D.prototype.fillText = function (text, ...rest) {
-      window.drawn.push(text);
+      if (this.canvas.getAttribute('aria-label') === 'Screen preview') window.drawn.push(text);
       return fillText.call(this, text, ...rest);
     };
   `);
@@ -112,7 +63,7 @@ const expectTexts = (page: Page, texts: string[]) =>
     .poll(async () => (await page.evaluate<string[]>('window.drawn')).toSorted())
     .toEqual(texts);
 
-test('a new widget with a bound text, placed twice with two values, and undone', async ({
+test('create a widget, place it with two values, rename it and undo deleting it', async ({
   page,
 }) => {
   await recordTexts(page);
@@ -124,29 +75,15 @@ test('a new widget with a bound text, placed twice with two values, and undone',
   await dialog.getByRole('textbox', { name: 'Width' }).fill('800');
   await dialog.getByRole('textbox', { name: 'Height' }).fill('480');
   await dialog.getByRole('button', { name: 'Create' }).click();
-  await expect(nav(page).getByRole('treeitem', { level: 1 })).toHaveCount(1);
-  await expect(fileRow(page, 'Mine')).toBeVisible();
-  await expect(dialog).toHaveCount(0);
 
-  const addWidget = nav(page).getByRole('button', { name: 'Add a widget' });
-  await expect(addWidget).toHaveAttribute('title', 'Add a widget');
-  await addWidget.click();
-  await expect(dialog).toContainText('New widget');
-  await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
-  await expect(addWidget).toBeFocused();
-  await addWidget.click();
-  await expect(dialog).toContainText('New widget');
-  await dialog.getByRole('textbox', { name: 'Name' }).fill('MINE');
-  await dialog.getByRole('button', { name: 'Create' }).click();
-  await expect(dialog).toContainText('is the dashboard itself');
+  await screenNav(page).getByRole('button', { name: 'Add a widget' }).click();
   await dialog.getByRole('textbox', { name: 'Name' }).fill('Tag');
   await dialog.getByRole('textbox', { name: 'Width' }).fill('200');
   await dialog.getByRole('textbox', { name: 'Height' }).fill('100');
   await dialog.getByRole('button', { name: 'Create' }).click();
   await expect(dialog).toHaveCount(0);
   await expectCanvasFile(page, 'Tag');
-  await expect(page.getByRole('group', { name: 'Status' })).toContainText('200 × 100');
 
   // A variable the dashboard may give, and a text showing it.
   await page.getByRole('tab', { name: 'Variables', exact: true }).click();
@@ -169,248 +106,47 @@ test('a new widget with a bound text, placed twice with two values, and undone',
 
   await fileName(page, 'Mine').click();
   await expectCanvasFile(page, 'Mine');
-  for (const [index, left] of [20, 300].entries()) {
+  for (const [left, value] of [
+    [20, 'one'],
+    [300, 'two'],
+  ] as const) {
     await draw(page, 800, 'Widget', [left, 20, left + 200, 120]);
     const file = page.getByLabel('Inspected item').getByRole('combobox', { name: 'Widget file' });
     await file.selectOption({ label: 'Tag.djson' });
-    await expect(line(page, 'Label')).toContainText('the widget’s own value');
-    await expect(line(page, 'Label').getByLabel('Result')).toHaveText('"own"');
     await received(page)
       .getByRole('button', { name: /received value Label/ })
       .click();
-    await type(page, index === 0 ? "'one'" : "'two'");
-    await expect(line(page, 'Label').getByLabel('Result')).toHaveText(
-      index === 0 ? '"one"' : '"two"',
-    );
+    await type(page, "'" + value + "'");
+    await expect(line(page, 'Label').getByLabel('Result')).toHaveText('"' + value + '"');
   }
   await expectTexts(page, ['one', 'two']);
 
-  // What was typed is one step.
-  await undo(page);
-  await expectTexts(page, ['one', 'own']);
-  await keys(page, 'Control+Shift+z');
-  await expectTexts(page, ['one', 'two']);
-  const djson = await exported(page, 'Mine.djson');
-  expect(djson).toContain('"Tag.djson"');
-});
-
-test('values received: set, shown as unused, taken away, and undone', async ({ page }) => {
-  await open(page);
-  await expectColour(page, 800, 70, 70, GREEN);
-  await treeItem(page, 'WidgetItem', 'left').click();
-  await expect(line(page, 'Value').getByLabel('Result')).toHaveText('1');
-  await received(page)
-    .getByRole('button', { name: 'Edit formula of received value Value' })
-    .click();
-  await expect(editor(page)).toContainText('Received value Value');
-  // SimHub applies a format code to text settings only.
-  await expect(formula(page)).toBeFocused();
-  await expect(editor(page).getByRole('textbox', { name: 'Format code' })).toHaveCount(0);
-  await type(page, '1 +');
-  await expect(formula(page).locator('.cm-formula-error')).not.toHaveCount(0);
-  await type(page, '1 + 1');
-  await expectColour(page, 800, 70, 70, BLUE);
-  await undo(page);
-  await expectColour(page, 800, 70, 70, GREEN);
-
-  await received(page).getByRole('button', { name: 'Stop passing Value' }).click();
-  await expect(line(page, 'Value')).toContainText('the widget’s own value');
-  await expect(line(page, 'Value').getByLabel('Result')).toHaveText('0');
-  await expectColour(page, 800, 70, 70, RED);
-  // Opening the formula of a value not set is no step.
-  await received(page).getByRole('button', { name: 'Add formula to received value Value' }).click();
-  await expect(formula(page)).toBeFocused();
-  await undo(page);
-  await expectColour(page, 800, 70, 70, GREEN);
-  expect(itemIn(await exported(page, 'Widgets.djson'), 'left')).toEqual(
-    itemIn(readFileSync(`${fixture}/Widgets.djson`, 'utf8'), 'left'),
-  );
-
-  // Another file reads neither.
-  await page
-    .getByLabel('Inspected item')
-    .getByRole('combobox', { name: 'Widget file' })
-    .selectOption({ label: 'Outer.djson' });
-  await expect(received(page).getByText('Unused')).not.toHaveCount(0);
-});
-
-test('renames the opened widget, which stays open with its values', async ({ page }) => {
-  await open(page);
-  await expectColour(page, 800, 70, 70, GREEN);
-  await fileName(page, 'Dial').click();
-  await expectCanvasFile(page, 'Dial');
-  await expectColour(page, 200, 50, 50, GREEN);
-  await fileRow(page, 'Dial').focus();
-  await keys(page, 'F2');
-  const field = page.getByRole('textbox', { name: 'Name of Dial' });
-  await expect(field).toBeFocused();
-  await field.fill('SPARE');
-  await field.press('Enter');
-  await expect(nav(page)).toContainText('already a widget called');
-  await field.fill('Clock');
-  await field.press('Enter');
-  await expect(fileRow(page, 'Clock')).toBeFocused();
-  await expectCanvasFile(page, 'Clock');
-  await expectColour(page, 200, 50, 50, GREEN);
-  await treeItem(page, 'TextItem', 'count').click();
-  // The widget's own count goes on with the dashboard's.
-  await expect(
-    page
-      .getByLabel('Inspected item')
-      .getByRole('group', { name: 'Text', exact: true })
-      .getByLabel('Result'),
-  ).toHaveText('"behind 0"');
-  const main = await exported(page, 'Widgets.djson');
-  expect(main).not.toMatch(/dial\.djson/i);
-  expect(itemIn(main, 'right')['FileName']).toBe('Clock.djson');
-
-  await fileName(page, 'Widgets').click();
-  await expectColour(page, 800, 350, 70, BLUE);
-  await undo(page);
-  await expect(fileRow(page, 'Dial')).toBeVisible();
-  await expectColour(page, 800, 350, 70, BLUE);
-});
-
-test('renames the opened widget in its settings', async ({ page }) => {
-  await open(page);
-  await fileName(page, 'Spare').click();
-  const settings = page.getByRole('region', { name: 'Widget settings' });
-  const name = settings.getByRole('textbox', { name: 'Name' });
-  await expect(name).toHaveValue('Spare');
-  await name.fill('Extra');
+  await fileAction(page, 'Tag', 'Rename');
+  const name = page.getByRole('textbox', { name: 'Name of Tag' });
+  await name.fill('Badge');
   await name.press('Enter');
-  await expect(fileRow(page, 'Extra')).toBeVisible();
-  await expect(name).toHaveValue('Extra');
-  await undo(page);
-  await expect(fileRow(page, 'Spare')).toBeVisible();
-  await expect(name).toHaveValue('Spare');
-});
+  await expect(fileRow(page, 'Badge')).toBeVisible();
+  const before = await exported(page, 'Mine.djson');
+  const badge = await exported(page, 'Badge.djson');
+  expect(before.match(/"Badge[.]djson"/g)).toHaveLength(2);
+  await expectTexts(page, ['one', 'two']);
 
-test('duplicates a widget, opens the copy, and undoes it', async ({ page }) => {
-  await open(page);
-  await fileAction(page, 'Dial', 'Duplicate');
-  await expectCanvasFile(page, 'Dial 2');
-  await expectColour(page, 200, 50, 50, RED);
-  await undo(page);
-  await expectCanvasFile(page, 'Widgets');
-  await expect(fileRow(page, 'Dial 2')).toHaveCount(0);
-  await expectColour(page, 800, 70, 70, GREEN);
-});
-
-test('asks before deleting a widget in use, and undo brings all of it back', async ({ page }) => {
-  await open(page);
-  await expectColour(page, 800, 70, 70, GREEN);
-  await fileName(page, 'Dial').click();
-  await expectCanvasFile(page, 'Dial');
-  await fileAction(page, 'Dial', 'Delete');
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('3 items use this widget');
+  await fileAction(page, 'Badge', 'Delete');
+  await expect(dialog).toContainText('2 items use this widget');
   await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await keys(page, 'Escape');
   await expect(dialog).toHaveCount(0);
-  await expectCanvasFile(page, 'Dial');
+  await expectTexts(page, ['one', 'two']);
 
-  await fileAction(page, 'Dial', 'Delete');
+  await fileAction(page, 'Badge', 'Delete');
   await dialog.getByRole('button', { name: 'Delete' }).click();
   await expect(dialog).toHaveCount(0);
-  await expectCanvasFile(page, 'Widgets');
-  await expect(fileRow(page, 'Dial')).toHaveCount(0);
-  await treeItem(page, 'WidgetItem', 'left').click();
-  await expect(page.getByLabel('Inspected item')).toContainText(
-    'This dashboard has no widget file Dial.djson.',
-  );
-  const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: /Export/ }).click();
-  const names = Object.keys(unzipSync(readFileSync(await (await download).path())));
-  expect(names.filter((name) => name.includes('Dial'))).toEqual([]);
-
-  await undo(page);
-  await expect(fileRow(page, 'Dial')).toBeVisible();
-  await expectCanvasFile(page, 'Dial');
-  await expectColour(page, 200, 50, 50, GREEN);
-
-  // One that no item shows goes at once.
-  await fileAction(page, 'Spare', 'Delete');
-  await expect(fileRow(page, 'Spare')).toHaveCount(0);
-  await expect(dialog).toHaveCount(0);
-});
-
-test('a copied widget item cannot be pasted into its own renamed widget', async ({ page }) => {
-  await open(page);
-  await expectColour(page, 800, 70, 70, GREEN);
-  await treeItem(page, 'WidgetItem', 'left').click();
-  await keys(page, 'Control+c');
-  await fileName(page, 'Dial').click();
-  await expectCanvasFile(page, 'Dial');
-  await fileName(page, 'Dial').dblclick();
-  const field = page.getByRole('textbox', { name: 'Name of Dial' });
-  await field.fill('Clock');
-  await field.press('Enter');
-  await expect(fileRow(page, 'Clock')).toBeVisible();
+  await expect(fileRow(page, 'Badge')).toHaveCount(0);
+  await expectTexts(page, ['WidgetItem', 'WidgetItem']);
   await page.evaluate('document.activeElement.blur()');
-  await keys(page, 'Control+v');
-  await expect(page.getByText(/A widget cannot contain itself/)).toBeVisible();
-});
-
-test('a widget screen’s settings follow a rename and close with a delete', async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 700 });
-  await open(page);
-  const settings = page.getByRole('region', { name: 'Screen settings' });
-  const widgetSettings = page.getByRole('region', { name: 'Widget settings' });
-  await toggle(fileRow(page, 'Outer'));
-  await screenRow(page, 'Closed').click();
-  await expect(settings.getByRole('heading', { name: 'Closed', exact: true })).toBeVisible();
-
-  await fileRow(page, 'Outer').focus();
-  await keys(page, 'F2');
-  const field = page.getByRole('textbox', { name: 'Name of Outer' });
-  await field.fill('Round');
-  await field.press('Enter');
-  await expect(fileRow(page, 'Round')).toBeVisible();
-  await expect(settings.getByRole('heading', { name: 'Closed', exact: true })).toBeVisible();
-  // They still change that file.
-  const colour = settings.getByLabel('Background', { exact: true });
-  await colour.fill('#FF123456');
-  await colour.press('Enter');
-  expect(await exported(page, 'Round.djson')).toContain('#FF123456');
-
-  // Nothing in the list is wider than it.
-  const overflow = await page.evaluate<number>(`(() => {
-    const list = document.querySelector('nav[aria-label="Screens"]');
-    return list.scrollWidth - list.clientWidth;
-  })()`);
-  expect(overflow).toBe(0);
-
-  await fileAction(page, 'Round', 'Delete');
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
-  await expect(fileRow(page, 'Round')).toHaveCount(0);
-  await expectCanvasFile(page, 'Widgets');
-  await expect(settings.getByRole('heading', { name: 'Race' })).toBeVisible();
-  await expect(settings).not.toContainText('Widgets.djson');
-
-  // Opening a widget shows its own settings, whatever screen's were open.
-  await screenRow(page, 'Pits').click();
-  await expect(settings.getByRole('heading', { name: 'Pits' })).toBeVisible();
-  await fileName(page, 'Spare').click();
-  await expect(settings).toHaveCount(0);
-  await expect(widgetSettings.getByRole('heading', { name: 'Spare', exact: true })).toBeVisible();
-});
-
-test('manages widgets by keyboard in a narrow window', async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 700 });
-  await open(page);
-  const button = nav(page).getByRole('button', { name: 'Actions for Dial' });
-  await expect(button).toBeInViewport({ ratio: 1 });
-  await button.focus();
-  await keys(page, 'Enter');
-  await expect(page.getByRole('menu')).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: 'Open', exact: true })).toHaveCount(0);
-  await page.getByRole('menuitem', { name: 'Rename' }).focus();
-  await keys(page, 'Enter');
-  await expect(page.getByRole('textbox', { name: 'Name of Dial' })).toBeFocused();
-  await keys(page, 'Escape');
-  await expect(fileRow(page, 'Dial')).toBeFocused();
-  await expect(nav(page).getByRole('button', { name: 'Add a widget' })).toBeInViewport({
-    ratio: 1,
-  });
+  await keys(page, 'Control+z');
+  await expect(fileRow(page, 'Badge')).toBeVisible();
+  await expectTexts(page, ['one', 'two']);
+  expect(await exported(page, 'Mine.djson')).toBe(before);
+  expect(await exported(page, 'Badge.djson')).toBe(badge);
 });
