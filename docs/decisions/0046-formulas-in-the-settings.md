@@ -6,6 +6,7 @@
 
 - **One row, as for any setting:** its name, a read-only field with what the setting gets now, written as the setting's own field writes it, and ƒ. When that differs from the formula's result, only what the setting gets is shown; the formula editor has the formula, the result and its type.
 - **A failure is a red border**, with the reason in the tooltip and the field's description, and the value the setting keeps in the field.
+- **A value the widget fills in itself,** as the item passes none, has the same row, dimmed, and the tooltip says so. The field of a formula on an item type the editor does not support is empty, as nothing is computed, and its tooltip says that.
 - **A new formula starts empty** and nothing is written until something is typed, or a colour scale is chosen. ƒ on the open formula closes it.
 
 **Rejected.**

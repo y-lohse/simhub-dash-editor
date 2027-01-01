@@ -14,6 +14,10 @@ interface Props extends RowValue {
   button: string | null;
   /** Whether that name holds one the user wrote, whose capitals stay. */
   verbatim: boolean;
+  /** False for a value without a formula, such as a widget's own, which ƒ gives one. */
+  has?: boolean;
+  /** Said before the value in the tooltip; null when there is nothing to explain. */
+  hint?: string | null;
   /** Whether its formula is the one in the editor. */
   open: boolean;
   onToggle: (property: string) => void;
@@ -36,6 +40,8 @@ export const FormulaRow = memo(function FormulaRow({
   property,
   button,
   verbatim,
+  has = true,
+  hint = null,
   open,
   onToggle,
   bare,
@@ -56,6 +62,7 @@ export const FormulaRow = memo(function FormulaRow({
     if (open) row.current?.scrollIntoView({ block: 'nearest' });
   }, [open]);
   const remove = `Stop passing ${name}`;
+  const title = [bare ? name : '', hint ?? '', tooltip].filter((part) => part !== '').join(': ');
   const field = (
     <>
       <Input
@@ -64,7 +71,7 @@ export const FormulaRow = memo(function FormulaRow({
         variant="filled"
         readOnly
         value={text}
-        title={bare ? [name, tooltip].filter(Boolean).join(': ') : tooltip}
+        title={title}
         aria-label={bare ? name : undefined}
         error={failure !== null}
         aria-describedby={failure === null ? undefined : failureId}
@@ -81,7 +88,7 @@ export const FormulaRow = memo(function FormulaRow({
     <FormulaButton
       name={button}
       verbatim={verbatim}
-      has
+      has={has}
       open={open}
       onClick={() => {
         onToggle(property);

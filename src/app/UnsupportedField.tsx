@@ -53,6 +53,7 @@ export function UnsupportedField({
         name={name}
         property={settingKey}
         button={null}
+        hint="Set by a formula, which the editor cannot compute for this type of item"
         verbatim={false}
         open={false}
         onToggle={nothing}
