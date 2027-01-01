@@ -95,11 +95,16 @@ export interface Comparison {
   readonly known: readonly KnownFile[];
 }
 
-/** Compares the files on disk with what is known of them, reading only those that look changed. */
+/**
+ * Compares the files on disk with what is known of them, reading only those that look changed.
+ * Changes of files that are not the dashboard's, such as notes, are left as they are: they do not
+ * count, and are not written over.
+ */
 export async function compareWithDisk(
   disk: readonly DiskFile[],
   known: readonly KnownFile[],
   planned: readonly PlannedChange[],
+  isDashboards: Place['isDashboards'],
 ): Promise<Comparison> {
   const compared = await Promise.all(
     disk.map(async (file) => {
@@ -114,20 +119,28 @@ export async function compareWithDisk(
       if (plan?.digest === now.digest) {
         return { outside: false, file: { ...now, content: plan.content } };
       }
+      if (!isDashboards(path) && !(before === undefined && plan !== undefined)) {
+        return { outside: false, file: { ...now, content: before?.content ?? null } };
+      }
       const managed = before !== undefined && before.content !== null;
       // A new file is there, empty, before its content is.
       const begun = before === undefined && plan !== undefined && size === 0;
       return { outside: !begun, file: { ...now, content: managed || begun ? '' : null } };
     }),
   );
-  const deletedOutside = known.some(
+  const deleted = known.filter(
     ({ path }) =>
       !disk.some((file) => file.path === path) &&
       !planned.some((plan) => plan.path === path && plan.digest === null),
   );
   return {
-    changedOutside: deletedOutside || compared.some(({ outside }) => outside),
-    known: compared.map(({ file }) => file),
+    changedOutside:
+      deleted.some(({ path }) => isDashboards(path)) || compared.some(({ outside }) => outside),
+    known: [
+      ...compared.map(({ file }) => file),
+      // Still known, so that they are not written again.
+      ...deleted.filter(({ path }) => !isDashboards(path)),
+    ],
   };
 }
 
@@ -136,15 +149,20 @@ export interface Unsaved {
   readonly removals: readonly string[];
 }
 
-/** What is to change on disk for it to hold `outputs`. */
+/**
+ * What is to change on disk for it to hold `outputs`. A file another program made under a name that is
+ * not the dashboard's stays.
+ */
 export function unsavedChanges(
   outputs: readonly OutputFile[],
   known: readonly KnownFile[],
+  isDashboards: Place['isDashboards'],
 ): Unsaved {
   return {
-    writes: outputs.filter(
-      ({ path, content }) => known.find((file) => file.path === path)?.content !== content,
-    ),
+    writes: outputs.filter(({ path, content }) => {
+      const before = known.find((file) => file.path === path);
+      return before?.content !== content && (before?.content !== null || isDashboards(path));
+    }),
     removals: known
       .filter(
         ({ path, content }) => content !== null && !outputs.some((each) => each.path === path),

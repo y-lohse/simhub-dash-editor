@@ -78,7 +78,7 @@ export function createFileSaver(
 
   /** Whether the files are as the editor knows them; if not, loads them or has the user asked. */
   const checkDisk = async (version: DashboardPackage, unsaved: () => boolean) => {
-    const compared = await compareWithDisk(await place.list(), known, planned);
+    const compared = await compareWithDisk(await place.list(), known, planned, place.isDashboards);
     if (!compared.changedOutside) {
       known = compared.known;
       return true;
@@ -101,7 +101,7 @@ export function createFileSaver(
       return;
     }
     const outputs = await place.outputs(writtenDashboard(version));
-    const find = () => unsavedChanges(outputs, known);
+    const find = () => unsavedChanges(outputs, known, place.isDashboards);
     const isUnsaved = () => {
       const { writes, removals } = find();
       return writes.length + removals.length > 0;

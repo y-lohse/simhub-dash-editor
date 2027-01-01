@@ -25,13 +25,15 @@ const output = (path: string, content: string): OutputFile => ({
   bytes: () => Promise.resolve(bytes(content)),
 });
 
+const all = () => true;
+
 describe('compareWithDisk', () => {
   it('reads only files with another time or size', async () => {
     const same = onDisk('a', 'one');
     const touched = onDisk('b', 'two', 9);
     const files = [await known('a', 'one'), await known('b', 'two')];
 
-    const compared = await compareWithDisk([same, touched], files, []);
+    const compared = await compareWithDisk([same, touched], files, [], all);
 
     expect(same.read).not.toHaveBeenCalled();
     expect(touched.read).toHaveBeenCalledOnce();
@@ -43,7 +45,7 @@ describe('compareWithDisk', () => {
   it('finds files changed, added and deleted by another program', async () => {
     const files = [await known('a', 'one')];
     const outside = async (disk: DiskFile[]) =>
-      (await compareWithDisk(disk, files, [])).changedOutside;
+      (await compareWithDisk(disk, files, [], all)).changedOutside;
 
     expect(await outside([onDisk('a', 'one')])).toBe(false);
     expect(await outside([onDisk('a', 'other')])).toBe(true);
@@ -58,6 +60,7 @@ describe('compareWithDisk', () => {
       [onDisk('a', 'other'), onDisk('b', 'new'), onDisk('notes', 'changed')],
       files,
       [],
+      all,
     );
 
     expect(compared.known.map(({ path, content }) => [path, content])).toEqual([
@@ -65,6 +68,27 @@ describe('compareWithDisk', () => {
       ['b', null],
       ['notes', null],
     ]);
+  });
+
+  it('leaves files that are not the dashboard’s as another program left them', async () => {
+    const dashboards = (path: string) => path === 'a';
+    const files = [await known('a', 'one'), await known('notes', 'x'), await known('gone', 'y')];
+    const disk = [onDisk('a', 'one'), onDisk('notes', 'edited'), onDisk('added', 'z')];
+
+    const compared = await compareWithDisk(disk, files, [], dashboards);
+
+    expect(compared.changedOutside).toBe(false);
+    const outputs = [
+      output('a', 'model of one'),
+      output('notes', 'model of x'),
+      output('gone', 'model of y'),
+      // The editor's own of the same name as one that was added.
+      output('added', 'mine'),
+    ];
+    expect(unsavedChanges(outputs, compared.known, dashboards)).toEqual({
+      writes: [],
+      removals: [],
+    });
   });
 
   it('knows the files of its own save that did not end', async () => {
@@ -80,6 +104,7 @@ describe('compareWithDisk', () => {
       [onDisk('a', 'new one', 2), onDisk('b', 'two'), onDisk('c', '')],
       files,
       planned,
+      all,
     );
 
     expect(compared.changedOutside).toBe(false);
@@ -104,6 +129,7 @@ describe('unsavedChanges', () => {
     const { writes, removals } = unsavedChanges(
       [output('same', 'same'), output('changed', 'after'), output('new', 'new')],
       files,
+      all,
     );
 
     expect(writes.map(({ path }) => path)).toEqual(['changed', 'new']);

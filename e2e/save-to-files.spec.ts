@@ -95,13 +95,15 @@ test('a folder: only the changed file is written, and undo gives its first conte
 
 test('a .simhubdash: saved, and saved to again after a reload', async ({ page }) => {
   test.slow();
-  await putFiles(page, '', { 'Dash.simhubdash': packed('Editing', editing) });
+  // Dash Studio's older copies are no part of the dashboard, and must not be lost.
+  const inside: Files = { ...editing, '_Backups/Editing_b1.djson': 'an older one' };
+  await putFiles(page, '', { 'Dash.simhubdash': packed('Editing', inside) });
   await openPicked(page, 'file', 'Dash.simhubdash');
   await rename(page, 'velocity');
   await fileState(page, 'saved');
   const files = await simhubdash(page);
   expect(Object.keys(files).sort()).toEqual(
-    Object.keys(editing)
+    Object.keys(inside)
       .map((path) => `Editing\\${path.replaceAll('/', '\\')}`)
       .sort(),
   );
@@ -112,7 +114,9 @@ test('a .simhubdash: saved, and saved to again after a reload', async ({ page })
   await fileState(page, 'saved');
   await rename(page, 'pace', 'velocity');
   await fileState(page, 'saved');
-  expect((await simhubdash(page))['Editing\\Editing.djson']).toContain('"Name":"pace"');
+  const again = await simhubdash(page);
+  expect(again['Editing\\Editing.djson']).toContain('"Name":"pace"');
+  expect(again['Editing\\_Backups\\Editing_b1.djson']).toBe('an older one');
 });
 
 test('opening and changing nothing writes nothing, also after a reload', async ({ page }) => {
@@ -299,6 +303,29 @@ for (const answer of ['Load the version on disk', 'Keep mine and overwrite']) {
     expect((await changesOnDisk(page)).join()).not.toContain('remove');
   });
 }
+
+test('notes beside the dashboard can change without the editor minding', async ({ page }) => {
+  await putFiles(page, 'Editing', { ...editing, 'notes.txt': 'old', 'gone.txt': 'old' });
+  await openPicked(page, 'folder', 'Editing');
+  await rename(page, 'mine');
+  await fileState(page, 'saved');
+  await putFiles(page, 'Editing', { 'notes.txt': 'new', 'README.md': 'added' });
+  await removeFile(page, 'Editing', 'gone.txt');
+  await changesOnDisk(page);
+
+  await comeBack(page);
+  await rename(page, 'again', 'mine');
+
+  // Saved without a question, and with the undo history still there.
+  await expect.poll(() => changesOnDisk(page)).toEqual(['write Editing.djson']);
+  await fileState(page, 'saved');
+  await undo(page);
+  await undo(page);
+  await expect(speed(page)).toBeVisible();
+  await expect
+    .poll(() => filesIn(page, 'Editing'))
+    .toEqual({ ...editing, 'notes.txt': 'new', 'README.md': 'added' });
+});
 
 test('renaming and deleting a widget does so to its files, and to no other', async ({ page }) => {
   test.slow();

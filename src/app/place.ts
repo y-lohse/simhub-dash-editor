@@ -1,5 +1,5 @@
 // The user's own folder or .simhubdash file: docs/decisions/0044-saving-to-the-users-files.md.
-import { isOsJunk } from '../model/dashboard-files';
+import { backupsInSimhubdash, isDashboardFile, isOsJunk } from '../model/dashboard-files';
 import type { PackageFile } from '../model/dashboard';
 import { digest } from './digest';
 import { loadFolder, loadSimhubdash, type LoadResult } from './load-dashboard';
@@ -28,11 +28,14 @@ export interface Place {
   readonly handle: FileSystemDirectoryHandle | FileSystemFileHandle;
   /** The files the editor manages; what it leaves alone is not among them. */
   readonly list: () => Promise<DiskFile[]>;
+  /** Whether another program's change of the file changes the dashboard. */
+  readonly isDashboards: (path: string) => boolean;
   readonly load: (files: readonly PackageFile[]) => LoadResult;
   /** In the order to write them. */
   readonly outputs: (written: WrittenDashboard) => Promise<OutputFile[]>;
   /** Replaces the file in one go; gives its new time. */
   readonly write: (path: string, bytes: Uint8Array) => Promise<number>;
+  /** Does nothing when the file is gone already. */
   readonly remove: (path: string) => Promise<void>;
 }
 
@@ -45,6 +48,7 @@ function folderPlace(handle: FileSystemDirectoryHandle): Place {
     name: handle.name,
     handle,
     list: () => filesIn(handle, ''),
+    isDashboards: isDashboardFile,
     load: (files) =>
       loadFolder(files.map(({ path, bytes }) => ({ path: `${handle.name}/${path}`, bytes }))),
     outputs: async ({ files, main }) => {
@@ -67,7 +71,9 @@ function folderPlace(handle: FileSystemDirectoryHandle): Place {
     },
     remove: async (path) => {
       const { folder, name } = await folderOf(handle, path);
-      await folder.removeEntry(name);
+      await folder.removeEntry(name).catch((error: unknown) => {
+        if (!(error instanceof DOMException && error.name === 'NotFoundError')) throw error;
+      });
     },
   };
 }
@@ -77,6 +83,7 @@ function filePlace(handle: FileSystemFileHandle): Place {
     name: handle.name,
     handle,
     list: async () => [diskFile(handle.name, await handle.getFile())],
+    isDashboards: () => true,
     load: ([file]) => {
       if (file === undefined) throw new Error('Invariant: a .simhubdash is one file');
       return loadSimhubdash(file.bytes);
@@ -89,7 +96,11 @@ function filePlace(handle: FileSystemFileHandle): Place {
         {
           path: handle.name,
           content: await digest(new TextEncoder().encode(JSON.stringify([folderName, parts]))),
-          bytes: () => zipInWorker(folderName, files),
+          bytes: async () => {
+            // Not part of the dashboard, but lost if the new file did not have them.
+            const before = new Uint8Array(await (await handle.getFile()).arrayBuffer());
+            return zipInWorker(folderName, [...files, ...backupsInSimhubdash(before)]);
+          },
         },
       ];
     },
