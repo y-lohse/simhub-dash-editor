@@ -6,7 +6,7 @@ import { isProblem } from '../formula/values';
 import { convertResult } from '../live/convert-result';
 import { parseDjson } from '../model/parse-djson';
 import { testFormulaContext } from '../formula/test-fixtures/formula-context';
-import { isBindable, startingFormula } from './formula-target';
+import { isBindable, isColourSetting, startingFormula, takesFormat } from './formula-target';
 import type { SettingKey } from '../model/item-settings';
 import type { PropertyType } from '../live/bindable-properties';
 
@@ -87,5 +87,20 @@ describe('isBindable', () => {
     expect(isBindable('TextItem', 'HorizontalAlignment')).toBe(false);
     expect(isBindable('RectangleItem', 'Text')).toBe(false);
     expect(isBindable('Opaque', 'Name')).toBe(false);
+  });
+});
+
+describe('what the formula editor offers besides the text', () => {
+  it('is a format code for a formula that gives a text only', () => {
+    expect(takesFormat(textItem({}), 'Text')).toBe(true);
+    expect(takesFormat(textItem({}), 'Left')).toBe(false);
+    const scaled = textItem({ Bindings: { Text: { Mode: 4 } } });
+    expect(takesFormat(scaled, 'Text')).toBe(false);
+  });
+
+  it('is a colour scale for colours only, those of a border included', () => {
+    expect(isColourSetting('TextItem', 'TextColor')).toBe(true);
+    expect(isColourSetting('RectangleItem', 'BorderStyle.BorderColor')).toBe(true);
+    expect(isColourSetting('RectangleItem', 'Left')).toBe(false);
   });
 });

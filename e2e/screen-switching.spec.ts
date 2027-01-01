@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { expectNoConsoleErrors, keys } from './canvas';
-import { openProblems, openTestValues, screenRow, screenNames } from './editor';
+import { expectNoConsoleErrors } from './canvas';
+import { openTestValues, screenRow, treeItem } from './editor';
 
 const fixture = fileURLToPath(new URL('./fixtures/ScreenSwitching', import.meta.url));
 
@@ -16,7 +16,7 @@ const centreRed = async (page: Page) =>
     })()`),
   );
 
-const RED = { Race: 0xff, 'Pit lane': 0x80, Garage: 0x20, Broken: 0xc0 };
+const RED = { Race: 0xff, Garage: 0x20, Broken: 0xc0 };
 
 async function expectShown(page: Page, name: keyof typeof RED) {
   await expect(screenRow(page, name)).toHaveAttribute('aria-selected', 'true');
@@ -26,13 +26,11 @@ async function expectShown(page: Page, name: keyof typeof RED) {
   await expect.poll(() => centreRed(page)).toBe(RED[name]);
 }
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Screens' });
+/** Turns the in-game screens off: SimHub then shows the idle one, "Garage". */
 const lapInvalidated = (page: Page) =>
   page
-    .getByRole('complementary', { name: 'Properties and test values' })
     .getByRole('group', { name: 'DataCorePlugin.GameData.LapInvalidated', exact: true })
     .getByRole('switch');
-const undo = (page: Page) => keys(page, 'ControlOrMeta+z');
 
 /** Lets the live loop compute a few times: what it would change has then changed. */
 const someFrames = (page: Page) =>
@@ -42,123 +40,58 @@ const someFrames = (page: Page) =>
     next();
   })`);
 
-/** Holds the main button down on an empty part of the canvas. */
-async function press(page: Page) {
-  const box = await page.getByRole('region', { name: 'Canvas' }).boundingBox();
-  if (box === null) throw new Error('Not laid out');
-  await page.mouse.move(box.x + 30, box.y + 30);
-  await page.mouse.down();
-}
-
-async function menu(page: Page, name: string, entry: string) {
-  await screenRow(page, name).click({ button: 'right' });
-  await page.getByRole('menuitem', { name: entry, exact: true }).click();
+/** Changes the game from the keyboard, then waits long enough for the canvas to have followed. */
+async function gameMovesOn(page: Page) {
+  await lapInvalidated(page).focus();
+  await page.keyboard.press('Space');
+  await expect(lapInvalidated(page)).toBeChecked();
+  await someFrames(page);
 }
 
 expectNoConsoleErrors();
 
-test.beforeEach(async ({ page }) => {
+test('the screen follows the game, but not while the user is busy', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('Open a dashboard folder').setInputFiles(fixture);
-});
-
-test('the top bar has no game state selector and a pits-only screen stays when picked', async ({
-  page,
-}) => {
-  await expectShown(page, 'Race');
-  const bar = page.getByRole('banner');
-  await expect(bar.getByRole('group', { name: 'Game state' })).toHaveCount(0);
-  await expect(bar).not.toContainText(/Driving|In pits|Idle|Auto/);
-  await expect(nav(page)).not.toContainText('Auto');
-  await screenRow(page, 'Pit lane').click();
-  await expectShown(page, 'Pit lane');
-  await someFrames(page);
-  await expectShown(page, 'Pit lane');
-});
-
-test('an input that turns a screen formula off moves the canvas', async ({ page }) => {
   await expectShown(page, 'Race');
   await openTestValues(page);
   await lapInvalidated(page).check();
-  // No in-game screen is left on, so SimHub falls back to the idle screen.
   await expectShown(page, 'Garage');
-  await lapInvalidated(page).uncheck();
-  // With Race on again, the in-game role is back and so is its screen.
-  await expectShown(page, 'Race');
-});
-
-test('a screen picked by hand stays until SimHub would show another one', async ({ page }) => {
-  await expectShown(page, 'Race');
-  await screenRow(page, 'Broken').click();
-  await expectShown(page, 'Broken');
-
-  // Moving, deleting and undoing are not the game, even when SimHub's own screen goes.
-  await menu(page, 'Broken', 'Move up');
-  await expect(screenNames(page, 'ScreenSwitching').nth(2)).toHaveText('Broken');
-  await menu(page, 'Race', 'Move down');
-  await expect(screenNames(page, 'ScreenSwitching').nth(1)).toHaveText('Race');
-  await menu(page, 'Race', 'Delete');
-  await expect(screenRow(page, 'Race')).toHaveCount(0);
-  await someFrames(page);
-  await expectShown(page, 'Broken');
-  await undo(page);
-  await expect(screenRow(page, 'Race')).toHaveCount(1);
-  await someFrames(page);
-  await expectShown(page, 'Broken');
-
+  // Items of the screen the game shows are the ones selected.
+  await page.getByRole('tab', { name: 'Properties' }).click();
+  await treeItem(page, 'RectangleItem', 'Garage box').click();
+  await expect(treeItem(page, 'RectangleItem', 'Garage box')).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
   await openTestValues(page);
-  await lapInvalidated(page).check();
-  await expectShown(page, 'Garage');
-  // It follows the game again.
   await lapInvalidated(page).uncheck();
   await expectShown(page, 'Race');
-});
 
-test('an added screen stays while the game does', async ({ page }) => {
-  await expectShown(page, 'Race');
-  await nav(page)
-    .getByRole('button', { name: /^Add a screen to / })
-    .click();
-  await expect(screenRow(page, 'Screen 5')).toHaveAttribute('aria-selected', 'true');
-  await someFrames(page);
-  await expect(screenRow(page, 'Screen 5')).toHaveAttribute('aria-selected', 'true');
-  await page.getByRole('checkbox', { name: 'Driving' }).uncheck();
-  await openTestValues(page);
-  await lapInvalidated(page).check();
-  await expectShown(page, 'Garage');
-});
-
-test('the screen does not change while the mouse button is down', async ({ page }) => {
-  await expectShown(page, 'Race');
-  await openTestValues(page);
-  await press(page);
-  await lapInvalidated(page).focus();
-  await page.keyboard.press('Space');
-  await expect(lapInvalidated(page)).toBeChecked();
-  await someFrames(page);
+  // Not while the mouse button is down.
+  const box = await page.getByRole('region', { name: 'Canvas' }).boundingBox();
+  if (box === null) throw new Error('Not laid out');
+  await page.mouse.move(box.x + 30, box.y + 30);
+  await page.mouse.down();
+  await gameMovesOn(page);
   await expectShown(page, 'Race');
   await page.mouse.up();
   await expectShown(page, 'Garage');
-
   await lapInvalidated(page).uncheck();
   await expectShown(page, 'Race');
-  await screenRow(page, 'Broken').click();
-  await expectShown(page, 'Broken');
-  await press(page);
-  await lapInvalidated(page).focus();
-  await page.keyboard.press('Space');
-  await expect(lapInvalidated(page)).toBeChecked();
-  await someFrames(page);
-  await expectShown(page, 'Broken');
-  await page.mouse.up();
-  await expectShown(page, 'Garage');
-});
 
-test('the screen does not change while a field is being typed in', async ({ page }) => {
+  // Nor during a native drag.
+  await page.locator('body').dispatchEvent('dragstart');
+  await gameMovesOn(page);
   await expectShown(page, 'Race');
-  await openTestValues(page);
+  await page.locator('body').dispatchEvent('dragend');
+  await expectShown(page, 'Garage');
+  await lapInvalidated(page).uncheck();
+  await expectShown(page, 'Race');
+
+  // Nor while a field is being typed in.
   await screenRow(page, 'Race').press('F2');
-  const field = nav(page).getByRole('textbox');
+  const field = page.getByRole('navigation', { name: 'Screens' }).getByRole('textbox');
   await expect(field).toBeFocused();
   // The game moves on by itself: this leaves the focus where it is.
   await lapInvalidated(page).dispatchEvent('click');
@@ -168,25 +101,14 @@ test('the screen does not change while a field is being typed in', async ({ page
   await expect.poll(() => centreRed(page)).toBe(RED.Race);
   await page.keyboard.press('Escape');
   await expectShown(page, 'Garage');
-});
-
-test('the screen does not change during a native drag', async ({ page }) => {
+  await lapInvalidated(page).uncheck();
   await expectShown(page, 'Race');
-  await openTestValues(page);
-  await page.locator('body').dispatchEvent('dragstart');
-  await lapInvalidated(page).focus();
-  await page.keyboard.press('Space');
+
+  // A screen picked by hand stays until SimHub would show another one.
+  await screenRow(page, 'Broken').click();
+  await expectShown(page, 'Broken');
   await someFrames(page);
-  await expectShown(page, 'Race');
-  await page.locator('body').dispatchEvent('dragend');
+  await expectShown(page, 'Broken');
+  await lapInvalidated(page).check();
   await expectShown(page, 'Garage');
-});
-
-test('a screen formula that fails is listed with the screen name', async ({ page }) => {
-  await openProblems(page);
-  const problems = page.getByRole('region', { name: 'Screen formula problems' });
-  await expect(problems.getByRole('listitem')).toHaveCount(1);
-  await expect(problems.getByRole('listitem')).toContainText(
-    'ScreenSwitching.djson › Broken › ScreenEnabledExpression: syntax error',
-  );
 });

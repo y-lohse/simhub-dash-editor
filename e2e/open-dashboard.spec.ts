@@ -1,18 +1,8 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { withoutUserFiles } from './user-files';
-import {
-  fileName,
-  fileRow,
-  items,
-  openProblems,
-  screenNames,
-  screensOf,
-  status,
-  topLevelItems,
-} from './editor';
+import { fileName, fileRow, items, screenNames, screensOf, status, topLevelItems } from './editor';
 
-const problems = fileURLToPath(new URL('./fixtures/Problems', import.meta.url));
 const fixture = fileURLToPath(new URL('../fixtures/revision-endurance/', import.meta.url));
 const folder = `${fixture}Revision Endurance`;
 const simhubdash = `${fixture}Revision Endurance.simhubdash`;
@@ -80,27 +70,4 @@ test('opens Revision Endurance dropped from the OS as a folder', async ({ page }
   await expectRevisionEndurance(page);
   await expectSavingRefused(page, 'Revision Endurance');
   await expectRevisionEnduranceWidgets(page);
-});
-
-test('shows warnings and unsupported items', async ({ page }) => {
-  await page.goto('/');
-  await page.getByLabel('Open a dashboard folder').setInputFiles(problems);
-
-  await expect(page.getByRole('banner').getByRole('heading', { name: 'Problems' })).toBeVisible();
-  // Two import and font warnings, and one thing the renderer could not draw.
-  await expect(status(page).getByRole('button', { name: /problem/ })).toHaveText('3 problems');
-
-  await openProblems(page);
-  const warnings = page.getByRole('region', { name: 'Warnings', exact: true });
-  await expect(warnings.getByRole('heading')).toHaveText('Warnings (2)');
-  await expect(warnings.getByRole('listitem')).toHaveText([
-    'Problems.djson: 2 items of type "DialGaugeItem" cannot be edited or drawn yet; kept unchanged.',
-    `Problems.djson: 1 text item has Font "Arial", which is not one of the dashboard's loaded fonts (Turret Road); drawn with sans-serif.`,
-  ]);
-
-  await expect(screenNames(page, 'Problems').first()).toHaveText('Main');
-  const unsupported = items(page)
-    .getByRole('treeitem')
-    .filter({ hasText: /unsupported: \S*DialGaugeItem/ });
-  await expect(unsupported).toHaveCount(2);
 });

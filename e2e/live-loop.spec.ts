@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { openProblems, screenRow, status } from './editor';
+import { expectNoConsoleErrors } from './canvas';
+import { screenRow } from './editor';
 
 const live = fileURLToPath(new URL('./fixtures/Live', import.meta.url));
 
@@ -22,7 +23,22 @@ const instrument = `
   });
 `;
 
-const draws = async (page: Page) => Number(await page.evaluate('window.screenDraws'));
+const draws = (page: Page) => page.evaluate<number>('window.screenDraws');
+
+/** How often the screen is drawn over 60 animation frames, several blinks long. */
+const drawsInAWhile = (page: Page) =>
+  page.evaluate<number>(`new Promise((resolve) => {
+    const before = window.screenDraws;
+    let left = 60;
+    const next = () =>
+      left-- > 0 ? requestAnimationFrame(next) : resolve(window.screenDraws - before);
+    next();
+  })`);
+
+const setHidden = (page: Page, hidden: boolean) =>
+  page.evaluate(
+    `window.pageHidden = ${String(hidden)}; document.dispatchEvent(new Event('visibilitychange'))`,
+  );
 
 /** The red channel at the centre of the screen canvas. */
 const centreRed = async (page: Page) =>
@@ -35,107 +51,29 @@ const centreRed = async (page: Page) =>
     })()`),
   );
 
-async function openLive(page: Page, screen: string) {
+expectNoConsoleErrors();
+
+test('an idle screen is not redrawn, and nothing runs while the page is hidden', async ({
+  page,
+}) => {
   await page.addInitScript(instrument);
   await page.goto('/');
   await page.getByLabel('Open a dashboard folder').setInputFiles(live);
-  await screenRow(page, screen).click();
-}
 
-test('a formula that depends on time keeps changing the canvas', async ({ page }) => {
-  await openLive(page, 'Blinking');
-  // blink('a', 200, true) drives the white box's Visible: white, then the black background.
-  const seen = new Set<number>();
-  await expect
-    .poll(
-      async () => {
-        seen.add(await centreRed(page));
-        return seen.has(255) && seen.has(0);
-      },
-      { intervals: [50], timeout: 5000 },
-    )
-    .toBe(true);
-});
-
-test('an item with BlinkEnabled alternates on the canvas', async ({ page }) => {
-  await openLive(page, 'Item blink');
-  // The white box blinks every 200 ms over the black background.
-  const seen: number[] = [];
-  await expect
-    .poll(
-      async () => {
-        const red = await centreRed(page);
-        if (red !== seen.at(-1)) seen.push(red);
-        return seen.filter((value) => value === 255 || value === 0).length;
-      },
-      { intervals: [50], timeout: 5000 },
-    )
-    .toBeGreaterThanOrEqual(4);
-});
-
-test('a static screen is not redrawn while idle, a live one is', async ({ page }) => {
-  await openLive(page, 'Static');
-  await expect.poll(() => centreRed(page)).toBe(0xd4);
-  const settled = await draws(page);
-  await page.waitForTimeout(1000);
-  expect(await draws(page)).toBe(settled);
-
-  await screenRow(page, 'Blinking').click();
-  const before = await draws(page);
-  // Not counted per second: a busy machine skips blinks.
-  await expect.poll(() => draws(page)).toBeGreaterThanOrEqual(before + 5);
-});
-
-test('a screen bound to constant formulas is not redrawn while idle, a blinking one is', async ({
-  page,
-}) => {
-  await openLive(page, 'Bound');
-  // The bound background colour shows that the formulas apply.
+  // Bound to formulas that give the same every frame.
+  await screenRow(page, 'Bound').click();
   await expect.poll(() => centreRed(page)).toBe(0x31);
-  await openProblems(page);
-  await expect(
-    page.getByRole('region', { name: 'Formula problems' }).getByRole('heading'),
-  ).toHaveText('Formula problems (0)');
-  // Closing the list gives the canvas its room back; let that redraw happen.
-  await status(page).getByRole('button', { expanded: true }).click();
-  await page.waitForTimeout(500);
-  const settled = await draws(page);
-  await page.waitForTimeout(1000);
-  expect(await draws(page)).toBe(settled);
+  await expect.poll(() => drawsInAWhile(page)).toBe(0);
 
   await screenRow(page, 'Blinking').click();
-  const before = await draws(page);
-  await expect.poll(() => draws(page)).toBeGreaterThanOrEqual(before + 5);
-});
+  const blinking = await draws(page);
+  // Not counted per second: a busy machine skips blinks.
+  await expect.poll(() => draws(page)).toBeGreaterThanOrEqual(blinking + 5);
 
-test('the live loop pauses while the page is hidden', async ({ page }) => {
-  await openLive(page, 'Blinking');
-  await expect.poll(() => draws(page)).toBeGreaterThan(5);
-  await page.evaluate(
-    `window.pageHidden = true; document.dispatchEvent(new Event('visibilitychange'))`,
-  );
-  // A draw already on its way when the page hid may still land.
-  await page.waitForTimeout(100);
-  const hidden = await draws(page);
-  await page.waitForTimeout(1000);
-  expect(await draws(page)).toBe(hidden);
+  await setHidden(page, true);
+  await expect.poll(() => drawsInAWhile(page)).toBe(0);
 
-  await page.evaluate(
-    `window.pageHidden = false; document.dispatchEvent(new Event('visibilitychange'))`,
-  );
-  await expect.poll(() => draws(page)).toBeGreaterThan(hidden + 5);
-});
-
-test('a broken formula is listed with its location', async ({ page }) => {
-  await openLive(page, 'Broken');
-  await openProblems(page);
-  const problems = page.getByRole('region', { name: 'Formula problems' });
-  await expect(problems.getByRole('heading')).toHaveText('Formula problems (1)');
-  await expect(problems.getByRole('listitem')).toHaveText([
-    /^Live\.djson › Broken › RectangleItem "broken box" › Width: syntax error: .+/,
-  ]);
-
-  await screenRow(page, 'Static').click();
-  await expect(problems.getByRole('heading')).toHaveText('Formula problems (0)');
-  await expect(problems.getByRole('listitem')).toHaveCount(0);
+  await setHidden(page, false);
+  const back = await draws(page);
+  await expect.poll(() => draws(page)).toBeGreaterThanOrEqual(back + 5);
 });

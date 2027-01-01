@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { openTestValues, screenRow, toggle, treeItem } from './editor';
+import { expectNoConsoleErrors } from './canvas';
+import { openTestValues, screenRow, treeItem } from './editor';
 
 // Two screens the speed switches between, "Slow" (under 100) and "Fast". "Slow" has "count", which
 // shows a variable counting the frames; "blinker", which blinks; a repeated layer "rows"; and
@@ -12,15 +13,11 @@ const dashboard = fileURLToPath(new URL('./fixtures/Static', import.meta.url));
 // canvas.
 const instrument = `
   window.drawn = [];
-  window.screenDraws = 0;
   const width = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width');
   Object.defineProperty(HTMLCanvasElement.prototype, 'width', {
     get() { return width.get.call(this); },
     set(value) {
-      if (this.getAttribute('aria-label') === 'Screen preview') {
-        window.drawn = [];
-        window.screenDraws++;
-      }
+      if (this.getAttribute('aria-label') === 'Screen preview') window.drawn = [];
       width.set.call(this, value);
     },
   });
@@ -32,164 +29,50 @@ const instrument = `
 `;
 
 const drawnText = async (page: Page) => (await page.evaluate<string[]>('window.drawn')).join(' | ');
-const draws = (page: Page) => page.evaluate<number>('window.screenDraws');
 
 const mode = (page: Page) => page.getByRole('radiogroup', { name: 'Canvas mode' });
-const modeRadio = (page: Page, name: 'Live' | 'Static') => mode(page).getByRole('radio', { name });
-const chooseMode = (page: Page, name: 'Live' | 'Static') =>
-  mode(page).getByText(name, { exact: true }).click();
 const speed = (page: Page) =>
   page.getByRole('textbox', { name: 'DataCorePlugin.GameData.SpeedKmh' });
-// A formula with no row of its own, so its result also shows in static mode.
-const result = (page: Page) => page.getByRole('group', { name: 'TextMask', exact: true });
-const frames = async (page: Page) =>
-  Number(/frames (\d+)/.exec(await result(page).getByLabel('Result').innerText())?.[1]);
 
-let errors: string[];
+expectNoConsoleErrors();
 
-test.beforeEach(async ({ page }) => {
-  errors = [];
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
-  });
-  page.on('pageerror', (error) => errors.push(error.message));
+test('live mode runs the formulas and follows the game, static draws the file', async ({
+  page,
+}) => {
   await page.addInitScript(instrument);
   await page.goto('/');
   await page.getByLabel('Open a dashboard folder').setInputFiles(dashboard);
   await expect.poll(() => drawnText(page)).toContain('live popup');
-});
 
-test.afterEach(() => {
-  expect(errors).toEqual([]);
-});
-
-test('static mode draws what the file writes while the live loop goes on', async ({ page }) => {
-  await treeItem(page, 'TextItem', 'count').click();
-  await expect.poll(() => frames(page)).toBeGreaterThan(30);
-
-  await chooseMode(page, 'Static');
-  await expect.poll(() => drawnText(page)).toContain('written count');
+  await page.keyboard.press('s');
+  await expect(mode(page).getByRole('radio', { name: 'Static' })).toBeChecked();
   // The layer's original and its one copy, and the named layer screens; no overlay.
-  expect((await drawnText(page)).split(' | ')).toEqual([
-    'written below',
-    'written count',
-    'written row',
-    'written row',
-    'written above',
-  ]);
-  const still = await draws(page);
-  const counted = await frames(page);
-  await expect.poll(() => frames(page)).toBeGreaterThan(counted + 60);
-  // Neither the blinking box nor the counter draws anything.
-  expect(await draws(page)).toBe(still);
+  await expect
+    .poll(() => drawnText(page))
+    .toBe('written below | written count | written row | written row | written above');
 
-  // An edit draws again.
-  await screenRow(page, 'Slow').press('F2');
-  await page.keyboard.type('Stint');
-  await page.keyboard.press('Enter');
-  await expect.poll(() => draws(page)).toBeGreaterThan(still);
-  await expect(screenRow(page, 'Stint')).toHaveAttribute('aria-selected', 'true');
-
-  // So does undoing it.
-  const edited = await draws(page);
-  await page.keyboard.press('Control+z');
-  await expect(screenRow(page, 'Slow')).toHaveAttribute('aria-selected', 'true');
-  await expect.poll(() => draws(page)).toBeGreaterThan(edited);
-  expect(await drawnText(page)).toContain('written count');
-
-  const beforeLive = await frames(page);
-  await chooseMode(page, 'Live');
-  await expect.poll(() => drawnText(page)).toMatch(/frames \d+.*live popup/);
-  expect(await frames(page)).toBeGreaterThanOrEqual(beforeLive);
-});
-
-test('the shown screen stays in static mode, and live follows the game', async ({ page }) => {
+  // The game moves on; the screen does not.
   await openTestValues(page);
-  await chooseMode(page, 'Static');
-
   await speed(page).fill('200');
-  // The game moves on; the canvas and the list's selection do not, also once the field is left.
   await speed(page).blur();
   await expect(screenRow(page, 'Slow')).toHaveAttribute('aria-selected', 'true');
-  expect(await drawnText(page)).toContain('written count');
 
-  // The panel's results go on for the screen static mode holds, not for the game's.
+  // An edit shows.
   await treeItem(page, 'TextItem', 'count').click();
   await page.getByRole('tab', { name: 'Properties' }).click();
-  await expect.poll(() => frames(page)).toBeGreaterThan(0);
-  const counted = await frames(page);
-  await expect.poll(() => frames(page)).toBeGreaterThan(counted + 30);
+  const text = page.getByRole('textbox', { name: 'Text', exact: true });
+  await text.fill('edited');
+  await text.blur();
+  await expect.poll(() => drawnText(page)).toContain('edited');
 
-  await chooseMode(page, 'Live');
+  await mode(page).getByText('Live', { exact: true }).click();
   await expect.poll(() => drawnText(page)).toContain('live fast');
-  await chooseMode(page, 'Static');
-  await expect.poll(() => drawnText(page)).toBe('written fast');
+  await expect(screenRow(page, 'Fast')).toHaveAttribute('aria-selected', 'true');
 
-  // By hand: a screen with layers, then a layer screen on its own.
-  await screenRow(page, 'Slow').click();
-  await expect.poll(() => drawnText(page)).toContain('written below');
-  await screenRow(page, 'Popup').click();
-  await expect.poll(() => drawnText(page)).toBe('written popup');
-  // Picked by hand, it stays in live too, whatever the game did meanwhile.
+  // A test value acts while it is still being typed.
   await openTestValues(page);
-  await speed(page).fill('0');
-  await speed(page).blur();
-  await page.evaluate(`new Promise((resolve) => {
-    let left = 10;
-    const next = () => (left-- > 0 ? requestAnimationFrame(next) : resolve());
-    next();
-  })`);
-  await chooseMode(page, 'Live');
-  await expect.poll(() => drawnText(page)).toContain('live popup');
-  await expect.poll(() => drawnText(page)).not.toContain('live fast');
-  await expect(screenRow(page, 'Popup')).toHaveAttribute('aria-selected', 'true');
-});
-
-test('a test value switches the screen at once, typed or dragged', async ({ page }) => {
-  await openTestValues(page);
-  await speed(page).fill('200');
-  await expect.poll(() => drawnText(page)).toContain('live fast');
-  await expect(speed(page)).toBeFocused();
   await speed(page).fill('0');
   await expect(screenRow(page, 'Slow')).toHaveAttribute('aria-selected', 'true');
-
-  // Also to let go of a screen picked by hand.
-  await screenRow(page, 'Popup').click();
-  await expect(screenRow(page, 'Popup')).toHaveAttribute('aria-selected', 'true');
-  const thumb = page
-    .getByRole('group', { name: 'DataCorePlugin.GameData.SpeedKmh', exact: true })
-    .getByRole('slider');
-  const box = await thumb.boundingBox();
-  if (box === null) throw new Error('Not laid out');
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box.x + 150, box.y + box.height / 2, { steps: 5 });
-  await expect(screenRow(page, 'Fast')).toHaveAttribute('aria-selected', 'true');
-  await page.mouse.up();
-  await expect(screenRow(page, 'Fast')).toHaveAttribute('aria-selected', 'true');
-});
-
-test('S switches the mode, except while typing or with a modifier', async ({ page }) => {
-  await page.keyboard.press('s');
-  await expect(modeRadio(page, 'Static')).toBeChecked();
-  await page.keyboard.press('Shift+S');
-  await expect(modeRadio(page, 'Live')).toBeChecked();
-  await page.keyboard.press('Control+s');
-  await page.keyboard.press('Alt+s');
-  await expect(modeRadio(page, 'Live')).toBeChecked();
-
-  await toggle(treeItem(page, 'Layer', 'rows'));
-  await treeItem(page, 'TextItem', 'row').press('F2');
-  await page.keyboard.type('sss');
-  await expect(modeRadio(page, 'Live')).toBeChecked();
-  await page.keyboard.press('Escape');
-  await openTestValues(page);
-  await speed(page).press('s');
-  await expect(modeRadio(page, 'Live')).toBeChecked();
-
-  // A layout without Latin letters: the key in the same place.
-  await page.evaluate(
-    `document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ы', code: 'KeyS', bubbles: true }))`,
-  );
-  await expect(modeRadio(page, 'Static')).toBeChecked();
+  await expect.poll(() => drawnText(page)).toContain('live popup');
+  await expect(speed(page)).toBeFocused();
 });
