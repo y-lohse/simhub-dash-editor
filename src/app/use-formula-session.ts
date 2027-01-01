@@ -33,6 +33,8 @@ export interface FormulaSession {
    * setting without one gets one.
    */
   readonly open: (property: string, position?: number) => void;
+  /** ƒ: opens the formula, or closes it when it is the open one. */
+  readonly toggle: (property: string) => void;
   readonly reveal: Session['reveal'];
   /** `gesture` for a change that is an undo step apart from the session's other changes. */
   readonly write: (text: string, gesture?: Gesture) => void;
@@ -124,6 +126,17 @@ export function useFormulaSession(inspected: InspectedItem | null, onEdit: OnEdi
     [inspected, session, change],
   );
 
+  const toggle = useCallback(
+    (property: string) => {
+      if (session !== null && session.key === inspected?.key && session.property === property) {
+        setSession(null);
+      } else {
+        open(property);
+      }
+    },
+    [inspected, session, open],
+  );
+
   const write = useCallback(
     (text: string, gesture?: Gesture) => {
       if (session === null) return;
@@ -146,5 +159,5 @@ export function useFormulaSession(inspected: InspectedItem | null, onEdit: OnEdi
   }, []);
 
   const reveal = session?.reveal ?? null;
-  return { property, reveal, binding, open, write, writeFormat, rewrite, remove, close };
+  return { property, reveal, binding, open, toggle, write, writeFormat, rewrite, remove, close };
 }

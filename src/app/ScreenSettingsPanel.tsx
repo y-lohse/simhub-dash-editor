@@ -1,5 +1,5 @@
 import { Checkbox, Stack, Text, Title } from '@mantine/core';
-import { memo, useId, type ReactNode } from 'react';
+import { memo, useCallback, useId, type ReactNode } from 'react';
 import { INVALID_VALUES, type Screen } from '../model/dashboard';
 import {
   attachedLayer,
@@ -14,14 +14,14 @@ import { ColourField } from './ColourField';
 import { DraftField } from './DraftField';
 import { FieldRow } from './FieldRow';
 import { FormulaButton } from './FormulaButton';
-import { FormulaCard } from './FormulaCard';
+import { rowValue } from './formula-row';
+import { FormulaRow } from './FormulaRow';
 import { ImageField } from './ImageField';
 import { evaluateMaths } from './maths';
 import { KIND_NAMES, ROLE_NAMES } from './screen-marks';
 import { screenLabel } from './ScreenList';
 import { limited } from './setting-step';
 import type { InspectedScreen, ScreenSettingsActions } from './use-screen-settings';
-import { formulaMode } from './variable-mode';
 
 const KINDS: readonly ScreenKind[] = ['normal', 'overlay', 'background', 'foreground'];
 
@@ -61,22 +61,21 @@ function Panel({ inspected, isMain, roles, ignoredHere, onCanvas, actions }: Pro
   const screens = file.dashboard.Screens ?? [];
   const overlay = screen.IsOverlayLayer === true;
   const normal = kind === 'normal';
+  const { toggleFormula } = actions;
+  const toggle = useCallback(
+    (property: string) => {
+      if (property === 'ScreenEnabledExpression' || property === 'OverlayTriggerExpression') {
+        toggleFormula(property);
+      }
+    },
+    [toggleFormula],
+  );
 
   const formulaSetting = (key: ScreenFormulaKey) => {
     const { name, empty } = FORMULAS[key];
     const written = screen[key];
     const expression = written?.Expression ?? '';
     const open = formula === key;
-    const button = (
-      <FormulaButton
-        name={name}
-        has={expression !== ''}
-        open={open}
-        onClick={() => {
-          actions.openFormula(key);
-        }}
-      />
-    );
     const value = key === 'ScreenEnabledExpression' ? status?.enabled : status?.trigger;
     return (
       <Stack gap={2} key={key}>
@@ -86,17 +85,32 @@ function Panel({ inspected, isMain, roles, ignoredHere, onCanvas, actions }: Pro
             label={<Text size="xs">{name}</Text>}
             control={<Text size="xs">{empty}</Text>}
             note={null}
-            extra={button}
+            extra={
+              <FormulaButton
+                name={name}
+                has={expression !== ''}
+                open={open}
+                onClick={() => {
+                  actions.toggleFormula(key);
+                }}
+              />
+            }
             reset={null}
           />
         ) : (
-          <FormulaCard
+          <FormulaRow
             name={name}
-            binding={{ property: key, mode: formulaMode(written), formula: expression }}
-            result={value ?? null}
-            problems={[]}
+            property={key}
+            button={name}
+            verbatim={false}
             open={open}
-            action={button}
+            onToggle={toggle}
+            bare={false}
+            passed={null}
+            onRemove={null}
+            unused={undefined}
+            dimmed={false}
+            {...rowValue(value ?? null, [], false)}
           />
         )}
       </Stack>

@@ -1,5 +1,5 @@
 import { Stack, Text, Title } from '@mantine/core';
-import { memo, useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import type { BindingProblem } from '../live/compute-screen';
 import { sameComputed } from '../live/reuse-computed';
 import { setActions } from '../model/button-item';
@@ -9,8 +9,9 @@ import { passedName, withoutPassedValue } from '../model/received-values';
 import { settingChange } from './field-value';
 import { CONTROL_OFFSET } from './FieldRow';
 import { FormulaButton } from './FormulaButton';
-import { FormulaCard } from './FormulaCard';
-import { isBindable } from './formula-target';
+import { rowValue } from './formula-row';
+import { FormulaRow } from './FormulaRow';
+import { isBindable, isColourSetting } from './formula-target';
 import type { ShownInspection } from './item-inspection';
 import { itemProblems } from './problem-item';
 import { ReceivedValues } from './ReceivedValues';
@@ -37,12 +38,12 @@ interface Props {
   received: ShownReceivedValues | null;
   /** The shown frame's problems. */
   problems: readonly BindingProblem[];
-  /** In live mode a setting with a formula shows the formula; in static mode it can be edited. */
+  /** In live mode a setting with a formula shows what it gets; in static mode it can be edited. */
   live: boolean;
   onEdit: OnEdit;
   /** The property whose formula the editor has open. */
   openFormula: string | null;
-  onOpenFormula: (property: string) => void;
+  onToggleFormula: (property: string) => void;
 }
 
 /**
@@ -59,7 +60,7 @@ export const PropertyPanel = memo(
     a.live === b.live &&
     a.onEdit === b.onEdit &&
     a.openFormula === b.openFormula &&
-    a.onOpenFormula === b.onOpenFormula &&
+    a.onToggleFormula === b.onToggleFormula &&
     sameComputed(a.problems, b.problems),
 );
 
@@ -72,7 +73,7 @@ function Panel({
   live,
   onEdit,
   openFormula,
-  onOpenFormula,
+  onToggleFormula,
 }: Props) {
   // Held here, so that the sections stay as they are when the selection changes.
   const [open, setOpen] = useState<string[]>([]);
@@ -98,12 +99,24 @@ function Panel({
                 has={inspected.bindings.some(({ property }) => property === setting.key)}
                 open={openFormula === setting.key}
                 onClick={() => {
-                  onOpenFormula(setting.key);
+                  onToggleFormula(setting.key);
                 }}
               />,
             ]),
       ),
-    [inspected, openFormula, onOpenFormula],
+    [inspected, openFormula, onToggleFormula],
+  );
+  const removePassed = useCallback(
+    (index: number) => {
+      if (inspected === null) return;
+      const { fileName, screenIndex, path } = inspected.location;
+      onEdit((current) =>
+        updateItem(current, fileName, screenIndex, path, (edited) =>
+          edited.kind === 'WidgetItem' ? withoutPassedValue(edited, index) : edited,
+        ),
+      );
+    },
+    [inspected, onEdit],
   );
   if (inspected === null || targets === null) {
     // With nothing selected the shown screen's settings stand here.
@@ -117,7 +130,7 @@ function Panel({
       />
     );
   }
-  const { item, bindings, location } = inspected;
+  const { item, bindings } = inspected;
   const actions = item.kind === 'ButtonItem' ? setActions(item.props) : [];
   // As drawn: what a formula gives a switch in live mode, else what the file has.
   const shows = ({ shownWith, shownWithAction }: Setting) => {
@@ -147,37 +160,32 @@ function Panel({
   const hasFormula = (setting: Setting) =>
     bindings.some((binding) => binding.property === setting.key);
 
-  const card = (name: string, property: string) => {
-    const index = bindings.findIndex((binding) => binding.property === property);
-    const binding = bindings[index];
-    return binding === undefined ? null : (
-      <FormulaCard
-        key={property}
-        name={name}
-        binding={binding}
-        open={openFormula === property}
-        action={
-          <FormulaButton
-            name={name}
-            has
-            open={openFormula === property}
-            onClick={() => {
-              onOpenFormula(property);
-            }}
-          />
-        }
-        result={shown?.results[index] ?? null}
-        problems={ownProblems
-          .filter((problem) => problem.property === property)
-          .map((problem) => problem.reason)}
-      />
-    );
-  };
+  const resultOf = (property: string) =>
+    shown?.results[bindings.findIndex((binding) => binding.property === property)] ?? null;
+  const problemsOf = (property: string) =>
+    ownProblems.filter((problem) => problem.property === property).map((problem) => problem.reason);
+  const formulaRow = (name: string, property: string, bare: boolean) => (
+    <FormulaRow
+      key={property}
+      name={name}
+      property={property}
+      button={name}
+      verbatim={false}
+      open={openFormula === property}
+      onToggle={onToggleFormula}
+      bare={bare}
+      passed={null}
+      onRemove={null}
+      unused={undefined}
+      dimmed={false}
+      {...rowValue(resultOf(property), problemsOf(property), isColourSetting(item.kind, property))}
+    />
+  );
 
   const field = (setting: Setting) => {
     const name = settingName(setting);
     const formula = hasFormula(setting);
-    if (formula && live) return card(name, setting.key);
+    if (formula && live) return formulaRow(name, setting.key, setting.section === 'typography');
     const input = (
       <SettingField
         targets={targets}
@@ -250,24 +258,11 @@ function Panel({
           received !== null && (
             <ReceivedValues
               values={received}
-              resultOf={(property) =>
-                shown?.results[bindings.findIndex((one) => one.property === property)] ?? null
-              }
-              problemsOf={(property) =>
-                ownProblems
-                  .filter((problem) => problem.property === property)
-                  .map((problem) => problem.reason)
-              }
+              resultOf={resultOf}
+              problemsOf={problemsOf}
               openFormula={openFormula}
-              onOpenFormula={onOpenFormula}
-              onRemove={(index) => {
-                const { fileName, screenIndex, path } = location;
-                onEdit((current) =>
-                  updateItem(current, fileName, screenIndex, path, (edited) =>
-                    edited.kind === 'WidgetItem' ? withoutPassedValue(edited, index) : edited,
-                  ),
-                );
-              }}
+              onToggleFormula={onToggleFormula}
+              onRemove={removePassed}
             />
           )
         }
@@ -279,7 +274,7 @@ function Panel({
           <Title order={3} fz="sm">
             Other formulas
           </Title>
-          {others.map((binding) => card(binding.property, binding.property))}
+          {others.map((binding) => formulaRow(binding.property, binding.property, false))}
         </Stack>
       )}
       {unlisted.length > 0 && (

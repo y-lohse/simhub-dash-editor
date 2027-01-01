@@ -6,8 +6,10 @@ import { hasFormula, writtenPosition } from '../model/move-items';
 import { whyNotWritable, type BoxKey } from '../model/unsupported-item';
 import { typeName } from '../renderer/item-properties';
 import { CONTROL_OFFSET, FieldRow } from './FieldRow';
-import { FormulaCard } from './FormulaCard';
-import { unsupportedBinding } from './unsupported-binding';
+import { rowValue } from './formula-row';
+import { FormulaRow } from './FormulaRow';
+
+const nothing = () => undefined;
 
 /** Says what the editor cannot do with the item. */
 export function UnsupportedNotice({ item }: { item: OpaqueItem }) {
@@ -45,14 +47,21 @@ export function UnsupportedField({
 }) {
   const formula = hasFormula(item, settingKey);
   if (formula && live) {
+    // The editor computes none of its formulas, so there is nothing to show in the field.
     return (
-      <FormulaCard
+      <FormulaRow
         name={name}
-        binding={unsupportedBinding(item, settingKey)}
-        result={null}
-        problems={[]}
+        property={settingKey}
+        button={null}
+        verbatim={false}
         open={false}
-        action={null}
+        onToggle={nothing}
+        bare={false}
+        passed={null}
+        onRemove={null}
+        unused={undefined}
+        dimmed={false}
+        {...rowValue(null, [], false)}
       />
     );
   }

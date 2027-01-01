@@ -1,13 +1,12 @@
-import { ActionIcon, Box, Group, Stack, Text } from '@mantine/core';
+import { Box, Group, Stack, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { passedProperty, type PassedValue, type UnusedValue } from '../model/received-values';
 import { FormulaButton } from './FormulaButton';
-import { FormulaCard } from './FormulaCard';
 import { FormulaResult } from './FormulaResult';
+import { rowValue } from './formula-row';
+import { FormulaRow } from './FormulaRow';
 import type { ShownResult } from './item-inspection';
-import { UnusedLabel } from './UnusedLabel';
 import type { ShownReceivedValues } from './use-received-values';
-import { variableMode } from './variable-mode';
 
 interface Props {
   values: ShownReceivedValues;
@@ -16,7 +15,7 @@ interface Props {
   /** The frame's problems for a property. */
   problemsOf: (property: string) => readonly string[];
   openFormula: string | null;
-  onOpenFormula: (property: string) => void;
+  onToggleFormula: (property: string) => void;
   /** Takes away the passed value at a place of the item's list. */
   onRemove: (index: number) => void;
 }
@@ -33,53 +32,33 @@ export function ReceivedValues({
   resultOf,
   problemsOf,
   openFormula,
-  onOpenFormula,
+  onToggleFormula,
   onRemove,
 }: Props) {
-  const formulaButton = (name: string, has: boolean) => (
-    <FormulaButton
-      name={`received value ${name}`}
-      verbatim
-      has={has}
-      open={openFormula === passedProperty(name)}
-      onClick={() => {
-        onOpenFormula(passedProperty(name));
-      }}
-    />
-  );
   // Of several with one name only the first is computed for the widget, and can be edited.
-  const passedCard = ({ index, variable }: PassedValue, why: UnusedValue['why'] | null = null) => {
+  const passedRow = ({ index, variable }: PassedValue, why: UnusedValue['why'] | null = null) => {
     const repeated = why === 'repeated';
     const name = variable.VariableName ?? '';
     const property = passedProperty(name);
-    const label = `Stop passing ${name}`;
     return (
-      <FormulaCard
+      <FormulaRow
+        key={`passed ${String(index)}`}
         name={name === '' ? '(no name)' : name}
-        label={why === null ? null : <UnusedLabel reason={WHY[why]} />}
-        binding={{
-          property,
-          mode: variableMode(variable),
-          formula: variable.ValueExpression?.Expression ?? null,
-        }}
-        result={repeated ? null : resultOf(property)}
-        problems={repeated ? [] : problemsOf(property)}
+        property={property}
+        button={repeated ? null : `received value ${name}`}
+        verbatim
         open={!repeated && openFormula === property}
-        action={repeated ? null : formulaButton(name, true)}
-        remove={
-          <ActionIcon
-            variant="subtle"
-            color="gray"
-            size="sm"
-            aria-label={label}
-            title={label}
-            onClick={() => {
-              onRemove(index);
-            }}
-          >
-            ×
-          </ActionIcon>
-        }
+        onToggle={onToggleFormula}
+        bare={false}
+        passed={index}
+        onRemove={onRemove}
+        unused={why === null ? undefined : WHY[why]}
+        dimmed={why === 'not taken'}
+        {...rowValue(
+          repeated ? null : resultOf(property),
+          repeated ? [] : problemsOf(property),
+          false,
+        )}
       />
     );
   };
@@ -102,15 +81,23 @@ export function ReceivedValues({
             key={`own ${name}`}
             name={name}
             result={declaredAt === null ? null : (own[declaredAt] ?? null)}
-            action={formulaButton(name, false)}
+            action={
+              <FormulaButton
+                name={`received value ${name}`}
+                verbatim
+                has={false}
+                open={openFormula === passedProperty(name)}
+                onClick={() => {
+                  onToggleFormula(passedProperty(name));
+                }}
+              />
+            }
           />
         ) : (
-          <div key={`passed ${String(passed.index)}`}>{passedCard(passed)}</div>
+          passedRow(passed)
         ),
       )}
-      {unused.map(({ why, ...passed }) => (
-        <div key={`passed ${String(passed.index)}`}>{passedCard(passed, why)}</div>
-      ))}
+      {unused.map(({ why, ...passed }) => passedRow(passed, why))}
     </Stack>
   );
 }

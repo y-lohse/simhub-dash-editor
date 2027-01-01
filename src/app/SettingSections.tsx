@@ -89,11 +89,7 @@ export function SettingSections({
               {heading}
             </Title>
           )}
-          {id === 'typography' ? (
-            <Typography settings={section} field={field} together={together} />
-          ) : (
-            fields(section)
-          )}
+          {id === 'typography' ? <Typography settings={section} field={field} /> : fields(section)}
           {id === 'own' && afterOwn}
         </Stack>,
       );
@@ -182,16 +178,12 @@ function SetFields({
   );
 }
 
-function Typography({ settings, field, together }: Pick<Props, 'settings' | 'field' | 'together'>) {
-  const row = (...keys: Setting['key'][]) => {
-    const entries = keys.flatMap((key) => settings.filter((setting) => setting.key === key));
-    if (!together(entries)) return entries.map(field);
-    return (
-      <Group grow wrap="nowrap" gap={6} align="flex-start">
-        {entries.map(field)}
-      </Group>
-    );
-  };
+function Typography({ settings, field }: Pick<Props, 'settings' | 'field'>) {
+  const row = (...keys: Setting['key'][]) => (
+    <Group grow wrap="nowrap" gap={6} align="flex-start">
+      {keys.flatMap((key) => settings.filter((setting) => setting.key === key)).map(field)}
+    </Group>
+  );
   return (
     <>
       {settings.filter(({ key }) => key === 'Font').map(field)}
