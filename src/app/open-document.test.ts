@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DashboardPackage } from '../model/dashboard';
+import { asNewScreen, screenIdentity } from '../model/screen-identity';
+import { NOTHING_KEPT } from './editor-file';
 import { newGuide, NO_GUIDES, withGuide } from './guides';
 import { startHistory, undone } from './history';
 import {
@@ -15,6 +17,7 @@ import {
   packageForFiles,
   picturesAreCurrent,
   restoredDocument,
+  savedPackage,
   withDrawnPictures,
   type OpenDocument,
 } from './open-document';
@@ -27,7 +30,12 @@ const dashboardPackage: DashboardPackage = {
   otherFiles: [],
 };
 const document: OpenDocument = {
-  ...newDocument(3, dashboardPackage, ['imported']),
+  ...newDocument(3, {
+    dashboardPackage,
+    guides: NO_GUIDES,
+    keptData: NOTHING_KEPT,
+    warnings: ['imported'],
+  }),
   history: startHistory(dashboardPackage, NO_GUIDES),
 };
 const change = () => ({ ...dashboardPackage, folderName: 'Changed' });
@@ -53,13 +61,29 @@ describe('hasUnexportedChanges', () => {
     expect(hasUnexportedChanges(tested)).toBe(false);
   });
 
-  it('is not changed by guides, which undo and redo with the edits', () => {
+  it('is true after placing a guide, until that is undone or exported', () => {
+    const Screens = [asNewScreen({ ScreenId: 'a' })];
+    const main = { ...dashboardPackage.main, dashboard: { Screens } };
+    const opened = {
+      ...document,
+      ...newDocument(3, {
+        dashboardPackage: { ...dashboardPackage, main },
+        guides: NO_GUIDES,
+        keptData: NOTHING_KEPT,
+        warnings: [],
+      }),
+    };
+    const screen = screenIdentity(Screens[0], 0);
     const guided =
-      editGuides(document, 3, (guides) => withGuide(guides, '#1', newGuide('x', 5))) ?? document;
-    expect(guided.history.present.dashboardPackage).toBe(dashboardPackage);
-    expect(hasUnexportedChanges(guided)).toBe(false);
-    expect(changeDocument(guided, 3, undone)?.history.present).toBe(document.history.present);
-    expect(editGuides(document, 2, () => ({ '#1': [] }))).toBe(document);
+      editGuides(opened, 3, (guides) => withGuide(guides, screen, newGuide('x', 5))) ?? opened;
+    expect(guided.history.present.dashboardPackage).toBe(opened.history.present.dashboardPackage);
+    expect(hasUnexportedChanges(guided)).toBe(true);
+    const exported = markExported(guided, 3, savedPackage(guided)) ?? guided;
+    expect(hasUnexportedChanges(exported)).toBe(false);
+    const back = changeDocument(guided, 3, undone) ?? guided;
+    expect(back.history.present).toBe(opened.history.present);
+    expect(hasUnexportedChanges(back)).toBe(false);
+    expect(editGuides(opened, 2, () => ({ '#1': [] }))).toBe(opened);
   });
 
   it('ignores the export and test values of a dashboard that is no longer open', () => {
@@ -112,6 +136,8 @@ describe('picturesAreCurrent', () => {
       warnings: [],
       unexported: false,
       guides: NO_GUIDES,
+      keptData: NOTHING_KEPT,
+      saved: dashboardPackage,
     };
     const withOld = restoredDocument({ ...restored, oldPictures: true, testState });
     expect(hasUnexportedChanges(withOld)).toBe(false);

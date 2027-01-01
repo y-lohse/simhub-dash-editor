@@ -80,12 +80,17 @@ export function backupsInSimhubdash(bytes: Uint8Array): PackageFile[] {
     .filter(({ path }) => path.startsWith(BACKUPS));
 }
 
+/** What the editor keeps with a dashboard and SimHub has no place for (docs/format/package.md). */
+export const EDITOR_FILE = 'dash-editor.json';
+
 /**
  * Whether the file at `path` in a dashboard folder is the dashboard's own: a `.djson`, a file that
- * goes with one, or a font. Others, such as notes, are only kept.
+ * goes with one, a font, or the editor's file. Others, such as notes, are only kept.
  */
 export function isDashboardFile(path: string): boolean {
-  return /^[^/]+\.djson(\.[^/]*)?$/i.test(path) || path.startsWith('_SHFonts/');
+  return (
+    /^[^/]+\.djson(\.[^/]*)?$/i.test(path) || path.startsWith('_SHFonts/') || path === EDITOR_FILE
+  );
 }
 
 /**

@@ -9,6 +9,7 @@ import {
 } from '../model/edit-images';
 import { writeDashboardFolder, zipImages } from '../model/export-package';
 import { parseDashboardFiles } from '../model/parse-package';
+import { takeEditorFile, withEditorFile, type LoadedDashboard } from './editor-file';
 import { fromStoredGuides, toStoredGuides, type Guides, type StoredGuides } from './guides';
 import type { KnownFile, PlannedChange } from './known-files';
 import type { TestState } from './test-state';
@@ -24,7 +25,11 @@ export interface StoredDashboard {
   readonly testState: TestState;
   /** Missing from records saved before the editor copied images. */
   readonly imageCopies?: readonly ImageCopy[];
-  /** Missing from records saved before there were guides. */
+  /**
+   * The guides that are not in `files`: all of them in records saved before the editor had a file of
+   * its own, later only those of a dashboard whose file cannot be read. Missing from records saved
+   * before there were guides.
+   */
   readonly guides?: readonly StoredGuides[];
   /**
    * Whether the preview pictures show an earlier version. Missing from records saved before export
@@ -51,15 +56,14 @@ export interface WrittenDashboard {
 }
 
 export type RestoreResult =
-  | {
+  | (LoadedDashboard & {
       ok: true;
-      dashboardPackage: DashboardPackage;
-      warnings: string[];
+      /** What the record's files hold, which may lack some of `guides`. */
+      saved: DashboardPackage;
       unexported: boolean;
       oldPictures: boolean;
       testState: TestState;
-      guides: Guides;
-    }
+    })
   | { ok: false; error: string };
 
 // What the last save wrote, and only that: kept for each version of the undo history, it would hold
@@ -105,12 +109,13 @@ export function writtenDashboard(dashboardPackage: DashboardPackage): WrittenDas
   };
 }
 
+/** `outsideFiles` are the guides that `dashboardPackage` has no file for. */
 export function toStored(
   dashboardPackage: DashboardPackage,
   unexported: boolean,
   oldPictures: boolean,
   testState: TestState,
-  guides: Guides,
+  outsideFiles: Guides,
 ): StoredDashboard {
   return {
     version: VERSION,
@@ -119,7 +124,7 @@ export function toStored(
     unexported,
     testState,
     imageCopies: imageCopies(dashboardPackage),
-    guides: toStoredGuides(dashboardPackage, guides),
+    guides: toStoredGuides(dashboardPackage, outsideFiles),
     oldPictures,
   };
 }
@@ -137,14 +142,21 @@ export function fromStored(record: unknown): RestoreResult {
   const parsed = parseDashboardFiles(read.files);
   if (!parsed.ok) return fail(parsed.error.message);
   const { setValues, field, setHardware } = record.testState;
+  const loaded = takeEditorFile(
+    withImageCopies(parsed.dashboardPackage, record.imageCopies ?? []),
+    [...read.warnings, ...parsed.warnings],
+  );
+  const { dashboardPackage, guides, keptData } = loaded;
+  const outsideFiles = fromStoredGuides(dashboardPackage, record.guides ?? []);
+  const isToSave = keptData !== null && Object.keys(outsideFiles).length > 0;
   return {
     ok: true,
-    dashboardPackage: withImageCopies(parsed.dashboardPackage, record.imageCopies ?? []),
-    warnings: [...read.warnings, ...parsed.warnings],
-    unexported: record.unexported,
+    ...loaded,
+    guides: { ...outsideFiles, ...guides },
+    saved: withEditorFile(dashboardPackage, guides, keptData),
+    unexported: record.unexported || isToSave,
     oldPictures: record.oldPictures ?? record.unexported,
     testState: { setValues, field, setHardware },
-    guides: fromStoredGuides(parsed.dashboardPackage, record.guides ?? []),
   };
 }
 

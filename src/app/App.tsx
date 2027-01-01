@@ -28,6 +28,7 @@ import {
   hasUnexportedChanges,
   markExported,
   newDocument,
+  savedPackage,
   type Edit,
   type GuideEdit,
   type OpenDocument,
@@ -122,7 +123,7 @@ export function App() {
           setError(`Cannot open this dashboard: ${result.error}`);
           return;
         }
-        const document = newDocument(id, result.dashboardPackage, result.warnings);
+        const document = newDocument(id, result);
         void replaceWith({ ...document, place: result.opened }, 'open');
       });
   };
@@ -201,11 +202,10 @@ export function App() {
   };
   const exportOpened = (thenReplace: boolean) => {
     if (opened === null) return;
-    const { dashboardPackage } = opened.history.present;
     const onMade = () => {
       // Rendered at once, which starts saving it as exported.
       flushSync(() => {
-        setOpened((document) => markExported(document, opened.id, dashboardPackage));
+        setOpened((document) => markExported(document, opened.id, savedPackage(opened)));
       });
     };
     void runExport(opened, onMade).then((done) => {

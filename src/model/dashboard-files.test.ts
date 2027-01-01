@@ -222,6 +222,8 @@ describe('isDashboardFile', () => {
     ['Dash.djson', true],
     ['Dash.djson.00.png', true],
     ['_SHFonts/Font.ttf', true],
+    ['dash-editor.json', true],
+    ['old/dash-editor.json', false],
     ['notes.txt', false],
     ['Dash.djson-old', false],
     ['old/Dash.djson', false],

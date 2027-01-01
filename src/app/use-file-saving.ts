@@ -17,6 +17,7 @@ import {
   markExported,
   packageForFiles,
   reloadedDocument,
+  savedPackage,
   withDrawnPictures,
   type OpenDocument,
 } from './open-document';
@@ -75,9 +76,8 @@ export function useFileSaving(
       onSaved: (version) => {
         const document = latest.current;
         if (document?.id !== id || packageForFiles(document) !== version) return;
-        const { dashboardPackage } = document.history.present;
         flushSync(() => {
-          setOpened((now) => markExported(now, id, dashboardPackage));
+          setOpened((now) => markExported(now, id, savedPackage(document)));
         });
       },
       onLoaded: (loaded, instead) => {

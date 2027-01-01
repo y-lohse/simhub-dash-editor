@@ -1,6 +1,7 @@
 // What the editor knows of the files on disk, and how it tells a change made by another program from
 // its own: docs/decisions/0044-saving-to-the-users-files.md.
 import { digest } from './digest';
+import { withEditorFile } from './editor-file';
 import type { DiskFile, OutputFile, Place } from './place';
 import type { LoadResult } from './load-dashboard';
 import { writtenDashboard, type StoredPlace, type WrittenDashboard } from './stored-dashboard';
@@ -47,7 +48,9 @@ export async function openPlace(place: Place): Promise<OpenResult> {
   );
   const loaded = place.load(files.map(({ path, bytes }) => ({ path, bytes })));
   if (!loaded.ok) return loaded;
-  const outputs = await place.outputs(writtenDashboard(loaded.dashboardPackage));
+  const { dashboardPackage, guides, keptData } = loaded;
+  const written = writtenDashboard(withEditorFile(dashboardPackage, guides, keptData));
+  const outputs = await place.outputs(written);
   const originals = new Map<string, Uint8Array>();
   const known = await Promise.all(
     files.map(async ({ path, lastModified, size, bytes }): Promise<KnownFile> => {
