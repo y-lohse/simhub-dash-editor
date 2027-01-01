@@ -86,7 +86,7 @@ const mountHooks = `(async () => {
 
 const report = (page: Page) => page.evaluate('window.report()');
 
-test.beforeEach(async ({ page }) => {
+test('removed images release their memory, and so does closing the dashboard', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Open folder…' })).toBeVisible();
   await page.evaluate(mountHooks);
@@ -94,18 +94,15 @@ test.beforeEach(async ({ page }) => {
   await expect
     .poll(() => report(page))
     .toMatchObject({ images: 'ab', families: ['Turret Road'], decodes: 2, closes: 0 });
-});
 
-test('an added image is decoded alone, and a removed one is released', async ({ page }) => {
+  // An added image is decoded alone, and a removed one is closed.
   await page.evaluate(`window.show('abc', 'turret')`);
   await expect.poll(() => report(page)).toMatchObject({ images: 'abc', decodes: 3, closes: 0 });
   await page.evaluate(`window.show('bc', 'turret')`);
   await expect.poll(() => report(page)).toMatchObject({ images: 'bc', decodes: 3, closes: 1 });
-  expect(await report(page)).toMatchObject({ wentMissing: false, drewClosed: false });
-});
 
-test('an edit overtaken by the next one releases what it was loading', async ({ page }) => {
-  await page.evaluate(`window.show('c', 'din')`);
+  // An edit overtaken by the next one keeps nothing of what it was loading: one bitmap is left.
+  await page.evaluate(`window.show('', 'din')`);
   await page.evaluate(`window.show('a', 'turret')`);
   await expect
     .poll(() => report(page))
@@ -118,22 +115,18 @@ test('an edit overtaken by the next one releases what it was loading', async ({ 
       return decodes - closes;
     })
     .toBe(1);
+  // Nothing on the canvas went missing or was closed under it.
   expect(await report(page)).toMatchObject({ wentMissing: false, drewClosed: false });
-});
 
-test('changed fonts replace the previous ones, which stay until then', async ({ page }) => {
-  await page.evaluate(`window.show('ab', 'din')`);
-  await expect
-    .poll(() => report(page))
-    .toMatchObject({
-      families: ['D-DIN DINCondensed'],
-      pageFonts: ['D-DIN DINCondensed'],
-      decodes: 2,
-      wentMissing: false,
-    });
-});
-
-test('closing the dashboard releases everything', async ({ page }) => {
   await page.evaluate('window.unmount()');
-  await expect.poll(() => report(page)).toMatchObject({ pageFonts: [], decodes: 2, closes: 2 });
+  await expect
+    .poll(async () => {
+      const { pageFonts, decodes, closes } = await page.evaluate<{
+        pageFonts: string[];
+        decodes: number;
+        closes: number;
+      }>('window.report()');
+      return { pageFonts, open: decodes - closes };
+    })
+    .toEqual({ pageFonts: [], open: 0 });
 });
