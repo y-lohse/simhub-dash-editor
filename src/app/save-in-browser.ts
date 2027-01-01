@@ -1,4 +1,5 @@
 import { writeSaved } from './browser-store';
+import { NO_GUIDES } from './guides';
 import {
   filePicturesAreOld,
   hasUnexportedChanges,
@@ -14,7 +15,7 @@ export function saveInBrowser(document: OpenDocument, place: StoredPlace | null)
     hasUnexportedChanges(document),
     filePicturesAreOld(document),
     document.testState,
-    document.history.present.guides,
+    document.keptData === null ? document.history.present.guides : NO_GUIDES,
   );
   return writeSaved(place === null ? record : { ...record, place });
 }
