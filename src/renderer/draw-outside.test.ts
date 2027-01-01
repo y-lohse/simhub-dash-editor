@@ -101,9 +101,10 @@ describe('drawOutside', () => {
   });
 
   it('draws an item that lies wholly outside, and no background', () => {
-    const { at } = shown(box([210, 110, 30, 30]));
-    expect(at(225, 125)).toEqual(RED);
-    expect([at(-10, -10), at(245, 50), at(100, 145), at(100, 50)]).toEqual(Array(4).fill(CLEAR));
+    // In opposite corners, so that the canvas holds all between them.
+    const { at } = shown(box([210, 110, 30, 30]), box([-40, -40, 10, 10]));
+    expect([at(225, 125), at(-35, -35)]).toEqual([RED, RED]);
+    expect([at(-10, -10), at(225, 50), at(100, 125), at(100, 50)]).toEqual(Array(4).fill(CLEAR));
   });
 
   it('fades overlapping items as one', () => {
