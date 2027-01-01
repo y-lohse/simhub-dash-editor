@@ -57,11 +57,17 @@ test('a formula is written, shows its result on the canvas, and is undone', asyn
   const written = await settledPixels(page);
   await button(page, 'Add formula to text').click();
   await expect(formula(page)).toBeFocused();
-  await expect(result(page)).toHaveText('"hello"');
-  const hello = await settledPixels(page);
+  await expect(formula(page)).toHaveText('');
+  const empty = await settledPixels(page);
+  // ƒ again closes the editor, and keeps the focus.
+  await button(page, 'Add formula to text').click();
+  await expect(editor(page)).toHaveCount(0);
+  await expect(button(page, 'Add formula to text')).toBeFocused();
+  await button(page, 'Add formula to text').click();
+  await expect(formula(page)).toBeFocused();
   await writeFormula(page, "'bye ' + 'now'");
   await expect(result(page)).toHaveText('"bye now"');
-  await expect.poll(() => labelPixels(page)).not.toBe(hello);
+  await expect.poll(() => labelPixels(page)).not.toBe(empty);
 
   // Another item ends the session, and keeps nothing of it.
   await treeItem(page, 'RectangleItem', 'box').click();
@@ -91,7 +97,7 @@ test("the editor's undo and the app's stay apart", async ({ page }) => {
   await writeFormula(page, "'Teal'");
   await expect(result(page)).toHaveText('"Teal"');
   for (let i = 0; i < 12; i++) await formula(page).press('Control+z');
-  await expect(formula(page)).toHaveText("'#FF202060'");
+  await expect(formula(page)).toHaveText('');
   await expect(left(page)).toHaveValue('30');
 
   // An undo from outside shows the formula it gives, not what was typed.

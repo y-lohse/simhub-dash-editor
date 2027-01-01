@@ -5,7 +5,6 @@ import { withoutUserFiles } from './user-files';
 
 expectNoConsoleErrors();
 const received = (page: Page) => page.getByRole('group', { name: 'Values received' });
-const line = (page: Page, name: string) => received(page).getByRole('group', { name, exact: true });
 const formula = (page: Page) => page.getByRole('textbox', { name: 'Formula text' });
 
 /** Draws an item of the kind on a dashboard `width` wide. */
@@ -117,7 +116,9 @@ test('create a widget, place it with two values, rename it and undo deleting it'
       .getByRole('button', { name: /received value Label/ })
       .click();
     await type(page, "'" + value + "'");
-    await expect(line(page, 'Label').getByLabel('Result')).toHaveText('"' + value + '"');
+    await expect(received(page).getByRole('textbox', { name: 'Label', exact: true })).toHaveValue(
+      value,
+    );
   }
   await expectTexts(page, ['one', 'two']);
 
