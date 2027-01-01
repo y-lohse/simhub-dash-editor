@@ -1,4 +1,4 @@
-// The area around the screen: docs/decisions/0045-items-outside-the-screen.md.
+// The area around the screen: docs/decisions/0047-items-outside-the-screen.md.
 
 const COLOUR = 'var(--mantine-color-dark-8)';
 

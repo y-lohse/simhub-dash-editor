@@ -1,4 +1,4 @@
-# 0045 — Items outside the screen
+# 0047 — Items outside the screen
 
 **Context.** SimHub cuts items off at the screen's edge, and the editor's canvas did too. The owner wants what lies outside to stay visible while editing, and the area around the screen to be recognisable (#315).
 

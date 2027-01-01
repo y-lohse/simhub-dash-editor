@@ -1,4 +1,4 @@
-// What of a screen's items lies outside its edges: docs/decisions/0045-items-outside-the-screen.md.
+// What of a screen's items lies outside its edges: docs/decisions/0047-items-outside-the-screen.md.
 import type { Dashboard, Item, Screen } from '../model/dashboard';
 import { screenMatrix, type DrawTarget } from './draw-screen';
 import { backingSize, transformedBounds, unionBox, type Box, type Size } from './geometry';
