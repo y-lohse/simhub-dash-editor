@@ -1,4 +1,4 @@
-import type { DashboardPackage } from '../model/dashboard';
+import type { DashboardPackage, PackageFile } from '../model/dashboard';
 import { readDashboardFolder, readSimhubdash, type ReadResult } from '../model/dashboard-files';
 import { parseDashboardFiles } from '../model/parse-package';
 import type { PickedFile } from './dropped-files';
@@ -13,13 +13,25 @@ export type LoadResult =
  */
 export async function loadPickedFiles(files: PickedFile[]): Promise<LoadResult> {
   const [only] = files;
-  if (files.length === 1 && only !== undefined && only.path.toLowerCase().endsWith('.simhubdash')) {
-    return parse(readSimhubdash(await bytesOf(only.file)));
+  if (files.length === 1 && only !== undefined && isSimhubdash(only.path)) {
+    return loadSimhubdash(await bytesOf(only.file));
   }
-  const folder = await Promise.all(
-    files.map(async ({ path, file }) => ({ path, bytes: await bytesOf(file) })),
+  return loadFolder(
+    await Promise.all(files.map(async ({ path, file }) => ({ path, bytes: await bytesOf(file) }))),
   );
-  return parse(readDashboardFolder(folder));
+}
+
+export function isSimhubdash(name: string): boolean {
+  return name.toLowerCase().endsWith('.simhubdash');
+}
+
+export function loadSimhubdash(bytes: Uint8Array): LoadResult {
+  return parse(readSimhubdash(bytes));
+}
+
+/** The paths may start with the folder itself. */
+export function loadFolder(files: PackageFile[]): LoadResult {
+  return parse(readDashboardFolder(files));
 }
 
 async function bytesOf(file: File): Promise<Uint8Array> {

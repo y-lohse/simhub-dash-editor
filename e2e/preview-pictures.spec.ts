@@ -12,6 +12,7 @@ import {
   screenRow,
   treeItem,
 } from './editor';
+import { withoutUserFiles } from './user-files';
 
 const T = (name: string) =>
   `SimHub.Plugins.OutputPlugins.GraphicalDash.Models.${name}, SimHub.Plugins`;
@@ -513,6 +514,7 @@ test('a picture that cannot be made is left out, and the user is told', async ({
 });
 
 test('a new dashboard gets pictures', async ({ page }) => {
+  await withoutUserFiles(page);
   await page.goto('/');
   await page.getByRole('button', { name: 'New dashboard…' }).click();
   await page.getByRole('textbox', { name: 'Name' }).fill('Fresh');

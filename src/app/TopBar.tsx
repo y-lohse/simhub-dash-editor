@@ -1,4 +1,5 @@
 import { Button, Group, Menu, Title } from '@mantine/core';
+import { FileSaveStatus, type OpenFile } from './FileSaveStatus';
 import { ModeControl, type CanvasMode } from './ModeControl';
 import type { SaveStatus as Status } from './saver';
 import { SaveStatus } from './SaveStatus';
@@ -12,6 +13,8 @@ interface Props {
   onModeChange: (mode: CanvasMode) => void;
   onExport: () => void;
   saveStatus: Status;
+  /** Null when the browser only keeps the dashboard. */
+  file: OpenFile | null;
 }
 
 export function TopBar({
@@ -23,6 +26,7 @@ export function TopBar({
   onModeChange,
   onExport,
   saveStatus,
+  file,
 }: Props) {
   return (
     <Group
@@ -35,7 +39,12 @@ export function TopBar({
       style={{ flexShrink: 0, borderBottom: '1px solid var(--mantine-color-default-border)' }}
     >
       <Group wrap="nowrap" gap="sm" miw={0}>
-        <Title order={1} fz="md" lineClamp={1} title={title}>
+        <Title
+          order={1}
+          fz="md"
+          lineClamp={1}
+          title={file === null ? title : `${title}\n${file.name}`}
+        >
           {title}
         </Title>
         <Menu position="bottom-start">
@@ -50,6 +59,7 @@ export function TopBar({
             <Menu.Item onClick={onOpenFolder}>Open folder…</Menu.Item>
           </Menu.Dropdown>
         </Menu>
+        {file !== null && <FileSaveStatus file={file} />}
         <SaveStatus status={saveStatus} />
       </Group>
       <Group wrap="nowrap" gap="sm" style={{ flexShrink: 0 }}>

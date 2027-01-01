@@ -21,8 +21,8 @@ export function dashboardNameProblem(name: string): string | null {
   if (/^(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[1-9¹²³])$/i.test(stem)) {
     return `Windows keeps the name "${stem}" for itself.`;
   }
-  // Import leaves such files out as ones the system made (dashboard-files.ts).
-  if (name.startsWith('._')) return 'A name cannot start with "._".';
+  // A hidden file, which the editor neither reads nor writes in the user's folder.
+  if (name.startsWith('.')) return 'A name cannot start with a dot.';
   if (name.length > MAX_NAME_LENGTH) {
     return `A name can have at most ${String(MAX_NAME_LENGTH)} characters.`;
   }

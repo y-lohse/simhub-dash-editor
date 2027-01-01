@@ -1,6 +1,12 @@
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { readDashboardFolder, readSimhubdash, type ReadResult } from './dashboard-files';
+import {
+  backupsInSimhubdash,
+  isDashboardFile,
+  readDashboardFolder,
+  readSimhubdash,
+  type ReadResult,
+} from './dashboard-files';
 
 function zip(files: Record<string, string>): Uint8Array {
   return zipSync(
@@ -194,5 +200,32 @@ describe('readDashboardFolder', () => {
 
   it('reports an empty folder', () => {
     expect(readDashboardFolder([])).toMatchObject({ ok: false, error: { kind: 'no-dashboard' } });
+  });
+});
+
+describe('backupsInSimhubdash', () => {
+  it('gives the older copies relative to the dashboard’s folder, if it has one', () => {
+    const inFolder = { 'Dash\\Dash.djson': '{}', 'Dash\\_Backups\\Dash_b1.djson': 'old' };
+    const without = { 'Dash.djson': '{}', '_Backups/Dash_b1.djson': 'old' };
+
+    for (const files of [inFolder, without]) {
+      expect(backupsInSimhubdash(zip(files))).toEqual([
+        { path: '_Backups/Dash_b1.djson', bytes: strToU8('old') },
+      ]);
+    }
+    expect(backupsInSimhubdash(strToU8('no zip'))).toEqual([]);
+  });
+});
+
+describe('isDashboardFile', () => {
+  it.each([
+    ['Dash.djson', true],
+    ['Dash.djson.00.png', true],
+    ['_SHFonts/Font.ttf', true],
+    ['notes.txt', false],
+    ['Dash.djson-old', false],
+    ['old/Dash.djson', false],
+  ])('%s: %s', (path, expected) => {
+    expect(isDashboardFile(path)).toBe(expected);
   });
 });

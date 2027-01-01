@@ -4,6 +4,8 @@ interface Props {
   asking: boolean;
   /** What replaces the open dashboard. */
   action: 'open' | 'create';
+  /** The folder or file that lacks the changes; null when the browser only keeps the dashboard. */
+  unsavedTo: string | null;
   onCancel: () => void;
   onDiscard: () => void;
   onExport: () => void;
@@ -25,7 +27,7 @@ const WORDS = {
 };
 
 /** Asks before another dashboard replaces one with changes that were not exported. */
-export function ReplaceDialog({ asking, action, onCancel, onDiscard, onExport }: Props) {
+export function ReplaceDialog({ asking, action, unsavedTo, onCancel, onDiscard, onExport }: Props) {
   const { title, doing, verb, Verb } = WORDS[action];
   return (
     <Modal
@@ -38,8 +40,11 @@ export function ReplaceDialog({ asking, action, onCancel, onDiscard, onExport }:
     >
       <Stack>
         <Text>
-          The dashboard you have open has changes that you have not exported. The editor keeps only
-          one dashboard, so {doing} loses them.
+          The dashboard you have open has changes that{' '}
+          {unsavedTo === null
+            ? 'you have not exported'
+            : `are not saved to “${unsavedTo}” and that you have not exported`}
+          . The editor keeps only one dashboard, so {doing} loses them.
         </Text>
         <Group justify="flex-end" gap="sm">
           <Button variant="default" onClick={onCancel} data-autofocus>

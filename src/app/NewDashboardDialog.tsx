@@ -1,4 +1,4 @@
-import { Button, Group, Modal, Stack, TextInput } from '@mantine/core';
+import { Button, Group, Modal, Stack, Text, TextInput } from '@mantine/core';
 import { useState } from 'react';
 import { DASHBOARD_SIZE_RULE, parseDashboardSize } from '../model/new-dashboard';
 
@@ -12,13 +12,16 @@ interface Props {
   opened: boolean;
   /** What is made: a dashboard, or a widget of the open one. */
   title: string;
+  /** The name when it is settled already, by the folder it is made in; null to ask for it. */
+  folderName: string | null;
   /** Why it cannot have the name; null when it can. */
   nameProblemOf: (name: string) => string | null;
   onCancel: () => void;
   onCreate: (values: NewDashboardValues) => void;
 }
 
-export function NewDashboardDialog({ opened, title, nameProblemOf, onCancel, onCreate }: Props) {
+export function NewDashboardDialog({ opened, title, ...form }: Props) {
+  const { onCancel } = form;
   return (
     <Modal
       opened={opened}
@@ -28,13 +31,14 @@ export function NewDashboardDialog({ opened, title, nameProblemOf, onCancel, onC
       centered
     >
       {/* Mounted with the dialog, so that it starts empty each time. */}
-      <Form nameProblemOf={nameProblemOf} onCancel={onCancel} onCreate={onCreate} />
+      <Form {...form} />
     </Modal>
   );
 }
 
-function Form({ nameProblemOf, onCancel, onCreate }: Omit<Props, 'opened' | 'title'>) {
-  const [name, setName] = useState('');
+function Form({ folderName, nameProblemOf, onCancel, onCreate }: Omit<Props, 'opened' | 'title'>) {
+  const [typedName, setName] = useState('');
+  const name = folderName ?? typedName;
   const [width, setWidth] = useState('');
   const [height, setHeight] = useState('');
   // Nothing is called wrong before the user has tried to create.
@@ -53,20 +57,27 @@ function Form({ nameProblemOf, onCancel, onCreate }: Omit<Props, 'opened' | 'tit
       }}
     >
       <Stack>
-        <TextInput
-          label="Name"
-          data-autofocus
-          autoComplete="off"
-          spellCheck={false}
-          value={name}
-          error={tried ? nameProblem : null}
-          onChange={(event) => {
-            setName(event.currentTarget.value);
-          }}
-        />
+        {folderName === null ? (
+          <TextInput
+            label="Name"
+            data-autofocus
+            autoComplete="off"
+            spellCheck={false}
+            value={name}
+            error={tried ? nameProblem : null}
+            onChange={(event) => {
+              setName(event.currentTarget.value);
+            }}
+          />
+        ) : (
+          <Text style={{ overflowWrap: 'anywhere' }}>
+            “{folderName}” is named after its folder and saved there.
+          </Text>
+        )}
         <Group grow align="flex-start">
           <TextInput
             label="Width"
+            data-autofocus={folderName === null ? undefined : true}
             inputMode="numeric"
             autoComplete="off"
             value={width}

@@ -25,12 +25,17 @@ export function writeDashboardFolder(
 
 /** The bytes of a `.simhubdash` file (layout: docs/format/package.md). */
 export function writeSimhubdash(dashboardPackage: DashboardPackage): Uint8Array {
+  return zipDashboardFolder(
+    dashboardPackage.folderName,
+    writeDashboardFolder(withoutUnusedCopies(dashboardPackage)),
+  );
+}
+
+/** The bytes of a `.simhubdash` file with `files` in its folder. */
+export function zipDashboardFolder(folderName: string, files: readonly PackageFile[]): Uint8Array {
   return zipSync(
     Object.fromEntries(
-      writeDashboardFolder(withoutUnusedCopies(dashboardPackage)).map((file) => [
-        `${dashboardPackage.folderName}\\${file.path.replaceAll('/', '\\')}`,
-        file.bytes,
-      ]),
+      files.map(({ path, bytes }) => [`${folderName}\\${path.replaceAll('/', '\\')}`, bytes]),
     ),
   );
 }
@@ -51,6 +56,11 @@ function dashboardFiles(file: DashboardFile, zip: ZipImages): PackageFile[] {
   return files;
 }
 
+// A fixed time, so that the same images always give the same bytes and are not saved again.
+const ZIP_TIME = new Date(1980, 0, 1);
+
 export function zipImages(images: readonly PackageFile[]): Uint8Array {
-  return zipSync(Object.fromEntries(images.map((image) => [image.path, image.bytes])));
+  return zipSync(Object.fromEntries(images.map((image) => [image.path, image.bytes])), {
+    mtime: ZIP_TIME,
+  });
 }

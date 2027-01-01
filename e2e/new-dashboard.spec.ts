@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { strFromU8, unzipSync } from 'fflate';
 import { fileName, saved, screenRow, treeItem } from './editor';
+import { withoutUserFiles } from './user-files';
 
 // An 800 × 480 screen with the items "title", "speed" and "box"; see properties.spec.ts.
 const fixture = fileURLToPath(new URL('./fixtures/Properties', import.meta.url));
@@ -82,6 +83,7 @@ test.beforeEach(async ({ page }) => {
     if (message.type() === 'error') errors.push(message.text());
   });
   page.on('pageerror', (error) => errors.push(error.message));
+  await withoutUserFiles(page);
   await page.goto('/');
 });
 

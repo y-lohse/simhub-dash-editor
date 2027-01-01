@@ -1,10 +1,16 @@
-// The saved form and its version: docs/decisions/0009-saving-in-the-browser.md.
+// The saved form and its version: docs/decisions/0044-saving-to-the-users-files.md.
 import type { DashboardPackage } from '../model/dashboard';
 import { readDashboardFolder, type PackageFile } from '../model/dashboard-files';
-import { imageCopies, withImageCopies, type ImageCopy } from '../model/edit-images';
+import {
+  imageCopies,
+  withImageCopies,
+  withoutUnusedCopies,
+  type ImageCopy,
+} from '../model/edit-images';
 import { writeDashboardFolder, zipImages } from '../model/export-package';
 import { parseDashboardFiles } from '../model/parse-package';
 import { fromStoredGuides, toStoredGuides, type Guides, type StoredGuides } from './guides';
+import type { KnownFile, PlannedChange } from './known-files';
 import type { TestState } from './test-state';
 
 const VERSION = 1;
@@ -25,6 +31,23 @@ export interface StoredDashboard {
    * drew them.
    */
   readonly oldPictures?: boolean;
+  /** Missing for a dashboard that is kept in the browser only. */
+  readonly place?: StoredPlace;
+}
+
+/** The user's folder or file, and what was last known of what is in it. */
+export interface StoredPlace {
+  readonly handle: FileSystemDirectoryHandle | FileSystemFileHandle;
+  readonly known: readonly KnownFile[];
+  readonly planned: readonly PlannedChange[];
+}
+
+/** A dashboard as files, relative to its folder. */
+export interface WrittenDashboard {
+  readonly folderName: string;
+  /** The path of the dashboard's own file. */
+  readonly main: string;
+  readonly files: readonly PackageFile[];
 }
 
 export type RestoreResult =
@@ -73,6 +96,15 @@ function wholeBuffer(bytes: Uint8Array): Uint8Array {
   return copy;
 }
 
+/** The files as they are saved for the user, which leaves out what export does. */
+export function writtenDashboard(dashboardPackage: DashboardPackage): WrittenDashboard {
+  return {
+    folderName: dashboardPackage.folderName,
+    main: dashboardPackage.main.fileName,
+    files: filesOf(withoutUnusedCopies(dashboardPackage)),
+  };
+}
+
 export function toStored(
   dashboardPackage: DashboardPackage,
   unexported: boolean,
@@ -114,6 +146,14 @@ export function fromStored(record: unknown): RestoreResult {
     testState: { setValues, field, setHardware },
     guides: fromStoredGuides(parsed.dashboardPackage, record.guides ?? []),
   };
+}
+
+/** The place in what `toStored` made, and the files saved with it. */
+export function placeIn(
+  record: unknown,
+): { place: StoredPlace; folderName: string; files: readonly PackageFile[] } | null {
+  if (!isStored(record) || record.place === undefined) return null;
+  return { place: record.place, folderName: record.folderName, files: record.files };
 }
 
 function fail(error: string): RestoreResult {

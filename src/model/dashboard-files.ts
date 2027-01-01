@@ -30,6 +30,9 @@ export interface DashboardFiles {
   otherFiles: PackageFile[];
 }
 
+// Older copies that Dash Studio keeps, which are no part of the dashboard.
+const BACKUPS = '_Backups/';
+
 export type ReadErrorKind = 'not-a-zip' | 'no-dashboard' | 'ambiguous-main';
 
 export type ReadResult =
@@ -52,6 +55,37 @@ export function readSimhubdash(bytes: Uint8Array): ReadResult {
       .filter(([path]) => !path.endsWith('/') && !path.endsWith('\\'))
       .map(([path, fileBytes]) => ({ path, bytes: fileBytes })),
   );
+}
+
+/** The older copies in a `.simhubdash` file, which `readSimhubdash` leaves out; none if it is no zip. */
+export function backupsInSimhubdash(bytes: Uint8Array): PackageFile[] {
+  const paths: string[] = [];
+  let entries: Record<string, Uint8Array>;
+  try {
+    entries = unzipSync(bytes, {
+      filter: ({ name }) => {
+        const path = normalisePath(name);
+        if (path.endsWith('/') || isOsJunk(path)) return false;
+        paths.push(path);
+        return path.includes(BACKUPS);
+      },
+    });
+  } catch {
+    return [];
+  }
+  const folderName = commonTopFolder(paths);
+  const start = folderName === undefined ? 0 : folderName.length + 1;
+  return Object.entries(entries)
+    .map(([name, fileBytes]) => ({ path: normalisePath(name).slice(start), bytes: fileBytes }))
+    .filter(({ path }) => path.startsWith(BACKUPS));
+}
+
+/**
+ * Whether the file at `path` in a dashboard folder is the dashboard's own: a `.djson`, a file that
+ * goes with one, or a font. Others, such as notes, are only kept.
+ */
+export function isDashboardFile(path: string): boolean {
+  return /^[^/]+\.djson(\.[^/]*)?$/i.test(path) || path.startsWith('_SHFonts/');
 }
 
 /**
@@ -78,7 +112,7 @@ export function readDashboardFolder(files: PackageFile[]): ReadResult {
       ...file,
       path: folderName === undefined ? file.path : file.path.slice(folderName.length + 1),
     }))
-    .filter((file) => !file.path.startsWith('_Backups/'));
+    .filter((file) => !file.path.startsWith(BACKUPS));
 
   const djsonNames = kept
     .filter((file) => isTopLevel(file.path) && file.path.endsWith('.djson'))
@@ -197,7 +231,8 @@ function isTopLevel(path: string): boolean {
 
 const osJunkNames = new Set(['.ds_store', 'thumbs.db', 'desktop.ini']);
 
-function isOsJunk(path: string): boolean {
+/** Whether the system made the file by itself, such as `.DS_Store`. */
+export function isOsJunk(path: string): boolean {
   const segments = path.split('/');
   const fileName = segments[segments.length - 1] ?? '';
   return (
