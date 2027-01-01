@@ -128,6 +128,32 @@ describe('loadFonts', () => {
     }
   });
 
+  it('registers the derived family of a condensed font as condensed', async () => {
+    const registered: [string, string | undefined][] = [];
+    vi.stubGlobal(
+      'FontFace',
+      class {
+        constructor(family: string, _: unknown, descriptors: { stretch?: string }) {
+          registered.push([family, descriptors.stretch]);
+        }
+        load() {
+          return Promise.resolve(this);
+        }
+      },
+    );
+    try {
+      const path = 'D-DINCondensed-Bold.ttf';
+      await loadFonts(
+        [{ family: 'D-DIN Condensed', path, bytes: fixture(path) }],
+        // @ts-expect-error -- only add() is needed from FontFaceSet
+        { add: vi.fn() },
+      );
+      expect(registered).toContainEqual(['D-DIN DINCondensed', '75%']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('knows a font only by the name SimHub does, and says which that is', async () => {
     vi.stubGlobal(
       'FontFace',
