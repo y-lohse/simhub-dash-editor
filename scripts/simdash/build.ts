@@ -1,4 +1,5 @@
-import { chmodSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { chmodSync, writeFileSync } from 'node:fs';
 import { build } from 'vite';
 
 const outDir = '.simdash-build';
@@ -26,4 +27,9 @@ await build({
     rolldownOptions: { output: { entryFileNames: 'simdash.js', banner: '#!/usr/bin/env node' } },
   },
 });
-chmodSync(`${outDir}/simdash.js`, 0o755);
+const cli = `${outDir}/simdash.js`;
+chmodSync(cli, 0o755);
+writeFileSync(
+  'skills/simhub-dashboards/references/reference.md',
+  execFileSync(process.execPath, [cli, 'reference']),
+);
