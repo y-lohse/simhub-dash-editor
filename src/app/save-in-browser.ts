@@ -15,7 +15,7 @@ export function saveInBrowser(document: OpenDocument, place: StoredPlace | null)
     hasUnexportedChanges(document),
     filePicturesAreOld(document),
     document.testState,
-    document.keptData === null ? document.history.present.guides : NO_GUIDES,
+    document.history.present.source.keptData === null ? document.history.present.guides : NO_GUIDES,
   );
   return writeSaved(place === null ? record : { ...record, place });
 }

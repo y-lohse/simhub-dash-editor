@@ -1,4 +1,4 @@
-import { strFromU8, strToU8 } from 'fflate';
+import { strFromU8, strToU8, zipSync } from 'fflate';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DashboardPackage } from '../model/dashboard';
 import { EDITOR_FILE } from '../model/dashboard-files';
@@ -18,7 +18,7 @@ import {
   withGuide,
   type Guides,
 } from './guides';
-import { undone } from './history';
+import { redone, undone } from './history';
 import { openPlace } from './known-files';
 import { loadFolder, loadSimhubdash } from './load-dashboard';
 import {
@@ -32,6 +32,7 @@ import {
   packageForFiles,
   reloadedDocument,
   savedPackage,
+  withDrawnPictures,
   type OpenDocument,
 } from './open-document';
 import { placeOf } from './place';
@@ -208,9 +209,9 @@ describe('the editor’s file', () => {
     ['a later version', '{ "version": 2, "guides": 7 }', 'was saved by a later version'],
   ])('stays as it is when it cannot be read: %s', (_, text, problem) => {
     const document = newDocument(1, load({ [DASH]: djson('a'), [EDITOR_FILE]: text }));
-    expect(document.warnings).toHaveLength(1);
-    expect(document.warnings[0]).toContain(`"dash-editor.json" ${problem}`);
-    expect(document.warnings[0]).toContain('guides are not saved to it');
+    expect(document.history.present.source.warnings).toHaveLength(1);
+    expect(document.history.present.source.warnings[0]).toContain(`"dash-editor.json" ${problem}`);
+    expect(document.history.present.source.warnings[0]).toContain('guides are not saved to it');
 
     const guided = addGuide(document, 9);
 
@@ -325,7 +326,7 @@ class Saving {
 
   async change(document: OpenDocument): Promise<void> {
     this.document = document;
-    this.saver?.change(packageForFiles(document));
+    this.saver?.change(packageForFiles(document), document.history.present.source.originals);
     await this.saver?.save();
   }
 
@@ -353,7 +354,7 @@ describe('guides in the user’s files', () => {
   const open = async (handle: FileSystemDirectoryHandle | FileSystemFileHandle) => {
     const loaded = await openPlace(placeOf(handle));
     if (!loaded.ok) throw new Error(loaded.error);
-    return saving({ ...newDocument(1, loaded), place: loaded.opened });
+    return saving(newDocument(1, loaded));
   };
   beforeEach(() => {
     browser.record = undefined;
@@ -434,6 +435,145 @@ describe('guides in the user’s files', () => {
       [DASH]: JSON.stringify(JSON.parse(files[DASH])),
       [WIDGET]: JSON.stringify(JSON.parse(files[WIDGET])),
     });
+  });
+
+  describe.each(['folder', 'archive'])('%s reloads', (kind) => {
+    const picture = DASH + '.ressources';
+    const font = '_SHFonts/Test.ttf';
+    const original = {
+      [DASH]: strToU8(djson('a')),
+      [EDITOR_FILE]: strToU8(editorFile({ [DASH]: { a: { x: [5] } } }, { extra: 'first' })),
+      [picture]: zipSync({ 'logo.png': new Uint8Array([0, 255, 7]) }),
+      [DASH + '.png']: new Uint8Array([3, 4]),
+      [font]: new Uint8Array([0, 128, 9]),
+    };
+    const pack = (files: Record<string, Uint8Array>) =>
+      kind === 'folder'
+        ? files
+        : {
+            [PACKED]: zipSync(
+              Object.fromEntries(
+                Object.entries(files).map(([path, bytes]) => ['Dash/' + path, bytes]),
+              ),
+              { level: 0 },
+            ),
+          };
+    const start = async () => {
+      const before = pack(original);
+      const disk = new Disk(before);
+      const folder = disk.folder();
+      folder.getDirectoryHandle = (dir) => {
+        const nested = disk.folder();
+        nested.getFileHandle = (name) => Promise.resolve(disk.file(dir + '/' + name));
+        nested.removeEntry = (name) => folder.removeEntry(dir + '/' + name);
+        return Promise.resolve(nested);
+      };
+      const opened = await open(kind === 'folder' ? folder : disk.file(PACKED));
+      const replace = (files: Record<string, Uint8Array>) => {
+        for (const name of disk.names()) disk.delete(name);
+        for (const [name, bytes] of Object.entries(files)) disk.put(name, bytes);
+      };
+      const contents = () =>
+        Object.fromEntries(disk.names().map((name) => [name, disk.bytes(name)]));
+      return { before, opened, replace, contents };
+    };
+
+    it('saves the exact files across consecutive loads, undo and redo', async () => {
+      const { before, opened, replace, contents } = await start();
+      const middle = pack({ [DASH]: strToU8(djson('a')), [EDITOR_FILE]: strToU8(AT_5) });
+      const last = pack({ [DASH]: strToU8(djson('a') + '  '), [EDITOR_FILE]: strToU8(AT_5) });
+      for (const files of [middle, last]) {
+        replace(files);
+        await opened.look();
+        expect(hasUnexportedChanges(opened.document)).toBe(false);
+      }
+      await opened.change(undo(opened.document));
+      expect(contents()).toEqual(middle);
+      const back = undo(opened.document);
+      expect(filePicturesAreOld(back)).toBe(false);
+      await opened.change(back);
+      expect(contents()).toEqual(before);
+      expect(hasUnexportedChanges(opened.document)).toBe(false);
+      for (const files of [middle, last]) {
+        const { document } = opened;
+        await opened.change(changeDocument(document, document.id, redone) ?? document);
+        expect(contents()).toEqual(files);
+      }
+    });
+
+    it('undoes a conflict load to the unsaved version and then the earlier edit', async () => {
+      const { before, opened, replace, contents } = await start();
+      const mine = addGuide(opened.document, 6);
+      const outside = pack({ [DASH]: strToU8(djson('b')) });
+      replace(outside);
+      await opened.change(mine);
+      expect(opened.status?.kind).toBe('changed-outside');
+      opened.choose('disk');
+      await vi.waitFor(() => {
+        expect(opened.status?.kind).toBe('saved');
+      });
+      expect(contents()).toEqual(outside);
+      const back = undo(opened.document);
+      expect(back.history.present).toBe(mine.history.present);
+      expect(hasUnexportedChanges(back)).toBe(true);
+      await opened.change(back);
+      if (opened.document.place === null) throw new Error('No place');
+      const again = await openPlace(opened.document.place.place);
+      if (!again.ok) throw new Error(again.error);
+      expect(places(again.dashboardPackage, again.guides)).toEqual({ [DASH]: [['x 5', 'x 6']] });
+      expect(again.keptData?.others).toEqual({ extra: 'first' });
+      expect(written(addGuide(opened.document, 7))).toContain('first');
+      await opened.change(undo(opened.document));
+      expect(contents()).toEqual(before);
+    });
+  });
+
+  it('restores the archive last saved by the editor without zipping it again', async () => {
+    const disk = new Disk({ [PACKED]: zipped('Dash', { [DASH]: djson('a') }) });
+    const opened = await open(disk.file(PACKED));
+    try {
+      vi.setSystemTime(new Date(2026, 0, 1));
+      await opened.change(addGuide(opened.document, 6));
+      const saved = disk.bytes(PACKED);
+      disk.put(PACKED, zipped('Dash', { [DASH]: djson('b') }));
+      await opened.look();
+      vi.setSystemTime(new Date(2026, 0, 2));
+      await opened.change(undo(opened.document));
+      expect(disk.bytes(PACKED)).toEqual(saved);
+      await opened.change(undo(opened.document));
+      expect(disk.bytes(PACKED)).not.toEqual(saved);
+      const { document } = opened;
+      await opened.change(changeDocument(document, document.id, redone) ?? document);
+      expect(disk.bytes(PACKED)).toEqual(saved);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps earlier saved edits and their previews, leaving unrelated files alone', async () => {
+    const disk = new Disk({ [DASH]: djson('a', 'b'), 'old.txt': 'old' });
+    const opened = await open(disk.folder());
+    const mine = edited(
+      opened.document,
+      (before) => deleteScreen(before, DASH, 1).dashboardPackage,
+    );
+    const preview = { path: DASH + '.png', bytes: new Uint8Array([5, 6]) };
+    await opened.change(
+      withDrawnPictures(mine, mine.id, mine.history.present.dashboardPackage, [preview]) ?? mine,
+    );
+    const saved = disk.bytes(DASH);
+    disk.put(DASH, djson('outside'));
+    disk.delete(preview.path);
+    disk.delete('old.txt');
+    disk.put('new.txt', 'new');
+    await opened.look();
+    await opened.change(undo(opened.document));
+    expect(disk.bytes(DASH)).toEqual(saved);
+    expect(disk.bytes(preview.path)).toEqual(preview.bytes);
+    expect(filePicturesAreOld(opened.document)).toBe(false);
+    await opened.change(undo(opened.document));
+    expect(disk.text(DASH)).toBe(djson('a', 'b'));
+    expect(disk.names()).toEqual([DASH, 'new.txt']);
   });
 
   it('are loaded when only the file changed outside', async () => {

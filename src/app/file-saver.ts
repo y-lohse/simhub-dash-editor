@@ -38,7 +38,7 @@ export interface FileSaverEvents {
 
 export interface FileSaver {
   /** Saves `version` after a pause. */
-  readonly change: (version: DashboardPackage) => void;
+  readonly change: (version: DashboardPackage, originals?: Originals) => void;
   /** Compares with the files and saves what they lack, at once; whether they hold everything. */
   readonly save: () => Promise<boolean>;
   /** Must be called in a click. */
@@ -53,6 +53,10 @@ export interface FileSaver {
 const PAUSE_MS = 1000;
 const RETRY_MS = 10_000;
 
+// A save can have its own zip timestamps. Keep only the latest save per load, not every edit.
+type Originals = OpenedPlace['originals'];
+const lastSaved = new WeakMap<Originals, Originals>();
+
 export function createFileSaver(
   { place, known: knownAtFirst, planned: plannedBefore, originals }: OpenedPlace,
   first: DashboardPackage,
@@ -61,6 +65,7 @@ export function createFileSaver(
   let known = knownAtFirst;
   let planned = plannedBefore;
   let wanted = first;
+  let wantedOriginals = originals;
   let status: FileStatus = { kind: 'saved' };
   /** The files as they were when the user was asked. */
   let conflict: readonly KnownFile[] | null = null;
@@ -96,12 +101,14 @@ export function createFileSaver(
 
   const sync = async () => {
     const version = wanted;
+    const source = wantedOriginals;
+    const bytesOfLoad = lastSaved.get(source) ?? source;
     if (!(await isAllowed())) {
       report({ kind: 'not-allowed' });
       return;
     }
     const outputs = await place.outputs(writtenDashboard(version));
-    const find = () => unsavedChanges(outputs, known, place.isDashboards);
+    const find = () => unsavedChanges(outputs, known, place.isDashboards, bytesOfLoad);
     const isUnsaved = () => {
       const { writes, removals } = find();
       return writes.length + removals.length > 0;
@@ -114,7 +121,7 @@ export function createFileSaver(
       const files = await Promise.all(
         writes.map(async (output) => {
           const { path, content } = output;
-          const bytes = originals.get(originalKey(output)) ?? (await output.bytes());
+          const bytes = bytesOfLoad.get(originalKey(output))?.bytes ?? (await output.bytes());
           return { path, content, bytes, digest: await digest(bytes) };
         }),
       );
@@ -129,6 +136,11 @@ export function createFileSaver(
       if (!(await checkDisk(version, () => true))) return;
       if (stopped) return;
       await write(files, removals);
+      if (files.some((file) => !bytesOfLoad.has(originalKey(file)))) {
+        const saved = new Map(source);
+        for (const file of files) saved.set(originalKey(file), file);
+        lastSaved.set(source, saved);
+      }
       planned = [];
       await events.persist().catch(() => undefined);
     }
@@ -212,9 +224,10 @@ export function createFileSaver(
 
   void run();
   return {
-    change: (version) => {
+    change: (version, source = originals) => {
       if (version === wanted) return;
       wanted = version;
+      wantedOriginals = source;
       if (conflict !== null) return;
       if (status.kind === 'saved') report({ kind: 'saving' });
       schedule(PAUSE_MS);
