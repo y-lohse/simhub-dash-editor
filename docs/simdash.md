@@ -16,7 +16,7 @@ Before replacing or deleting files, `simdash` saves their exact bytes in a ZIP. 
 2. Check the destination in `restore.json`. For a folder, move aside files listed under `added` **before** restoring old names, including case-only renames. Check for later edits first. Copy the contents of `originals/` over the dashboard, keeping relative paths. For an archive, replace the `.simhubdash` with the one in `originals/`.
 3. Reopen the dashboard. To undo a creation, move the new folder or archive aside instead.
 
-Validation or backup failure leaves the dashboard alone. Files are checked again before saving and replaced individually. New files require hard links. Avoid simultaneous saves: a change between the last read and replacement can still be lost. An interrupted folder save can leave a mix of versions. On a write error the command tries to roll back without overwriting newer edits. Inspect the files and reported backup before retrying.
+Validation or backup failure leaves the dashboard alone. Files are checked again before saving and replaced individually. On POSIX systems, replacements and renames keep the original owner, group and read/write/execute permissions. The tool does not copy custom ACLs or extended attributes. New files require hard links. Avoid simultaneous saves: a change between the last read and replacement can still be lost. An interrupted folder save can leave a mix of versions. On a write error the command tries to roll back without overwriting newer edits. Inspect the files and reported backup before retrying.
 
 ### Batch format
 

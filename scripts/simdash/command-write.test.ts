@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   existsSync,
   linkSync,
   mkdirSync,
@@ -79,8 +80,13 @@ it.each(['folder', 'archive'])('creates and edits a real %s', async (kind) => {
     data: { backup: null },
   });
   const file = kind === 'folder' ? main : path;
+  if (process.platform !== 'win32') chmodSync(file, 0o664);
   const original = readFileSync(file);
   const saved = backupOf(await command(['set', path, 'Speed', 'Left', '37', '--json']));
+  if (process.platform !== 'win32') {
+    expect(statSync(file).mode & 0o777).toBe(0o664);
+    expect(statSync(saved).mode & 0o077).toBe(0);
+  }
   expect(unzipSync(readFileSync(saved))[`originals/${basename(file)}`]).toEqual(
     new Uint8Array(original),
   );
@@ -148,6 +154,7 @@ it.each(['folder', 'archive'])('keeps untouched bytes in a %s', async (kind) => 
 it('moves guides and backs up deleted files before a case-only rename', async () => {
   seed();
   writeFileSync(join(folder, 'Dial.djson'), raw);
+  if (process.platform !== 'win32') chmodSync(join(folder, 'Dial.djson'), 0o640);
   writeFileSync(join(folder, 'dash-editor.json'), editor);
   const saved = backupOf(
     await command([
@@ -163,6 +170,8 @@ it('moves guides and backs up deleted files before a case-only rename', async ()
   });
   const files = unzipSync(readFileSync(saved));
   expect(readFileSync(join(folder, 'dial.djson'), 'utf8')).toBe(raw);
+  if (process.platform !== 'win32')
+    expect(statSync(join(folder, 'dial.djson')).mode & 0o777).toBe(0o640);
   expect(files['originals/Dial.djson']).toEqual(strToU8(raw));
   expect(files['originals/dash-editor.json']).toEqual(strToU8(editor));
 });
@@ -259,6 +268,7 @@ it('rechecks the next target after publishing a widget and leaves outside edits 
   seed();
   const widget = join(folder, 'Dial.djson');
   writeFileSync(widget, raw);
+  if (process.platform !== 'win32') chmodSync(widget, 0o660);
   const fs = await vi.importActual<typeof import('node:fs')>('node:fs');
   vi.mocked(renameSync).mockImplementationOnce((source, target) => {
     expect(target).toBe(widget);
@@ -268,6 +278,7 @@ it('rechecks the next target after publishing a widget and leaves outside edits 
   const result = await command(['run', folder, batch({ ...add, widget: 'Dial.djson' }, add)]);
   expect(readFileSync(main, 'utf8')).toBe('outside');
   expect(readFileSync(widget, 'utf8')).toBe(raw);
+  if (process.platform !== 'win32') expect(statSync(widget).mode & 0o777).toBe(0o660);
   expect(result).toHaveProperty('error', expect.stringContaining('Backup:'));
 });
 

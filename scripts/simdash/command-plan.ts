@@ -11,6 +11,7 @@ import type { Snapshot } from './command-snapshot';
 
 export interface Change {
   path: string;
+  renamedFrom?: string;
   before: Uint8Array | undefined;
   after: Uint8Array | undefined;
 }
@@ -132,6 +133,9 @@ export async function plan(snapshot: Snapshot, after: LoadedDashboard): Promise<
     const raw = moved && originals.find((file) => file.path === moved.path);
     changes.push({
       path: name,
+      ...(source && !old && originals.some((file) => file.path === source)
+        ? { renamedFrom: source }
+        : {}),
       before: old?.bytes,
       after: typeof step === 'string' ? undefined : (raw?.bytes ?? (await step.bytes())),
     });

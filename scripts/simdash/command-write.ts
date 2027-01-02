@@ -1,7 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import {
+  closeSync,
+  fchmodSync,
+  fchownSync,
+  fstatSync,
+  fsyncSync,
   linkSync,
   lstatSync,
+  openSync,
+  type Stats,
   mkdirSync,
   readFileSync,
   readdirSync,
@@ -76,11 +83,24 @@ function install(snapshot: Snapshot, changes: Change[]) {
     )
       conflict(target);
   };
-  const stage = (target: string, bytes: Uint8Array) => {
+  const stage = (target: string, bytes: Uint8Array, access: Stats | undefined) => {
     guard(target);
     const file = join(dirname(target), `.simdash-${randomUUID()}`);
-    writeFileSync(file, bytes, { flag: 'wx', mode: 0o600, flush: true });
-    temporary.set(file, bytes);
+    const fd = openSync(file, 'wx', 0o600);
+    try {
+      writeFileSync(fd, bytes);
+      temporary.set(file, bytes);
+      if (access) {
+        const staged = fstatSync(fd);
+        if (staged.uid !== access.uid || staged.gid !== access.gid)
+          fchownSync(fd, access.uid, access.gid);
+        // Creation applies the process umask, even when replacing a shared file.
+        fchmodSync(fd, access.mode & 0o777);
+      }
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
     return file;
   };
   const apply = (target: string, old: Uint8Array | undefined, file: string | undefined) => {
@@ -118,14 +138,21 @@ function install(snapshot: Snapshot, changes: Change[]) {
           if (!changes.some((old) => !old.after && join(root, old.path) === join(parent, name)))
             conflict(target);
       }
-      return { change, target, file: change.after && stage(target, change.after) };
+      const source = change.renamedFrom ? join(root, change.renamedFrom) : target;
+      let access: Stats | undefined;
+      if (process.platform !== 'win32' && (change.before || change.renamedFrom)) {
+        guard(source);
+        access = lstatSync(source);
+        if (!access.isFile()) conflict(source);
+      }
+      return { change, target, access, file: change.after && stage(target, change.after, access) };
     });
     if (before) checkSnapshot(snapshot);
     else if (kind === 'folder' && folderFiles(root, '').length) conflict(root);
-    for (const { change, target, file } of staged) {
+    for (const { change, target, file, access } of staged) {
       apply(target, change.before, file);
       undo.push(() => {
-        apply(target, change.after, change.before && stage(target, change.before));
+        apply(target, change.after, change.before && stage(target, change.before, access));
       });
     }
     published = true;
