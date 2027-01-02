@@ -175,20 +175,32 @@ describe('checkDashboard', () => {
       ['2', 'Item is wholly outside the screen.'],
     ]);
   });
-  it('gives a clear all-clear for a fitting box and a game-specific input', () => {
+  it('gives a clear all-clear for a fitting box and a known input', () => {
     expect(
       checkDashboard(
         pkg([
           item('RectangleItem', {
             Left: 90,
             Top: 50,
-            Bindings: { Left: binding('[GameSpecific]') },
+            Bindings: { Left: binding('[Rpms]') },
           }),
         ]),
         [],
       ),
     ).toEqual({ data: [], text: 'No findings.' });
   });
+});
+
+it('notes each unknown input once, at its first use', () => {
+  const text = (expression: string) =>
+    item('RectangleItem', { Name: 'bar', Bindings: { Width: binding(expression) } });
+  const { data } = checkDashboard(pkg([text('[Rpsm]+[Rpms]'), text('[Rpsm]+[My.Plugin]')]), []);
+  expect(data).toMatchObject([
+    { severity: 'note', path: '0', name: 'bar', setting: 'Width' },
+    { severity: 'note', path: '1', name: 'bar', setting: 'Width' },
+  ]);
+  expect(data[0]?.message).toMatch(/Rpsm.*Did you mean.*Rpms.*Read in 2 places/);
+  expect(data[1]?.message).toMatch(/My\.Plugin is not a standard input/);
 });
 
 it('distinguishes unbundled Windows families from other missing fonts', () => {

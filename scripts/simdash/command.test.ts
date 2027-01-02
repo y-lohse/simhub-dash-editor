@@ -130,7 +130,7 @@ it('supplies the editor cars for live rendering', async () => {
       '--out',
       dir,
     ]);
-    expect(rendered.warnings?.join('\n')).toMatch(/Rpsm.*Rpms/);
+    expect(rendered.warnings?.join('\n')).not.toMatch(/Rpsm/);
     expect(rendered.warnings?.join('\n')).toMatch(/Fuel.*not read/);
     expect(vi.mocked(simdashRender).mock.lastCall?.[0].live?.field[0]?.name).toBe('Maya Reed');
   } finally {
@@ -157,4 +157,11 @@ it('warns without rejecting plugin inputs, typos and unused settings', async () 
   expect(messages).toContain('Plugin.Revs');
   expect(messages).toMatch(/--set .*Fuel.*not read/);
   expect(messages).not.toMatch(/Plugin.Revs.*not read/);
+});
+
+it('keeps the unknown inputs of the dashboard itself out of a trial', async () => {
+  const source = 'fixtures/revision-endurance/Revision Endurance';
+  expect((await command(['check', source])).warnings ?? []).toEqual([]);
+  const tried = await command(['try', source, '[Rpms]/1000', '--set', 'Rpms=4000']);
+  expect(tried).toMatchObject({ text: '4', warnings: [] });
 });

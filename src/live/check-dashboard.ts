@@ -1,3 +1,4 @@
+import { standardInputHint } from '../formula/check-formula';
 import { nearestName } from '../formula/reference-search';
 import { unknownImageKeys } from '../model/parse-djson';
 import { isLibraryImage, namedImage } from '../model/button-item';
@@ -19,7 +20,12 @@ import {
 } from '../model/geometry';
 import { layoutGroupChildren } from '../model/group-layout';
 import { IMAGE_KEY } from '../model/image-refs';
-import { findDashboardInputs, type FormulaProblem } from '../model/input-finder';
+import {
+  findDashboardInputs,
+  type FormulaLocation,
+  type FormulaProblem,
+  type InputUse,
+} from '../model/input-finder';
 import { drawableBrush } from '../model/parse-brush';
 import { passedProperty } from '../model/received-values';
 import { widgetFileNamed } from '../model/widget-files';
@@ -116,20 +122,34 @@ export interface Finding extends Place {
   message: string;
 }
 
-function formulaFinding({ kind, location, message, position }: FormulaProblem): Finding {
-  const { file, screen, items, place } = location;
+function placeOf({ file, screen, items, place }: FormulaLocation): Place & { setting: string } {
   return {
-    severity: FORMULA_ERRORS.has(kind)
-      ? 'error'
-      : kind === 'unused widget variable'
-        ? 'note'
-        : 'warning',
     file,
     screen: screen?.name ?? null,
     screenIndex: screen?.index ?? null,
     path: items.length ? items.map((step) => step.index).join('.') : null,
     name: items.at(-1)?.name ?? null,
     setting: 'property' in place ? place.property : passedProperty(place.name),
+  };
+}
+
+/** One note for each input the editor does not know, at its first use. */
+function inputFindings({ name, uses }: InputUse): Finding[] {
+  const hint = standardInputHint(name);
+  const [first] = uses;
+  if (hint === undefined || first === undefined) return [];
+  const count = uses.length > 1 ? ` Read in ${String(uses.length)} places.` : '';
+  return [{ ...placeOf(first.location), severity: 'note', message: hint + count }];
+}
+
+function formulaFinding({ kind, location, message, position }: FormulaProblem): Finding {
+  return {
+    ...placeOf(location),
+    severity: FORMULA_ERRORS.has(kind)
+      ? 'error'
+      : kind === 'unused widget variable'
+        ? 'note'
+        : 'warning',
     message: position === null ? message : `${message} (at ${String(position + 1)})`,
   };
 }
@@ -153,7 +173,8 @@ export function checkDashboard(
   pkg: DashboardPackage,
   warnings: readonly string[],
 ): { data: Finding[]; text: string } {
-  const data = findDashboardInputs(pkg).problems.map(formulaFinding);
+  const { problems, inputs } = findDashboardInputs(pkg);
+  const data = [...problems.map(formulaFinding), ...inputs.flatMap(inputFindings)];
   for (const message of warnings) {
     data.push({
       severity: 'warning',

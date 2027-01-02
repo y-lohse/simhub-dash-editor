@@ -39,13 +39,22 @@ export function formulaInputs(source: string): InputUse[] {
   return [...names].map(formulaInput);
 }
 
-export function inputWarnings(read: readonly string[], supplied: string[]): string[] {
-  const used = new Set(read);
+/**
+ * What may be wrong with the values `supplied`, and with the inputs of `expression`, the formula
+ * being tried. `read` is every input the dashboard reads; its own doubtful ones are for `check`.
+ */
+export function inputWarnings(
+  read: readonly string[],
+  supplied: readonly string[],
+  expression = '',
+): string[] {
+  const tried = formulaInputs(expression).map(({ name }) => name);
+  const used = new Set([...read, ...tried]);
   const warnings: string[] = [];
   for (const name of supplied) {
     if (!used.has(name)) warnings.push(`--set ${name} is not read by the dashboard or formula.`);
   }
-  for (const name of new Set([...read, ...supplied])) {
+  for (const name of new Set([...tried, ...supplied])) {
     const hint = standardInputHint(name);
     if (hint) warnings.push(hint);
   }

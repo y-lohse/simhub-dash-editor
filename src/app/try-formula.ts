@@ -96,13 +96,14 @@ export function tryFormula(
   | { data: string[]; text: string; failed: boolean; warnings: string[] } {
   const parsed = parseSets(sets);
   if ('error' in parsed) return parsed;
-  const read = [...findDashboardInputs(pkg).inputs, ...formulaInputs(expression)];
+  const read = findDashboardInputs(pkg).inputs;
   const supplied = parsed.names;
   const warnings = inputWarnings(
     read.map((input) => input.name),
     supplied,
+    expression,
   );
-  const inputs = [...read, ...supplied.map(formulaInput)];
+  const inputs = [...read, ...formulaInputs(expression), ...supplied.map(formulaInput)];
   const field = createDefaultLeaderboardField();
   const now = localDateTicks(new Date());
   const time = { nowMs: 0, random: Math.random };
