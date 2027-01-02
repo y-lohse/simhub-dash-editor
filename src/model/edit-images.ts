@@ -533,7 +533,10 @@ function fileNamed(
   return filesOf(dashboardPackage).find((file) => file.fileName === fileName);
 }
 
-function bytesOf(file: DashboardFile, descriptor: ImageDescriptor | undefined): Uint8Array | null {
+export function bytesOf(
+  file: DashboardFile,
+  descriptor: ImageDescriptor | undefined,
+): Uint8Array | null {
   const path = `${descriptor?.Name ?? ''}${descriptor?.Extension ?? ''}`;
   return file.images?.find((entry) => entry.path === path)?.bytes ?? null;
 }

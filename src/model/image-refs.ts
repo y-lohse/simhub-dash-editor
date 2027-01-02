@@ -3,7 +3,7 @@ import { isLibraryImage } from './button-item';
 import type { Dashboard, DashboardFile, DashboardPackage, Item } from './dashboard';
 import { namesInFile, type NameRef } from './names-in-files';
 
-const IMAGE_KEY = /image/i;
+export const IMAGE_KEY = /image/i;
 
 /** Every name of an image the package writes, in file order. */
 export function imageRefs({ main, widgets }: DashboardPackage): NameRef[] {

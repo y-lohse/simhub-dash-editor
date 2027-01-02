@@ -25,6 +25,8 @@ jobs:
       - run: npm run format:check
       - run: npm test
       - run: npm run build
+      - run: npm run build:dash
+      - run: node .dash-build/dash.js show fixtures/to-confirm.simhubdash
 
   e2e:
     runs-on: ubuntu-latest

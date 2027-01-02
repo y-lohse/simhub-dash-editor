@@ -19,5 +19,5 @@
     "noEmit": true
   },
   "include": ["vite.config.ts", "playwright.config.ts", "e2e", "scripts"],
-  "exclude": ["scripts/render/render-page.ts"]
+  "exclude": ["scripts/dash/main.ts", "scripts/dash/command*.ts", "scripts/render/render-page.ts"]
 }

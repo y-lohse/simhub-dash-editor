@@ -727,3 +727,19 @@ const DASHBOARD_SHAPE: Shape<Dashboard> = {
   Images: 'images',
   Metadata: 'metadata',
 };
+
+/**
+ * Undeclared keys that get no warning (docs/format/simhub-item-model.md, "Undeclared ImageItem
+ * keys").
+ */
+const UNREPORTED_KEYS: ReadonlySet<string> = new Set([
+  'Sid',
+  'Id',
+  'OriginalName',
+  'Behavior',
+  'IsEffectiveDelayConstrainer',
+]);
+
+export function unknownImageKeys(props: ImageItemProps): string[] {
+  return Object.keys(props).filter((key) => !IMAGE_ITEM_KEYS.has(key) && !UNREPORTED_KEYS.has(key));
+}

@@ -33,6 +33,7 @@ import {
   MARGIN_STYLE_TARGETS,
   PADDING_STYLE_TARGETS,
   type TargetTable,
+  type PropertyType,
 } from './bindable-properties';
 import { blinkPhase } from './blink';
 import { convertResult, sampleGradient, type Conversion, type LiveValue } from './convert-result';
@@ -811,11 +812,14 @@ function withProps<I extends Exclude<Item, { kind: 'Opaque' }>>(item: I, props: 
   return props === item.props ? item : { ...item, props };
 }
 
-function childBox(child: Item): Box | null {
+export function childBox(child: Item): Box | null {
+  return child.props['Visible'] === false ? null : writtenBox(child);
+}
+
+export function writtenBox(child: Item): Box | null {
   if (child.kind === 'Layer') return null;
   const props = child.kind === 'Opaque' ? opaqueBoxKeys(child.props) : child.props;
-  const { Visible, Left, Top, Width, Height } = props;
-  if (Visible === false) return null;
+  const { Left, Top, Width, Height } = props;
   return Left === undefined || Top === undefined || Width === undefined || Height === undefined
     ? null
     : { left: Left, top: Top, width: Width, height: Height };
@@ -868,58 +872,63 @@ function withValues<P extends object>(props: P, values: ReadonlyMap<string, Live
   return values.size === 0 ? props : Object.assign({ ...props }, Object.fromEntries(values));
 }
 
+export function checkedBinding(
+  binding: Binding,
+  property: string,
+  targets: TargetTable,
+): { reason: string } | { type: PropertyType; binding: Exclude<Binding, { kind: 'Opaque' }> } {
+  if (binding.kind === 'Opaque') {
+    const mode = binding.props['Mode'];
+    return { reason: `binding Mode ${JSON.stringify(mode ?? null)} is not one SimHub knows` };
+  }
+  const type = targets.get(property);
+  if (type === undefined) {
+    return { reason: 'the item has no such property, so SimHub ignores this binding' };
+  }
+  if (type === 'unbindable') {
+    return {
+      reason:
+        'SimHub cannot bind this property (not text, number, true/false, colour or brush), so it ignores this binding',
+    };
+  }
+  const { Formula } = binding.props;
+  const interpreter = Formula?.Interpreter ?? 0;
+  if (interpreter === 1) {
+    return { reason: 'JavaScript formulas are not supported; the written value is kept' };
+  }
+  if (interpreter !== 0) {
+    return {
+      reason: `formula Interpreter ${String(interpreter)} is unknown; the written value is kept`,
+    };
+  }
+  if (binding.kind === 'ColorGradient' && type !== 'Color') {
+    return {
+      reason:
+        'a colour scale (Mode 4) only applies to a colour property, so SimHub ignores this binding',
+    };
+  }
+  return { type, binding };
+}
+
 /**
  * Computes one binding of `owner` (an item's props or a sub-object) into `values`; leaves `values`
  * alone when SimHub would not set it.
  */
 function applyBinding(
-  binding: Binding,
+  input: Binding,
   property: string,
   targets: TargetTable,
   owner: object,
   site: Site,
   values: Map<string, LiveValue>,
 ): void {
-  if (binding.kind === 'Opaque') {
-    const mode = binding.props['Mode'];
-    report(site, property, `binding Mode ${JSON.stringify(mode ?? null)} is not one SimHub knows`);
+  const checked = checkedBinding(input, property, targets);
+  if ('reason' in checked) {
+    report(site, property, checked.reason);
     return;
   }
-  const type = targets.get(property);
-  if (type === undefined) {
-    report(site, property, 'the item has no such property, so SimHub ignores this binding');
-    return;
-  }
-  if (type === 'unbindable') {
-    report(
-      site,
-      property,
-      'SimHub cannot bind this property (not text, number, true/false, colour or brush), so it ignores this binding',
-    );
-    return;
-  }
+  const { type, binding } = checked;
   const { Formula } = binding.props;
-  const interpreter = Formula?.Interpreter ?? 0;
-  if (interpreter === 1) {
-    report(site, property, 'JavaScript formulas are not supported; the written value is kept');
-    return;
-  }
-  if (interpreter !== 0) {
-    report(
-      site,
-      property,
-      `formula Interpreter ${String(interpreter)} is unknown; the written value is kept`,
-    );
-    return;
-  }
-  if (binding.kind === 'ColorGradient' && type !== 'Color') {
-    report(
-      site,
-      property,
-      'a colour scale (Mode 4) only applies to a colour property, so SimHub ignores this binding',
-    );
-    return;
-  }
   const key = bindingKey(site.key, `${site.prefix}${property}`);
   const state = bindingState(site.frame.formulas.state, key, binding[ADDED_BINDING]);
   if (!site.frame.frozen) {

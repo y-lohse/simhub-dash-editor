@@ -6,6 +6,10 @@ import { formulaTokens } from './formula-tokens';
 
 const types = new Map(standardInputs.map((input) => [input.fullName, input.type]));
 
+export function formulaInput(name: string): InputUse {
+  return { name, type: types.get(name) ?? 'unknown', uses: [] };
+}
+
 /**
  * The inputs a formula reads, in the order first written. Read from its tokens, not its tree, so
  * that they stay listed while the formula is incomplete.
@@ -31,5 +35,5 @@ export function formulaInputs(source: string): InputUse[] {
       add(node.value);
     }
   });
-  return [...names].map((name) => ({ name, type: types.get(name) ?? 'unknown', uses: [] }));
+  return [...names].map(formulaInput);
 }

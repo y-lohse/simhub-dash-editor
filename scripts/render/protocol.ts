@@ -8,15 +8,17 @@ export interface RenderRequest {
   files: { path: string; base64: string }[];
   /** A widget's file name; null for the main dashboard, and with a live frame. */
   widget: string | null;
-  /** A screen name or 0-based index; null for every screen, and with a live frame. */
+  /** A screen name or 0-based index; null for every written screen or automatic live choice. */
   screen: string | null;
+  /** Crop to this item's surroundings by name or path. */
+  item?: string;
   /** Null to draw the files as written. */
   live: LiveFrameRequest | null;
 }
 
 /**
- * One frame of the main dashboard computed from fixed test values, on the screen it chooses for
- * `gameState` (the app's Auto). Plain data: the request reaches the page by value.
+ * One frame of the main dashboard computed from fixed test values, on a picked screen or Auto.
+ * Plain data: the request reaches the page by value.
  */
 export interface LiveFrameRequest {
   gameState: GameState;
