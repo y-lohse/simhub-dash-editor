@@ -1,11 +1,9 @@
 // Reading the picture files the user picked or dropped: what is taken, refused and warned about.
 import type { NewImage } from '../model/edit-images';
-import { readImageFile } from '../model/image-file';
+import { readPicture } from '../model/read-picture';
 import { decodeImageBitmap } from '../renderer/images';
 
-/** Above either, a picture is taken with a warning. */
-export const LARGE_PIXELS = 4096;
-export const LARGE_BYTES = 5 * 1024 * 1024;
+export { LARGE_PIXELS, LARGE_BYTES } from '../model/read-picture';
 
 export interface ReadPictures {
   readonly images: NewImage[];
@@ -24,28 +22,21 @@ export async function readPictures(files: readonly File[]): Promise<ReadPictures
       messages.push(`“${file.name}” cannot be read: ${String(error)}`);
       continue;
     }
-    const read = readImageFile(bytes);
-    if (!read.ok) {
-      messages.push(`“${file.name}” ${read.reason}.`);
+    const read = readPicture(file.name, bytes);
+    if ('error' in read) {
+      messages.push(read.error);
       continue;
     }
     try {
       (await decodeImageBitmap(bytes)).close();
     } catch {
-      const needs = read.image.extension === '.svg' ? ' An SVG needs an xmlns attribute.' : '';
+      const needs =
+        read.picture.image.extension === '.svg' ? ' An SVG needs an xmlns attribute.' : '';
       messages.push(`“${file.name}” cannot be read: the browser cannot draw it.${needs}`);
       continue;
     }
-    const { pixels } = read.image;
-    if (
-      bytes.length > LARGE_BYTES ||
-      (pixels !== null && Math.max(pixels.width, pixels.height) > LARGE_PIXELS)
-    ) {
-      messages.push(
-        `“${file.name}” is very large (more than ${String(LARGE_PIXELS)} pixels on a side, or more than 5 MB): SimHub may be slow to draw it.`,
-      );
-    }
-    images.push({ name: file.name, bytes, image: read.image });
+    if (read.warning) messages.push(read.warning);
+    images.push(read.picture);
   }
   return { images, messages };
 }

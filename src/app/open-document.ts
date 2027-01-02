@@ -1,9 +1,16 @@
 import type { DashboardPackage, PackageFile } from '../model/dashboard';
 import { withNeededImages } from '../model/edit-images';
 import { withPreviewPictures } from '../model/preview-pictures';
-import { NOTHING_KEPT, withEditorFile, type KeptData, type LoadedDashboard } from './editor-file';
+import { NOTHING_KEPT, withEditorFile, type LoadedDashboard } from './editor-file';
 import { fromStoredGuides, NO_GUIDES, toStoredGuides, type Guides } from './guides';
-import { changedTo, startHistory, type Gesture, type History, type Version } from './history';
+import {
+  changedTo,
+  startHistory,
+  type Gesture,
+  type History,
+  type Source,
+  type Version,
+} from './history';
 import type { OpenedPlace, OpenResult } from './known-files';
 import type { RestoreResult } from './stored-dashboard';
 import { newTestState, type TestState } from './test-state';
@@ -12,53 +19,60 @@ import { newTestState, type TestState } from './test-state';
 export interface OpenDocument {
   readonly id: number;
   readonly history: History;
-  /** What import reported. */
-  readonly warnings: readonly string[];
-  /** What the editor's own file holds besides the guides; null when it cannot be written. */
-  readonly keptData: KeptData | null;
   /** The `savedPackage` last exported, opened or saved to the user's files; null when none is known. */
   readonly exported: DashboardPackage | null;
-  /** The version that the preview pictures in its files show; null when they show an earlier one. */
-  readonly pictured: DashboardPackage | null;
   readonly testState: TestState;
   /** The user's folder or file it is saved to; null when it is kept in the browser only. */
   readonly place: OpenedPlace | null;
   /** The latest pictures made for the user's files, and the version they show. */
-  readonly drawn: { readonly of: DashboardPackage; readonly files: readonly PackageFile[] } | null;
+  readonly drawn: ReadonlyMap<
+    Source,
+    { readonly of: DashboardPackage; readonly files: readonly PackageFile[] }
+  >;
+}
+
+type Loaded = LoadedDashboard & { opened?: OpenedPlace | null };
+
+function sourceOf(
+  { warnings, keptData, opened }: Loaded,
+  pictured: DashboardPackage | null,
+): Source {
+  return { warnings, keptData, pictured, originals: opened?.originals ?? new Map() };
 }
 
 /** A dashboard just opened from the user's files. */
 export function newDocument(
   id: number,
-  { dashboardPackage, guides, keptData, warnings }: LoadedDashboard,
+  loaded: Loaded,
+  pictured: DashboardPackage | null = loaded.dashboardPackage,
 ): OpenDocument {
-  const history = startHistory(dashboardPackage, guides);
+  const history = startHistory(loaded.dashboardPackage, loaded.guides, sourceOf(loaded, pictured));
   return {
     id,
     history,
-    warnings,
-    keptData,
-    exported: savedPackage({ history, keptData }),
-    pictured: dashboardPackage,
+    exported: savedPackage({ history }),
     testState: newTestState(),
-    place: null,
-    drawn: null,
+    place: loaded.opened ?? null,
+    drawn: new Map(),
   };
 }
 
 /** A dashboard made here, which no file of the user holds yet. */
 export function createdDocument(id: number, dashboardPackage: DashboardPackage): OpenDocument {
   const made = { dashboardPackage, guides: NO_GUIDES, keptData: NOTHING_KEPT, warnings: [] };
-  return { ...newDocument(id, made), exported: null, pictured: null };
+  return { ...newDocument(id, made, null), exported: null };
 }
 
 /** The dashboard saved in the browser, as the first one of the page: `id` 0. */
 export function restoredDocument(restored: RestoreResult & { ok: true }): OpenDocument {
-  const document = newDocument(0, restored);
+  const document = newDocument(
+    0,
+    restored,
+    restored.oldPictures ? null : restored.dashboardPackage,
+  );
   return {
     ...document,
     exported: restored.unexported ? null : document.exported,
-    pictured: restored.oldPictures ? null : document.pictured,
     testState: restored.testState,
   };
 }
@@ -71,11 +85,10 @@ const withFile = new WeakMap<Version, DashboardPackage>();
  */
 export function savedPackage({
   history: { present },
-  keptData,
-}: Pick<OpenDocument, 'history' | 'keptData'>): DashboardPackage {
+}: Pick<OpenDocument, 'history'>): DashboardPackage {
   const known = withFile.get(present);
   if (known !== undefined) return known;
-  const result = withEditorFile(present.dashboardPackage, present.guides, keptData);
+  const result = withEditorFile(present.dashboardPackage, present.guides, present.source.keptData);
   withFile.set(present, result);
   return result;
 }
@@ -87,24 +100,23 @@ export function hasUnexportedChanges(document: OpenDocument): boolean {
 
 /** Whether the dashboard is as its preview pictures show it, so that they are exported as they are. */
 export function picturesAreCurrent(document: OpenDocument): boolean {
-  return document.history.present.dashboardPackage === document.pictured;
+  const { dashboardPackage, source } = document.history.present;
+  return dashboardPackage === source.pictured;
 }
 
 /** Whether the pictures in `packageForFiles` show an earlier version. */
 export function filePicturesAreOld(document: OpenDocument): boolean {
-  return (
-    !picturesAreCurrent(document) &&
-    document.drawn?.of !== document.history.present.dashboardPackage
-  );
+  const { dashboardPackage, source } = document.history.present;
+  return !picturesAreCurrent(document) && document.drawn.get(source)?.of !== dashboardPackage;
 }
 
 const forFiles = new WeakMap<object, { present: DashboardPackage; result: DashboardPackage }>();
 
 /** `savedPackage` with its latest pictures; the same object while neither changes. */
 export function packageForFiles(document: OpenDocument): DashboardPackage {
-  const { drawn } = document;
+  const drawn = document.drawn.get(document.history.present.source);
   const present = savedPackage(document);
-  if (drawn === null || picturesAreCurrent(document)) return present;
+  if (drawn === undefined || picturesAreCurrent(document)) return present;
   const known = forFiles.get(drawn);
   if (known?.present === present) return known.result;
   const result = withPreviewPictures(present, drawn.files);
@@ -118,7 +130,9 @@ export function withDrawnPictures(
   of: DashboardPackage,
   files: readonly PackageFile[],
 ): OpenDocument | null {
-  return document?.id === id ? { ...document, drawn: { of, files } } : document;
+  if (document?.id !== id) return document;
+  const drawn = new Map(document.drawn).set(document.history.present.source, { of, files });
+  return { ...document, drawn };
 }
 
 /**
@@ -138,11 +152,13 @@ export function reloadedDocument(
           toStoredGuides(present.dashboardPackage, present.guides),
         )
       : loaded.guides;
-  return {
-    ...newDocument(id, { ...loaded, guides }),
-    testState: document.testState,
-    place: loaded.opened,
-  };
+  const source = sourceOf(loaded, loaded.dashboardPackage);
+  const history = changedTo(document.history, {
+    dashboardPackage: loaded.dashboardPackage,
+    guides,
+    source,
+  });
+  return { ...document, id, history, exported: savedPackage({ history }), place: loaded.opened };
 }
 
 /** The document after `exported` was downloaded or saved. */

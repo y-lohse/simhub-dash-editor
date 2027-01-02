@@ -73,3 +73,7 @@ function readInfo(bytes: Uint8Array): FontInfo | null {
 export function isTrueType(bytes: Uint8Array): boolean {
   return bytes[0] === 0 && bytes[1] === 1 && bytes[2] === 0 && bytes[3] === 0;
 }
+
+export function readableFont(bytes: Uint8Array): boolean {
+  return isTrueType(bytes) && fontInfo(bytes) !== null;
+}

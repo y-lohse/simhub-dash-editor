@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { itemAtPath } from '../model/containers';
 import { ITEM_ID, type DashboardPackage, type ItemId } from '../model/dashboard';
-import { addItem, newItem, newItemName, type NewItemKind } from '../model/new-items';
+import { placeNewItem, type NewItemKind } from '../model/new-items';
 import type { Box } from '../renderer/geometry';
 import type { AddTarget } from './add-target';
 import type { Gesture } from './history';
@@ -66,9 +66,8 @@ export function useAddItem({
 
   const place = (kind: NewItemKind, target: AddTarget, box: Box, drawn: boolean) => {
     const on = { fileName, screenIndex, container: target.container };
-    const item = newItem(kind, newItemName(dashboardPackage, on, kind), box, drawn, offeredFonts);
     // Worked out once, as React may apply an edit twice and both must give the same ids.
-    const added = addItem(dashboardPackage, on, item);
+    const added = placeNewItem(dashboardPackage, on, kind, box, drawn, offeredFonts);
     const version = added.dashboardPackage;
     const gesture = Symbol();
     onEdit((current) => (current === dashboardPackage ? version : current), gesture);

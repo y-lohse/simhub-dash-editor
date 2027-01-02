@@ -12,7 +12,7 @@ import type { NumberControl, Setting } from './setting-table';
 /** An item a field edits, as it was when the field was drawn. */
 export interface EditedItem {
   readonly item: Item;
-  readonly location: ItemLocation;
+  readonly location: Pick<ItemLocation, 'fileName' | 'screenIndex' | 'path'>;
 }
 
 type ItemKey = ItemId | string;

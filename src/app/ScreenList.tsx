@@ -1,3 +1,4 @@
+import { screenLabel } from '../model/edit-screens';
 import { Box, Group, Text, Tree } from '@mantine/core';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { DashboardFile } from '../model/dashboard';
@@ -16,6 +17,8 @@ import { INDENT } from './use-tree-drag';
 import { useItemDrop } from './use-item-drop';
 import { useRowRename } from './use-row-rename';
 import { useScreenDrag, type DropLine } from './use-screen-drag';
+
+export { screenLabel } from '../model/edit-screens';
 
 interface Props {
   file: DashboardFile;
@@ -308,8 +311,4 @@ function ScreenRow({
       </li>
     </ItemMenu>
   );
-}
-
-export function screenLabel(name: string | undefined, index: number): string {
-  return name === undefined || name === '' ? `Screen ${String(index + 1)}` : name;
 }

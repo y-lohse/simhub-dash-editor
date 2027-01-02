@@ -234,6 +234,19 @@ function isTopLevel(path: string): boolean {
   return !path.includes('/');
 }
 
+/** Never read, so never changed or deleted either. */
+export function isLeftAlone(path: string, name: string): boolean {
+  return (
+    name.startsWith('.') ||
+    // Chrome's own while it writes the file beside it.
+    name.endsWith('.crswap') ||
+    path.toLowerCase() === '_backups' ||
+    // Import would take it for a folder.
+    name.includes('\\') ||
+    isOsJunk(path)
+  );
+}
+
 const osJunkNames = new Set(['.ds_store', 'thumbs.db', 'desktop.ini']);
 
 /** Whether the system made the file by itself, such as `.DS_Store`. */

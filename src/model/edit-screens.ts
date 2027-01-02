@@ -6,7 +6,7 @@ import type { DashboardFile, DashboardPackage, Screen } from './dashboard';
 import { updateFile } from './edit-dashboard';
 import { asNewItem } from './item-identity';
 import { newScreen } from './new-dashboard';
-import { asNewScreen } from './screen-identity';
+import { asNewScreen, screenIdentity } from './screen-identity';
 import { withScreenMetadata } from './screen-metadata';
 import { renumberWidgets, type Renumbered } from './widget-screen-numbers';
 
@@ -24,6 +24,22 @@ export function addScreen(
   const screens = screensOf(dashboardPackage, fileName);
   const added = asNewScreen(newScreen(numberedName(screens), screenId));
   return changed(dashboardPackage, fileName, [...screens, added], screens.length, (i) => i);
+}
+
+export function screenCopy(
+  pkg: DashboardPackage,
+  fileName: string,
+  index: number,
+  screenId: string,
+) {
+  const change = duplicateScreen(pkg, fileName, index, screenId);
+  const identity = (current: DashboardPackage, i: number) =>
+    screenIdentity(screensOf(current, fileName)[i], i);
+  const pair = [
+    identity(pkg, index),
+    identity(change.dashboardPackage, change.screenIndex),
+  ] as const;
+  return { change, pair };
 }
 
 /** A copy of the screen right after it, with its own ids. `screenId` is a new GUID. */
@@ -138,4 +154,20 @@ function numberedName(screens: readonly Screen[]): string {
 
 function names(screens: readonly Screen[]): Set<string> {
   return new Set(screens.flatMap((screen) => screen.Name ?? []));
+}
+
+export function screenLabel(name: string | undefined, index: number): string {
+  return name === undefined || name === '' ? `Screen ${String(index + 1)}` : name;
+}
+
+/** The widgets whose formula gives a screen number that may now name another screen. */
+export function formulaNotice({ dashboardPackage, byFormula }: ScreensChanged): string | null {
+  if (byFormula.length === 0) return null;
+  const { main, widgets } = dashboardPackage;
+  const names = byFormula.map(({ name, fileName, screenIndex }) => {
+    const file = [main, ...widgets].find((candidate) => candidate.fileName === fileName);
+    const screen = screenLabel(file?.dashboard.Screens?.[screenIndex]?.Name, screenIndex);
+    return `“${name === '' ? 'unnamed widget' : name}” (${fileName}, ${screen})`;
+  });
+  return `A formula gives the screen number of ${names.join(', ')}, so it could not follow the screens. Check the formula.`;
 }

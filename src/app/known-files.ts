@@ -33,7 +33,7 @@ export interface OpenedPlace {
   /** What a save that did not end was writing. */
   readonly planned: readonly PlannedChange[];
   /** The bytes that were opened, for writing them back when a change is undone, by `originalKey`. */
-  readonly originals: ReadonlyMap<string, Uint8Array>;
+  readonly originals: ReadonlyMap<string, { bytes: Uint8Array; digest: string }>;
 }
 
 export const originalKey = ({ path, content }: { path: string; content: string }) =>
@@ -51,12 +51,13 @@ export async function openPlace(place: Place): Promise<OpenResult> {
   const { dashboardPackage, guides, keptData } = loaded;
   const written = writtenDashboard(withEditorFile(dashboardPackage, guides, keptData));
   const outputs = await place.outputs(written);
-  const originals = new Map<string, Uint8Array>();
+  const originals = new Map<string, { bytes: Uint8Array; digest: string }>();
   const known = await Promise.all(
     files.map(async ({ path, lastModified, size, bytes }): Promise<KnownFile> => {
       const content = outputs.find((output) => output.path === path)?.content ?? null;
-      if (content !== null) originals.set(originalKey({ path, content }), bytes);
-      return { path, lastModified, size, digest: await digest(bytes), content };
+      const hash = await digest(bytes);
+      if (content !== null) originals.set(originalKey({ path, content }), { bytes, digest: hash });
+      return { path, lastModified, size, digest: hash, content };
     }),
   );
   return { ...loaded, opened: { place, known, planned: [], originals } };
@@ -158,18 +159,61 @@ export interface Unsaved {
  */
 export function unsavedChanges(
   outputs: readonly OutputFile[],
-  known: readonly KnownFile[],
+  known: readonly Pick<KnownFile, 'path' | 'content' | 'digest'>[],
   isDashboards: Place['isDashboards'],
+  originals: OpenedPlace['originals'] = new Map(),
 ): Unsaved {
   return {
     writes: outputs.filter(({ path, content }) => {
       const before = known.find((file) => file.path === path);
-      return before?.content !== content && (before?.content !== null || isDashboards(path));
+      if (!isDashboards(path)) return false;
+      // Two loads can give identical model content but different JSON layout or zip bytes.
+      const original = originals.get(originalKey({ path, content }));
+      return (
+        before?.content !== content || (original !== undefined && before.digest !== original.digest)
+      );
     }),
     removals: known
       .filter(
-        ({ path, content }) => content !== null && !outputs.some((each) => each.path === path),
+        ({ path, content }) =>
+          isDashboards(path) && content !== null && !outputs.some((each) => each.path === path),
       )
       .map(({ path }) => path),
   };
+}
+
+export async function folderOutputs({ files, main }: WrittenDashboard): Promise<OutputFile[]> {
+  // The dashboard last, as it names the others.
+  const ordered = [
+    ...files.filter(({ path }) => path !== main),
+    ...files.filter(({ path }) => path === main),
+  ];
+  return Promise.all(
+    ordered.map(async ({ path, bytes }) => ({
+      path,
+      content: await digest(bytes),
+      bytes: () => Promise.resolve(bytes),
+    })),
+  );
+}
+
+export const sameOnSomeDisks = (a: string, b: string) =>
+  a.normalize().toLowerCase() === b.normalize().toLowerCase();
+
+/** A string means remove the old name, before its replacement on case-insensitive disks. */
+export function saveOrder<T extends { path: string }>(
+  files: readonly T[],
+  removals: readonly string[],
+): (T | string)[] {
+  const left = new Set(removals);
+  const steps: (T | string)[] = [];
+  for (const file of files) {
+    for (const old of left)
+      if (sameOnSomeDisks(old, file.path)) {
+        steps.push(old);
+        left.delete(old);
+      }
+    steps.push(file);
+  }
+  return [...steps, ...left];
 }

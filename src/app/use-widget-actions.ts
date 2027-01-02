@@ -6,6 +6,7 @@ import {
   deleteWidget,
   duplicateWidget,
   renameWidget,
+  widgetRenameNotice,
   widgetNameProblem,
   widgetsByFormula,
 } from '../model/edit-widgets';
@@ -82,7 +83,7 @@ export function useWidgetActions({
       if (byFormula.length === 0) return;
       setNotice({
         version: after,
-        text: `The widget is now called “${name}”. A formula gives the widget file of ${byFormula.join('; ')}. Check that it does not give the old name.`,
+        text: widgetRenameNotice(name, byFormula),
       });
     },
     [dashboardPackage, apply],

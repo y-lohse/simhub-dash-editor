@@ -198,7 +198,7 @@ describe('editDocument', () => {
     const after = editDocument(document, 3, () => edited);
     expect(after?.history.present.dashboardPackage).toBe(edited);
     expect(after?.id).toBe(3);
-    expect(after?.warnings).toBe(document.warnings);
+    expect(after?.history.present.source.warnings).toBe(document.history.present.source.warnings);
   });
 
   it('is the same object when the edit changes nothing', () => {

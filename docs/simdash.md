@@ -1,8 +1,135 @@
-# Reading dashboards with `simdash`
+# Reading and changing dashboards with `simdash`
 
-[Install from a clone](../README.md#command-line). A dashboard is a folder or a `.simhubdash` file. Quote paths and names with spaces. The editor can stay open. No command changes dashboard files or contacts a server.
+[Install from a clone](../README.md#command-line). A dashboard is a folder or a `.simhubdash` file. Quote paths and names with spaces. The editor can stay open. No command contacts a server.
 
 Use `simdash <command> --help` for an example. Add `--json` for data instead of text. Diagnostics go to stderr. Failure exits nonzero; `check` still prints findings when it finds errors.
+
+## `simdash run <dashboard> <file|-> [--dry-run] [--allow-errors] [--json]`
+
+**Changes are saved by default.** Add `--dry-run` to preview without creating files, directories or backups. Remove it to apply the changes. No browser is needed. The destination’s parent must exist. If the editor has the dashboard open, focus it to load the disk version as one undo step. If both sides changed, choose which to keep in the editor.
+
+### Backups and restoring by hand
+
+Before replacing or deleting files, `simdash` saves their exact bytes in a ZIP. The path is printed as `Backup:` or returned in `backup` with `--json`. A preview, creation or edit with nothing to replace or delete has no backup (`null`). The last 20 backups across dashboards are kept under `simdash/backups` in `~/Library/Application Support` on macOS, `%LOCALAPPDATA%` on Windows or `$XDG_DATA_HOME` (default `~/.local/share`) on Linux.
+
+1. Stop other writers, close the editor after resolving any unsaved changes, and make a separate copy of the current dashboard. Extract the backup outside the dashboard.
+2. Check the destination in `restore.json`. For a folder, move aside files listed under `added` **before** restoring old names, including case-only renames. Check for later edits first. Copy the contents of `originals/` over the dashboard, keeping relative paths. For an archive, replace the `.simhubdash` with the one in `originals/`.
+3. Reopen the dashboard. To undo a creation, move the new folder or archive aside instead.
+
+Validation or backup failure leaves the dashboard alone. Files are checked again before saving and replaced individually. On POSIX systems, replacements and renames keep the original owner, group and read/write/execute permissions. The tool does not copy custom ACLs or extended attributes. New files require hard links. Avoid simultaneous saves: a change between the last read and replacement can still be lost. An interrupted folder save can leave a mix of versions. On a write error the command tries to roll back without overwriting newer edits. Inspect the files and reported backup before retrying.
+
+### Batch format
+
+Read a non-empty UTF-8 JSON array from a file, or from standard input with `-`. Changes run in order, and each selector sees the result of earlier changes. A refusal stops the batch with a one-based change number on stderr. No partial result is returned. `--allow-errors` permits errors in NCalc formulas only; it does not relax setting names, binding support, types, ranges or locks.
+
+Save this as `changes.json` and run `simdash run "Race Dash" changes.json --dry-run --json`. The destination must not exist for `create`. For an existing dashboard, omit `create` and select screens in that dashboard.
+
+```json
+[
+  {"op":"create","name":"Race Dash","width":1280,"height":720},
+  {"op":"addScreen","name":"Pits"},
+  {"op":"addVariable","name":"Speed","formula":"round([SpeedKmh], 0)"},
+  {"op":"addItem","screen":"Main","kind":"TextItem","name":"Speed readout","left":40,"top":80},
+  {"op":"set","item":"Speed readout","setting":"Text","formula":"[variable.Speed]"},
+  {"op":"align","items":["Speed readout"],"alignment":"centre"}
+]
+```
+
+The result counts requested operations, including no-ops, and lists only findings introduced between the original and final dashboard. Renaming or reordering an item does not itself repeat its old findings. Use `check` for the whole report. JSON example: `{"dryRun":true,"changes":1,"operations":{"addScreen":1},"backup":null,"findings":[]}`. Each finding has the same fields as `check`. New edit warnings go to stderr. Findings are advisory; a formula explicitly allowed with `--allow-errors` can appear as an error finding without failing the run.
+
+### Single item commands
+
+These accept `--widget FILE`, `--screen NAME|INDEX`, `--dry-run`, `--allow-errors` and `--json`. They are shortcuts for the operations below. Each invocation starts from disk, not a previous preview.
+
+```sh
+simdash add Dash TextItem --name Speed --screen Main --dry-run
+simdash set Dash Speed FontSize 64 --dry-run
+simdash set Dash Speed Text '"km/h"' --dry-run
+simdash set Dash Speed Text --formula '[SpeedKmh]' --dry-run
+simdash move Dash Speed 40 80 --dry-run
+simdash delete Dash Speed Gear --dry-run
+```
+
+`add <dashboard> <kind> [--name NAME]` adds an item. `set <dashboard> <item> <setting>` takes either a JSON value (quote strings as JSON) or `--formula EXPRESSION`. `move <dashboard> <item> <left> <top>` sets absolute `Left` and `Top` in the container as one change. Put options before `--` for negative positional values, e.g. `simdash move Dash Speed --dry-run -- -10 20`. `delete <dashboard> <item>...` takes one or more items.
+
+### JSON operation fields
+
+Each object requires `op`; **only** the listed fields are accepted. `?` means optional. Use JSON numbers for dimensions, coordinates and indices, booleans for switches, strings for names, paths, formulas and file names. All indices start at zero. Selectors:
+
+- `widget?` selects an existing widget by filename including `.djson`; omit for the main file. It is available on screen, item, variable and picture operations. `renameWidget` requires it.
+- `screen?` selects a screen by name or index, default `0`. A numeric string first matches a name. Use a numeric index to disambiguate.
+- `item` and `container` are strings: a dotted path such as `"0.1"` takes precedence over a name. A repeated name gives an error listing paths. `items` is a non-empty array of distinct selectors for siblings. Copying, ordering, grouping and deletion use file order, not argument order.
+
+| `op` | Fields besides `op` | Meaning |
+| --- | --- | --- |
+| `create` | `name`, `width`, `height` | First operation on a missing destination. Whole dimensions 1–8192. Starts with Main. |
+| `addScreen` | `widget?`, `name?` | Append a screen, automatically numbered if unnamed. |
+| `renameScreen` | `widget?`, `screen?`, `name` | Rename the selected screen. |
+| `duplicateScreen` | `widget?`, `screen?`, `name?` | Copy after the original, including independent guides. |
+| `moveScreen` | `widget?`, `screen?`, `to` | Destination index after the move. |
+| `deleteScreen` | `widget?`, `screen?` | Cannot delete the last screen of a file. |
+| `renameWidget` | `widget`, `name` | New name without `.djson`. Updates references written as values; check warnings about formula references. |
+
+All item operations accept `widget?`, `screen?` in addition to the following fields:
+
+| `op` | Item fields | Meaning |
+| --- | --- | --- |
+| `addItem` | `kind`, `name?`, `container?`, `left?`, `top?`, `width?`, `height?` | Add at the front. Defaults: screen, (0,0), editor size and first free name. |
+| `set` | `item`, `setting`, either `value` or `formula`, `format?`, `scale?` | See below. |
+| `move` | `item`, `left`, `top` | Set both coordinates in the container. Locks and group layout can prevent movement. |
+| `renameItem` | `item`, `name` | Rename even an unsupported item. |
+| `duplicateItems` | `items` | Copy with free names and new identities. |
+| `deleteItems` | `items` | Refuses locks, including locked descendants. |
+| `group` | `items`, `kind?`, `name?` | Wrap in `GroupItem` (default) or `Layer`. |
+| `ungroup` | `items` | Remove group or layer wrappers, keeping their children. |
+| `order` | `items`, `order` | `front`, `forward`, `backward` or `back`. |
+| `align` | `items`, `alignment` | `left`, `centre`, `right`, `top`, `middle` or `bottom`. One item aligns to its container. |
+| `distribute` | `items`, `direction` | `horizontally` or `vertically`; at least three drawn items. |
+
+Kinds: `TextItem`, `RectangleItem`, `EllipseItem`, `ImageItem`, `GradientItem`, `LinearGaugeItem`, `ArcGaugeItem`, `ButtonItem`, `WidgetItem`, `GroupItem`, `Layer`. Empty groups and layers are added on the screen without `container` or box fields; set applicable coordinates afterwards. New text defaults to the first offered bundled font or Segoe UI. An explicit width or height disables automatic sizing for a new widget. Layout uses the written screen, not a live frame.
+
+### Values and formulas
+
+Use `simdash reference TextItem FontSize` or another kind and key for types, options and bounds. Use the exact setting name, including sub-objects such as `TextPadding.PaddingLeft`. A `value` edit preserves an existing formula. `set` and `move` warn on stderr when a formula still controls the live value, including in a dry run. To use fixed text, first remove the binding with `{"op":"set","item":"Speed","setting":"Text","formula":null}`, then set `value`. `formula` takes NCalc text or `null` to remove the binding. `format` is a string for text formulas only. `scale` is for colour formulas only: give `null` to remove the scale or an object with any of `StartColor`, `StartColorValue`, `EnableMiddleColor`, `MiddleColor`, `MiddleColorValue`, `EndColor`, `EndColorValue`. Use `#AARRGGBB` for scale colours, a boolean for the switch and numbers for the thresholds. A new scale defaults to blue–red over 0–100.
+
+Examples for items already present, not a single batch to apply to the empty dashboard:
+
+```json
+[
+  {"op":"set","item":"0.1","setting":"BorderStyle.BorderTop","value":2},
+  {"op":"set","item":"Speed","setting":"TextColor","value":"#FFAA00"},
+  {"op":"set","item":"Speed","setting":"Text","formula":"[SpeedKmh]","format":"0.0"},
+  {"op":"set","item":"Speed","setting":"TextColor","formula":"[Rpms]","scale":{"EndColorValue":8000}},
+  {"op":"set","item":"Speed","setting":"Left","formula":null},
+  {"op":"set","item":"Logo","setting":"Image","value":"flag"},
+  {"op":"set","item":"Dial","setting":"FileName","value":"Dial.djson"},
+  {"op":"set","item":"Dial","setting":"InitialScreenIndex","value":0},
+  {"op":"set","item":"Dial","setting":"Variables.Speed","formula":"[SpeedKmh]"},
+  {"op":"set","item":"Button","setting":"SimulatedKeyV2","value":{"KeyCode":65,"Ctrl":true}},
+  {"op":"set","item":"Gradient","setting":"Color","value":{"direction":"Top to bottom","stops":[{"color":"#112233","offset":0},{"color":"#ABCDEF","offset":1}]}}
+]
+```
+
+- Colours accept six or eight hex digits (alpha first), with or without `#`. Choices take their stored values, e.g. `"Bold"` or `1`, not translated labels.
+- Picture fields take a picture name; `""` or `"None"` clears it. Widgets take a file name, an existing screen index, or a received variable under `Variables.NAME` (formula only).
+- `SimulatedKeyV2` also accepts `none`, `simhub`, `input`, `role` or `key`. A recorded key has integer `KeyCode` and optional boolean `Ctrl`, `Shift`, `Alt`, `Win`.
+- A gradient takes `direction` or `stops` or both. Directions: `Left to right`, `Right to left`, `Top to bottom`, `Bottom to top`, `Diagonal down`, `Diagonal up`. Give at least two stops with `color` and `offset` from 0 to 1.
+
+### Variables and resources
+
+| `op` | Fields besides `op` | Meaning |
+| --- | --- | --- |
+| `addVariable` | `widget?`, `name?`, `formula?`, `flags?` | Add with a free name if omitted. |
+| `changeVariable` | `widget?`, `variable`, `name?`, `formula?`, `flags?` | Change at least one field. Renaming also updates reads. |
+| `moveVariable` | `widget?`, `variable`, `to` | Destination index. |
+| `deleteVariable` | `widget?`, `variable` | Remove by name or index. |
+| `addFont` | `file` | Bundle a readable TrueType file. |
+| `addPicture` | `widget?`, `file`, `name?` | PNG, JPG or SVG. Defaults to a free name based on the filename. |
+| `renamePicture` | `widget?`, `picture`, `name` | Current and desired picture names. Select a widget to resolve an ambiguous name. |
+
+`variable` takes a case-insensitive name or numeric index. `flags` is an object of booleans: `EvaluateOnlyOnce`, `EvaluateBeforeScreenRoles`, `OverrideWithParentDashboardVariableWhenAvailable`. Example: `{"op":"changeVariable","variable":"Speed","flags":{"EvaluateOnlyOnce":true}}`.
+
+Resource paths must be relative to and resolve inside the JSON file's directory (standard input: current working directory). Use local files, e.g. `{"op":"addFont","file":"assets/Display.ttf"}` or `{"op":"addPicture","file":"assets/flag.png"}`. The tool reads picture headers without a browser decode. Picture renaming updates written references and matching string literals in NCalc image bindings and variable formulas. Check dynamic names and any warnings about formulas it cannot rewrite.
 
 ## `simdash show <dashboard> [--widget FILE] [--screen NAME|INDEX] [--item NAME|PATH]`
 

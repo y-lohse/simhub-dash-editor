@@ -20,7 +20,7 @@ simdash render fixtures/to-confirm.simhubdash --out pictures
 
 This builds `simdash` with Vite and links it into npm’s global bin directory. Keep the clone and rerun `npm run simdash:install` after updating it. For rendering, install Google Chrome or run `npx playwright install chromium`.
 
-See the [command list](docs/simdash.md) for formulas, checks, live pictures and JSON output. These commands do not change dashboard files.
+See the [command list](docs/simdash.md) for formulas, checks, live pictures and JSON output. Change commands save by default; use `--dry-run` to preview them.
 
 ## Development
 

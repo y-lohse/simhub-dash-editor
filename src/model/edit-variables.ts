@@ -5,10 +5,12 @@ import type { Dashboard, DashboardPackage, DashboardVariable } from './dashboard
 import { updateFile } from './edit-dashboard';
 import { asNewVariable, indexOfVariable, variableIdentity } from './variable-identity';
 
-export type VariableFlag =
-  | 'EvaluateOnlyOnce'
-  | 'EvaluateBeforeScreenRoles'
-  | 'OverrideWithParentDashboardVariableWhenAvailable';
+export const VARIABLE_FLAGS = [
+  'EvaluateOnlyOnce',
+  'EvaluateBeforeScreenRoles',
+  'OverrideWithParentDashboardVariableWhenAvailable',
+] as const;
+export type VariableFlag = (typeof VARIABLE_FLAGS)[number];
 
 /** Why the variable at `index` (-1 for a new one) cannot be called `name`; null when it can. */
 export function variableNameProblem(

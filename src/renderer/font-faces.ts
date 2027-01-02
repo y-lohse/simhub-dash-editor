@@ -1,6 +1,6 @@
 import { parse, type Font, type FontTables } from 'opentype.js';
 import type { FontFile } from '../model/dashboard';
-import { fontFamilies } from '../model/edit-fonts';
+import { offeredFonts } from '../model/edit-fonts';
 import { deriveWwsFamily, type WwsFamily } from '../model/font-family';
 import {
   descriptorsOf,
@@ -112,9 +112,7 @@ export async function loadFonts(fonts: FontFile[], fontSet: FontFaceSet): Promis
       derived !== null && !names.has(derived.family.toLowerCase()) ? derived.result : null;
     if (alias !== null) register(alias);
   }
-  const offered = new Set(
-    fontFamilies(fonts.filter((_, i) => loaded[i]?.direct?.ok)).map(({ name }) => name),
-  );
+  const offered = offeredFonts(fonts.filter((_, i) => loaded[i]?.direct?.ok));
   function register(result: FaceResult): void {
     if (!result.ok) {
       warnings.push(result.warning);
@@ -145,7 +143,7 @@ export async function loadFonts(fonts: FontFile[], fontSet: FontFaceSet): Promis
   return {
     families,
     simhubNames,
-    offered: [...offered].sort((a, b) => a.localeCompare(b)),
+    offered,
     lineMetrics: metrics,
     weights,
     faces,

@@ -1,6 +1,8 @@
+import { folderOutputs } from './known-files';
 // The user's own folder or .simhubdash file: docs/decisions/0044-saving-to-the-users-files.md.
-import { backupsInSimhubdash, isDashboardFile, isOsJunk } from '../model/dashboard-files';
+import { backupsInSimhubdash, isDashboardFile, isLeftAlone } from '../model/dashboard-files';
 import type { PackageFile } from '../model/dashboard';
+import { isFontLicence } from '../model/edit-fonts';
 import { digest } from './digest';
 import { loadFolder, loadSimhubdash, type LoadResult } from './load-dashboard';
 import type { WrittenDashboard } from './stored-dashboard';
@@ -48,23 +50,10 @@ function folderPlace(handle: FileSystemDirectoryHandle): Place {
     name: handle.name,
     handle,
     list: () => filesIn(handle, ''),
-    isDashboards: isDashboardFile,
+    isDashboards: (path) => isDashboardFile(path) || isFontLicence(path),
     load: (files) =>
       loadFolder(files.map(({ path, bytes }) => ({ path: `${handle.name}/${path}`, bytes }))),
-    outputs: async ({ files, main }) => {
-      // The dashboard last, as it names the others.
-      const ordered = [
-        ...files.filter(({ path }) => path !== main),
-        ...files.filter(({ path }) => path === main),
-      ];
-      return Promise.all(
-        ordered.map(async ({ path, bytes }) => ({
-          path,
-          content: await digest(bytes),
-          bytes: () => Promise.resolve(bytes),
-        })),
-      );
-    },
+    outputs: folderOutputs,
     write: async (path, bytes) => {
       const { folder, name } = await folderOf(handle, path);
       return writeFile(await folder.getFileHandle(name, { create: true }), bytes);
@@ -121,19 +110,6 @@ async function filesIn(folder: FileSystemDirectoryHandle, parent: string): Promi
     );
   }
   return (await Promise.all(found)).flat();
-}
-
-/** Never read, so never changed or deleted either. */
-function isLeftAlone(path: string, name: string): boolean {
-  return (
-    name.startsWith('.') ||
-    // Chrome's own while it writes the file beside it.
-    name.endsWith('.crswap') ||
-    path.toLowerCase() === '_backups' ||
-    // Import would take it for a folder.
-    name.includes('\\') ||
-    isOsJunk(path)
-  );
 }
 
 function diskFile(path: string, file: File): DiskFile {

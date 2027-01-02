@@ -364,3 +364,7 @@ function withNewValues(item: Item): Item {
   const DashboardVariables = Variables.DashboardVariables?.map(asNewVariable) ?? [];
   return { ...item, props: { ...item.props, Variables: { ...Variables, DashboardVariables } } };
 }
+
+export function widgetRenameNotice(name: string, byFormula: readonly string[]): string {
+  return `The widget is now called “${name}”. A formula gives the widget file of ${byFormula.join('; ')}. Check that it does not give the old name.`;
+}

@@ -1,3 +1,6 @@
+import { renameLiteral } from '../formula/string-literals';
+import { withDashboard } from './rename-variable';
+import { updateFile } from './edit-dashboard';
 // Where a dashboard names its images: docs/format/simhub-item-model.md, "Keys that name an image".
 import { isLibraryImage } from './button-item';
 import type { Dashboard, DashboardFile, DashboardPackage, Item } from './dashboard';
@@ -65,4 +68,39 @@ function renamed(value: unknown, from: string, to: string | null): unknown {
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Unlike a manual rename, a scripted rename also follows literal picture names in NCalc. */
+export function renameImageLiterals(
+  pkg: DashboardPackage,
+  from: string,
+  to: string,
+  scope: readonly string[] | null,
+) {
+  const files = [pkg.main, ...pkg.widgets];
+  const warnings: string[] = [];
+  const dashboardPackage = files.reduce(
+    (current, file) =>
+      updateFile(current, file.fileName, (own) => {
+        const replacements = new Map<object, string>();
+        namesInFile(own, files, IMAGE_KEY, 'Background', (formula, into, place, names) => {
+          if (scope && !scope.includes(into)) return;
+          if (!names.some((name) => name.toLowerCase() === from.toLowerCase())) return;
+          const source = formula['Expression'];
+          if (typeof source !== 'string') return;
+          const next =
+            (formula['Interpreter'] ?? 0) === 0 ? renameLiteral(source, from, to) : source;
+          if (next === source)
+            warnings.push(`Check ${place}: the picture name could not be rewritten.`);
+          else replacements.set(formula, next);
+        });
+        if (!replacements.size) return own;
+        return withDashboard(own, (object) => {
+          const Expression = replacements.get(object);
+          return Expression === undefined ? object : { ...object, Expression };
+        });
+      }),
+    pkg,
+  );
+  return { dashboardPackage, warnings };
 }

@@ -124,7 +124,7 @@ export function App() {
           return;
         }
         const document = newDocument(id, result);
-        void replaceWith({ ...document, place: result.opened }, 'open');
+        void replaceWith(document, 'open');
       });
   };
 
@@ -376,7 +376,7 @@ export function App() {
               dashboardPackage={opened.history.present.dashboardPackage}
               guides={opened.history.present.guides}
               onEditGuides={changeGuides}
-              warnings={opened.warnings}
+              warnings={opened.history.present.source.warnings}
               testState={opened.testState}
               onTestStateChange={onTestStateChange}
               saveStatus={saveStatus.kind === 'failed' ? saveStatus : SAVED}

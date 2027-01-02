@@ -60,7 +60,10 @@ export function useFileSaving(
   useLayoutEffect(() => {
     latest.current = opened;
     if (opened !== null && opened.id === current.current?.id) {
-      current.current.saver.change(packageForFiles(opened));
+      current.current.saver.change(
+        packageForFiles(opened),
+        opened.history.present.source.originals,
+      );
       return;
     }
     current.current?.saver.stop();
@@ -90,7 +93,7 @@ export function useFileSaving(
               : reloadedDocument(newId, now, loaded),
           );
         });
-        if (instead !== null && latest.current?.id === newId) {
+        if (latest.current?.id === newId) {
           setReloaded({ version: loaded.dashboardPackage, name });
         }
       },
@@ -169,7 +172,7 @@ export function useFileSaving(
     // Until the next change, which shows that it was seen.
     notice:
       reloaded !== null && reloaded.version === present
-        ? `“${reloaded.name}” was changed outside the editor. The new version is loaded.`
+        ? `“${reloaded.name}” was changed outside the editor. You can undo this load.`
         : null,
     dismiss: () => {
       setReloaded(null);

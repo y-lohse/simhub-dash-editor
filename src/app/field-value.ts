@@ -106,7 +106,7 @@ function look(setting: Setting, value: SettingValue | null): SettingValue | null
   }
 }
 
-function isValueOf(setting: Setting, value: unknown): value is SettingValue {
+export function isValueOf(setting: Setting, value: unknown): value is SettingValue {
   switch (setting.control) {
     case 'number':
     case 'screen':
