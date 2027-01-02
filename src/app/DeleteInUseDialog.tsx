@@ -1,19 +1,18 @@
 import { Button, Group, List, Modal, ScrollArea, Stack, Text } from '@mantine/core';
-import type { ReactNode } from 'react';
 import type { NameRef } from '../model/names-in-files';
+import { afterDeleting } from './delete-in-use';
 
 interface Props {
   /** What is used and to be deleted; null while there is no question. */
   used: { readonly name: string; readonly uses: readonly NameRef[] } | null;
   /** What becomes of the settings that name it. */
-  children: ReactNode;
+  gone: string;
   onCancel: () => void;
   onDelete: () => void;
 }
 
 /** Asks before an image or a font that is used goes. */
-export function DeleteInUseDialog({ used, children, onCancel, onDelete }: Props) {
-  const formulas = used?.uses.some((use) => use.formula) === true;
+export function DeleteInUseDialog({ used, gone, onCancel, onDelete }: Props) {
   return (
     <Modal
       opened={used !== null}
@@ -34,10 +33,7 @@ export function DeleteInUseDialog({ used, children, onCancel, onDelete }: Props)
             ))}
           </List>
         </ScrollArea.Autosize>
-        <Text>
-          {children}
-          {formulas && ' Formulas that write its name stay as they are.'}
-        </Text>
+        <Text>{afterDeleting(used?.uses ?? [], gone)}</Text>
         <Group justify="flex-end" gap="sm">
           <Button variant="default" onClick={onCancel} data-autofocus>
             Cancel

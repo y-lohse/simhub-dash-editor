@@ -1,5 +1,7 @@
 // What the editor knows of the files on disk, and how it tells a change made by another program from
 // its own: docs/decisions/0044-saving-to-the-users-files.md.
+import { isDashboardFile } from '../model/dashboard-files';
+import { isFontLicence } from '../model/edit-fonts';
 import { digest } from './digest';
 import { withEditorFile } from './editor-file';
 import type { DiskFile, OutputFile, Place } from './place';
@@ -35,6 +37,9 @@ export interface OpenedPlace {
   /** The bytes that were opened, for writing them back when a change is undone, by `originalKey`. */
   readonly originals: ReadonlyMap<string, { bytes: Uint8Array; digest: string }>;
 }
+
+/** `Place.isDashboards` of a folder: the dashboard's own files, and the licences of its fonts. */
+export const isFolderFile = (path: string) => isDashboardFile(path) || isFontLicence(path);
 
 export const originalKey = ({ path, content }: { path: string; content: string }) =>
   `${path}\n${content}`;

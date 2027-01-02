@@ -1,4 +1,21 @@
 // Where the guides of a grid go: docs/decisions/0036-guides-from-a-grid.md.
+import { newGuide, type Guide } from './guides';
+
+/** The guides of a grid and whether they take the place of the screen's. */
+export interface Grid {
+  readonly guides: readonly Guide[];
+  readonly replace: boolean;
+}
+
+/** Null while a value is wrong or there is no column or row. */
+export function toGrid(columns: GridAxisRead, rows: GridAxisRead, replace: boolean): Grid | null {
+  if (columns.positions === null || rows.positions === null) return null;
+  const guides = [
+    ...columns.positions.map((at) => newGuide('x', at)),
+    ...rows.positions.map((at) => newGuide('y', at)),
+  ];
+  return guides.length === 0 ? null : { guides, replace };
+}
 
 export const MAX_GRID_COUNT = 100;
 

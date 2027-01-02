@@ -11,6 +11,7 @@ import {
   type DashboardImage,
   type ImageId,
 } from '../model/edit-images';
+import { IMAGE_GONE } from './delete-in-use';
 import { DeleteInUseDialog } from './DeleteInUseDialog';
 import { droppedImages } from './dropped-files';
 import { fileSize, usesLabel } from './file-summary';
@@ -248,9 +249,8 @@ export const ImagesTab = memo(function ImagesTab({ dashboardPackage, onEdit }: P
         onDelete={() => {
           if (deleting !== null) remove(deleting);
         }}
-      >
-        The settings that show it will have no image.
-      </DeleteInUseDialog>
+        gone={IMAGE_GONE}
+      />
     </Box>
   );
 });

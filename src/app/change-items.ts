@@ -1,30 +1,27 @@
 import type { Fields, Edited, Refusal } from '../model/change-data';
-import { containerOf, isContainer, SCREEN } from '../model/containers';
+import { containerOf, isContainer, itemAtPath, SCREEN } from '../model/containers';
 import { deleteItems, duplicateItems, inFileOrder, splitByLock } from '../model/copy-items';
-import type { DashboardPackage, DashboardFile, Screen } from '../model/dashboard';
+import type { DashboardPackage, DashboardFile, Item, Screen } from '../model/dashboard';
 import { renameItem } from '../model/edit-dashboard';
 import { offeredFonts } from '../model/edit-fonts';
-import { bytesOf } from '../model/edit-images';
-import type { Size } from '../model/geometry';
-import type { LoadedImage } from '../renderer/images';
 import { fontInfo } from '../model/font-info';
-import { readImageFile } from '../model/image-file';
 import { itemFormula } from '../model/item-formulas';
-import { isLocked } from '../model/item-lock';
+import { hasOwnLock, isLocked, setItemLocks } from '../model/item-lock';
 import { planMove } from '../model/move-items';
 import { NEW_ITEMS, placeNewItem, type NewItemKind } from '../model/new-items';
 import { isOrder, orderItems } from '../model/order-items';
 import { selectionToWidget, selectionWidgetNameProblem } from '../model/selection-to-widget';
 import { findShownItem } from '../model/show-dashboard';
-import { outlinesAndExtents, type OutlineAssets } from '../renderer/item-outlines';
-import { baseSize } from '../renderer/item-placement';
 import { arrange, withShifts } from './align-items';
+import { formulaStays, lockedOn, placeElsewhere, resizeTo } from './change-places';
 import { changeSetting } from './change-setting';
 import { grouped, ungrouped, ungroupRefusal, whyNotUngroupable, type ShownItems } from './grouping';
-import { LOCKED_IN_CONTAINER, movableByLock } from './list-move';
+import { movableByLock } from './list-move';
+import { lockRefusal } from './lock-refusal';
 import { blockedSentence } from './position-hint';
 import type { ScreenRef } from './shown-screen';
 import { widgetPlan } from './widget-plan';
+import { writtenItems } from './written-items';
 
 function locate(screen: Screen, selector: unknown) {
   return typeof selector === 'string'
@@ -44,6 +41,9 @@ export function changeItems(
   const on = { fileName: file.fileName, screenIndex };
   const { op, kind, name, order } = data;
   const items = screen.Items ?? [];
+  const held = (paths: readonly string[]): Refusal => ({
+    error: lockRefusal(items, paths, lockedOn(pkg, on)),
+  });
   if (op === 'set' || op === 'renameItem' || op === 'move') {
     const found = locate(screen, data.item);
     if ('error' in found) return found;
@@ -57,15 +57,14 @@ export function changeItems(
       const result = changeSetting(current, target, change, allowErrors);
       if ('error' in result) return result;
       const key = change.setting;
-      if ('value' in change && typeof key === 'string' && itemFormula(found.item, key)) {
-        warnings.push(
-          `${file.fileName} › screen ${String(screenIndex)} › ${String(data.item)} › ${key}: the formula still controls the live value. Set "formula": null to use the fixed value.`,
-        );
-      }
+      if ('value' in change && typeof key === 'string' && itemFormula(found.item, key))
+        warnings.push(formulaStays(on, String(data.item), key));
       return { ...result, warnings };
     };
     if (op === 'move') {
       const { blocked } = planMove(items, [found.path], false);
+      const locked = blocked.filter(({ block }) => block.cause === 'lock');
+      if (locked.length) return held(locked.map(({ path }) => path));
       if (blocked[0]) return { error: blockedSentence(blocked[0], false) };
       const horizontal = set(pkg, { setting: 'Left', value: data.left });
       if ('error' in horizontal) return horizontal;
@@ -87,30 +86,30 @@ export function changeItems(
     if (selected.has(found.path)) return { error: `Repeated item at ${found.path}.` };
     selected.add(found.path);
   }
+  if (op === 'lock' || op === 'unlock')
+    return {
+      dashboardPackage: setItemLocks(pkg, file.fileName, screenIndex, [...selected], op === 'lock'),
+      warnings: op === 'unlock' ? stillLocked(items, selected) : [],
+    };
   if (new Set([...selected].map(containerOf)).size > 1)
     return { error: 'Select items in the same container.' };
   const paths = inFileOrder([...selected]);
   switch (op) {
     case 'duplicateItems':
       return duplicateItems(pkg, on, paths);
-    case 'deleteItems':
-      return splitByLock(items, paths).locked.length
-        ? { error: 'Locked items and containers holding them cannot be deleted.' }
-        : { dashboardPackage: deleteItems(pkg, on, paths) };
+    case 'deleteItems': {
+      const { locked } = splitByLock(items, paths);
+      return locked.length ? held(locked) : { dashboardPackage: deleteItems(pkg, on, paths) };
+    }
     case 'order':
       return isOrder(order)
         ? { dashboardPackage: orderItems(pkg, on, paths, order) }
         : { error: 'Expected order: front, forward, backward or back.' };
   }
-  const base = baseSize(file.dashboard);
-  if (!base) return { error: 'The dashboard has no usable base size.' };
-  const shown = {
-    screen: on,
-    items,
-    base,
-    current: true,
-    ...outlinesAndExtents(base, screen, assets(pkg, file)),
-  };
+  const shown = writtenItems(pkg, file, screenIndex);
+  if ('error' in shown) return shown;
+  if (op === 'moveItems' || op === 'copyItems') return placeElsewhere(pkg, shown, paths, data);
+  if (op === 'resize') return resizeTo(pkg, shown, paths, data);
   if (op === 'align' || op === 'distribute') {
     const choices =
       op === 'align'
@@ -128,15 +127,20 @@ export function changeItems(
       };
     const arranging = { ...shown, paths, drawn: items, live: false };
     const result = arrange(arranging, by);
-    return 'refusal' in result
-      ? { error: result.refusal }
-      : { dashboardPackage: withShifts(pkg, on, arranging, result.moves) };
+    if ('moves' in result)
+      return { dashboardPackage: withShifts(pkg, on, arranging, result.moves) };
+    return result.locked.length ? held(result.locked) : { error: result.refusal };
   }
   if (kind !== undefined && kind !== 'GroupItem' && kind !== 'Layer')
     return { error: 'Group as GroupItem or Layer.' };
-  if (op === 'ungroup' && paths.some((path) => whyNotUngroupable(items, path) !== null))
-    return { error: ungroupRefusal(items, paths) ?? 'Select groups or layers to ungroup.' };
-  if (movableByLock(items, paths).length !== paths.length) return { error: LOCKED_IN_CONTAINER };
+  if (op === 'ungroup') {
+    const locked = paths.filter((path) => whyNotUngroupable(items, path) === 'locked');
+    if (locked.length) return held(locked);
+    if (paths.some((path) => whyNotUngroupable(items, path) !== null))
+      return { error: ungroupRefusal(items, paths) ?? 'Select groups or layers to ungroup.' };
+  }
+  const movable = movableByLock(items, paths);
+  if (movable.length !== paths.length) return held(paths.filter((path) => !movable.includes(path)));
   if (op === 'itemsToWidget') return toWidget(pkg, shown, paths, name);
   const { added, notice } =
     op === 'ungroup'
@@ -151,6 +155,20 @@ export function changeItems(
         : added.dashboardPackage,
     warnings: notice ? [notice] : [],
   };
+}
+
+/** Says which of the items just unlocked the lock of a container still holds. */
+function stillLocked(items: readonly Item[], opened: ReadonlySet<string>): string[] {
+  const stays = (path: string): boolean => {
+    if (path === SCREEN) return false;
+    const item = itemAtPath(items, path);
+    const own = item !== undefined && hasOwnLock(item) && !opened.has(path);
+    return own || stays(containerOf(path));
+  };
+  const held = [...opened].filter(stays);
+  return held.length
+    ? [`Still held by the lock of a container: ${held.join(', ')}. Unlock that one too.`]
+    : [];
 }
 
 function toWidget(
@@ -193,7 +211,7 @@ function place(
     if ('error' in found) return found;
     if (!isContainer(found.item)) return { error: `${found.path} is not a container.` };
     if (isLocked(screen.Items ?? [], found.path))
-      return { error: `Container ${found.path} is locked.` };
+      return { error: lockRefusal(screen.Items ?? [], [found.path], lockedOn(pkg, on)) };
     container = found.path;
   }
   const {
@@ -235,32 +253,4 @@ function place(
         ),
       }
     : added;
-}
-
-function assets(pkg: DashboardPackage, file: DashboardFile): OutlineAssets {
-  const images = new Map<string, LoadedImage<Size>>();
-  for (const descriptor of file.dashboard.Images ?? []) {
-    const { Name, Extension, Width, Height } = descriptor;
-    if (Name === undefined || Extension === undefined) continue;
-    const bytes = bytesOf(file, descriptor);
-    if (!bytes) continue;
-    if (Width !== undefined && Height !== undefined) {
-      const size = { width: Width, height: Height };
-      images.set(Name, { size, bitmap: size });
-    } else {
-      const read = readImageFile(bytes);
-      if (read.ok) images.set(Name, { size: null, bitmap: read.image.pixels ?? read.image.size });
-    }
-  }
-  return {
-    images,
-    widgets: new Map(
-      pkg.widgets.map((widget) => [
-        widget.fileName.toLowerCase(),
-        { dashboard: widget.dashboard, images: new Map() },
-      ]),
-    ),
-    widgetScreens: new Map(),
-    layerCopies: new Map(),
-  };
 }

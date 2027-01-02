@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from 'react';
 import type { DashboardPackage } from '../model/dashboard';
 import { deleteFont, listFonts, type DashboardFont } from '../model/edit-fonts';
 import { fontInfo } from '../model/font-info';
+import { FONT_GONE } from './delete-in-use';
 import { DeleteInUseDialog } from './DeleteInUseDialog';
 import { fileSize, usesLabel } from './file-summary';
 import { FontChooser } from './FontChooser';
@@ -154,9 +155,8 @@ export function FontsSection({ dashboardPackage, onEdit }: Props) {
           setDeleting(null);
           if (font !== null) onEdit((current) => deleteFont(current, font));
         }}
-      >
-        Texts keep its name, and are drawn in another font until the dashboard or the PC has it.
-      </DeleteInUseDialog>
+        gone={FONT_GONE}
+      />
     </>
   );
 }

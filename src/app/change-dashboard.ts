@@ -6,10 +6,10 @@ import {
   type Edited,
   type Refusal,
 } from '../model/change-data';
-import type { DashboardFile, DashboardPackage } from '../model/dashboard';
+import type { DashboardFile } from '../model/dashboard';
+import { EDITOR_FILE } from '../model/dashboard-files';
 import { renameScreen } from '../model/edit-dashboard';
-import { changeFonts } from '../model/edit-fonts';
-import { addImages, listImages, renameImage, withNeededImages } from '../model/edit-images';
+import { withNeededImages } from '../model/edit-images';
 import {
   addScreen,
   deleteScreen,
@@ -18,12 +18,11 @@ import {
   screenCopy,
   type ScreensChanged,
 } from '../model/edit-screens';
-import { readableFont } from '../model/font-info';
-import { renameImageLiterals } from '../model/image-refs';
 import { dashboardNameProblem, newDashboard } from '../model/new-dashboard';
-import { readPicture } from '../model/read-picture';
 import { locateScreen } from '../model/show-dashboard';
+import { changeGuides } from './change-guides';
 import { changeItems } from './change-items';
+import { changeResource } from './change-resource';
 import { changeFileSetting, changeScreenSetting } from './change-screen-setting';
 import { changeVariable } from './change-variable';
 import { changeWidget, newSize, type EditedFile } from './change-widget';
@@ -70,13 +69,38 @@ const keys: ReadonlyMap<string, readonly string[]> = new Map([
   ['ungroup', selection],
   ['align', [...selection, 'alignment']],
   ['distribute', [...selection, 'direction']],
+  ['resize', [...selection, 'width', 'height', 'handle', 'keepRatio', 'fromCentre']],
+  ['moveItems', [...selection, 'toWidget', 'toScreen', 'container', 'to']],
+  ['copyItems', [...selection, 'toWidget', 'toScreen', 'container']],
+  ['lock', selection],
+  ['unlock', selection],
+  ['addGuides', [...screen, 'x', 'y']],
+  ['deleteGuides', [...screen, 'x', 'y']],
+  [
+    'gridGuides',
+    [
+      ...screen,
+      'columns',
+      'rows',
+      'columnGap',
+      'rowGap',
+      'left',
+      'right',
+      'top',
+      'bottom',
+      'replace',
+    ],
+  ],
   ['addVariable', [...file, 'name', 'formula', 'flags']],
   ['changeVariable', [...variable, 'name', 'formula', 'flags']],
   ['moveVariable', [...variable, 'to']],
   ['deleteVariable', variable],
-  ['addFont', ['file']],
+  ['addFont', ['file', 'licence']],
+  ['deleteFont', ['font']],
   ['addPicture', [...file, 'file', 'name']],
   ['renamePicture', [...file, 'picture', 'name']],
+  ['replacePicture', [...file, 'picture', 'file']],
+  ['deletePicture', [...file, 'picture']],
 ]);
 
 /** A null dashboard accepts only create. Resources are supplied by the caller, never read here. */
@@ -155,7 +179,7 @@ function create({ name, width, height }: Fields): Result {
 }
 
 function edit(
-  { dashboardPackage: pkg, guides }: LoadedDashboard,
+  { dashboardPackage: pkg, guides, keptData }: LoadedDashboard,
   target: DashboardFile,
   data: Fields,
   options: ChangeOptions,
@@ -176,7 +200,10 @@ function edit(
     case 'addFont':
     case 'addPicture':
     case 'renamePicture':
-      return resource(pkg, fileName, data, options);
+    case 'replacePicture':
+    case 'deletePicture':
+    case 'deleteFont':
+      return changeResource(pkg, fileName, data, options.resources ?? new Map());
     case 'addVariable':
     case 'changeVariable':
     case 'deleteVariable':
@@ -208,6 +235,16 @@ function edit(
       return indexIn(to, screens)
         ? changedScreen(moveScreen(pkg, fileName, index, to), fileName)
         : { error: 'Expected a valid destination screen index (to).' };
+    case 'addGuides':
+    case 'deleteGuides':
+    case 'gridGuides': {
+      if (keptData === null)
+        return {
+          error: `${EDITOR_FILE} cannot be read, so guides cannot be saved. See simdash check.`,
+        };
+      const changed = changeGuides(target, index, guides, data);
+      return 'error' in changed ? changed : { dashboardPackage: pkg, ...changed };
+    }
     default:
       return changeItems(pkg, target, index, data, allowErrors);
   }
@@ -222,50 +259,4 @@ function changedScreen(change: ScreensChanged, fileName: string, name?: unknown)
         : change.dashboardPackage,
     warnings: notice ? [notice] : [],
   };
-}
-
-function resource(
-  pkg: DashboardPackage,
-  fileName: string,
-  data: Fields,
-  { resources }: ChangeOptions,
-): Edited | Refusal {
-  const { op, file, name, picture } = data;
-  if (op === 'renamePicture') {
-    if (typeof name !== 'string' || !name.trim() || typeof picture !== 'string')
-      return { error: 'Give a picture and a new name.' };
-    const matches = listImages(pkg).filter(
-      (image) =>
-        image.name === picture && (data.widget === undefined || image.files.includes(fileName)),
-    );
-    const [image] = matches;
-    if (!image) return { error: `No picture "${picture}".` };
-    if (matches.length > 1)
-      return { error: `Ambiguous picture "${picture}". Choose a widget file.` };
-    const renamed = renameImage(pkg, image, name);
-    if (renamed.name === picture) return renamed;
-    return renameImageLiterals(
-      renamed.dashboardPackage,
-      picture,
-      renamed.name,
-      image.ambiguous ? image.files : null,
-    );
-  }
-  if (typeof file !== 'string' || !file.trim()) return { error: 'Expected a resource file.' };
-  const bytes = resources?.get(file);
-  if (!bytes) return { error: `Missing resource file "${file}".` };
-  if (op === 'addFont')
-    return readableFont(bytes)
-      ? {
-          dashboardPackage: changeFonts(pkg, {
-            remove: [],
-            add: [{ path: file, bytes }],
-            licence: null,
-          }),
-        }
-      : { error: `"${file}" is not a readable TrueType font.` };
-  const read = readPicture(typeof name === 'string' ? name : file.replace(/^.*[\\/]/, ''), bytes);
-  if ('error' in read) return read;
-  const added = addImages(pkg, fileName, [read.picture]);
-  return { dashboardPackage: added.dashboardPackage, warnings: read.warning ? [read.warning] : [] };
 }

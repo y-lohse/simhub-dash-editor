@@ -2,11 +2,10 @@ import { Button, Group, Modal, Radio, SimpleGrid, Stack, Text, TextInput } from 
 import { useId, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { Size } from '../renderer/geometry';
-import { readGridAxis, stepGridText, type GridAxisRead, type GridTexts } from './grid-guides';
-import { newGuide } from './guides';
+import { readGridAxis, stepGridText, toGrid, type GridTexts } from './grid-guides';
 import { keySteps } from './key-steps';
 import { PANEL_BORDER } from './SidePanel';
-import type { Grid, GridControl } from './use-guides';
+import type { GridControl } from './use-guides';
 import { usePanelPlace } from './use-panel-place';
 
 const EMPTY: GridTexts = { count: '', gap: '', before: '', after: '' };
@@ -48,16 +47,6 @@ export function GridGuidesDialog({ grid, size, panel }: Props) {
       {size !== null && <Form grid={grid} size={size} />}
     </Modal>
   );
-}
-
-/** The guides typed, or null while a value is wrong or there is no column or row. */
-function toGrid(columns: GridAxisRead, rows: GridAxisRead, replace: boolean): Grid | null {
-  if (columns.positions === null || rows.positions === null) return null;
-  const guides = [
-    ...columns.positions.map((at) => newGuide('x', at)),
-    ...rows.positions.map((at) => newGuide('y', at)),
-  ];
-  return guides.length === 0 ? null : { guides, replace };
 }
 
 function Form({ grid, size }: { grid: GridControl; size: Size }) {

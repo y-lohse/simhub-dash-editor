@@ -36,7 +36,15 @@ export interface ItemShift {
 }
 
 /** What to move, none for items that are in place already; or why nothing can be. */
-export type Arranged = { readonly moves: readonly ItemShift[] } | { readonly refusal: string };
+export type Arranged =
+  | { readonly moves: readonly ItemShift[] }
+  | {
+      readonly refusal: string;
+      /** The items whose lock is the reason. */
+      readonly locked: readonly string[];
+    };
+
+const refuse = (refusal: string): Arranged => ({ refusal, locked: [] });
 
 /** The upright box of a selected item in its container's coordinates. */
 interface Measured {
@@ -67,15 +75,15 @@ const ALIGNMENTS = {
 export function arrange(arranging: Arranging, arrangement: Arrangement): Arranged {
   const { items, outlines, paths } = arranging;
   const distributing = arrangement === 'horizontally' || arrangement === 'vertically';
-  if (distributing && paths.length < 3) return { refusal: 'Distributing needs three items.' };
+  if (distributing && paths.length < 3) return refuse('Distributing needs three items.');
   const container = containerOf(paths[0] ?? SCREEN);
   const contents = contentsMatrix(outlines, items, container);
-  if (contents === null) return { refusal: 'The group is not drawn.' };
+  if (contents === null) return refuse('The group is not drawn.');
   const measured = inFileOrder(paths).flatMap((path) => measure(outlines, contents, path));
   let axis: Axis;
   let shifts: [string, number][];
   if (distributing) {
-    if (measured.length < 3) return { refusal: 'Distributing needs three items that are drawn.' };
+    if (measured.length < 3) return refuse('Distributing needs three items that are drawn.');
     axis = arrangement === 'horizontally' ? ACROSS : DOWN;
     shifts = distributed(measured, axis);
   } else {
@@ -83,20 +91,18 @@ export function arrange(arranging: Arranging, arrangement: Arrangement): Arrange
     axis = alignment.axis;
     const own = paths.length === 1;
     if (measured.length < (own ? 1 : 2)) {
-      return {
-        refusal: own ? 'The item is not drawn.' : 'Aligning needs two items that are drawn.',
-      };
+      return refuse(own ? 'The item is not drawn.' : 'Aligning needs two items that are drawn.');
     }
     const to = own
       ? containerArea(arranging, container)
       : measured.reduce<Box | null>((all, { box }) => unionBox(all, box), null);
-    if (to === null) return { refusal: 'The group is not drawn.' };
+    if (to === null) return refuse('The group is not drawn.');
     shifts = aligned(measured, to, axis, alignment.at);
   }
   // Within half a pixel, an item is where it should be.
   const moving = shifts.filter(([, by]) => Math.round(by) !== 0);
-  const refusal = blockedReason(arranging, moving, axis.key);
-  if (refusal !== null) return { refusal };
+  const blocked = blockedBy(arranging, moving, axis.key);
+  if (blocked !== null) return blocked;
   return {
     moves: moving.map(([path, by]) => ({
       path,
@@ -264,11 +270,11 @@ function spaced(measured: readonly Measured[], axis: Pick<Axis, 'start' | 'lengt
   );
 }
 
-function blockedReason(
+function blockedBy(
   { items, live }: Arranging,
   moving: readonly [string, number][],
   key: PositionKey,
-): string | null {
+): Arranged | null {
   const blocked = moving.flatMap(([path]) =>
     planMove(items, [path], live).blocked.filter(({ block }) => block.keys.includes(key)),
   );
@@ -276,8 +282,11 @@ function blockedReason(
   if (first === undefined) return null;
   const others = new Set(blocked.map(({ path }) => path)).size - 1;
   const reason = blockedSentence(first, live);
-  if (others === 0) return reason;
-  return `${reason} ${String(others)} more ${others === 1 ? 'item is' : 'items are'} blocked too.`;
+  const more = `${String(others)} more ${others === 1 ? 'item is' : 'items are'} blocked too.`;
+  return {
+    refusal: others === 0 ? reason : `${reason} ${more}`,
+    locked: blocked.filter(({ block }) => block.cause === 'lock').map(({ path }) => path),
+  };
 }
 
 /** Without the rounding errors of the matrices. */

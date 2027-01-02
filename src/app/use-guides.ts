@@ -1,6 +1,7 @@
 import { useLocalStorage } from '@mantine/hooks';
 import { useCallback, useMemo, useRef, useState, type RefObject } from 'react';
 import { pointerToDashboard } from './dashboard-point';
+import type { Grid } from './grid-guides';
 import {
   deleteAllGuides,
   guidesOf,
@@ -51,12 +52,6 @@ export interface GuideControl {
   readonly focus: (guide: Guide) => void;
   /** Set while a guide is dragged, to what puts it back. */
   readonly draggingRef: RefObject<(() => void) | null>;
-}
-
-/** The guides of a grid and whether they take the place of the screen's. */
-export interface Grid {
-  readonly guides: readonly Guide[];
-  readonly replace: boolean;
 }
 
 /** The dialog that makes guides from a grid, for the shown screen. */

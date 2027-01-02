@@ -1,6 +1,6 @@
 import { childItems, childPath, isGroup, itemAtPath } from '../model/containers';
 import type { Item } from '../model/dashboard';
-import { whyNotMovable, writtenItems, type BlockedItem, type MoveBlock } from '../model/move-items';
+import { whyNotMovable, writtenItems, type MoveBlock } from '../model/move-items';
 import { whyNotResizable, type SizeBlock } from '../model/resize-items';
 import { whyNotRotatable } from '../model/rotate-items';
 import { itemName, itemType } from './item-summary';
@@ -75,7 +75,10 @@ function childReasons(items: readonly Item[], children: readonly string[]) {
   return reasons.values();
 }
 
-export function blockedSentence({ item, block }: BlockedItem, live: boolean): string {
+export function blockedSentence(
+  { item, block }: { readonly item: Item; readonly block: Block },
+  live: boolean,
+): string {
   return sentence(named(item), block, null, false, live);
 }
 
