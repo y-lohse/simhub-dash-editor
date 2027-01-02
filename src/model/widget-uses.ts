@@ -9,6 +9,7 @@ import {
   type JsonValue,
   type WidgetItem,
 } from './dashboard';
+import { widgetsByFormula } from './edit-widgets';
 
 /** An item showing a widget file, and where it is. */
 export interface WidgetUse {
@@ -64,6 +65,41 @@ function firstUse({ fileName, dashboard }: DashboardFile, target: string): Widge
     }
   }
   return undefined;
+}
+
+/** What still uses a widget that is to be deleted. */
+export interface WidgetUses {
+  /** How many items name it. */
+  readonly uses: number;
+  /** How many items, of all widgets, get their file from a formula. */
+  readonly byFormula: number;
+}
+
+export function widgetUses(dashboardPackage: DashboardPackage, fileName: string): WidgetUses {
+  return {
+    uses: countWidgetUses(dashboardPackage, fileName),
+    byFormula: widgetsByFormula(dashboardPackage).length,
+  };
+}
+
+/** What to say of it; empty when nothing uses the widget. */
+export function widgetUsesNotice({ uses, byFormula }: WidgetUses): string {
+  const parts: string[] = [];
+  if (uses > 0) {
+    parts.push(
+      uses === 1
+        ? 'One item uses this widget. It stays, with a placeholder for the missing widget.'
+        : `${String(uses)} items use this widget. They stay, with a placeholder for the missing widget.`,
+    );
+  }
+  if (byFormula > 0) {
+    parts.push(
+      byFormula === 1
+        ? 'A formula chooses the widget of one item, and may choose this one.'
+        : `Formulas choose the widget of ${String(byFormula)} items, and may choose this one.`,
+    );
+  }
+  return parts.join(' ');
 }
 
 /** How many items name the widget file, in all files, also inside an item of an unknown type. */

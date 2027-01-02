@@ -6,6 +6,7 @@ import type { LiveState } from '../live/live-state';
 import { screenFormulaResult } from '../live/screen-choice';
 import type { DashboardFile, DashboardPackage, Screen } from '../model/dashboard';
 import { renameScreen, updateFile } from '../model/edit-dashboard';
+import { detachedNotice } from '../model/edit-screens';
 import { fileIdentity, fileWithIdentity } from '../model/file-identity';
 import { indexOfScreen, screenIdentity } from '../model/screen-identity';
 import {
@@ -26,7 +27,6 @@ import {
 import type { Gesture } from './history';
 import { shownScreenResult, type ShownResult } from './item-inspection';
 import type { Edit } from './open-document';
-import { screenLabel } from './ScreenList';
 import { sameTarget, settingsTarget, type SettingsTarget } from './settings-target';
 import type { ScreenRef } from './shown-screen';
 import { isTextField } from './text-field';
@@ -356,7 +356,9 @@ function useScreenSettingsActions({
         // Worked out once, so that the notice names the version the edit makes.
         onEdit((current) => (current === dashboardPackage ? after : current));
         const text = detachedNotice(change, fileName, index);
-        setNotice(text === null ? null : { version: after, text });
+        setNotice(
+          text === null ? null : { version: after, text: `${text} Undo brings that back.` },
+        );
       },
       setRole: (role, on) => {
         edit((current, index) => setScreenRole(current, fileName, index, role, on));
@@ -425,21 +427,4 @@ function useScreenSettingsActions({
       },
     };
   }, [dashboardPackage, fileName, fileKey, screen, formula, picked, setOpened, setNotice, onEdit]);
-}
-
-/** The screens that no longer use the screen whose kind changed. */
-function detachedNotice(
-  { dashboardPackage, detached }: ReturnType<typeof setScreenKind>,
-  fileName: string,
-  screenIndex: number,
-): string | null {
-  if (detached.length === 0) return null;
-  const file = [dashboardPackage.main, ...dashboardPackage.widgets].find(
-    (one) => one.fileName === fileName,
-  );
-  const name = (index: number) => screenLabel(file?.dashboard.Screens?.[index]?.Name, index);
-  const users = detached.map(
-    ({ screenIndex: user, layer }) => `${name(user)} (as its ${layer} screen)`,
-  );
-  return `“${name(screenIndex)}” is no longer used by ${users.join(', ')}. Undo brings that back.`;
 }

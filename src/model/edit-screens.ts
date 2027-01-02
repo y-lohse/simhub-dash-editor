@@ -8,6 +8,7 @@ import { asNewItem } from './item-identity';
 import { newScreen } from './new-dashboard';
 import { asNewScreen, screenIdentity } from './screen-identity';
 import { withScreenMetadata } from './screen-metadata';
+import type { KindChanged } from './screen-settings';
 import { renumberWidgets, type Renumbered } from './widget-screen-numbers';
 
 export interface ScreensChanged extends Renumbered {
@@ -170,4 +171,21 @@ export function formulaNotice({ dashboardPackage, byFormula }: ScreensChanged): 
     return `“${name === '' ? 'unnamed widget' : name}” (${fileName}, ${screen})`;
   });
   return `A formula gives the screen number of ${names.join(', ')}, so it could not follow the screens. Check the formula.`;
+}
+
+/** The screens that no longer use the screen whose kind changed; null when there are none. */
+export function detachedNotice(
+  { dashboardPackage, detached }: KindChanged,
+  fileName: string,
+  screenIndex: number,
+): string | null {
+  if (detached.length === 0) return null;
+  const file = [dashboardPackage.main, ...dashboardPackage.widgets].find(
+    (one) => one.fileName === fileName,
+  );
+  const name = (index: number) => screenLabel(file?.dashboard.Screens?.[index]?.Name, index);
+  const users = detached.map(
+    ({ screenIndex: user, layer }) => `${name(user)} (as its ${layer} screen)`,
+  );
+  return `“${name(screenIndex)}” is no longer used by ${users.join(', ')}.`;
 }

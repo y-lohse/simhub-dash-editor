@@ -4,7 +4,7 @@ import { formatColor, parseColor } from '../model/color';
 import type { Item } from '../model/dashboard';
 import { settingDefault, settingState, type SettingValue } from '../model/item-settings';
 import { textareaText } from './line-endings';
-import type { Setting } from './setting-table';
+import type { Control, Setting } from './setting-table';
 
 /** What a field shows: one setting or those of a set together, of one item or of several. */
 export interface FieldValue {
@@ -106,7 +106,7 @@ function look(setting: Setting, value: SettingValue | null): SettingValue | null
   }
 }
 
-export function isValueOf(setting: Setting, value: unknown): value is SettingValue {
+export function isValueOf(setting: Control, value: unknown): value is SettingValue {
   switch (setting.control) {
     case 'number':
     case 'screen':

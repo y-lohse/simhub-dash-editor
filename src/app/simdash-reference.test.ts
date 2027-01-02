@@ -3,6 +3,7 @@ import { referenceEntries } from '../formula/function-reference';
 import { standardInputs } from '../formula/standard-inputs';
 import { simdashReference } from './simdash-reference';
 import { isBindable } from './formula-target';
+import { FILE_SETTINGS, SCREEN_SETTINGS } from './screen-setting-table';
 import { SETTINGS } from './setting-table';
 
 function reference(...words: string[]) {
@@ -81,6 +82,27 @@ describe('simdash reference', () => {
     );
     expect(simdashReference(['zzzzzz'])).toHaveProperty('error');
   });
+});
+
+it('lists the settings of screens and files with their choices and limits', () => {
+  const { text } = reference();
+  const group = (kind: string) =>
+    text
+      .split(`### ${kind}\n`)[1]
+      ?.split('\n###')[0]
+      ?.split('\n')
+      .map((line) => line.split(' ')[0]);
+  expect(group('Screen')).toEqual(
+    SCREEN_SETTINGS.map(({ key, control }) => `${key}${control === 'formula' ? '*' : ''}`),
+  );
+  expect(group('File')).toEqual(FILE_SETTINGS.map(({ key }) => key));
+  expect(reference('Screen', 'Kind').text).toContain('"overlay"=Overlay');
+  expect(reference('OverlayMinDuration').text).toContain('integer 0..');
+  expect(reference('File', 'Width').text).toContain('integer 1..8192');
+  expect(simdashReference(['Screen', 'PitScren'])).toHaveProperty(
+    'error',
+    expect.stringContaining('PitScreen'),
+  );
 });
 
 it('keeps units on angle and time arguments in the full overview', () => {

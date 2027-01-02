@@ -217,3 +217,47 @@ it('groups font faces and omits the widget list when inspecting a widget', () =>
   expect(result.text.match(/Track/g)).toHaveLength(1);
   expect(result.data).toHaveProperty('fonts', ['Track']);
 });
+
+it('shows the settings of the file and of each screen that are not the usual ones', () => {
+  const plain = { AllowOverlays: true, BackgroundColor: '#00FFFFFF', RenderingSkip: 0 };
+  const main = {
+    ...pkg.main,
+    metadata: { Title: 'Race Dash', Author: null },
+    dashboard: {
+      ...pkg.main.dashboard,
+      BackgroundColor: '#FF000000',
+      Screens: [
+        {
+          ...plain,
+          Name: 'Race',
+          InGameScreen: true,
+          AllowOverlays: false,
+          BackgroundColor: '#FF102030',
+          Background: 'Flag',
+          BackgroundLayerScreenId: 'grid',
+          ForegroundLayerScreenId: 'gone',
+        },
+        { ...plain, Name: 'Grid', ScreenId: 'grid', IsBackgroundLayer: true },
+        { ...plain, Name: 'Fuel', IsOverlayLayer: true, OverlayMinDuration: 3 },
+      ],
+    },
+  };
+  const result = showDashboard({ ...pkg, main }, null, null, null);
+  if ('error' in result) throw new Error(result.error);
+  const lines = result.text.split('\n');
+  expect(lines.slice(0, 4)).toEqual([
+    'Dash.djson 800×480',
+    'Title="Race Dash"',
+    'BackgroundColor="#FF000000"',
+    'Screens:',
+  ]);
+  expect(lines.slice(4, 7)).toEqual([
+    '0: Race (Driving) BackgroundScreen="Grid" ForegroundScreen="missing screen gone" AllowOverlays=false BackgroundColor="#FF102030" Background="Flag"',
+    '1: Grid (Background)',
+    '2: Fuel (Overlay) OverlayMinDuration=3',
+  ]);
+  expect(result.data).toMatchObject({
+    settings: { Title: 'Race Dash', BackgroundColor: '#FF000000' },
+    screens: [{ kind: 'normal' }, { kind: 'background', settings: {} }, { kind: 'overlay' }],
+  });
+});

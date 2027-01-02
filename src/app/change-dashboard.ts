@@ -18,29 +18,28 @@ import {
   screenCopy,
   type ScreensChanged,
 } from '../model/edit-screens';
-import { renameWidget, widgetNameProblem, widgetRenameNotice } from '../model/edit-widgets';
 import { readableFont } from '../model/font-info';
 import { renameImageLiterals } from '../model/image-refs';
-import {
-  dashboardNameProblem,
-  DASHBOARD_SIZE_RULE,
-  newDashboard,
-  parseDashboardSize,
-} from '../model/new-dashboard';
+import { dashboardNameProblem, newDashboard } from '../model/new-dashboard';
 import { readPicture } from '../model/read-picture';
-import { screenIndices } from '../model/show-dashboard';
+import { locateScreen } from '../model/show-dashboard';
 import { changeItems } from './change-items';
+import { changeFileSetting, changeScreenSetting } from './change-screen-setting';
 import { changeVariable } from './change-variable';
+import { changeWidget, newSize, type EditedFile } from './change-widget';
 import { NOTHING_KEPT, type LoadedDashboard } from './editor-file';
-import { copyGuides, NO_GUIDES, type Guides } from './guides';
+import { copyGuides, NO_GUIDES } from './guides';
+import { SCREEN_NAME_RULE } from './screen-setting-table';
 
 export interface ChangeOptions {
   readonly allowErrors?: boolean;
   readonly resources?: ReadonlyMap<string, Uint8Array>;
 }
 
+const SCREEN_NAMING: readonly unknown[] = ['addScreen', 'renameScreen', 'duplicateScreen'];
+
 type Result = LoadedDashboard | Refusal;
-type EditResult = (Edited & { guides?: Guides }) | Refusal;
+type EditResult = EditedFile | Refusal;
 const file = ['widget'];
 const screen = [...file, 'screen'];
 const item = [...screen, 'item'];
@@ -53,7 +52,13 @@ const keys: ReadonlyMap<string, readonly string[]> = new Map([
   ['duplicateScreen', [...screen, 'name']],
   ['deleteScreen', screen],
   ['moveScreen', [...screen, 'to']],
+  ['setScreen', [...screen, 'setting', 'value', 'formula']],
+  ['setFile', [...file, 'setting', 'value']],
+  ['addWidget', ['name', 'width', 'height']],
   ['renameWidget', ['widget', 'name']],
+  ['duplicateWidget', ['widget', 'name']],
+  ['deleteWidget', ['widget']],
+  ['itemsToWidget', [...selection, 'name']],
   ['addItem', [...screen, 'kind', 'name', 'container', 'left', 'top', 'width', 'height']],
   ['set', [...item, 'setting', 'value', 'formula', 'format', 'scale']],
   ['move', [...item, 'left', 'top']],
@@ -131,21 +136,15 @@ export function applyChanges(
 }
 
 function create({ name, width, height }: Fields): Result {
+  const size = newSize(width, height);
   if (typeof name !== 'string') return { error: 'Give the new dashboard a name.' };
   const error = dashboardNameProblem(name);
   if (error) return { error };
-  if (
-    typeof width !== 'number' ||
-    typeof height !== 'number' ||
-    parseDashboardSize(String(width)) === null ||
-    parseDashboardSize(String(height)) === null
-  )
-    return { error: `Width and height: ${DASHBOARD_SIZE_RULE}.` };
+  if ('error' in size) return size;
   return {
     dashboardPackage: newDashboard({
       name,
-      width,
-      height,
+      ...size,
       dashboardId: crypto.randomUUID(),
       screenId: crypto.randomUUID(),
     }),
@@ -163,19 +162,17 @@ function edit(
 ): EditResult {
   const { op, name, screen, to } = data;
   const { fileName, dashboard } = target;
+  if (SCREEN_NAMING.includes(op) && typeof name === 'string' && name.trim() === '')
+    return { error: SCREEN_NAME_RULE };
   const allowErrors = options.allowErrors === true;
   switch (op) {
-    case 'renameWidget': {
-      if (target === pkg.main || typeof name !== 'string')
-        return { error: 'Give a widget file and a new name.' };
-      const error = widgetNameProblem(pkg, name, fileName);
-      if (error) return { error };
-      const { dashboardPackage, byFormula } = renameWidget(pkg, fileName, name);
-      return {
-        dashboardPackage,
-        warnings: byFormula.length ? [widgetRenameNotice(name, byFormula)] : [],
-      };
-    }
+    case 'setFile':
+      return changeFileSetting(pkg, target, data);
+    case 'addWidget':
+    case 'renameWidget':
+    case 'duplicateWidget':
+    case 'deleteWidget':
+      return changeWidget(pkg, target, data, guides);
     case 'addFont':
     case 'addPicture':
     case 'renamePicture':
@@ -190,19 +187,11 @@ function edit(
   }
   const screens = dashboard.Screens ?? [];
   const wanted = screen === undefined ? 0 : screen;
-  const matches =
-    typeof wanted === 'string'
-      ? screenIndices(screens, wanted)
-      : indexIn(wanted, screens)
-        ? [wanted]
-        : 'Expected a screen name or valid zero-based index.';
-  if (typeof matches === 'string') return { error: matches };
-  const [index] = matches;
-  if (index === undefined || matches.length !== 1)
-    return {
-      error: `Ambiguous screen ${JSON.stringify(wanted)}. Use an index: ${matches.join(', ')}.`,
-    };
+  const index = locateScreen(screens, wanted);
+  if (typeof index !== 'number') return index;
   switch (op) {
+    case 'setScreen':
+      return changeScreenSetting(pkg, target, index, data, allowErrors);
     case 'renameScreen':
       return typeof name === 'string'
         ? { dashboardPackage: renameScreen(pkg, fileName, index, name) }

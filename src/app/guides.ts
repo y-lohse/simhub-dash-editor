@@ -95,6 +95,17 @@ export function screenIdentities(
   return (file?.dashboard.Screens ?? []).map(screenIdentity);
 }
 
+/** As `copyGuides`, for a duplicated file. */
+export function copyFileGuides(
+  before: DashboardPackage,
+  fileName: string,
+  after: DashboardPackage,
+  copyName: string,
+): (guides: Guides) => Guides {
+  const copies = screenIdentities(after, copyName);
+  return copyGuides(screenIdentities(before, fileName).map((from, i) => [from, copies[i] ?? from]));
+}
+
 /** The guides of one screen as they are saved with the dashboard. */
 export interface StoredGuides {
   readonly fileName: string;

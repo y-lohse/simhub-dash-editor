@@ -2,8 +2,8 @@ import { nearestName } from '../formula/reference-search';
 import { toButtonAction, withAction, withSimulatedKey } from '../model/button-item';
 import {
   fields,
-  formulaProblem,
   unexpected,
+  writableFormula,
   type Fields,
   type Edited,
   type Refusal,
@@ -33,12 +33,13 @@ import {
 import { itemFormula, withItemFormula, withoutItemFormula } from '../model/item-formulas';
 import { passedName, receivedValues } from '../model/received-values';
 import { widgetCycle, widgetFileNamed, withWidgetFile } from '../model/widget-files';
+import type { SettingValue } from '../model/item-settings';
 import { isValueOf } from './field-value';
 import { isBindable, isColourSetting, takesFormat } from './formula-target';
 import { pressedSimulatedKey } from './key-names';
 import { withLineEndingsOf } from './line-endings';
 import { newStep, removeSettings, writeStep, type EditedItem } from './setting-step';
-import { SETTINGS, settingType, type Setting } from './setting-table';
+import { SETTINGS, settingType, type Control } from './setting-table';
 
 export function changeSetting(
   pkg: DashboardPackage,
@@ -50,7 +51,7 @@ export function changeSetting(
     item,
     location: { fileName, screenIndex, path },
   } = target;
-  const { setting: key, value } = data;
+  const { setting: key } = data;
   if (typeof key !== 'string') return { error: 'Expected a setting name.' };
   const settings = SETTINGS.filter((setting) => setting.kinds.includes(item.kind));
   const setting = settings.find((setting) => setting.key === key);
@@ -83,34 +84,11 @@ export function changeSetting(
   }
   if (!setting || 'format' in data || 'scale' in data)
     return { error: `${key}: expected a formula.` };
-  if (setting.control === 'gradient') return replace(gradient(item, value));
-  if (setting.control === 'action') return replace(action(item, value));
-  if (!isValueOf(setting, value)) return wrong(setting);
+  if (setting.control === 'gradient') return replace(gradient(item, data.value));
+  if (setting.control === 'action') return replace(action(item, data.value));
+  const value = plainValue(setting, data.value);
+  if (typeof value === 'object') return value;
   switch (setting.control) {
-    case 'number':
-      if (
-        typeof value !== 'number' ||
-        !Number.isFinite(value) ||
-        value < setting.min ||
-        value > setting.max ||
-        (setting.integer && !Number.isInteger(value))
-      )
-        return wrong(setting);
-      break;
-    case 'switch':
-      break;
-    case 'choice':
-    case 'weight':
-      if (!setting.options.some((option) => !option.disabled && option.value === value))
-        return wrong(setting);
-      break;
-    case 'colour': {
-      const colour = parseTypedColor(String(value));
-      if (!colour) return { error: `${key}: expected #AARRGGBB or #RRGGBB.` };
-      return {
-        dashboardPackage: writeStep(newStep(), pkg, [target], [setting], () => formatColor(colour)),
-      };
-    }
     case 'widgetFile': {
       const chosen = widgetFileNamed(pkg.widgets, String(value));
       if (!chosen || item.kind !== 'WidgetItem')
@@ -128,14 +106,10 @@ export function changeSetting(
         return { error: `${key}: expected an index of a screen in the chosen widget.` };
       break;
     case 'image': {
-      if (value === '' || value === 'None')
+      const prepared = pictureInFile(pkg, fileName, String(value));
+      if (prepared === null)
         return { dashboardPackage: removeSettings(pkg, [target], [setting], true) };
-      const matches = listImages(pkg).filter((image) => image.name === value);
-      const image = matches.find((one) => one.files.includes(fileName)) ?? matches[0];
-      if (!image?.bytes) return { error: `No picture "${String(value)}".` };
-      if (matches.length > 1 && !image.files.includes(fileName))
-        return { error: `Ambiguous picture "${image.name}".` };
-      const prepared = imageInFile(pkg, fileName, image);
+      if ('error' in prepared) return prepared;
       return {
         dashboardPackage: writeStep(
           newStep(),
@@ -156,7 +130,53 @@ export function changeSetting(
   };
 }
 
-function wrong(setting: Setting): Refusal {
+/** The value as it is written, when its type and limits are right. */
+export function plainValue(
+  setting: Control & { readonly key: string },
+  value: unknown,
+): SettingValue | Refusal {
+  if (!isValueOf(setting, value)) return wrong(setting);
+  switch (setting.control) {
+    case 'number':
+      return typeof value !== 'number' ||
+        !Number.isFinite(value) ||
+        value < setting.min ||
+        value > setting.max ||
+        (setting.integer && !Number.isInteger(value))
+        ? wrong(setting)
+        : value;
+    case 'choice':
+    case 'weight':
+      return setting.options.some((option) => !option.disabled && option.value === value)
+        ? value
+        : wrong(setting);
+    case 'colour': {
+      const colour = parseTypedColor(String(value));
+      return colour
+        ? formatColor(colour)
+        : { error: `${setting.key}: expected #AARRGGBB or #RRGGBB.` };
+    }
+    default:
+      return value;
+  }
+}
+
+/** The picture of that name, copied into the file when only another one holds it; null for none. */
+export function pictureInFile(
+  pkg: DashboardPackage,
+  fileName: string,
+  name: string,
+): { dashboardPackage: DashboardPackage; name: string } | Refusal | null {
+  if (name === '' || name === 'None') return null;
+  const matches = listImages(pkg).filter((image) => image.name === name);
+  const image = matches.find((one) => one.files.includes(fileName)) ?? matches[0];
+  if (!image?.bytes) return { error: `No picture "${name}".` };
+  if (matches.length > 1 && !image.files.includes(fileName))
+    return { error: `Ambiguous picture "${image.name}".` };
+  return imageInFile(pkg, fileName, image);
+}
+
+function wrong(setting: Control & { readonly key: string }): Refusal {
   return {
     error: `${setting.key}: expected ${setting.control === 'switch' ? 'boolean' : settingType(setting, true)}.`,
   };
@@ -170,17 +190,15 @@ function bind(
 ): Item | Refusal {
   if (formula === null && format === undefined && scale === undefined)
     return withoutItemFormula(item, key);
-  if (typeof formula !== 'string' || !formula.trim())
-    return { error: 'Expected a non-empty formula string, or null to remove it.' };
+  const text = writableFormula(formula, allowErrors);
   const before = itemFormula(item, key);
   if (before?.kind === 'Opaque' || (before?.props.Formula?.Interpreter ?? 0) !== 0)
     return { error: `${key}: remove the unsupported formula before adding NCalc.` };
-  const error = formulaProblem(formula, allowErrors);
-  if (error) return error;
+  if (typeof text !== 'string') return text;
   const next = withItemFormula(
     item,
     key,
-    withLineEndingsOf(formula, before?.props.Formula?.Expression ?? ''),
+    withLineEndingsOf(text, before?.props.Formula?.Expression ?? ''),
   );
   if (format !== undefined) {
     if (typeof format !== 'string' || !takesFormat(next, key) || scale !== undefined)

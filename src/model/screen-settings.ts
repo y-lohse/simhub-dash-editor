@@ -34,7 +34,8 @@ export function screenRoles(screen: Screen): string[] {
 
 export type ScreenFormulaKey = 'ScreenEnabledExpression' | 'OverlayTriggerExpression';
 
-export type ScreenLimitKey = 'RenderingSkip' | 'MinimumRefreshIntervalMS';
+export type ScreenLimitKey =
+  'RenderingSkip' | 'MinimumRefreshIntervalMS' | 'OverlayMinDuration' | 'OverlayMaxDuration';
 
 const KIND_FLAGS = {
   overlay: 'IsOverlayLayer',

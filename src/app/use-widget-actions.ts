@@ -8,11 +8,10 @@ import {
   renameWidget,
   widgetRenameNotice,
   widgetNameProblem,
-  widgetsByFormula,
 } from '../model/edit-widgets';
-import { countWidgetUses } from '../model/widget-uses';
+import { widgetUses } from '../model/widget-uses';
 import type { DeletedWidget } from './DeleteWidgetDialog';
-import { copyGuides, screenIdentities } from './guides';
+import { copyFileGuides } from './guides';
 import type { Gesture } from './history';
 import type { NewDashboardValues } from './NewDashboardDialog';
 import type { GuideEdit } from './open-document';
@@ -117,14 +116,14 @@ export function useWidgetActions({
       const copy = duplicateWidget(dashboardPackage, fileName);
       const step = Symbol();
       applyAndOpen(copy.dashboardPackage, copy.fileName, step);
-      const originals = screenIdentities(dashboardPackage, fileName);
-      const copies = screenIdentities(copy.dashboardPackage, copy.fileName);
-      onEditGuides(copyGuides(originals.map((from, i) => [from, copies[i] ?? from])), step);
+      onEditGuides(
+        copyFileGuides(dashboardPackage, fileName, copy.dashboardPackage, copy.fileName),
+        step,
+      );
     },
     remove: (fileName) => {
-      const uses = countWidgetUses(dashboardPackage, fileName);
-      const byFormula = widgetsByFormula(dashboardPackage).length;
-      if (uses + byFormula > 0) setDeleting({ fileName, uses, byFormula });
+      const used = widgetUses(dashboardPackage, fileName);
+      if (used.uses + used.byFormula > 0) setDeleting({ fileName, ...used });
       else erase(fileName);
     },
     deleting,

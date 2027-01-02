@@ -1,4 +1,6 @@
-import { screenRoles } from './screen-settings';
+import { indexIn } from './change-data';
+import { dashboardSetting } from './dashboard-settings';
+import { attachedLayer, screenKind, screenRoles } from './screen-settings';
 import { isGroup, itemsWithPaths, SCREEN } from './containers';
 import {
   INVALID_VALUES,
@@ -39,15 +41,55 @@ export function findShownItem(screen: Screen, selector: string): Located | Probl
   };
 }
 
+// What a screen does without the key.
+const SCREEN_DEFAULTS = {
+  AllowOverlays: true,
+  OverlayMinDuration: 0,
+  OverlayMaxDuration: 0,
+  BackgroundColor: '#00FFFFFF',
+  Background: 'None',
+  RenderingSkip: 0,
+  MinimumRefreshIntervalMS: 0,
+};
+
+/** The settings that are not as on a new screen, as `setScreen` names them. */
+function screenSettings(screens: Screen[], screen: Screen): Record<string, unknown> {
+  const settings: Record<string, unknown> = {};
+  for (const [key, layer] of [
+    ['BackgroundScreen', 'background'],
+    ['ForegroundScreen', 'foreground'],
+  ] as const) {
+    const attached = attachedLayer(screens, screen, layer);
+    if (attached.state === 'found')
+      settings[key] = screens[attached.screenIndex]?.Name ?? attached.screenIndex;
+    else if (attached.state === 'missing') settings[key] = `missing screen ${attached.id}`;
+  }
+  for (const [key, usual] of Object.entries(SCREEN_DEFAULTS)) {
+    const value: unknown = Reflect.get(screen, key);
+    if (value !== undefined && value !== '' && value !== usual) settings[key] = value;
+  }
+  return settings;
+}
+
+const assignments = (settings: object) =>
+  Object.entries(settings).map(([key, value]) => `${key}=${JSON.stringify(value)}`);
+
 function overview(pkg: DashboardPackage, file: DashboardFile) {
   const { dashboard, fileName } = file;
   const screens = (dashboard.Screens ?? []).map((screen, index) => ({
     index,
     name: screen.Name ?? '(unnamed)',
+    kind: screenKind(screen),
     roles: screenRoles(screen),
     formula: screen.ScreenEnabledExpression?.Expression ?? '',
     trigger: screen.OverlayTriggerExpression?.Expression ?? '',
+    settings: screenSettings(dashboard.Screens ?? [], screen),
   }));
+  const settings = Object.fromEntries(
+    (['Title', 'Author', 'Description', 'BackgroundColor'] as const)
+      .map((key) => [key, dashboardSetting(file, key)] as const)
+      .filter(([, value]) => value !== ''),
+  );
   const widgets = file === pkg.main ? pkg.widgets.map((widget) => widget.fileName) : null;
   const variables = dashboard.Variables?.DashboardVariables ?? [];
   const fonts = [...new Set(pkg.fonts.map(({ family, path }) => family ?? path))];
@@ -56,6 +98,7 @@ function overview(pkg: DashboardPackage, file: DashboardFile) {
     fileName,
     width: dashboard.BaseWidth,
     height: dashboard.BaseHeight,
+    settings,
     screens,
     ...(widgets && { widgets }),
     variables,
@@ -64,10 +107,15 @@ function overview(pkg: DashboardPackage, file: DashboardFile) {
   };
   const text = [
     `${fileName} ${String(data.width ?? '?')}×${String(data.height ?? '?')}`,
+    ...assignments(settings),
     'Screens:',
     ...screens.map(
-      ({ index, name, roles, formula, trigger }) =>
-        `${String(index)}: ${name} (${roles.join(', ') || 'No role'})${formula ? ` if ${formula}` : ''}${trigger ? ` trigger: ${trigger}` : ''}`,
+      ({ index, name, roles, formula, trigger, settings }) =>
+        `${String(index)}: ${name} (${roles.join(', ') || 'No role'})${formula ? ` if ${formula}` : ''}${trigger ? ` trigger: ${trigger}` : ''}${assignments(
+          settings,
+        )
+          .map((text) => ` ${text}`)
+          .join('')}`,
     ),
     ...(widgets ? [`Widgets: ${widgets.join(', ')}`] : []),
     'Variables:',
@@ -171,7 +219,7 @@ function detail(found: Located) {
       : Object.fromEntries(info.formulas.map((key) => [key, itemFormula(item, key)?.props]));
   const text = [
     row(info),
-    ...Object.entries(settings).map(([key, value]) => `${key}=${JSON.stringify(value)}`),
+    ...assignments(settings),
     ...Object.entries(formulas).map(([key, binding]) => `${key} fx: ${JSON.stringify(binding)}`),
   ].join('\n');
   return { data: { ...info, settings, formulas }, text };
@@ -208,6 +256,23 @@ export function showDashboard(
   const items = itemsWithPaths(selected.Items ?? [], SCREEN).map(summary);
   const name = selected.Name ?? '(unnamed)';
   return { data: { name, items }, text: [name, ...items.map(row)].join('\n') };
+}
+
+/** The one screen a change names by its name or index. */
+export function locateScreen(screens: Screen[], wanted: unknown): number | Problem {
+  const matches =
+    typeof wanted === 'string'
+      ? screenIndices(screens, wanted)
+      : indexIn(wanted, screens)
+        ? [wanted]
+        : 'Expected a screen name or valid zero-based index.';
+  if (typeof matches === 'string') return { error: matches };
+  const [index] = matches;
+  return index === undefined || matches.length !== 1
+    ? {
+        error: `Ambiguous screen ${JSON.stringify(wanted)}. Use an index: ${matches.join(', ')}.`,
+      }
+    : index;
 }
 
 export function screenIndices(screens: Screen[], wanted: string | null): number[] | string {

@@ -441,7 +441,7 @@ export const SETTINGS: readonly Setting[] = [
   },
 ];
 
-export function settingType(setting: Setting, details: boolean): string {
+export function settingType(setting: Control, details: boolean): string {
   if (setting.control === 'number') {
     const { min, max, integer } = setting;
     const type = integer ? 'integer' : 'number';

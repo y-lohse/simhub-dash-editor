@@ -6,8 +6,6 @@ import {
   screenKind,
   type LayerKind,
   type ScreenFormulaKey,
-  type ScreenKind,
-  type ScreenLimitKey,
 } from '../model/screen-settings';
 import { ChoiceField } from './ChoiceField';
 import { ColourField } from './ColourField';
@@ -19,20 +17,25 @@ import { FormulaRow } from './FormulaRow';
 import { ImageField } from './ImageField';
 import { evaluateMaths } from './maths';
 import { KIND_NAMES, ROLE_NAMES } from './screen-marks';
+import {
+  COVERED_BACKGROUND,
+  NO_LAYERS_IN_WIDGET,
+  SCREEN_FORMULA_NAMES,
+  SCREEN_KINDS,
+  SCREEN_LIMITS,
+  SCREEN_NAME_RULE,
+  whyWithoutEffect,
+  type ScreenLimit,
+  type ScreenSettingKey,
+} from './screen-setting-table';
 import { screenLabel } from './ScreenList';
 import { limited } from './setting-step';
 import type { InspectedScreen, ScreenSettingsActions } from './use-screen-settings';
 
-const KINDS: readonly ScreenKind[] = ['normal', 'overlay', 'background', 'foreground'];
-
-const FORMULAS: Record<ScreenFormulaKey, { name: string; empty: string }> = {
-  ScreenEnabledExpression: { name: 'On/off formula', empty: 'No formula: always on.' },
-  OverlayTriggerExpression: { name: 'Trigger formula', empty: 'Empty: always shown.' },
+const NO_FORMULA: Record<ScreenFormulaKey, string> = {
+  ScreenEnabledExpression: 'No formula: always on.',
+  OverlayTriggerExpression: 'Empty: always shown.',
 };
-
-export function screenFormulaName(key: ScreenFormulaKey): string {
-  return FORMULAS[key].name;
-}
 
 const nothing = () => undefined;
 
@@ -61,6 +64,7 @@ function Panel({ inspected, isMain, roles, ignoredHere, onCanvas, actions }: Pro
   const screens = file.dashboard.Screens ?? [];
   const overlay = screen.IsOverlayLayer === true;
   const normal = kind === 'normal';
+  const acts = (key: ScreenSettingKey) => whyWithoutEffect(key, screen, isMain, roles) === null;
   const { toggleFormula } = actions;
   const toggle = useCallback(
     (property: string) => {
@@ -72,7 +76,7 @@ function Panel({ inspected, isMain, roles, ignoredHere, onCanvas, actions }: Pro
   );
 
   const formulaSetting = (key: ScreenFormulaKey) => {
-    const { name, empty } = FORMULAS[key];
+    const name = SCREEN_FORMULA_NAMES[key];
     const written = screen[key];
     const expression = written?.Expression ?? '';
     const open = formula === key;
@@ -83,7 +87,7 @@ function Panel({ inspected, isMain, roles, ignoredHere, onCanvas, actions }: Pro
           <FieldRow
             untouched={false}
             label={<Text size="xs">{name}</Text>}
-            control={<Text size="xs">{empty}</Text>}
+            control={<Text size="xs">{NO_FORMULA[key]}</Text>}
             note={null}
             extra={
               <FormulaButton
@@ -163,7 +167,7 @@ function Panel({ inspected, isMain, roles, ignoredHere, onCanvas, actions }: Pro
     );
   };
 
-  const limit = (label: string, key: ScreenLimitKey, integer: boolean) => (
+  const limit = ({ key, label, ...range }: ScreenLimit) => (
     <Row label={label} note={null}>
       {(id) => (
         <DraftField
@@ -174,8 +178,8 @@ function Panel({ inspected, isMain, roles, ignoredHere, onCanvas, actions }: Pro
           parse={(typed) => {
             const number = evaluateMaths(typed);
             if (number === undefined) return undefined;
-            const within = Math.max(0, number);
-            return integer ? Math.round(within) : within;
+            const within = Math.min(range.max, Math.max(range.min, number));
+            return range.integer ? Math.round(within) : within;
           }}
           onStart={actions.limits.start}
           onAccept={(value) => {
@@ -184,10 +188,7 @@ function Panel({ inspected, isMain, roles, ignoredHere, onCanvas, actions }: Pro
           onCancel={actions.limits.restore}
           onStep={(steps, typed) => {
             const from = Number(typed ?? screen[key] ?? 0);
-            actions.limits.write(
-              key,
-              limited({ control: 'number', min: 0, max: Infinity, integer }, from + steps),
-            );
+            actions.limits.write(key, limited(range, from + steps));
           }}
           input={{}}
         />
@@ -208,9 +209,7 @@ function Panel({ inspected, isMain, roles, ignoredHere, onCanvas, actions }: Pro
     notes.push('The file makes this screen several kinds. It is left alone until you choose one.');
   }
   if (!isMain && !normal) {
-    notes.push(
-      'A widget draws no overlay, background or foreground screens. Roles never pick such a screen.',
-    );
+    notes.push(NO_LAYERS_IN_WIDGET);
   } else {
     if (overlay) {
       notes.push('Drawn on top of the screens that allow overlays, while its trigger holds.');
@@ -255,7 +254,7 @@ function Panel({ inspected, isMain, roles, ignoredHere, onCanvas, actions }: Pro
             id={id}
             label="Name"
             text={screen.Name ?? ''}
-            refusal="A screen needs a name."
+            refusal={SCREEN_NAME_RULE}
             parse={(typed) => (typed.trim() === '' ? undefined : typed)}
             onStart={nothing}
             onAccept={(value) => {
@@ -267,19 +266,19 @@ function Panel({ inspected, isMain, roles, ignoredHere, onCanvas, actions }: Pro
           />
         )}
       </Row>
-      {(isMain || roles || !normal) && (
+      {acts('Kind') && (
         <Row label="Kind" note={null}>
           {(id) => (
             <ChoiceField
               id={id}
               label="Kind"
-              options={KINDS.map((each) => ({ value: each, label: KIND_NAMES[each] }))}
+              options={SCREEN_KINDS}
               value={kind === 'mixed' ? 'Several' : kind}
               missing=""
               styles={{}}
               onChoose={(chosen) => {
-                const next = KINDS.find((each) => each === chosen);
-                if (next !== undefined) actions.setKind(next);
+                const next = SCREEN_KINDS.find(({ value }) => value === chosen);
+                if (next !== undefined) actions.setKind(next.value);
               }}
             />
           )}
@@ -295,8 +294,8 @@ function Panel({ inspected, isMain, roles, ignoredHere, onCanvas, actions }: Pro
           {note}
         </Text>
       ))}
-      {overlay && isMain && formulaSetting('OverlayTriggerExpression')}
-      {normal && (
+      {acts('OverlayTriggerExpression') && formulaSetting('OverlayTriggerExpression')}
+      {acts('BackgroundColor') && (
         <>
           <Row label="Background" note={null}>
             {(id) => (
@@ -314,9 +313,7 @@ function Panel({ inspected, isMain, roles, ignoredHere, onCanvas, actions }: Pro
           <Row
             label="Image"
             note={
-              isMain && screen.BackgroundLayerScreenId !== undefined
-                ? "While the background screen is drawn, this screen's own background colour and image are not."
-                : null
+              isMain && screen.BackgroundLayerScreenId !== undefined ? COVERED_BACKGROUND : null
             }
           >
             {(id) => (
@@ -332,7 +329,7 @@ function Panel({ inspected, isMain, roles, ignoredHere, onCanvas, actions }: Pro
           </Row>
         </>
       )}
-      {roles && normal && (
+      {acts('InGameScreen') && (
         <Checkbox.Group
           label="Shows when"
           size="xs"
@@ -351,14 +348,14 @@ function Panel({ inspected, isMain, roles, ignoredHere, onCanvas, actions }: Pro
           </Stack>
         </Checkbox.Group>
       )}
-      {roles && formulaSetting('ScreenEnabledExpression')}
+      {acts('ScreenEnabledExpression') && formulaSetting('ScreenEnabledExpression')}
       {!roles && (
         <Text size="xs" c="dimmed">
           Roles and the on/off formula work in a widget only when its item has “screen roles and
           activation” on. No item showing this file does.
         </Text>
       )}
-      {isMain && normal && (
+      {acts('AllowOverlays') && (
         <>
           {layerChoice('background')}
           {layerChoice('foreground')}
@@ -375,8 +372,8 @@ function Panel({ inspected, isMain, roles, ignoredHere, onCanvas, actions }: Pro
       <Title order={3} fz="xs" c="dimmed">
         Update rate
       </Title>
-      {limit('Skipped frames', 'RenderingSkip', true)}
-      {limit('Minimum time (ms)', 'MinimumRefreshIntervalMS', false)}
+      {limit(SCREEN_LIMITS.RenderingSkip)}
+      {limit(SCREEN_LIMITS.MinimumRefreshIntervalMS)}
     </Stack>
   );
 }
