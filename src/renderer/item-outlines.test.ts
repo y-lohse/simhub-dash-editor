@@ -268,6 +268,26 @@ describe('itemOutlines', () => {
   });
 });
 
+it('hits transparent items and their children by point and box, but skips switched-off items', () => {
+  const box = [0, 0, 20, 20];
+  const items = [
+    rect(box),
+    rect(box, { Opacity: 0 }),
+    group(box, { Opacity: 0 }, rect([0, 0, 10, 10])),
+    rect(box, { Visible: false }),
+    group(box, { Visible: false }, rect(box)),
+    layer({ Repetitions: -1 }, rect(box)),
+  ];
+  expect(hit(items, 5, 5)).toBe('2.0');
+  expect(hit(items.slice(0, 2), 5, 5)).toBe('1');
+  expect(itemsTouching(outlinesOf(items), { left: 2, top: 2, width: 4, height: 4 })).toEqual([
+    '0',
+    '1',
+    '2',
+    '2.0',
+  ]);
+});
+
 describe('itemAtPoint', () => {
   it('hits the frontmost visible item', () => {
     const items = [
@@ -336,7 +356,7 @@ describe('itemAtPoint', () => {
         ),
         rect([110, 50, 100, 100], red),
       ),
-      rect([300, 200, 80, 40], { ...red, Rotation: 45, Opacity: 0 }),
+      rect([300, 200, 80, 40], { ...red, Rotation: 45, Visible: false }),
       rect([290, 20, 200, 60], { ...red, Rotation: 15 }),
     ];
     const { dashboard, screen } = parse(items);

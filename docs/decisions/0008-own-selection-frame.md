@@ -5,6 +5,7 @@
 **Decision.** The outlines, the box selection and the coming handles are our own, drawn as SVG in the layer above the canvas (`src/app/SelectionLayer.tsx`).
 
 - **The renderer says where items are.** `itemOutlines` in `src/renderer/item-outlines.ts` gives each item's box and the matrix that takes it to dashboard pixels, for the live screen and for the one the file writes. It uses the same functions as the drawing (`src/renderer/item-placement.ts`): there is no second copy of the layout, rotation or repetition formulas.
+- **Clicks and box selection ignore opacity,** including that of a container. Turning off `Visible` or setting a layer’s repetitions below zero excludes the item and its contents. A transparent item still gets a dashed frame and is not a snap target.
 - **Zoom is outside of it.** Outlines and hits are in dashboard pixels, and `src/app/dashboard-point.ts` converts to and from the screen.
 - **Selected items share one container.** Their positions are then numbers in the same coordinates, and one inverse matrix converts a pointer movement for all of them.
 

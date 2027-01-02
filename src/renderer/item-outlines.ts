@@ -58,6 +58,7 @@ export interface ItemOutline {
   readonly matrix: Matrix;
   /** Nothing of it is drawn, leaving blinking aside. */
   readonly hidden: boolean;
+  readonly switchedOff: boolean;
   /** The edges of the groups it is in; for `buttonAtPoint`, the screen's and the widgets' too. */
   readonly clips: readonly Clip[];
   /** Of a button: its `pressedKey`, whether it reacts to a press, and whether a click toggles it. */
@@ -91,6 +92,7 @@ interface Container {
   readonly matrix: Matrix;
   readonly clips: readonly Clip[];
   readonly hidden: boolean;
+  readonly switchedOff: boolean;
   readonly inLayerCopy: boolean;
 }
 
@@ -167,7 +169,7 @@ function walked(base: Size, screen: Screen, assets: OutlineAssets, intoWidgets: 
   const edge = { matrix: IDENTITY, content: { left: 0, top: 0, ...base }, outer: null };
   // The editor shows what lies outside the screen; buttons are tried as in SimHub.
   const clips = intoWidgets ? [edge] : [];
-  const root = { matrix: IDENTITY, clips, hidden: false, inLayerCopy: false };
+  const root = { matrix: IDENTITY, clips, hidden: false, switchedOff: false, inLayerCopy: false };
   for (const [index, item] of (screen.Items ?? []).entries()) {
     addItem(item, String(index), undefined, root, walk);
   }
@@ -197,9 +199,11 @@ function outlineItem(
   const { inLayerCopy } = container;
   if (inLayerCopy && !takeCopyVisits(walk.copyBudget, 1, [])) return NOWHERE;
   const props = sharedProperties(item);
+  const switchedOff = container.switchedOff || props.Visible === false;
   const hidden = container.hidden || !isShown(item);
   if (inLayerCopy && (hidden || item.kind === 'WidgetItem')) return NOWHERE;
-  if (item.kind === 'Layer') return addLayer(item, path, { ...container, hidden }, walk);
+  if (item.kind === 'Layer')
+    return addLayer(item, path, { ...container, hidden, switchedOff }, walk);
 
   const own = itemBox(item, placed, walk.assets.images, []);
   if (!own.ok) return NOWHERE;
@@ -219,6 +223,7 @@ function outlineItem(
     box,
     matrix,
     hidden,
+    switchedOff,
     clips,
     ...(item.kind === 'ButtonItem'
       ? {
@@ -241,6 +246,7 @@ function outlineItem(
         { matrix: origin, content: { left: 0, top: 0, ...widget.base }, outer: null },
       ],
       hidden,
+      switchedOff,
       inLayerCopy,
     };
     walk.activeScreens.add(widget.screen);
@@ -259,6 +265,7 @@ function outlineItem(
         matrix: multiply(matrix, groupContents(box)),
         clips: [...clips, { matrix, content, outer }],
         hidden,
+        switchedOff,
         inLayerCopy,
       };
       const boxes = groupChildBoxes(item, box, inLayerCopy, []);
@@ -288,6 +295,7 @@ function addLayer(layer: Layer, path: string, container: Container, walk: Walk):
       ...container,
       matrix: multiply(container.matrix, offset),
       hidden,
+      switchedOff: container.switchedOff || repeated.repetitions < 0,
       inLayerCopy: container.inLayerCopy || i > 0,
     };
     let contents = NOWHERE;
@@ -306,6 +314,7 @@ function addLayer(layer: Layer, path: string, container: Container, walk: Walk):
       box,
       matrix: inside.matrix,
       hidden: contents.outlined.visible === null,
+      switchedOff: inside.switchedOff,
       clips: container.clips,
     });
     const shifted = ({ visible, all }: Extent) => ({
@@ -349,12 +358,12 @@ export function outlineCorners({ box, matrix }: ItemOutline): Point[] {
 }
 
 /**
- * The path of the frontmost visible item whose box holds the dashboard point, and that no edge cuts
+ * The path of the frontmost switched-on item whose box holds the dashboard point, and that no edge cuts
  * off there. Never a layer.
  */
 export function itemAtPoint(outlines: readonly ItemOutline[], point: Point): string | null {
   const hit = outlines.findLast(
-    (outline) => !outline.layer && !outline.hidden && holds(outline, point),
+    (outline) => !outline.layer && !outline.switchedOff && holds(outline, point),
   );
   return hit?.path ?? null;
 }
@@ -373,10 +382,10 @@ function holds({ box, matrix, clips }: ItemOutline, point: Point): boolean {
   );
 }
 
-/** The paths of the visible items, never layers, with a part in `area` that no edge cuts off. */
+/** The paths of the switched-on items, never layers, with a part in `area` that no edge cuts off. */
 export function itemsTouching(outlines: readonly ItemOutline[], area: Box): string[] {
   const touching = outlines.filter((outline) => {
-    if (outline.layer || outline.hidden) return false;
+    if (outline.layer || outline.switchedOff) return false;
     const everywhere = [...outline.clips, { matrix: IDENTITY, content: area }];
     const left = everywhere.reduce<Point[]>((polygon, { matrix, content }) => {
       const inside = polygon.map((point) => applyInverse(matrix, point));

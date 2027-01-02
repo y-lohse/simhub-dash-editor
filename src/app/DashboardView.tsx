@@ -409,6 +409,7 @@ export function DashboardView({
   });
   const adding = useAddItem({
     dashboardPackage,
+    offeredFonts: fonts?.offered ?? [],
     screen: shown,
     selection: itemSelection,
     textEdit,

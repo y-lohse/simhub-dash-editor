@@ -18,6 +18,7 @@ const LISTS: Partial<Record<NewItemKind, string>> = {
 
 interface Options {
   dashboardPackage: DashboardPackage;
+  offeredFonts: readonly string[];
   screen: ScreenRef;
   selection: SelectionControl;
   textEdit: TextEdit;
@@ -48,6 +49,7 @@ interface Pending {
 /** Adds an item to the shown screen, selects it and starts on what it still lacks. */
 export function useAddItem({
   dashboardPackage,
+  offeredFonts,
   screen: { fileName, screenIndex },
   selection: { screenKey, select },
   textEdit,
@@ -64,7 +66,7 @@ export function useAddItem({
 
   const place = (kind: NewItemKind, target: AddTarget, box: Box, drawn: boolean) => {
     const on = { fileName, screenIndex, container: target.container };
-    const item = newItem(kind, newItemName(dashboardPackage, on, kind), box, drawn);
+    const item = newItem(kind, newItemName(dashboardPackage, on, kind), box, drawn, offeredFonts);
     // Worked out once, as React may apply an edit twice and both must give the same ids.
     const added = addItem(dashboardPackage, on, item);
     const version = added.dashboardPackage;

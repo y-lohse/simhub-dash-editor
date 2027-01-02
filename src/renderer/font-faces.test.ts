@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { parse, type FontTables } from 'opentype.js';
 import { describe, expect, it, vi } from 'vitest';
+import { newItem } from '../model/new-items';
 import { faceDescriptors, lineMetrics, loadFonts } from './font-faces';
 import { fontFamilyOf } from './font-resolution';
 
@@ -91,6 +92,46 @@ describe('loadFonts', () => {
     }
     return copy;
   }
+
+  const stint = {
+    family: 'Stint Ultra Condensed',
+    path: 'StintUltraCondensed-Regular.ttf',
+    bytes: fixture('StintUltraCondensed-Regular.ttf'),
+  };
+  const turret = {
+    family: 'Turret Road',
+    path: 'TurretRoad-Regular.ttf',
+    bytes: fixture('TurretRoad-Regular.ttf'),
+  };
+  const broken = { family: null, path: 'Broken.ttf', bytes: new Uint8Array([1]) };
+
+  it.each([
+    { files: [], expected: 'Segoe UI' },
+    { files: [stint], expected: 'Stint' },
+    { files: [turret, stint], expected: 'Stint' },
+    { files: [broken, turret], expected: 'Turret Road' },
+    { files: [broken], expected: 'Segoe UI' },
+  ])('starts a new text in $expected with font package %#', async ({ files, expected }) => {
+    vi.stubGlobal(
+      'FontFace',
+      class {
+        constructor(readonly family: string) {}
+        load() {
+          return Promise.resolve(this);
+        }
+      },
+    );
+    try {
+      // @ts-expect-error -- only add() is needed from FontFaceSet
+      const fonts = await loadFonts(files, { add: vi.fn() });
+      const box = { left: 0, top: 0, width: 100, height: 50 };
+      expect(newItem('TextItem', 'Text 1', box, false, fonts.offered).props).toMatchObject({
+        Font: expected,
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
   it('does not register an alias over a case-insensitive name-table match', async () => {
     vi.stubGlobal(
