@@ -1,13 +1,10 @@
 import { Button, Group, Modal, Stack, Text } from '@mantine/core';
 import { useState } from 'react';
+import { widgetUsesNotice, type WidgetUses } from '../model/widget-uses';
 
 /** A widget about to be deleted, and what still uses it. */
-export interface DeletedWidget {
+export interface DeletedWidget extends WidgetUses {
   readonly fileName: string;
-  /** How many items name it. */
-  readonly uses: number;
-  /** How many items, of all widgets, get their file from a formula. */
-  readonly byFormula: number;
 }
 
 interface Props {
@@ -31,7 +28,9 @@ export function DeleteWidgetDialog({ asking, onCancel, onDelete }: Props) {
       centered
     >
       <Stack>
-        <Text style={{ overflowWrap: 'anywhere' }}>{shown === null ? '' : question(shown)}</Text>
+        <Text style={{ overflowWrap: 'anywhere' }}>
+          {shown === null ? '' : widgetUsesNotice(shown)}
+        </Text>
         <Group justify="flex-end" gap="sm">
           <Button variant="default" onClick={onCancel} data-autofocus>
             Cancel
@@ -43,23 +42,4 @@ export function DeleteWidgetDialog({ asking, onCancel, onDelete }: Props) {
       </Stack>
     </Modal>
   );
-}
-
-function question({ uses, byFormula }: DeletedWidget): string {
-  const parts: string[] = [];
-  if (uses > 0) {
-    parts.push(
-      uses === 1
-        ? 'One item uses this widget. It stays, with a placeholder for the missing widget.'
-        : `${String(uses)} items use this widget. They stay, with a placeholder for the missing widget.`,
-    );
-  }
-  if (byFormula > 0) {
-    parts.push(
-      byFormula === 1
-        ? 'A formula chooses the widget of one item, and may choose this one.'
-        : `Formulas choose the widget of ${String(byFormula)} items, and may choose this one.`,
-    );
-  }
-  return parts.join(' ');
 }

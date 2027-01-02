@@ -17,6 +17,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { png } from '../../src/model/test-fixtures/pictures';
 import { command } from './command';
 import { writeChanges } from './command-write';
 
@@ -190,6 +191,56 @@ it('moves guides and backs up deleted files before a case-only rename', async ()
   expect(files['originals/Dial.djson']).toEqual(strToU8(raw));
   expect(files['originals/dash-editor.json']).toEqual(strToU8(editor));
 });
+
+it.each(['folder', 'archive'])(
+  'creates widget files in a %s and backs up a deleted one',
+  async (kind) => {
+    const path = kind === 'folder' ? folder : `${folder}.simhubdash`;
+    writeFileSync(join(dir, 'flag.png'), png(5, 4));
+    const members = (): Record<string, Uint8Array> =>
+      kind === 'folder'
+        ? Object.fromEntries(
+            readdirSync(folder).map((name) => [
+              name,
+              new Uint8Array(readFileSync(join(folder, name))),
+            ]),
+          )
+        : Object.fromEntries(
+            Object.entries(unzipSync(readFileSync(path))).map(([name, bytes]) => [
+              name.replace(/^Dash[\\/]/, ''),
+              bytes,
+            ]),
+          );
+    const widget = 'Dial.djson';
+    const made = await command([
+      'run',
+      path,
+      batch(
+        create,
+        { op: 'addWidget', name: 'Dial', width: 100, height: 50 },
+        { op: 'addPicture', widget, file: 'flag.png' },
+        { op: 'setScreen', widget, setting: 'Background', value: 'flag' },
+        { op: 'duplicateWidget', widget, name: 'Other' },
+      ),
+    ]);
+    expect(made).not.toHaveProperty('error');
+    const before = members();
+    const pictures = `${widget}.ressources`;
+    expect(Object.keys(before)).toEqual(
+      expect.arrayContaining([widget, pictures, 'Other.djson', 'Other.djson.ressources']),
+    );
+    const archive = kind === 'archive' ? new Uint8Array(readFileSync(path)) : undefined;
+    const saved = backupOf(await command(['run', path, batch({ op: 'deleteWidget', widget })]));
+    const after = members();
+    expect(Object.keys(after).filter((name) => name.startsWith('Dial'))).toEqual([]);
+    for (const name of Object.keys(after)) expect(after[name], name).toEqual(before[name]);
+    const kept = unzipSync(readFileSync(saved));
+    if (archive) expect(kept['originals/Dash.simhubdash']).toEqual(archive);
+    else
+      for (const name of [widget, pictures])
+        expect(kept[`originals/${name}`]).toEqual(before[name]);
+  },
+);
 
 it.each(['folder', 'archive'])('rejects same-size same-time races in a %s', async (kind) => {
   const path = kind === 'folder' ? folder : `${folder}.simhubdash`;

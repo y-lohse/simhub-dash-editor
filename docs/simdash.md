@@ -56,7 +56,7 @@ simdash delete Dash Speed Gear --dry-run
 
 Each object requires `op`; **only** the listed fields are accepted. `?` means optional. Use JSON numbers for dimensions, coordinates and indices, booleans for switches, strings for names, paths, formulas and file names. All indices start at zero. Selectors:
 
-- `widget?` selects an existing widget by filename including `.djson`; omit for the main file. It is available on screen, item, variable and picture operations. `renameWidget` requires it.
+- `widget?` selects a widget by filename including `.djson`, also one added earlier in the batch; omit for the main file. It is available on screen, item, variable and picture operations. `renameWidget`, `duplicateWidget` and `deleteWidget` require it.
 - `screen?` selects a screen by name or index, default `0`. A numeric string first matches a name. Use a numeric index to disambiguate.
 - `item` and `container` are strings: a dotted path such as `"0.1"` takes precedence over a name. A repeated name gives an error listing paths. `items` is a non-empty array of distinct selectors for siblings. Copying, ordering, grouping and deletion use file order, not argument order.
 
@@ -68,7 +68,12 @@ Each object requires `op`; **only** the listed fields are accepted. `?` means op
 | `duplicateScreen` | `widget?`, `screen?`, `name?` | Copy after the original, including independent guides. |
 | `moveScreen` | `widget?`, `screen?`, `to` | Destination index after the move. |
 | `deleteScreen` | `widget?`, `screen?` | Cannot delete the last screen of a file. |
+| `setScreen` | `widget?`, `screen?`, `setting`, either `value` or `formula` | When and how a screen is shown. See below. |
+| `setFile` | `widget?`, `setting`, `value` | A setting of the dashboard or of a widget file. See below. |
+| `addWidget` | `name`, `width`, `height` | New widget file, named without `.djson`, with one empty screen called Main. |
 | `renameWidget` | `widget`, `name` | New name without `.djson`. Updates references written as values; check warnings about formula references. |
+| `duplicateWidget` | `widget`, `name?` | Copy with its pictures and guides; `Dial` becomes `Dial 2` if unnamed. |
+| `deleteWidget` | `widget` | Deletes the file and its pictures. Items showing it stay, with a warning that counts them. |
 
 All item operations accept `widget?`, `screen?` in addition to the following fields:
 
@@ -82,11 +87,44 @@ All item operations accept `widget?`, `screen?` in addition to the following fie
 | `deleteItems` | `items` | Refuses locks, including locked descendants. |
 | `group` | `items`, `kind?`, `name?` | Wrap in `GroupItem` (default) or `Layer`. |
 | `ungroup` | `items` | Remove group or layer wrappers, keeping their children. |
+| `itemsToWidget` | `items`, `name` | Move the items into a new widget file, shown by one item in their place. Names, places and pictures are kept, and variables they read are passed. Warnings say what may look or compute differently. |
 | `order` | `items`, `order` | `front`, `forward`, `backward` or `back`. |
 | `align` | `items`, `alignment` | `left`, `centre`, `right`, `top`, `middle` or `bottom`. One item aligns to its container. |
 | `distribute` | `items`, `direction` | `horizontally` or `vertically`; at least three drawn items. |
 
 Kinds: `TextItem`, `RectangleItem`, `EllipseItem`, `ImageItem`, `GradientItem`, `LinearGaugeItem`, `ArcGaugeItem`, `ButtonItem`, `WidgetItem`, `GroupItem`, `Layer`. Empty groups and layers are added on the screen without `container` or box fields; set applicable coordinates afterwards. New text defaults to the first offered bundled font or Segoe UI. An explicit width or height disables automatic sizing for a new widget. Layout uses the written screen, not a live frame.
+
+### Screens and files
+
+`setScreen` takes one setting at a time, named as `simdash show` prints it. `simdash reference Screen` and `simdash reference File` list them with their types.
+
+| Setting | Value | Meaning |
+| --- | --- | --- |
+| `InGameScreen`, `PitScreen`, `IdleScreen` | boolean | Show the screen while driving, in the pits, or with no game running. A new screen has all three. |
+| `ScreenEnabledExpression` | `formula` | The screen can be shown only while this is true. |
+| `Kind` | `normal`, `overlay`, `background`, `foreground` | Changing it detaches the screen from those using it, and a warning names them. |
+| `OverlayTriggerExpression` | `formula` | Shows an overlay while true. An overlay without one is always shown. |
+| `OverlayMinDuration`, `OverlayMaxDuration` | whole number from 0 | Shortest and longest time an overlay stays, assumed to be seconds. 0 is no limit. |
+| `AllowOverlays` | boolean | Whether overlays may cover the screen. |
+| `BackgroundScreen`, `ForegroundScreen` | name or index, `null` for none | The screen of that kind drawn under or over this one. Set its `Kind` first. |
+| `BackgroundColor`, `Background` | colour; picture name, `""` for none | The screen's own background. Not drawn while it has a background screen. |
+| `RenderingSkip`, `MinimumRefreshIntervalMS` | number from 0, the first one whole | Limits of the update rate. |
+
+`formula` takes NCalc text, or `null` to remove it. As in the editor, a setting that does nothing on a screen of that kind is refused: set `Kind` first. Roles and `ScreenEnabledExpression` of a widget act only when the item showing it has `EnableScreenRolesAndActivation` on; otherwise they are saved with a warning.
+
+`setFile` takes `Title`, `Author`, `Description`, `Width`, `Height` and `BackgroundColor`. `Title` renames no file, and a widget has none: use `renameWidget`.
+
+```json
+[
+  {"op":"addScreen","name":"Low fuel"},
+  {"op":"setScreen","screen":"Low fuel","setting":"Kind","value":"overlay"},
+  {"op":"setScreen","screen":"Low fuel","setting":"OverlayTriggerExpression","formula":"[Fuel] < 5"},
+  {"op":"setFile","setting":"Author","value":"Sam"},
+  {"op":"addWidget","name":"Dial","width":200,"height":200},
+  {"op":"addItem","kind":"WidgetItem","name":"Left dial"},
+  {"op":"set","item":"Left dial","setting":"FileName","value":"Dial.djson"}
+]
+```
 
 ### Values and formulas
 
@@ -133,7 +171,7 @@ Resource paths must be relative to and resolve inside the JSON file's directory 
 
 ## `simdash show <dashboard> [--widget FILE] [--screen NAME|INDEX] [--item NAME|PATH]`
 
-The inventory shows screen roles and activation formulas, variables and their formulas, pictures and distinct font families. A widget overview omits the widget list. Select a screen for a tree of items with `[left,top,width,height]` and `fx:` settings. Select an item for its settings, defaults and bindings. `--widget` takes a file name including `.djson`. Screens and paths count from zero, in file order. `0.1` is the second child of the first item. Paths take precedence over names. If names repeat, use one of the paths listed in the error.
+The inventory shows the file's settings, each screen's kind or roles, its formulas and those of its settings that differ from a new screen's, variables and their formulas, pictures and distinct font families. A widget overview omits the widget list. Select a screen for a tree of items with `[left,top,width,height]` and `fx:` settings. Select an item for its settings, defaults and bindings. `--widget` takes a file name including `.djson`. Screens and paths count from zero, in file order. `0.1` is the second child of the first item. Paths take precedence over names. If names repeat, use one of the paths listed in the error.
 
 ```sh
 simdash show "fixtures/revision-endurance/Revision Endurance" --screen Main --item 0.1

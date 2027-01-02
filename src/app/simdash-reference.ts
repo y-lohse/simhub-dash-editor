@@ -6,11 +6,44 @@ import {
 import { nearestName, search, searchIndex } from '../formula/reference-search';
 import { standardInputs } from '../formula/standard-inputs';
 import { isBindable } from './formula-target';
+import { FILE_SETTINGS, SCREEN_SETTINGS } from './screen-setting-table';
 import { SETTINGS, settingType } from './setting-table';
 
-const settings = SETTINGS.flatMap((setting) =>
-  setting.kinds.map((kind) => ({ kind, setting, bindable: isBindable(kind, setting.key) })),
-);
+interface SettingRow {
+  /** The item type, or what else has the setting. */
+  readonly kind: string;
+  readonly key: string;
+  readonly label: string;
+  readonly set: string | null;
+  readonly bindable: boolean;
+  readonly type: (details: boolean) => string;
+}
+
+const settings: readonly SettingRow[] = [
+  ...SETTINGS.flatMap((setting) =>
+    setting.kinds.map((kind) => ({
+      ...setting,
+      kind,
+      bindable: isBindable(kind, setting.key),
+      type: (details: boolean) => settingType(setting, details),
+    })),
+  ),
+  ...SCREEN_SETTINGS.map((setting) => ({
+    ...setting,
+    kind: 'Screen',
+    set: null,
+    bindable: setting.control === 'formula',
+    type: (details: boolean) =>
+      setting.control === 'formula' ? 'formula only' : settingType(setting, details),
+  })),
+  ...FILE_SETTINGS.map((setting) => ({
+    ...setting,
+    kind: 'File',
+    set: null,
+    bindable: false,
+    type: (details: boolean) => settingType(setting, details),
+  })),
+];
 
 function formulaLine(entry: ReferenceEntry, details: boolean): string {
   const summary = details ? entry.summary : entry.summary.replace(/\. .*/, '.');
@@ -48,11 +81,11 @@ const inputIndex = searchIndex(standardInputs, (input) => ({
   summary: input.description,
   searchWords: [],
 }));
-const settingIndex = searchIndex(settings, ({ kind, setting }) => ({
-  name: setting.key,
-  fullName: `${kind}.${setting.key}`,
-  summary: setting.label,
-  searchWords: [kind, setting.set ?? ''],
+const settingIndex = searchIndex(settings, ({ kind, key, label, set }) => ({
+  name: key,
+  fullName: `${kind}.${key}`,
+  summary: label,
+  searchWords: [kind, set ?? ''],
 }));
 
 export function simdashReference(
@@ -74,12 +107,12 @@ export function simdashReference(
     const candidates = kind ? settings.filter((row) => row.kind === kind) : settings;
     const near = nearestName(
       key,
-      candidates.map(({ setting }) => setting.key),
+      candidates.map((row) => row.key),
     );
     if (
       near &&
       near.toLowerCase() !== key.toLowerCase() &&
-      !matches.some(({ setting }) => setting.key.toLowerCase().includes(key.toLowerCase()))
+      !matches.some((row) => row.key.toLowerCase().includes(key.toLowerCase()))
     ) {
       return { error: `Unknown setting: ${query}. Did you mean ${near}?` };
     }
@@ -111,10 +144,10 @@ function renderReference(
       description,
       status,
     })),
-    settings: matches.map(({ kind, setting, bindable }) => ({
+    settings: matches.map(({ kind, key, type, bindable }) => ({
       kind,
-      key: setting.key,
-      type: settingType(setting, details),
+      key,
+      type: type(details),
       bindable,
     })),
   };

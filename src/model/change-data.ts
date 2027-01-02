@@ -20,6 +20,13 @@ export function indexIn(value: unknown, list: readonly unknown[]): value is numb
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < list.length;
 }
 
+/** The text of a formula to write, or why it cannot be. */
+export function writableFormula(formula: unknown, allowErrors: boolean): string | Refusal {
+  if (typeof formula !== 'string' || !formula.trim())
+    return { error: 'Expected a non-empty formula string, or null to remove it.' };
+  return formulaProblem(formula, allowErrors) ?? formula;
+}
+
 export function formulaProblem(source: string, allowErrors: boolean): Refusal | null {
   if (allowErrors) return null;
   const mark = checkFormula(source, []).find((mark) => mark.severity === 'error');

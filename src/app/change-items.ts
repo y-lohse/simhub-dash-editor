@@ -14,15 +14,17 @@ import { isLocked } from '../model/item-lock';
 import { planMove } from '../model/move-items';
 import { NEW_ITEMS, placeNewItem, type NewItemKind } from '../model/new-items';
 import { isOrder, orderItems } from '../model/order-items';
+import { selectionToWidget, selectionWidgetNameProblem } from '../model/selection-to-widget';
 import { findShownItem } from '../model/show-dashboard';
 import { outlinesAndExtents, type OutlineAssets } from '../renderer/item-outlines';
 import { baseSize } from '../renderer/item-placement';
 import { arrange, withShifts } from './align-items';
 import { changeSetting } from './change-setting';
-import { grouped, ungrouped, ungroupRefusal, whyNotUngroupable } from './grouping';
+import { grouped, ungrouped, ungroupRefusal, whyNotUngroupable, type ShownItems } from './grouping';
 import { LOCKED_IN_CONTAINER, movableByLock } from './list-move';
 import { blockedSentence } from './position-hint';
 import type { ScreenRef } from './shown-screen';
+import { widgetPlan } from './widget-plan';
 
 function locate(screen: Screen, selector: unknown) {
   return typeof selector === 'string'
@@ -135,6 +137,7 @@ export function changeItems(
   if (op === 'ungroup' && paths.some((path) => whyNotUngroupable(items, path) !== null))
     return { error: ungroupRefusal(items, paths) ?? 'Select groups or layers to ungroup.' };
   if (movableByLock(items, paths).length !== paths.length) return { error: LOCKED_IN_CONTAINER };
+  if (op === 'itemsToWidget') return toWidget(pkg, shown, paths, name);
   const { added, notice } =
     op === 'ungroup'
       ? ungrouped(pkg, shown, paths)
@@ -148,6 +151,25 @@ export function changeItems(
         : added.dashboardPackage,
     warnings: notice ? [notice] : [],
   };
+}
+
+function toWidget(
+  pkg: DashboardPackage,
+  shown: ShownItems,
+  paths: readonly string[],
+  name: unknown,
+): Edited | Refusal {
+  if (typeof name !== 'string') return { error: 'Give the new widget a name, without .djson.' };
+  const error = selectionWidgetNameProblem(pkg, name);
+  if (error) return { error };
+  const plan = widgetPlan(pkg, shown, paths);
+  if ('refusal' in plan) return { error: plan.refusal };
+  const { dashboardPackage } = selectionToWidget(pkg, plan.selection, name);
+  const formulas = plan.formulas.map(
+    ({ place, reason }) =>
+      `This formula stays as it is, and may give something else in the widget: ${place}: ${reason}.`,
+  );
+  return { dashboardPackage, warnings: [...plan.changes, ...formulas] };
 }
 
 function newKind(value: unknown): value is NewItemKind {

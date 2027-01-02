@@ -6,13 +6,13 @@ import { widgetName } from '../model/edit-widgets';
 import {
   DASHBOARD_SIZE_RULE,
   dashboardNameProblem,
-  MAX_DASHBOARD_SIZE,
   parseDashboardSize,
 } from '../model/new-dashboard';
 import { ColourField } from './ColourField';
 import { DraftField } from './DraftField';
 import { MultilineField } from './MultilineField';
 import { FieldRow } from './FieldRow';
+import { FILE_SIZE } from './screen-setting-table';
 import { limited } from './setting-step';
 import { useDashboardEdit } from './use-dashboard-edit';
 import type { OnEdit } from './use-setting-edit';
@@ -64,12 +64,7 @@ function Panel({ file, widget, covered, onEdit }: Props) {
             // A size the file does not have has nothing to step from.
             const from = typed ?? dashboardSetting(file, label);
             if (from === null) return;
-            edit.write(
-              limited(
-                { control: 'number', min: 1, max: MAX_DASHBOARD_SIZE, integer: true },
-                Number(from) + steps,
-              ),
-            );
+            edit.write(limited(FILE_SIZE, Number(from) + steps));
           }}
           input={{ placeholder: 'Not set' }}
         />

@@ -3,7 +3,7 @@ import type { DashboardPackage } from '../model/dashboard';
 import { readableVariables, type InputUse } from '../model/input-finder';
 import { FormulaEditor } from './FormulaEditor';
 import { screenLabel } from './ScreenList';
-import { screenFormulaName } from './ScreenSettingsPanel';
+import { SCREEN_FORMULA_NAMES } from './screen-setting-table';
 import { JAVASCRIPT_FORMULA, UNKNOWN_FORMULA } from './SelectedFormula';
 import type { TestState } from './test-state';
 import type { SetValues } from './test-values';
@@ -55,7 +55,7 @@ export function SelectedScreenFormula({
       formulaKey={`screen:${file.fileName}/${identity}/${formula}`}
       variables={file.dashboard.Variables?.DashboardVariables ?? []}
       dashboardInputs={dashboardInputs}
-      title={`${screenLabel(screen.Name, screenIndex)} · ${screenFormulaName(formula)}`}
+      title={`${screenLabel(screen.Name, screenIndex)} · ${SCREEN_FORMULA_NAMES[formula]}`}
       mode={mode}
       text={text}
       locked={locked}
