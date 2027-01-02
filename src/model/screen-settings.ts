@@ -12,6 +12,26 @@ export type LayerKind = 'background' | 'foreground';
 
 export type ScreenRole = 'InGameScreen' | 'PitScreen' | 'IdleScreen';
 
+export const KIND_NAMES: Record<ScreenKind, string> = {
+  normal: 'Normal',
+  overlay: 'Overlay',
+  background: 'Background',
+  foreground: 'Foreground',
+};
+
+export const ROLE_NAMES: readonly { role: ScreenRole; label: string; mark: string }[] = [
+  { role: 'InGameScreen', label: 'Driving', mark: 'Driving' },
+  { role: 'PitScreen', label: 'In the pits', mark: 'Pits' },
+  { role: 'IdleScreen', label: 'Idle', mark: 'Idle' },
+];
+
+export function screenRoles(screen: Screen): string[] {
+  const layers = layerFlags(screen).map((kind) => KIND_NAMES[kind]);
+  return layers.length
+    ? layers
+    : ROLE_NAMES.flatMap(({ role, mark }) => (screen[role] === true ? [mark] : []));
+}
+
 export type ScreenFormulaKey = 'ScreenEnabledExpression' | 'OverlayTriggerExpression';
 
 export type ScreenLimitKey = 'RenderingSkip' | 'MinimumRefreshIntervalMS';

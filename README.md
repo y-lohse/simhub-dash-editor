@@ -6,6 +6,22 @@ Try it: https://yannick-lohse.fr/simhub-dash-editor/ (deployed from `main` on ev
 
 Status: M1 (read-only rendering) and M2 (dynamic rendering) done; M3 (editing) is being planned. See [`docs/format/simhub-item-model.md`](docs/format/simhub-item-model.md) for the SimHub item and binding model the editor targets.
 
+## Command line
+
+From a clone with Node.js 22.13+, 24 or 26+:
+
+```sh
+npm ci
+npm run simdash:install
+simdash --help
+simdash show "fixtures/revision-endurance/Revision Endurance" --screen Main
+simdash render fixtures/to-confirm.simhubdash --out pictures
+```
+
+This builds `simdash` with Vite and links it into npm’s global bin directory. Keep the clone and rerun `npm run simdash:install` after updating it. For rendering, install Google Chrome or run `npx playwright install chromium`.
+
+See the [command list](docs/simdash.md) for formulas, checks, live pictures and JSON output. These commands do not change dashboard files.
+
 ## Development
 
 Requires Node.js 22.13+, 24 or 26+.

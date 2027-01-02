@@ -3,11 +3,16 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "bin": {
+    "simdash": ".simdash-build/simdash.js"
+  },
   "engines": {
     "node": "^22.13.0 || ^24.0.0 || >=26.0.0"
   },
   "scripts": {
     "dev": "vite",
+    "build:simdash": "node --experimental-strip-types scripts/simdash/build.ts",
+    "simdash:install": "npm run build:simdash && npm link --offline --ignore-scripts --no-audit --no-fund",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",

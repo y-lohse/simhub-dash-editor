@@ -1,5 +1,5 @@
 import type { GradientItemProps } from '../model/dashboard';
-import { parseBrush } from '../model/parse-brush';
+import { drawableBrush } from '../model/parse-brush';
 import { rgba } from './css-color';
 import type { Box } from './geometry';
 import type { RenderContext } from './render-context';
@@ -9,7 +9,7 @@ export function drawGradientContent(
   box: Box,
   color: GradientItemProps['Color'],
 ): string | null {
-  const parsed = parseBrush(color);
+  const parsed = drawableBrush(color);
   if ('error' in parsed) return parsed.error;
   const { brush } = parsed;
   const { left, top, width, height } = box;
@@ -23,7 +23,6 @@ export function drawGradientContent(
     if (second === undefined) {
       fill = rgba(first.color);
     } else {
-      if (brush.spreadMethod !== 'Pad') return `unsupported spread method ${brush.spreadMethod}`;
       if (width === 0 || height === 0) return null;
       const relative = brush.mappingMode === 'RelativeToBoundingBox';
       const x0 = left + brush.startPoint.x * (relative ? width : 1);

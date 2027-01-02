@@ -137,3 +137,12 @@ export function parseBrush(value: unknown): BrushResult {
     brush: { kind, startPoint, endPoint, mappingMode, spreadMethod, opacity, stops: result.stops },
   };
 }
+
+export function drawableBrush(value: unknown): BrushResult {
+  const parsed = parseBrush(value);
+  if ('error' in parsed) return parsed;
+  const { brush } = parsed;
+  if (brush.kind !== 'SolidColorBrush' && brush.stops.length > 1 && brush.spreadMethod !== 'Pad')
+    return { error: `unsupported spread method ${brush.spreadMethod}` };
+  return parsed;
+}

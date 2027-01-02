@@ -9,7 +9,7 @@ const noDefaultExport = {
 };
 
 export default defineConfig([
-  globalIgnores(['dist', 'test-results', 'playwright-report', 'render-output']),
+  globalIgnores(['.simdash-build', 'dist', 'test-results', 'playwright-report', 'render-output']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [js.configs.recommended, tseslint.configs.strictTypeChecked],

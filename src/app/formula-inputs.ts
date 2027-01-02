@@ -1,3 +1,4 @@
+import { standardInputHint } from '../formula/check-formula';
 import { normaliseInputName } from '../formula/inputs';
 import { readToken } from '../formula/lexer';
 import { standardInputs } from '../formula/standard-inputs';
@@ -5,6 +6,10 @@ import type { InputUse } from '../model/input-finder';
 import { formulaTokens } from './formula-tokens';
 
 const types = new Map(standardInputs.map((input) => [input.fullName, input.type]));
+
+export function formulaInput(name: string): InputUse {
+  return { name, type: types.get(name) ?? 'unknown', uses: [] };
+}
 
 /**
  * The inputs a formula reads, in the order first written. Read from its tokens, not its tree, so
@@ -31,5 +36,27 @@ export function formulaInputs(source: string): InputUse[] {
       add(node.value);
     }
   });
-  return [...names].map((name) => ({ name, type: types.get(name) ?? 'unknown', uses: [] }));
+  return [...names].map(formulaInput);
+}
+
+/**
+ * What may be wrong with the values `supplied`, and with the inputs of `expression`, the formula
+ * being tried. `read` is every input the dashboard reads; its own doubtful ones are for `check`.
+ */
+export function inputWarnings(
+  read: readonly string[],
+  supplied: readonly string[],
+  expression = '',
+): string[] {
+  const tried = formulaInputs(expression).map(({ name }) => name);
+  const used = new Set([...read, ...tried]);
+  const warnings: string[] = [];
+  for (const name of supplied) {
+    if (!used.has(name)) warnings.push(`--set ${name} is not read by the dashboard or formula.`);
+  }
+  for (const name of new Set([...tried, ...supplied])) {
+    const hint = standardInputHint(name);
+    if (hint) warnings.push(hint);
+  }
+  return warnings;
 }
