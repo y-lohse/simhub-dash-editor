@@ -1,5 +1,5 @@
 // The user's own folder or .simhubdash file: docs/decisions/0044-saving-to-the-users-files.md.
-import { backupsInSimhubdash, isDashboardFile, isOsJunk } from '../model/dashboard-files';
+import { backupsInSimhubdash, isDashboardFile, isLeftAlone } from '../model/dashboard-files';
 import type { PackageFile } from '../model/dashboard';
 import { digest } from './digest';
 import { loadFolder, loadSimhubdash, type LoadResult } from './load-dashboard';
@@ -121,19 +121,6 @@ async function filesIn(folder: FileSystemDirectoryHandle, parent: string): Promi
     );
   }
   return (await Promise.all(found)).flat();
-}
-
-/** Never read, so never changed or deleted either. */
-function isLeftAlone(path: string, name: string): boolean {
-  return (
-    name.startsWith('.') ||
-    // Chrome's own while it writes the file beside it.
-    name.endsWith('.crswap') ||
-    path.toLowerCase() === '_backups' ||
-    // Import would take it for a folder.
-    name.includes('\\') ||
-    isOsJunk(path)
-  );
 }
 
 function diskFile(path: string, file: File): DiskFile {

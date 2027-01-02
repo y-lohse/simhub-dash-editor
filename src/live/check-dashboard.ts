@@ -154,7 +154,7 @@ function formulaFinding({ kind, location, message, position }: FormulaProblem): 
   };
 }
 
-function line({
+export function findingLine({
   severity,
   file,
   screen,
@@ -194,7 +194,7 @@ export function checkDashboard(
   );
   for (const file of [pkg.main, ...pkg.widgets]) checkFile(file, pkg.widgets, fonts, data);
   data.sort((a, b) => priority[a.severity] - priority[b.severity]);
-  return { data, text: data.length ? data.map(line).join('\n') : 'No findings.' };
+  return { data, text: data.length ? data.map(findingLine).join('\n') : 'No findings.' };
 }
 
 type Report = (severity: Severity, setting: string | null, message: string) => void;

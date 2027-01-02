@@ -21,6 +21,7 @@ import { showDashboard } from '../../src/model/show-dashboard';
 import { simdashRender } from '../render/simdash-render';
 import type { LiveFrameRequest, RenderRequest } from '../render/protocol';
 import { readInput } from '../render/read-input';
+import { changeCommand, changeHelp, type Writer } from './command-change';
 
 const help = new Map([
   [
@@ -54,11 +55,18 @@ function outputInsideDashboard(input: string, output: string) {
   return !isAbsolute(path) && path !== '..' && !path.startsWith(`..${sep}`);
 }
 
-export async function command(args: string[]): Promise<Result> {
+export async function command(args: string[], write?: Writer): Promise<Result> {
   const [name, ...rest] = args;
-  const usage =
-    'Usage: simdash show|reference|try|check|render [--json]. Run simdash <command> --help for examples.';
+  const usage = `Usage: simdash ${[...help.keys(), ...changeHelp.keys()].join('|')} [--json]. Run simdash <command> --help for examples.`;
   if (name === '--help' || name === '-h') return { text: usage, data: usage };
+  const change = name && changeHelp.get(name);
+  if (name && change) {
+    try {
+      return await changeCommand(name, rest, change, write);
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : String(error) };
+    }
+  }
   const description = name && help.get(name);
   if (!description) return { error: usage };
   const { values, positionals } = parseArgs({
