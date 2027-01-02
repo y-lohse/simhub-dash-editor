@@ -230,8 +230,14 @@ test('a file changed outside is loaded when nothing is unsaved', async ({ page }
   await expect(question(page)).toHaveCount(0);
   expect(await changesOnDisk(page)).toEqual([]);
 
-  // The notice goes with the next change.
-  await rename(page, 'next', 'outside');
+  await undo(page);
+  await expect(speed(page)).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await fileState(page, 'saved');
+  expect(await filesIn(page, 'Editing')).toEqual(editing);
+  expect(await changesOnDisk(page)).toEqual(['write Editing.djson']);
+
+  await rename(page, 'next');
   await expect(page.getByRole('alert')).toHaveCount(0);
   await fileState(page, 'saved');
 
