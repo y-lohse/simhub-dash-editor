@@ -111,6 +111,21 @@ it('refuses the third of five without saving the prefix', async () => {
   expect(result).toHaveProperty('error', expect.stringMatching(/^Change 3:/));
 });
 
+it('warns when a fixed value is masked by a formula without removing it', async () => {
+  seed();
+  const text = { op: 'set', item: 'Speed', setting: 'Text' };
+  backupOf(await command(['run', folder, batch(add, { ...text, formula: '[SpeedKmh]' })]));
+  const args = ['set', folder, 'Speed', 'Text', '"fixed"'];
+  for (const flags of [['--dry-run'], []]) {
+    const result = await command([...args, ...flags]);
+    expect(result.warnings?.join(' ')).toMatch(/Speed.*Text.*formula.*null/i);
+  }
+  expect(readFileSync(main, 'utf8')).toContain('[SpeedKmh]');
+  expect(readFileSync(main, 'utf8')).toContain('fixed');
+  const clear = batch({ ...text, formula: null }, { ...text, value: 'visible' });
+  expect(await command(['run', folder, clear])).toMatchObject({ warnings: [] });
+});
+
 it('refuses a bad formula unless explicitly allowed', async () => {
   seed();
   const args = [

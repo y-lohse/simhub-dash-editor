@@ -9,6 +9,7 @@ import type { Size } from '../model/geometry';
 import type { LoadedImage } from '../renderer/images';
 import { fontInfo } from '../model/font-info';
 import { readImageFile } from '../model/image-file';
+import { itemFormula } from '../model/item-formulas';
 import { isLocked } from '../model/item-lock';
 import { planMove } from '../model/move-items';
 import { NEW_ITEMS, placeNewItem, type NewItemKind } from '../model/new-items';
@@ -49,19 +50,26 @@ export function changeItems(
         ? { dashboardPackage: renameItem(pkg, file.fileName, screenIndex, found.path, name) }
         : { error: 'Expected an item name.' };
     const target = { item: found.item, location: { ...on, path: found.path } };
+    const warnings: string[] = [];
+    const set = (current: DashboardPackage, change: Fields) => {
+      const result = changeSetting(current, target, change, allowErrors);
+      if ('error' in result) return result;
+      const key = change.setting;
+      if ('value' in change && typeof key === 'string' && itemFormula(found.item, key)) {
+        warnings.push(
+          `${file.fileName} › screen ${String(screenIndex)} › ${String(data.item)} › ${key}: the formula still controls the live value. Set "formula": null to use the fixed value.`,
+        );
+      }
+      return { ...result, warnings };
+    };
     if (op === 'move') {
       const { blocked } = planMove(items, [found.path], false);
       if (blocked[0]) return { error: blockedSentence(blocked[0], false) };
-      const horizontal = changeSetting(pkg, target, { setting: 'Left', value: data.left }, false);
+      const horizontal = set(pkg, { setting: 'Left', value: data.left });
       if ('error' in horizontal) return horizontal;
-      return changeSetting(
-        horizontal.dashboardPackage,
-        target,
-        { setting: 'Top', value: data.top },
-        false,
-      );
+      return set(horizontal.dashboardPackage, { setting: 'Top', value: data.top });
     }
-    return changeSetting(pkg, target, data, allowErrors);
+    return set(pkg, data);
   }
   const empty = op === 'addItem';
   if (empty && kind !== 'GroupItem' && kind !== 'Layer') return place(pkg, screen, on, data);

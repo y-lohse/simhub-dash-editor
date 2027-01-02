@@ -474,6 +474,17 @@ describe('refusals', () => {
       refuses({ ...set, setting, value }, /expected/i, current, options);
     }
   });
+  it('warns for each coordinate still controlled by a formula after moving', () => {
+    const result = run(current, [
+      { ...set, item: '0', setting: 'Left', formula: '10' },
+      { ...set, item: '0', setting: 'Top', formula: '20' },
+      { op: 'move', item: '0', left: 30, top: 40 },
+    ]);
+    expect(result.warnings).toEqual([
+      expect.stringMatching(/Left.*formula/),
+      expect.stringMatching(/Top.*formula/),
+    ]);
+  });
   it('honours locks on destructive and positional edits but not on reordering', () => {
     const locked = {
       ...current,
