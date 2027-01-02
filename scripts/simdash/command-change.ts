@@ -1,3 +1,4 @@
+import { writeChanges } from './command-write';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -127,7 +128,7 @@ export async function changeCommand(
   name: string,
   args: string[],
   description: string,
-  write?: Writer,
+  write: Writer = writeChanges,
 ) {
   const usage = `Usage: simdash ${description}\n${name === 'run' ? '' : 'Select with --screen NAME|INDEX and --widget FILE.\n'}--dry-run previews without writing. --allow-errors permits formula errors only. --json gives structured output.`;
   const { values, positionals } = parseArgs({
@@ -173,10 +174,6 @@ export async function changeCommand(
   const dryRun = values['dry-run'] ?? false;
   let backup: string | null = null;
   if (!dryRun) {
-    if (!write)
-      return {
-        error: 'Writing is not enabled. Use --dry-run to preview changes. No files were written.',
-      };
     const saved = await write(snapshot, after);
     if ('error' in saved) return saved;
     backup = saved.backup;

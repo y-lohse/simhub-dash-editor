@@ -159,7 +159,7 @@ export interface Unsaved {
  */
 export function unsavedChanges(
   outputs: readonly OutputFile[],
-  known: readonly KnownFile[],
+  known: readonly Pick<KnownFile, 'path' | 'content' | 'digest'>[],
   isDashboards: Place['isDashboards'],
   originals: OpenedPlace['originals'] = new Map(),
 ): Unsaved {
@@ -180,4 +180,40 @@ export function unsavedChanges(
       )
       .map(({ path }) => path),
   };
+}
+
+export async function folderOutputs({ files, main }: WrittenDashboard): Promise<OutputFile[]> {
+  // The dashboard last, as it names the others.
+  const ordered = [
+    ...files.filter(({ path }) => path !== main),
+    ...files.filter(({ path }) => path === main),
+  ];
+  return Promise.all(
+    ordered.map(async ({ path, bytes }) => ({
+      path,
+      content: await digest(bytes),
+      bytes: () => Promise.resolve(bytes),
+    })),
+  );
+}
+
+export const sameOnSomeDisks = (a: string, b: string) =>
+  a.normalize().toLowerCase() === b.normalize().toLowerCase();
+
+/** A string means remove the old name, before its replacement on case-insensitive disks. */
+export function saveOrder<T extends { path: string }>(
+  files: readonly T[],
+  removals: readonly string[],
+): (T | string)[] {
+  const left = new Set(removals);
+  const steps: (T | string)[] = [];
+  for (const file of files) {
+    for (const old of left)
+      if (sameOnSomeDisks(old, file.path)) {
+        steps.push(old);
+        left.delete(old);
+      }
+    steps.push(file);
+  }
+  return [...steps, ...left];
 }

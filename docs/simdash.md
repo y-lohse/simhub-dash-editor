@@ -1,12 +1,24 @@
-# Reading dashboards and previewing changes with `simdash`
+# Reading and changing dashboards with `simdash`
 
-[Install from a clone](../README.md#command-line). A dashboard is a folder or a `.simhubdash` file. Quote paths and names with spaces. The editor can stay open. No command changes dashboard files or contacts a server.
+[Install from a clone](../README.md#command-line). A dashboard is a folder or a `.simhubdash` file. Quote paths and names with spaces. The editor can stay open. No command contacts a server.
 
 Use `simdash <command> --help` for an example. Add `--json` for data instead of text. Diagnostics go to stderr. Failure exits nonzero; `check` still prints findings when it finds errors.
 
 ## `simdash run <dashboard> <file|-> [--dry-run] [--allow-errors] [--json]`
 
-**Use `--dry-run`.** This build previews changes in memory. Without it, a valid request is refused because writing is not enabled. Neither mode creates dashboard files, backups or directories. No browser is needed.
+**Changes are saved by default.** Add `--dry-run` to preview without creating files, directories or backups. Remove it to apply the changes. No browser is needed. The destination’s parent must exist. If the editor has the dashboard open, focus it to load the disk version as one undo step. If both sides changed, choose which to keep in the editor.
+
+### Backups and restoring by hand
+
+Before replacing or deleting files, `simdash` saves their exact bytes in a ZIP. The path is printed as `Backup:` or returned in `backup` with `--json`. A preview, creation or edit with nothing to replace or delete has no backup (`null`). The last 20 backups across dashboards are kept under `simdash/backups` in `~/Library/Application Support` on macOS, `%LOCALAPPDATA%` on Windows or `$XDG_DATA_HOME` (default `~/.local/share`) on Linux.
+
+1. Stop other writers, close the editor after resolving any unsaved changes, and make a separate copy of the current dashboard. Extract the backup outside the dashboard.
+2. Check the destination in `restore.json`. For a folder, move aside files listed under `added` **before** restoring old names, including case-only renames. Check for later edits first. Copy the contents of `originals/` over the dashboard, keeping relative paths. For an archive, replace the `.simhubdash` with the one in `originals/`.
+3. Reopen the dashboard. To undo a creation, move the new folder or archive aside instead.
+
+Validation or backup failure leaves the dashboard alone. Files are checked again before saving and replaced individually. New files require hard links. Avoid simultaneous saves: a change between the last read and replacement can still be lost. An interrupted folder save can leave a mix of versions. On a write error the command tries to roll back without overwriting newer edits. Inspect the files and reported backup before retrying.
+
+### Batch format
 
 Read a non-empty UTF-8 JSON array from a file, or from standard input with `-`. Changes run in order, and each selector sees the result of earlier changes. A refusal stops the batch with a one-based change number on stderr. No partial result is returned. `--allow-errors` permits errors in NCalc formulas only; it does not relax setting names, binding support, types, ranges or locks.
 
@@ -23,7 +35,7 @@ Save this as `changes.json` and run `simdash run "Race Dash" changes.json --dry-
 ]
 ```
 
-The result counts requested operations, including no-ops, and lists only findings introduced between the original and final dashboard. Renaming or reordering an item does not itself repeat its old findings. Use `check` for the whole report. JSON example: `{"dryRun":true,"changes":1,"operations":{"addScreen":1},"backup":null,"findings":[]}`. Each finding has the same fields as `check`. New edit warnings go to stderr. Findings are advisory; a formula explicitly allowed with `--allow-errors` can appear as an error finding without failing the preview.
+The result counts requested operations, including no-ops, and lists only findings introduced between the original and final dashboard. Renaming or reordering an item does not itself repeat its old findings. Use `check` for the whole report. JSON example: `{"dryRun":true,"changes":1,"operations":{"addScreen":1},"backup":null,"findings":[]}`. Each finding has the same fields as `check`. New edit warnings go to stderr. Findings are advisory; a formula explicitly allowed with `--allow-errors` can appear as an error finding without failing the run.
 
 ### Single item commands
 

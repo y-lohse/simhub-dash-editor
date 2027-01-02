@@ -40,7 +40,7 @@ it.each(['run', 'add', 'set', 'move', 'delete'])(
   },
 );
 
-it('previews creation and refuses real writes by default', async () => {
+it('previews creation without writing', async () => {
   const file = batch([
     create,
     add,
@@ -53,7 +53,6 @@ it('previews creation and refuses real writes by default', async () => {
     data: { dryRun: true, changes: 3, operations: { create: 1, addItem: 1, set: 1 }, backup: null },
   });
   expect(write).not.toHaveBeenCalled();
-  expect(await command(args)).toHaveProperty('error', expect.stringContaining('--dry-run'));
   expect(existsSync(folder)).toBe(false);
 });
 

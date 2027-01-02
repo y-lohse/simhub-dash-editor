@@ -1,3 +1,4 @@
+import { folderOutputs } from './known-files';
 // The user's own folder or .simhubdash file: docs/decisions/0044-saving-to-the-users-files.md.
 import { backupsInSimhubdash, isDashboardFile, isLeftAlone } from '../model/dashboard-files';
 import type { PackageFile } from '../model/dashboard';
@@ -51,20 +52,7 @@ function folderPlace(handle: FileSystemDirectoryHandle): Place {
     isDashboards: isDashboardFile,
     load: (files) =>
       loadFolder(files.map(({ path, bytes }) => ({ path: `${handle.name}/${path}`, bytes }))),
-    outputs: async ({ files, main }) => {
-      // The dashboard last, as it names the others.
-      const ordered = [
-        ...files.filter(({ path }) => path !== main),
-        ...files.filter(({ path }) => path === main),
-      ];
-      return Promise.all(
-        ordered.map(async ({ path, bytes }) => ({
-          path,
-          content: await digest(bytes),
-          bytes: () => Promise.resolve(bytes),
-        })),
-      );
-    },
+    outputs: folderOutputs,
     write: async (path, bytes) => {
       const { folder, name } = await folderOf(handle, path);
       return writeFile(await folder.getFileHandle(name, { create: true }), bytes);

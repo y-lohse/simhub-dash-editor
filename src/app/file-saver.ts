@@ -4,6 +4,7 @@ import { digest } from './digest';
 import {
   compareWithDisk,
   openPlace,
+  saveOrder,
   originalKey,
   unsavedChanges,
   type KnownFile,
@@ -153,18 +154,16 @@ export function createFileSaver(
     files: readonly { path: string; content: string; bytes: Uint8Array; digest: string }[],
     removals: readonly string[],
   ) => {
-    const left = new Set(removals);
-    const remove = async (path: string) => {
-      await place.remove(path);
-      left.delete(path);
-      known = known.filter((file) => file.path !== path);
-    };
-    for (const { path, content, bytes, digest: written } of files) {
+    for (const step of saveOrder(files, removals)) {
+      if (typeof step === 'string') {
+        await place.remove(step);
+        known = known.filter((file) => file.path !== step);
+        continue;
+      }
+      const { path, content, bytes, digest: written } = step;
       const before = known.find((file) => file.path === path);
       let lastModified = before?.lastModified;
       if (lastModified === undefined || before?.digest !== written) {
-        // Where "Dial" and "dial" are one file, deleting the old name later would delete this one.
-        for (const old of left) if (sameOnSomeDisks(old, path)) await remove(old);
         lastModified = await place.write(path, bytes);
       }
       known = [
@@ -172,7 +171,6 @@ export function createFileSaver(
         { path, content, digest: written, size: bytes.length, lastModified },
       ];
     }
-    for (const path of left) await remove(path);
   };
 
   const attempt = async () => {
@@ -266,9 +264,6 @@ export function createFileSaver(
     },
   };
 }
-
-const sameOnSomeDisks = (a: string, b: string) =>
-  a.normalize().toLowerCase() === b.normalize().toLowerCase();
 
 const isNamed = (error: unknown, name: string) =>
   (error instanceof Error || error instanceof DOMException) && error.name === name;
