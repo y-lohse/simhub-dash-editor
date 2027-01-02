@@ -4,8 +4,12 @@ import { childItems, childPath, containerOf, itemAtPath, SCREEN } from './contai
 import type { DashboardPackage, Item } from './dashboard';
 import { moveItems } from './edit-structure';
 
-/** To the front or back of the container, or one step. */
-export type Order = 'front' | 'forward' | 'backward' | 'back';
+const ORDERS = ['front', 'forward', 'backward', 'back'] as const;
+export type Order = (typeof ORDERS)[number];
+
+export function isOrder(action: unknown): action is Order {
+  return ORDERS.some((order) => order === action);
+}
 
 /** Whether `orderItems` would change anything, for the items at `paths`, all in one container. */
 export function canOrder(items: readonly Item[], paths: readonly string[], order: Order): boolean {

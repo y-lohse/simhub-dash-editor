@@ -440,3 +440,19 @@ export const SETTINGS: readonly Setting[] = [
     control: 'switch',
   },
 ];
+
+export function settingType(setting: Setting, details: boolean): string {
+  if (setting.control === 'number') {
+    const { min, max, integer } = setting;
+    const type = integer ? 'integer' : 'number';
+    if (!details || (!Number.isFinite(min) && !Number.isFinite(max))) return type;
+    return `${type} ${Number.isFinite(min) ? String(min) : ''}..${Number.isFinite(max) ? String(max) : ''}`;
+  }
+  if (details && 'options' in setting) {
+    return setting.options
+      .filter((option) => !option.disabled)
+      .map(({ value, label }) => (value === label ? label : `${JSON.stringify(value)}=${label}`))
+      .join(' | ');
+  }
+  return setting.control;
+}

@@ -47,6 +47,11 @@ export function fontFamilies(fonts: readonly FontFile[]): FontFamily[] {
   });
 }
 
+export function offeredFonts(fonts: readonly FontFile[]): string[] {
+  const names = new Set(fontFamilies(fonts).map(({ name }) => name));
+  return [...names].sort((a, b) => a.localeCompare(b));
+}
+
 export function listFonts({ main, widgets, fonts }: DashboardPackage): DashboardFont[] {
   const files = [main, ...widgets];
   const refs = files.flatMap((file) => namesInFile(file, files, /^Font$/, null));

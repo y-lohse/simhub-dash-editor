@@ -1,7 +1,7 @@
 // What the font chooser reads from the network, and only it: docs/decisions/0032-google-fonts.md.
 // Answers are data to check: nothing of them is used as an address, a file name or HTML unchecked.
 import type { LicenceKind } from '../model/edit-fonts';
-import { fontInfo, isTrueType, type WeightRange } from '../model/font-info';
+import { readableFont, type WeightRange } from '../model/font-info';
 
 const CATALOGUE = 'https://api.fontsource.org/v1/fonts?type=google';
 const SAMPLES = 'https://cdn.jsdelivr.net/fontsource/fonts';
@@ -210,7 +210,7 @@ export async function fetchFontFile(
   const response = await get(`${folderOf(font)}/${encodeURIComponent(fileName)}`, signal);
   if (response === null) throw new FontError(`Google no longer offers “${fileName}”.`);
   const bytes = new Uint8Array(await whole(response.arrayBuffer(), signal));
-  if (!isTrueType(bytes) || fontInfo(bytes) === null) {
+  if (!readableFont(bytes)) {
     throw new FontError(`“${fileName}” is not a font the editor can read.`);
   }
   return bytes;

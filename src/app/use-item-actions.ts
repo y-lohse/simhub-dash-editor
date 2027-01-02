@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ItemPlace } from '../model/edit-structure';
 import { deleteItems, duplicateItems, inFileOrder, splitByLock } from '../model/copy-items';
 import type { DashboardPackage, Item } from '../model/dashboard';
-import { canOrder, orderItems, type Order } from '../model/order-items';
+import { canOrder, isOrder, orderItems, type Order } from '../model/order-items';
 import { pasted, type Clipboard } from './clipboard';
 import { withFilesRenamed } from './clipboard-files';
 import {
@@ -284,8 +284,4 @@ export function useItemActions({
 
 function isGrouping(action: ItemAction): action is Grouping {
   return action === 'group' || action === 'layer' || action === 'ungroup';
-}
-
-function isOrder(action: ItemAction): action is Order {
-  return ['front', 'forward', 'backward', 'back'].includes(action);
 }

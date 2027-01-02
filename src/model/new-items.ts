@@ -235,6 +235,17 @@ export function newItemName(
   return `${label} ${String(number)}`;
 }
 
+export function placeNewItem(
+  pkg: DashboardPackage,
+  on: OnScreen & { container: string },
+  kind: NewItemKind,
+  box: Box,
+  drawn: boolean,
+  offeredFonts: readonly string[],
+) {
+  return addItem(pkg, on, newItem(kind, newItemName(pkg, on, kind), box, drawn, offeredFonts));
+}
+
 /** The package with `item` in front of everything in `container` of the screen, and its path. */
 export function addItem(
   dashboardPackage: DashboardPackage,

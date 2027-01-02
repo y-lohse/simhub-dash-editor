@@ -6,7 +6,7 @@ export interface NameRef {
   /** The dashboard file the name is looked up in. */
   readonly file: string;
   readonly name: string;
-  /** Written inside a formula, which no rename rewrites. */
+  /** Written inside a formula, rather than in a setting. */
   readonly formula: boolean;
   /** e.g. `Dash.djson › Main › “gear” › Image` */
   readonly place: string;
@@ -22,6 +22,12 @@ export function namesInFile(
   files: readonly DashboardFile[],
   key: RegExp,
   screenKey: 'Background' | null,
+  visitFormula?: (
+    formula: Record<string, unknown>,
+    into: string,
+    place: string,
+    names: readonly string[],
+  ) => void,
 ): NameRef[] {
   const found: NameRef[] = [];
   const add = (into: string, name: string, formula: boolean, place: readonly string[]) => {
@@ -35,6 +41,7 @@ export function namesInFile(
         typeof PreExpression === 'string' ? `${PreExpression}\n${Expression}` : Expression;
       const literals =
         (Interpreter ?? 0) === 0 ? (stringLiterals(Expression) ?? quoted(source)) : quoted(source);
+      visitFormula?.(value, into, place.join(' › '), literals);
       for (const name of literals) add(into, name, true, place);
       return;
     }
