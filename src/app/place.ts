@@ -2,6 +2,7 @@ import { folderOutputs } from './known-files';
 // The user's own folder or .simhubdash file: docs/decisions/0044-saving-to-the-users-files.md.
 import { backupsInSimhubdash, isDashboardFile, isLeftAlone } from '../model/dashboard-files';
 import type { PackageFile } from '../model/dashboard';
+import { isFontLicence } from '../model/edit-fonts';
 import { digest } from './digest';
 import { loadFolder, loadSimhubdash, type LoadResult } from './load-dashboard';
 import type { WrittenDashboard } from './stored-dashboard';
@@ -49,7 +50,7 @@ function folderPlace(handle: FileSystemDirectoryHandle): Place {
     name: handle.name,
     handle,
     list: () => filesIn(handle, ''),
-    isDashboards: isDashboardFile,
+    isDashboards: (path) => isDashboardFile(path) || isFontLicence(path),
     load: (files) =>
       loadFolder(files.map(({ path, bytes }) => ({ path: `${handle.name}/${path}`, bytes }))),
     outputs: folderOutputs,

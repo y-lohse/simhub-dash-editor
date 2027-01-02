@@ -81,8 +81,13 @@ export interface FontChange {
 export type LicenceKind = 'OFL' | 'LICENSE' | 'UFL';
 const LICENCES: readonly LicenceKind[] = ['OFL', 'LICENSE', 'UFL'];
 
+const licenceSuffix = (kind: LicenceKind) => ` ${kind}.txt`;
 const licencePath = (family: string, kind: LicenceKind) =>
-  `${cleanName(family, 'Font')} ${kind}.txt`;
+  cleanName(family, 'Font') + licenceSuffix(kind);
+
+export function isFontLicence(path: string): boolean {
+  return !path.includes('/') && LICENCES.some((kind) => path.endsWith(licenceSuffix(kind)));
+}
 
 /** Where the dashboard keeps a font file called `fileName`: Google's own name for a download. */
 export function fontPath(fileName: string): string {

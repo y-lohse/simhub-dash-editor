@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { strFromU8, strToU8, zipSync } from 'fflate';
+import { changeFonts } from '../model/edit-fonts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DashboardPackage } from '../model/dashboard';
 import { EDITOR_FILE } from '../model/dashboard-files';
@@ -394,6 +396,45 @@ describe('guides in the user’s files', () => {
     },
   );
 
+  function folderWithFonts(disk: Disk) {
+    const folder = disk.folder();
+    folder.getDirectoryHandle = (dir) => {
+      const nested = disk.folder();
+      nested.getFileHandle = (name) => Promise.resolve(disk.file(dir + '/' + name));
+      nested.removeEntry = (name) => folder.removeEntry(dir + '/' + name);
+      return Promise.resolve(nested);
+    };
+    return folder;
+  }
+
+  it('saves and removes the licence with the last font of its family', async () => {
+    const disk = new Disk({ [DASH]: djson('a'), 'notes.txt': 'mine' });
+    const opened = await open(folderWithFonts(disk));
+    const bytes = new Uint8Array(
+      readFileSync(new URL('../model/test-fixtures/TurretRoad-Regular.ttf', import.meta.url)),
+    );
+    const { document } = opened;
+    const added = editDocument(document, document.id, (pkg) =>
+      changeFonts(pkg, {
+        remove: [],
+        add: [{ path: 'TurretRoad.ttf', bytes }],
+        licence: { kind: 'OFL', bytes: strToU8('font terms') },
+      }),
+    );
+    if (!added) throw new Error('No document');
+    await opened.change(added);
+    expect(disk.bytes('_SHFonts/TurretRoad.ttf')).toEqual(bytes);
+    expect(disk.text('Turret Road OFL.txt')).toBe('font terms');
+    const removed = editDocument(added, added.id, (pkg) =>
+      changeFonts(pkg, { remove: pkg.fonts.map((font) => font.path), add: [], licence: null }),
+    );
+    if (!removed) throw new Error('No document');
+    await opened.change(removed);
+    expect(disk.bytes('_SHFonts/TurretRoad.ttf')).toBeUndefined();
+    expect(disk.text('Turret Road OFL.txt')).toBeUndefined();
+    expect(disk.text('notes.txt')).toBe('mine');
+  });
+
   it('change only the editor’s file, and need no new pictures', async () => {
     const disk = new Disk({ [DASH]: djson('a'), [`${DASH}.png`]: 'picture' });
     const open1 = await open(disk.folder());
@@ -461,14 +502,7 @@ describe('guides in the user’s files', () => {
     const start = async () => {
       const before = pack(original);
       const disk = new Disk(before);
-      const folder = disk.folder();
-      folder.getDirectoryHandle = (dir) => {
-        const nested = disk.folder();
-        nested.getFileHandle = (name) => Promise.resolve(disk.file(dir + '/' + name));
-        nested.removeEntry = (name) => folder.removeEntry(dir + '/' + name);
-        return Promise.resolve(nested);
-      };
-      const opened = await open(kind === 'folder' ? folder : disk.file(PACKED));
+      const opened = await open(kind === 'folder' ? folderWithFonts(disk) : disk.file(PACKED));
       const replace = (files: Record<string, Uint8Array>) => {
         for (const name of disk.names()) disk.delete(name);
         for (const [name, bytes] of Object.entries(files)) disk.put(name, bytes);
