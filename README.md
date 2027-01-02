@@ -22,6 +22,15 @@ This builds `simdash` with Vite and links it into npm’s global bin directory. 
 
 See the [command list](docs/simdash.md) for formulas, checks, live pictures and JSON output. Change commands save by default; use `--dry-run` to preview them.
 
+## Dashboard skill for agents
+
+Install `simdash` as above first. `npm run build:simdash` (also run by `simdash:install`) generates `references/reference.md` inside [the skill](skills/simhub-dashboards/SKILL.md). Copy the **whole** `skills/simhub-dashboards` folder, including that generated file, to one of these locations (create the parent directory if needed):
+
+- Claude Code: `~/.claude/skills/simhub-dashboards/`
+- Hermes: `~/.hermes/skills/simhub-dashboards/`
+
+Start a new session with `simdash` on the agent’s PATH and access to a tool that can view PNGs. Ask it to use `simhub-dashboards` to build or change a dashboard. After updating the clone, rebuild and replace the installed skill folder too.
+
 ## Development
 
 Requires Node.js 22.13+, 24 or 26+.
