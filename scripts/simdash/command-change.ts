@@ -112,8 +112,13 @@ function request(
     return {
       base,
       changes: [
-        { ...set, setting: 'Left', value: parse(second, 'left') },
-        { ...set, setting: 'Top', value: parse(third, 'top') },
+        {
+          ...target,
+          op: 'move',
+          item: first,
+          left: parse(second, 'left'),
+          top: parse(third, 'top'),
+        },
       ],
     };
   if (name !== 'set' || !second) return undefined;

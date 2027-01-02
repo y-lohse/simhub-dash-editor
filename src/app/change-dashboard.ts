@@ -56,6 +56,7 @@ const keys: ReadonlyMap<string, readonly string[]> = new Map([
   ['renameWidget', ['widget', 'name']],
   ['addItem', [...screen, 'kind', 'name', 'container', 'left', 'top', 'width', 'height']],
   ['set', [...item, 'setting', 'value', 'formula', 'format', 'scale']],
+  ['move', [...item, 'left', 'top']],
   ['renameItem', [...item, 'name']],
   ['duplicateItems', selection],
   ['deleteItems', selection],

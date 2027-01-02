@@ -10,6 +10,7 @@ import type { LoadedImage } from '../renderer/images';
 import { fontInfo } from '../model/font-info';
 import { readImageFile } from '../model/image-file';
 import { isLocked } from '../model/item-lock';
+import { planMove } from '../model/move-items';
 import { NEW_ITEMS, placeNewItem, type NewItemKind } from '../model/new-items';
 import { isOrder, orderItems } from '../model/order-items';
 import { findShownItem } from '../model/show-dashboard';
@@ -19,6 +20,7 @@ import { arrange, withShifts } from './align-items';
 import { changeSetting } from './change-setting';
 import { grouped, ungrouped, ungroupRefusal, whyNotUngroupable } from './grouping';
 import { LOCKED_IN_CONTAINER, movableByLock } from './list-move';
+import { blockedSentence } from './position-hint';
 import type { ScreenRef } from './shown-screen';
 
 function locate(screen: Screen, selector: unknown) {
@@ -39,19 +41,27 @@ export function changeItems(
   const on = { fileName: file.fileName, screenIndex };
   const { op, kind, name, order } = data;
   const items = screen.Items ?? [];
-  if (op === 'set' || op === 'renameItem') {
+  if (op === 'set' || op === 'renameItem' || op === 'move') {
     const found = locate(screen, data.item);
     if ('error' in found) return found;
     if (op === 'renameItem')
       return typeof name === 'string'
         ? { dashboardPackage: renameItem(pkg, file.fileName, screenIndex, found.path, name) }
         : { error: 'Expected an item name.' };
-    return changeSetting(
-      pkg,
-      { item: found.item, location: { ...on, path: found.path } },
-      data,
-      allowErrors,
-    );
+    const target = { item: found.item, location: { ...on, path: found.path } };
+    if (op === 'move') {
+      const { blocked } = planMove(items, [found.path], false);
+      if (blocked[0]) return { error: blockedSentence(blocked[0], false) };
+      const horizontal = changeSetting(pkg, target, { setting: 'Left', value: data.left }, false);
+      if ('error' in horizontal) return horizontal;
+      return changeSetting(
+        horizontal.dashboardPackage,
+        target,
+        { setting: 'Top', value: data.top },
+        false,
+      );
+    }
+    return changeSetting(pkg, target, data, allowErrors);
   }
   const empty = op === 'addItem';
   if (empty && kind !== 'GroupItem' && kind !== 'Layer') return place(pkg, screen, on, data);

@@ -50,7 +50,7 @@ simdash move Dash Speed 40 80 --dry-run
 simdash delete Dash Speed Gear --dry-run
 ```
 
-`add <dashboard> <kind> [--name NAME]` adds an item. `set <dashboard> <item> <setting>` takes either a JSON value (quote strings as JSON) or `--formula EXPRESSION`. `move <dashboard> <item> <left> <top>` sets absolute `Left` and `Top` in the container, counted as two changes. Put options before `--` for negative positional values, e.g. `simdash move Dash Speed --dry-run -- -10 20`. `delete <dashboard> <item>...` takes one or more items.
+`add <dashboard> <kind> [--name NAME]` adds an item. `set <dashboard> <item> <setting>` takes either a JSON value (quote strings as JSON) or `--formula EXPRESSION`. `move <dashboard> <item> <left> <top>` sets absolute `Left` and `Top` in the container as one change. Put options before `--` for negative positional values, e.g. `simdash move Dash Speed --dry-run -- -10 20`. `delete <dashboard> <item>...` takes one or more items.
 
 ### JSON operation fields
 
@@ -76,6 +76,7 @@ All item operations accept `widget?`, `screen?` in addition to the following fie
 | --- | --- | --- |
 | `addItem` | `kind`, `name?`, `container?`, `left?`, `top?`, `width?`, `height?` | Add at the front. Defaults: screen, (0,0), editor size and first free name. |
 | `set` | `item`, `setting`, either `value` or `formula`, `format?`, `scale?` | See below. |
+| `move` | `item`, `left`, `top` | Set both coordinates in the container. Locks and group layout can prevent movement. |
 | `renameItem` | `item`, `name` | Rename even an unsupported item. |
 | `duplicateItems` | `items` | Copy with free names and new identities. |
 | `deleteItems` | `items` | Refuses locks, including locked descendants. |

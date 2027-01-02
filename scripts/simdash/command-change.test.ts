@@ -190,10 +190,9 @@ it('uses the same change validation for single item commands', async () => {
     ['move', source, 'Speed', '40', '80'],
     ['delete', source, 'Speed', '--screen', 'Main'],
   ]) {
-    expect(await command([...args, '--dry-run'])).toHaveProperty(
-      'text',
-      expect.stringContaining('Dry run'),
-    );
+    const result = await command([...args, '--dry-run']);
+    expect(result).toHaveProperty('text', expect.stringContaining('Dry run'));
+    expect(result).toMatchObject({ data: { changes: 1 } });
   }
   expect(await command(['set', source, 'Speed', 'Width', 'false', '--dry-run'])).toHaveProperty(
     'error',

@@ -481,6 +481,10 @@ describe('refusals', () => {
     };
     for (const op of ['deleteItems', 'group'])
       refuses({ op, items: ['0', '1'] }, /locked/i, locked);
+    const move = { op: 'move', item: '0', left: 47, top: 81 };
+    refuses(move, /lock/i, locked);
+    expect(at(run(current, [move])).props).toMatchObject({ Left: 47, Top: 81 });
+    refuses({ ...move, top: false }, /Top/i, current);
     refuses({ op: 'align', alignment: 'right', items: ['0'] }, /lock/i, locked);
     ok(changeDashboard(locked, { op: 'order', items: ['0'], order: 'front' }));
   });
