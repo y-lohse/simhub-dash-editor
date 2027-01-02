@@ -34,6 +34,48 @@ simdash run Shift gear-and-revs.json
 
 Use this scratch build for the [formula walkthrough](formulas.md). For your own design, prototype variables on a disposable dashboard, then include their definitions before the bindings in the final batch. Check and inspect live pictures before applying the batch to the real destination. A creation needs a missing path; don't rerun `create` on the scratch result.
 
+## Screens, overlays and widgets
+
+This batch continues the scratch `Shift` dashboard. Its Main screen stays for driving, a new one is for the pits, and the overlay covers either when fuel runs low. The `Bar` widget is used twice with other values. Save it as `states.json`:
+
+```json
+[
+  {"op":"setScreen","screen":"Main","setting":"PitScreen","value":false},
+  {"op":"addScreen","name":"Pits"},
+  {"op":"setScreen","screen":"Pits","setting":"InGameScreen","value":false},
+  {"op":"setScreen","screen":"Pits","setting":"IdleScreen","value":false},
+  {"op":"addScreen","name":"Low fuel"},
+  {"op":"setScreen","screen":"Low fuel","setting":"Kind","value":"overlay"},
+  {"op":"setScreen","screen":"Low fuel","setting":"OverlayTriggerExpression","formula":"[Fuel] < 5"},
+  {"op":"addItem","screen":"Low fuel","kind":"RectangleItem","name":"Alert","width":480,"height":24},
+  {"op":"set","screen":"Low fuel","item":"Alert","setting":"BackgroundColor","value":"#FFFF4040"},
+  {"op":"addWidget","name":"Bar","width":200,"height":24},
+  {"op":"setFile","widget":"Bar.djson","setting":"BackgroundColor","value":"#FF26323C"},
+  {"op":"addVariable","widget":"Bar.djson","name":"Share","formula":"0.5","flags":{"OverrideWithParentDashboardVariableWhenAvailable":true}},
+  {"op":"addItem","widget":"Bar.djson","kind":"RectangleItem","name":"Fill","width":200,"height":24},
+  {"op":"set","widget":"Bar.djson","item":"Fill","setting":"BackgroundColor","value":"#FF60EAC0"},
+  {"op":"set","widget":"Bar.djson","item":"Fill","setting":"Width","formula":"200 * min(1.0, max(0.0, [variable.Share]))"},
+  {"op":"addItem","screen":"Pits","kind":"WidgetItem","name":"Fuel bar","left":20,"top":100},
+  {"op":"set","screen":"Pits","item":"Fuel bar","setting":"FileName","value":"Bar.djson"},
+  {"op":"set","screen":"Pits","item":"Fuel bar","setting":"Variables.Share","formula":"[Fuel] / 60"},
+  {"op":"addItem","screen":"Pits","kind":"WidgetItem","name":"Rev bar","left":260,"top":100},
+  {"op":"set","screen":"Pits","item":"Rev bar","setting":"FileName","value":"Bar.djson"},
+  {"op":"set","screen":"Pits","item":"Rev bar","setting":"Variables.Share","formula":"[variable.RevFraction]"}
+]
+```
+
+```sh
+simdash run Shift states.json
+simdash show Shift
+simdash render Shift --game-state inPits --set Fuel=30 --set MaxRpm=8000 --set Rpms=2000 --out pits
+simdash render Shift --game-state driving --set Gear=4 --set Fuel=3 --out low-fuel
+```
+
+- Give every game state a screen: take a role away only where another screen has it. Render each state **without** `--screen`, or the picture doesn't show what the game would pick.
+- `Kind` comes before what depends on it: a trigger needs an overlay, `BackgroundScreen` needs a screen of kind `background`. A screen with a background screen doesn't draw its own background.
+- A new widget has an opaque black background; use `setFile` for another colour or `#00FFFFFF`. Name what differs between its copies as a variable with the override flag, and pass it as `Variables.NAME`.
+- For items that are already placed, `{"op":"itemsToWidget","items":["Panel","Gear"],"name":"Gear panel"}` keeps them where they are and passes what they read. Read its warnings: what a formula moves outside the area the items take now is cut off, and a formula may compute something else inside a widget.
+
 ## Start from a user's dashboard
 
 Copy the entire folder (including sidecars, fonts and widgets) or the archive to a separate working location. Keep the folder name inside its new parent. Establish the baseline with `show`, `check` and live pictures. Ask which parts to keep. To make a variant within the same dashboard, duplicate a screen and target its new name explicitly. Duplicating the screen doesn't isolate shared variables or widget files.

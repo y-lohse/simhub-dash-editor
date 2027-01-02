@@ -65,8 +65,8 @@ A `.simhubdash` is a packaged folder. The main `.djson` has screens, variables
 and pictures. A `WidgetItem` displays a separate `.djson` with its own screens,
 variables and pictures. Editing that file affects every instance. Pass an
 instance-specific value through `Variables.NAME` on the parent item; check the
-receiving variable's override flag. `run` can reference an existing widget file,
-not create a new widget file.
+receiving variable's override flag. `run` can create, fill and place a widget
+in one batch, or turn items already drawn into one.
 
 **Assumed SimHub behaviour:** screen activation filters candidates. While the
 game runs, look for a driving screen; with that mode available, a pit screen
@@ -74,7 +74,12 @@ takes precedence in the pits. Otherwise fall back to idle, then any eligible
 screen. Each mode can remember its selection. Background, foreground and
 triggered overlay screens are drawn with a page, not ordinary page choices.
 New screens have all three roles: naming one “Pits” doesn't restrict it.
-Use the editor for role and activation changes; `run` doesn't set them.
+Set each role with `setScreen`.
+
+**Which one to use:** a screen for another game state or page; an overlay for a
+short alert on top of any page; a background screen for what several pages
+share; `Visible` for a detail of one page; a widget for a part used more than
+once. See [screens, overlays and widgets](references/scaffolding.md#screens-overlays-and-widgets).
 
 **Verified in SimHub:** later items cover earlier ones. A `Layer` groups items
 without a new origin. An absolute-layout `GroupItem` gives children a local

@@ -247,7 +247,7 @@ What the editor writes for one screen's settings (`src/model/screen-settings.ts`
 - **A layer screen that stops being one** is removed from the `BackgroundLayerScreenId` or `ForegroundLayerScreenId` of the screens using it as that layer (decision 0021).
 - **Choosing a layer screen** writes its `ScreenId`, and none removes the key, as public dashboards omit it. A chosen screen without a `ScreenId`, or with one an earlier screen has, gets a new one in the same edit, as the id would name no screen or the earlier one.
 - **Roles** write one flag each, and the role lists of the metadata follow ("Changing the screens"). A value equal to what a missing key means is not added.
-- **Durations** (`OverlayMinDuration`, `OverlayMaxDuration`) are kept and not offered: Dash Studio's overlay dialog has no field for them ([#1476][sh-1476]).
+- **Durations** (`OverlayMinDuration`, `OverlayMaxDuration`) are kept and not offered in the editor, as Dash Studio's overlay dialog has no field for them ([#1476][sh-1476]). `simdash` sets them, as whole numbers from 0.
 - **Widget files.** Their overlay, background and foreground screens are not drawn. Roles and screen formulas are offered only when some `WidgetItem` showing the file applies them ("Widgets in a frame").
 
 ## Changing the screens
