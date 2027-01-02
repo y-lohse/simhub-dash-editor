@@ -4,15 +4,15 @@
   "version": "0.0.0",
   "type": "module",
   "bin": {
-    "dash": ".dash-build/dash.js"
+    "simdash": ".simdash-build/simdash.js"
   },
   "engines": {
     "node": "^22.13.0 || ^24.0.0 || >=26.0.0"
   },
   "scripts": {
     "dev": "vite",
-    "build:dash": "node --experimental-strip-types scripts/dash/build.ts",
-    "dash:install": "npm run build:dash && npm link --offline --ignore-scripts --no-audit --no-fund",
+    "build:simdash": "node --experimental-strip-types scripts/simdash/build.ts",
+    "simdash:install": "npm run build:simdash && npm link --offline --ignore-scripts --no-audit --no-fund",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",

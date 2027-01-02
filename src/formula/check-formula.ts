@@ -83,6 +83,10 @@ function inputHint(name: string, variables: readonly string[]): string | undefin
     const near = nearestName(variable, variables);
     return undefinedVariable(name, null, near);
   }
+  return standardInputHint(name);
+}
+
+export function standardInputHint(name: string): string | undefined {
   const full = normaliseInputName(name);
   if (knownInputs.has(full)) return undefined;
   let near = nearestName(full, inputNames);

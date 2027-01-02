@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { referenceEntries } from '../formula/function-reference';
 import { standardInputs } from '../formula/standard-inputs';
-import { dashReference } from './dash-reference';
+import { simdashReference } from './simdash-reference';
 import { isBindable } from './formula-target';
 import { SETTINGS } from './setting-table';
 
 function reference(...words: string[]) {
-  const result = dashReference(words);
+  const result = simdashReference(words);
   if ('error' in result) throw new Error(result.error);
   return result;
 }
 
-describe('dash reference', () => {
+describe('simdash reference', () => {
   const { data, text } = reference();
   const lines = text.split('\n');
 
@@ -72,13 +72,20 @@ describe('dash reference', () => {
   });
 
   it('suggests a similar setting for a typo and refuses an unknown query', () => {
-    expect(dashReference(['FontSzie'])).toEqual({
+    expect(simdashReference(['FontSzie'])).toEqual({
       error: 'Unknown setting: FontSzie. Did you mean FontSize?',
     });
-    expect(dashReference(['TextItem', 'FontSzie'])).toHaveProperty(
+    expect(simdashReference(['TextItem', 'FontSzie'])).toHaveProperty(
       'error',
       expect.stringContaining('FontSize'),
     );
-    expect(dashReference(['zzzzzz'])).toHaveProperty('error');
+    expect(simdashReference(['zzzzzz'])).toHaveProperty('error');
   });
+});
+
+it('keeps units on angle and time arguments in the full overview', () => {
+  const { text } = reference();
+  expect(text).toContain('sin(angle in radians)');
+  expect(text).toContain('blink(name, delay in milliseconds, enabled)');
+  expect(text).toContain('changed(duration in milliseconds,');
 });

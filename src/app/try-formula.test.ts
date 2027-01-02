@@ -19,7 +19,7 @@ it('sweeps Rpms alongside a second list and a constant, one result per line', ()
       'Rpms=0,2000,4000',
       'Fuel=10,9,8',
     ]),
-  ).toEqual({
+  ).toMatchObject({
     data: ['11', '12', '13'],
     text: '11\n12\n13',
   });
@@ -60,13 +60,15 @@ it('starts time-based functions fresh and runs once without overrides', () => {
 it('uses normalised render keys and preserves text, boolean and temporal controls', () => {
   expect(
     parseSets(['Gear=2', 'PushToPassActive=true', 'LastLapTime=1:23.456', 'Plugin.Mode=run']),
-  ).toEqual({
+  ).toMatchObject({
     rows: [
       {
-        'DataCorePlugin.GameData.Gear': { type: 'text', value: '2' },
-        'DataCorePlugin.GameData.PushToPassActive': { type: 'boolean', value: true },
-        'DataCorePlugin.GameData.LastLapTime': { type: 'duration', ticks: 834560000n },
-        'Plugin.Mode': { type: 'text', value: 'run' },
+        values: {
+          'DataCorePlugin.GameData.Gear': { type: 'text', value: '2' },
+          'DataCorePlugin.GameData.PushToPassActive': { type: 'boolean', value: true },
+          'DataCorePlugin.GameData.LastLapTime': { type: 'duration', ticks: 834560000n },
+          'Plugin.Mode': { type: 'text', value: 'run' },
+        },
       },
     ],
   });
@@ -74,12 +76,12 @@ it('uses normalised render keys and preserves text, boolean and temporal control
     tryFormula(dashboard(), '[DataCorePlugin.CurrentDateTime]', [
       'DataCorePlugin.CurrentDateTime=2027-01-02 12:34:56',
     ]),
-  ).toEqual({ data: ['2027-01-02 12:34:56'], text: '2027-01-02 12:34:56' });
+  ).toMatchObject({ data: ['2027-01-02 12:34:56'], text: '2027-01-02 12:34:56' });
 });
 
 it.each([
   { sets: ['Rpms'], reason: 'Rpms=2000' },
-  { sets: ['Rpms=2,'], reason: 'expected a value' },
+  { sets: ['Rpms='], reason: 'expected a value' },
   { sets: ['Fuel=bad'], reason: 'finite number' },
   { sets: ['Rpms=1,2', 'Fuel=3,4,5'], reason: 'one value or 2' },
   { sets: ['Rpms=2', 'DataCorePlugin.GameData.Rpms=3'], reason: 'twice' },
@@ -101,7 +103,26 @@ it('reports syntax errors, missing variables and the row that failed', () => {
     expect.stringContaining('variable.bad'),
   );
   expect(tryFormula(dashboard(), 'if([Fuel] > 0, 1, missing())', ['Fuel=3,0'])).toHaveProperty(
-    'error',
+    'text',
     expect.stringContaining('Row 2:'),
+  );
+});
+
+it('reads the editor leaderboard in a first frame', () => {
+  expect(tryFormula(dashboard(), 'drivername(1)', [])).toHaveProperty('text', '"Maya Reed"');
+});
+
+it('keeps successes after a failed row and marks the sweep failed', () => {
+  const result = tryFormula(dashboard(), 'if([Fuel] > 0, [Fuel], missing())', ['Fuel=3,0,4']);
+  expect(result).toHaveProperty('failed', true);
+  if ('error' in result) throw new Error(result.error);
+  expect(result.text).toMatch(/^3\nRow 2: .*missing.*\n4$/i);
+  expect(result.data).toEqual(result.text.split('\n'));
+});
+
+it('continues past an invalid numeric value in a list', () => {
+  expect(tryFormula(dashboard(), '[Fuel]', ['Fuel=3,bad,4'])).toHaveProperty(
+    'text',
+    expect.stringMatching(/^3\nRow 2: .*finite number.*\n4$/),
   );
 });

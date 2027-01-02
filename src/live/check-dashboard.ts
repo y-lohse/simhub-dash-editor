@@ -32,6 +32,75 @@ import {
 } from './bindable-properties';
 import { checkedBinding, childBox, writtenBox } from './compute-screen';
 
+// Base desktop families, not optional language packs: https://learn.microsoft.com/en-us/typography/fonts/windows_11_font_list
+const windowsFonts = new Set(
+  [
+    'Arial',
+    'Arial Black',
+    'Bahnschrift',
+    'Calibri',
+    'Cambria',
+    'Cambria Math',
+    'Candara',
+    'Cascadia Code',
+    'Cascadia Mono',
+    'Comic Sans MS',
+    'Consolas',
+    'Constantia',
+    'Corbel',
+    'Courier New',
+    'Ebrima',
+    'Franklin Gothic Medium',
+    'Gabriola',
+    'Gadugi',
+    'Georgia',
+    'HoloLens MDL2 Assets',
+    'Impact',
+    'Ink Free',
+    'Javanese Text',
+    'Leelawadee UI',
+    'Lucida Console',
+    'Lucida Sans Unicode',
+    'Malgun Gothic',
+    'Marlett',
+    'Microsoft Himalaya',
+    'Microsoft JhengHei',
+    'Microsoft New Tai Lue',
+    'Microsoft PhagsPa',
+    'Microsoft Sans Serif',
+    'Microsoft Tai Le',
+    'Microsoft YaHei',
+    'Microsoft Yi Baiti',
+    'MingLiU-ExtB',
+    'Mongolian Baiti',
+    'MS Gothic',
+    'MV Boli',
+    'Myanmar Text',
+    'Nirmala UI',
+    'Palatino Linotype',
+    'Segoe Fluent Icons',
+    'Segoe MDL2 Assets',
+    'Segoe Print',
+    'Segoe Script',
+    'Segoe UI',
+    'Segoe UI Emoji',
+    'Segoe UI Historic',
+    'Segoe UI Symbol',
+    'Segoe UI Variable',
+    'SimSun',
+    'Sitka',
+    'Sylfaen',
+    'Symbol',
+    'Tahoma',
+    'Times New Roman',
+    'Trebuchet MS',
+    'Verdana',
+    'Webdings',
+    'Wingdings',
+    'Yu Gothic',
+  ].map((name) => name.toLowerCase()),
+);
+
 const priority = { error: 0, warning: 1, note: 2 };
 type Severity = keyof typeof priority;
 interface Place {
@@ -260,12 +329,12 @@ function checkItem(item: Item, widgets: DashboardFile[], fonts: Set<string>, rep
   if (item.kind === 'TextItem') {
     bindings(item.props.TextPadding?.Bindings, PADDING_STYLE_TARGETS, 'TextPadding.');
     const font = item.props.Font;
-    if (!font || !fonts.has(font.toLowerCase()))
-      report(
-        'warning',
-        'Font',
-        font ? `Missing font "${font}" in the dashboard.` : 'No font specified.',
-      );
+    if (!font) report('warning', 'Font', 'No font specified.');
+    else if (!fonts.has(font.toLowerCase())) {
+      if (windowsFonts.has(font.toLowerCase()))
+        report('note', 'Font', `Windows font "${font}" is not bundled with the dashboard.`);
+      else report('warning', 'Font', `Missing font "${font}" in the dashboard.`);
+    }
   }
   if (item.kind === 'WidgetItem') {
     const { FileName, InitialScreenIndex } = item.props;

@@ -12,15 +12,15 @@ From a clone with Node.js 22.13+, 24 or 26+:
 
 ```sh
 npm ci
-npm run dash:install
-dash --help
-dash show "fixtures/revision-endurance/Revision Endurance" --screen Main
-dash render fixtures/to-confirm.simhubdash --out pictures
+npm run simdash:install
+simdash --help
+simdash show "fixtures/revision-endurance/Revision Endurance" --screen Main
+simdash render fixtures/to-confirm.simhubdash --out pictures
 ```
 
-This builds `dash` with Vite and links it into npm’s global bin directory. Keep the clone and rerun `npm run dash:install` after updating it. If `dash` already names a system shell, do not replace it: use `node .dash-build/dash.js --help` from the clone, or put your user npm bin directory first on `PATH`. For rendering, install Google Chrome or run `npx playwright install chromium`.
+This builds `simdash` with Vite and links it into npm’s global bin directory. Keep the clone and rerun `npm run simdash:install` after updating it. For rendering, install Google Chrome or run `npx playwright install chromium`.
 
-See the [command list](docs/dash.md) for formulas, checks, live pictures and JSON output. These commands do not change dashboard files.
+See the [command list](docs/simdash.md) for formulas, checks, live pictures and JSON output. These commands do not change dashboard files.
 
 ## Development
 

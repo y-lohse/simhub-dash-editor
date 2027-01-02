@@ -171,3 +171,49 @@ describe('showDashboard', () => {
     );
   });
 });
+
+it('shows screen roles, activation and variable formulas in both formats', () => {
+  const main = {
+    ...pkg.main,
+    dashboard: {
+      ...pkg.main.dashboard,
+      Screens: [
+        {
+          ...screen,
+          InGameScreen: true,
+          PitScreen: true,
+          ScreenEnabledExpression: { Expression: '[Fuel]>0' },
+        },
+        { Name: 'Stopped', IdleScreen: true },
+      ],
+    },
+  };
+  const result = showDashboard({ ...pkg, main }, null, null, null);
+  if ('error' in result) throw new Error(result.error);
+  expect(result.text).toMatch(/Race.*Driving.*Pits.*\[Fuel\]>0/);
+  expect(result.text).toContain('Stopped (Idle)');
+  expect(result.text).toContain("Colour = 'red'");
+  expect(result.data).toMatchObject({
+    screens: [{ roles: ['Driving', 'Pits'], formula: '[Fuel]>0' }, { roles: ['Idle'] }],
+    variables: [{ VariableName: 'Colour', ValueExpression: { Expression: "'red'" } }],
+  });
+});
+it('groups font faces and omits the widget list when inspecting a widget', () => {
+  const result = showDashboard(
+    {
+      ...pkg,
+      fonts: [
+        ...pkg.fonts,
+        { family: 'Track', path: '_SHFonts/bold.ttf', bytes: new Uint8Array() },
+      ],
+    },
+    null,
+    null,
+    'Dial.djson',
+  );
+  if ('error' in result) throw new Error(result.error);
+  expect(result.text).not.toContain('Widgets:');
+  expect(result.data).not.toHaveProperty('widgets');
+  expect(result.text.match(/Track/g)).toHaveLength(1);
+  expect(result.data).toHaveProperty('fonts', ['Track']);
+});

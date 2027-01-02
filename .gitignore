@@ -3,4 +3,4 @@ dist/
 test-results/
 playwright-report/
 /render-output/
-/.dash-build/
+/.simdash-build/

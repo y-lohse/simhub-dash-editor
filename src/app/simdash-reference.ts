@@ -34,7 +34,10 @@ function formulaLine(entry: ReferenceEntry, details: boolean): string {
     case 'call': {
       const args = entry.arguments.map((arg) => {
         const name = `${arg.name}${arg.repeats ? '...' : ''}${arg.optional ? '?' : ''}`;
-        return details ? `${name}: ${arg.kind} (${arg.meaning})` : name;
+        if (details) return `${name}: ${arg.kind} (${arg.meaning})`;
+        const unit = /\b(milliseconds|radians|degrees|bytes|characters)\b/.exec(arg.meaning)?.[0];
+        if (unit) return `${name} in ${unit}`;
+        return arg.name === 'percent' ? `${name} (0–100)` : name;
       });
       return `${entry.name}(${args.join(', ')}) — ${summary}`;
     }
@@ -68,7 +71,7 @@ const settingIndex = searchIndex(settings, ({ kind, setting }) => ({
   searchWords: [kind, setting.set ?? ''],
 }));
 
-export function dashReference(
+export function simdashReference(
   words: string[],
 ): { error: string } | ReturnType<typeof renderReference> {
   const query = words.join(' ').trim();

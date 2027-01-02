@@ -7,8 +7,8 @@
   // Without this, tsc fails with "No inputs were found" while src has no tests.
   "files": [],
   "include": [
-    "scripts/dash/main.ts",
-    "scripts/dash/command*.ts",
+    "scripts/simdash/main.ts",
+    "scripts/simdash/command*.ts",
     "src/**/*.test.ts",
     "src/**/*.test.tsx",
     "src/**/*.d.ts"

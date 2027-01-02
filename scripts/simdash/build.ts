@@ -1,7 +1,7 @@
 import { chmodSync } from 'node:fs';
 import { build } from 'vite';
 
-const outDir = '.dash-build';
+const outDir = '.simdash-build';
 await build({
   configFile: false,
   publicDir: false,
@@ -10,7 +10,7 @@ await build({
     lib: {
       entry: 'scripts/render/render-page.ts',
       formats: ['iife'],
-      name: 'DashPage',
+      name: 'SimdashPage',
       fileName: () => 'page.js',
     },
   },
@@ -22,8 +22,8 @@ await build({
   build: {
     outDir,
     emptyOutDir: false,
-    ssr: 'scripts/dash/main.ts',
-    rolldownOptions: { output: { entryFileNames: 'dash.js', banner: '#!/usr/bin/env node' } },
+    ssr: 'scripts/simdash/main.ts',
+    rolldownOptions: { output: { entryFileNames: 'simdash.js', banner: '#!/usr/bin/env node' } },
   },
 });
-chmodSync(`${outDir}/dash.js`, 0o755);
+chmodSync(`${outDir}/simdash.js`, 0o755);

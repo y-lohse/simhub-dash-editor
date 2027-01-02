@@ -7,7 +7,7 @@ import type { VariableProblem } from '../../src/live/dashboard-variables';
 import { createLiveState } from '../../src/live/live-state';
 import type { ScreenProblem } from '../../src/live/screen-choice';
 import type { DashboardPackage, Screen } from '../../src/model/dashboard';
-import { findDashboardInputs } from '../../src/model/input-finder';
+import { findDashboardInputs, type InputUse } from '../../src/model/input-finder';
 
 import { browserScreenAssets } from '../../src/renderer/browser-screen-assets';
 import { drawScreen } from '../../src/renderer/draw-screen';
@@ -47,8 +47,8 @@ function computeFrame(
   dashboardPackage: DashboardPackage,
   live: LiveFrameRequest,
   screenIndex: number | undefined,
+  inputs: InputUse[],
 ): DashboardFrame {
-  const { inputs } = findDashboardInputs(dashboardPackage);
   const setValues = new Map(Object.entries(live.setValues));
   const testValues = {
     ...testValuesFor(inputs, setValues, live.nowTicks),
@@ -97,8 +97,9 @@ function liveDrawing(
   request: LiveFrameRequest,
   assets: Assets,
   screenIndex: number | undefined,
+  inputs: InputUse[],
 ): ScreenDrawing | string {
-  const frame = computeFrame(dashboardPackage, request, screenIndex);
+  const frame = computeFrame(dashboardPackage, request, screenIndex, inputs);
   const { shown, live, layers } = frame;
   if (shown === null || live === null) return 'The dashboard shows no screen.';
   const problems = frameProblems(frame);
@@ -121,6 +122,7 @@ async function render(request: RenderRequest): Promise<RenderResponse> {
   );
   if (!loaded.ok) return loaded;
   const { dashboardPackage } = loaded;
+  const { inputs } = findDashboardInputs(dashboardPackage);
   const file =
     request.widget === null
       ? dashboardPackage.main
@@ -141,7 +143,7 @@ async function render(request: RenderRequest): Promise<RenderResponse> {
       if (screen !== undefined) drawings.push({ index, screen, assets, problems: [] });
     }
   } else {
-    const drawing = liveDrawing(dashboardPackage, live, assets, selected?.[0]);
+    const drawing = liveDrawing(dashboardPackage, live, assets, selected?.[0], inputs);
     if (typeof drawing === 'string') return { ok: false, error: drawing };
     drawings.push(drawing);
   }
@@ -164,6 +166,7 @@ async function render(request: RenderRequest): Promise<RenderResponse> {
   }
   return {
     ok: true,
+    inputs: inputs.map((input) => input.name),
     folderName: dashboardPackage.folderName,
     loadWarnings: [
       ...loaded.warnings,

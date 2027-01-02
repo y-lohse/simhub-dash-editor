@@ -1,35 +1,46 @@
-import { existsSync, mkdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { inputWarnings } from '../../src/app/formula-inputs';
+import { createDefaultLeaderboardField } from '../../src/formula/leaderboard-field';
+import {
+  existsSync,
+  mkdirSync,
+  renameSync,
+  rmSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
-import { dashReference } from '../../src/app/dash-reference';
+import { simdashReference } from '../../src/app/simdash-reference';
 import { loadPickedFiles } from '../../src/app/load-dashboard';
 import { localDateTicks } from '../../src/app/temporal-text';
 import { parseSets, tryFormula } from '../../src/app/try-formula';
 import { checkDashboard } from '../../src/live/check-dashboard';
 import { showDashboard } from '../../src/model/show-dashboard';
-import { dashRender } from '../render/dash-render';
+import { simdashRender } from '../render/simdash-render';
 import type { LiveFrameRequest, RenderRequest } from '../render/protocol';
 import { readInput } from '../render/read-input';
 
 const help = new Map([
   [
     'show',
-    'show <dashboard> [--widget FILE] [--screen NAME|INDEX] [--item NAME|PATH]\nExample: dash show "My Dash" --screen 0 --item 1.0',
+    'show <dashboard> [--widget FILE] [--screen NAME|INDEX] [--item NAME|PATH]\nExample: simdash show "My Dash" --screen 0 --item 1.0',
   ],
-  ['reference', 'reference [words...]\nExample: dash reference TextItem FontSize'],
+  ['reference', 'reference [words...]\nExample: simdash reference TextItem FontSize'],
   [
     'try',
-    'try <dashboard> <formula> [--set NAME=VALUE,...]...\nEach row is a fresh first driving frame at 0 ms.\nExample: dash try "My Dash" "[Rpms]/1000" --set Rpms=0,2000,4000',
+    'try <dashboard> <formula> [--set NAME=VALUE,...]...\nEach row is a fresh first driving frame at 0 ms.\nExample: simdash try "My Dash" "[Rpms]/1000" --set Rpms=0,2000,4000',
   ],
-  ['check', 'check <dashboard>\nExample: dash check My.simhubdash'],
+  ['check', 'check <dashboard>\nExample: simdash check My.simhubdash'],
   [
     'render',
-    'render <dashboard> [--widget FILE] [--screen NAME|INDEX] [--item NAME|PATH] [--live] [--game-state driving|inPits|idle] [--set NAME=VALUE]... [--out DIR]\nExample: dash render My.simhubdash --live --set Fuel=3 --out pictures',
+    'render <dashboard> [--widget FILE] [--screen NAME|INDEX] [--item NAME|PATH] [--live] [--game-state driving|inPits|idle] [--set NAME=VALUE]... [--out DIR]\nExample: simdash render My.simhubdash --live --set Fuel=3 --out pictures',
   ],
 ]);
 
 type Result =
-  | { error: string }
+  | { error: string; warnings?: readonly string[] }
   | { text: string; data: unknown; warnings?: readonly string[]; failed?: boolean };
 
 function outputInsideDashboard(input: string, output: string) {
@@ -46,7 +57,7 @@ function outputInsideDashboard(input: string, output: string) {
 export async function command(args: string[]): Promise<Result> {
   const [name, ...rest] = args;
   const usage =
-    'Usage: dash show|reference|try|check|render [--json]. Run dash <command> --help for examples.';
+    'Usage: simdash show|reference|try|check|render [--json]. Run simdash <command> --help for examples.';
   if (name === '--help' || name === '-h') return { text: usage, data: usage };
   const description = name && help.get(name);
   if (!description) return { error: usage };
@@ -69,11 +80,11 @@ export async function command(args: string[]): Promise<Result> {
     if (key === 'help' || key === 'json' || name === 'render') continue;
     if (name === 'show' && ['screen', 'item', 'widget'].includes(key)) continue;
     if (name === 'try' && key === 'set') continue;
-    return { error: `Unknown option --${key}. See dash ${name} --help.` };
+    return { error: `Unknown option --${key}. See simdash ${name} --help.` };
   }
-  const example = `Usage: dash ${description}\nAdd --json for structured output.`;
+  const example = `Usage: simdash ${description}\nAdd --json for structured output.`;
   if (values.help) return { text: example, data: example };
-  if (name === 'reference') return dashReference(positionals);
+  if (name === 'reference') return simdashReference(positionals);
   const [source, formula] = positionals;
   if (!source || positionals.length !== (name === 'try' ? 2 : 1)) return { error: example };
   const input = resolve(source);
@@ -102,11 +113,9 @@ export async function command(args: string[]): Promise<Result> {
     const result = checkDashboard(pkg, warnings);
     return { ...result, failed: result.data.some((finding) => finding.severity === 'error') };
   }
-  const result =
-    formula === undefined
-      ? showDashboard(pkg, screen, item, widget)
-      : tryFormula(pkg, formula, sets);
-  return { ...result, warnings };
+  if (formula === undefined) return { ...showDashboard(pkg, screen, item, widget), warnings };
+  const result = tryFormula(pkg, formula, sets);
+  return { ...result, warnings: [...warnings, ...(result.warnings ?? [])] };
 }
 
 function liveRequest(
@@ -120,13 +129,13 @@ function liveRequest(
     return { error: 'Choose --game-state driving, inPits or idle.' };
   const parsed = parseSets(sets);
   if ('error' in parsed) return parsed;
-  const [setValues] = parsed.rows;
-  if (!setValues || parsed.rows.length !== 1)
-    return { error: 'Use one value per --set for render.' };
+  const [sample] = parsed.rows;
+  if (!sample || parsed.rows.length !== 1) return { error: 'Use one value per --set for render.' };
+  if ('error' in sample) return sample;
   return {
     gameState,
-    setValues,
-    field: [],
+    setValues: sample.values,
+    field: createDefaultLeaderboardField(),
     nowTicks: localDateTicks(new Date()),
     nowMs: 0,
     random: Math.random(),
@@ -138,11 +147,14 @@ async function render(
   item: string | null,
   output: string,
 ): Promise<Result> {
-  const result = await dashRender(request, item);
+  const result = await simdashRender(request, item);
   if (!result.ok) return result;
   if (!result.screens.length) return { error: 'No screens to render.' };
   mkdirSync(output, { recursive: true });
-  const warnings = [...result.loadWarnings];
+  const warnings = [
+    ...result.loadWarnings,
+    ...inputWarnings(result.inputs, Object.keys(request.live?.setValues ?? {})),
+  ];
   const data = result.screens.map((image) => {
     warnings.push(...image.warnings, ...image.problems);
     const safe = image.name
@@ -150,7 +162,14 @@ async function render(
       .trim()
       .slice(0, 100);
     const path = join(output, `${String(image.index).padStart(2, '0')} ${safe}.png`);
-    writeFileSync(path, Buffer.from(image.pngBase64, 'base64'), { flag: 'wx' });
+    // Replace the directory entry, never follow a link to a dashboard file.
+    const temporary = join(output, `${randomUUID()}.tmp`);
+    try {
+      writeFileSync(temporary, Buffer.from(image.pngBase64, 'base64'), { flag: 'wx' });
+      renameSync(temporary, path);
+    } finally {
+      rmSync(temporary, { force: true });
+    }
     return path;
   });
   return { data, text: data.join('\n'), warnings };

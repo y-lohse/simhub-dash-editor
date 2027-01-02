@@ -48,7 +48,7 @@ async function renderOnPage(
   });
 }
 
-export async function dashRender(
+export async function simdashRender(
   request: RenderRequest,
   item: string | null,
 ): Promise<RenderResponse> {

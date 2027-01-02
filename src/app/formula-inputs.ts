@@ -1,3 +1,4 @@
+import { standardInputHint } from '../formula/check-formula';
 import { normaliseInputName } from '../formula/inputs';
 import { readToken } from '../formula/lexer';
 import { standardInputs } from '../formula/standard-inputs';
@@ -36,4 +37,17 @@ export function formulaInputs(source: string): InputUse[] {
     }
   });
   return [...names].map(formulaInput);
+}
+
+export function inputWarnings(read: readonly string[], supplied: string[]): string[] {
+  const used = new Set(read);
+  const warnings: string[] = [];
+  for (const name of supplied) {
+    if (!used.has(name)) warnings.push(`--set ${name} is not read by the dashboard or formula.`);
+  }
+  for (const name of new Set([...read, ...supplied])) {
+    const hint = standardInputHint(name);
+    if (hint) warnings.push(hint);
+  }
+  return warnings;
 }

@@ -190,3 +190,16 @@ describe('checkDashboard', () => {
     ).toEqual({ data: [], text: 'No findings.' });
   });
 });
+
+it('distinguishes unbundled Windows families from other missing fonts', () => {
+  const { data } = checkDashboard(
+    pkg(['Segoe UI', 'ARIAL', 'Consolas', 'Race Custom'].map((Font) => item('TextItem', { Font }))),
+    [],
+  );
+  expect(data.map((f) => [f.path, f.severity])).toEqual([
+    ['3', 'warning'],
+    ['0', 'note'],
+    ['1', 'note'],
+    ['2', 'note'],
+  ]);
+});

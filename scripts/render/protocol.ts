@@ -44,5 +44,11 @@ export interface RenderedScreen {
 }
 
 export type RenderResponse =
-  | { ok: true; folderName: string; loadWarnings: string[]; screens: RenderedScreen[] }
+  | {
+      ok: true;
+      inputs: string[];
+      folderName: string;
+      loadWarnings: string[];
+      screens: RenderedScreen[];
+    }
   | { ok: false; error: string };

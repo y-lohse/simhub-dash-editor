@@ -1,4 +1,4 @@
-# 0048 — A local command line over the editor
+# 0048 — `simdash`: a local command line over the editor
 
 An agent needs the editor’s answers without an open tab. Node cannot directly load the editor’s extensionless TypeScript imports, and the renderer needs a real canvas and browser fonts.
 

@@ -1,3 +1,4 @@
+import { screenRoles } from './screen-settings';
 import { isGroup, itemsWithPaths, SCREEN } from './containers';
 import {
   INVALID_VALUES,
@@ -40,30 +41,38 @@ export function findShownItem(screen: Screen, selector: string): Located | Probl
 
 function overview(pkg: DashboardPackage, file: DashboardFile) {
   const { dashboard, fileName } = file;
-  const screens = (dashboard.Screens ?? []).map(({ Name }, index) => ({
+  const screens = (dashboard.Screens ?? []).map((screen, index) => ({
     index,
-    name: Name ?? '(unnamed)',
+    name: screen.Name ?? '(unnamed)',
+    roles: screenRoles(screen),
+    formula: screen.ScreenEnabledExpression?.Expression ?? '',
+    trigger: screen.OverlayTriggerExpression?.Expression ?? '',
   }));
-  const widgets = pkg.widgets.map((widget) => widget.fileName);
+  const widgets = file === pkg.main ? pkg.widgets.map((widget) => widget.fileName) : null;
   const variables = dashboard.Variables?.DashboardVariables ?? [];
-  const fonts = pkg.fonts.map(({ family, path }) => ({ family, path }));
+  const fonts = [...new Set(pkg.fonts.map(({ family, path }) => family ?? path))];
   const pictures = dashboard.Images ?? [];
   const data = {
     fileName,
     width: dashboard.BaseWidth,
     height: dashboard.BaseHeight,
     screens,
-    widgets,
+    ...(widgets && { widgets }),
     variables,
     fonts,
     pictures,
   };
   const text = [
     `${fileName} ${String(data.width ?? '?')}×${String(data.height ?? '?')}`,
-    `Screens: ${screens.map(({ index, name }) => `${String(index)}: ${name}`).join(', ')}`,
-    `Widgets: ${widgets.join(', ')}`,
-    `Variables: ${variables.map((v) => v.VariableName ?? '?').join(', ')}`,
-    `Fonts: ${fonts.map(({ family, path }) => family ?? path).join(', ')}`,
+    'Screens:',
+    ...screens.map(
+      ({ index, name, roles, formula, trigger }) =>
+        `${String(index)}: ${name} (${roles.join(', ') || 'No role'})${formula ? ` if ${formula}` : ''}${trigger ? ` trigger: ${trigger}` : ''}`,
+    ),
+    ...(widgets ? [`Widgets: ${widgets.join(', ')}`] : []),
+    'Variables:',
+    ...variables.map((v) => `${v.VariableName ?? '?'} = ${v.ValueExpression?.Expression ?? ''}`),
+    `Fonts: ${fonts.join(', ')}`,
     `Pictures: ${pictures.map(({ Name }) => Name ?? '(unnamed)').join(', ')}`,
   ].join('\n');
   return { data, text };

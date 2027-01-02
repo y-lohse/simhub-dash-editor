@@ -1,3 +1,4 @@
+import { createDefaultLeaderboardField } from '../formula/leaderboard-field';
 import { createFormulaMemory } from '../formula/formula-memory';
 import { normaliseInputName } from '../formula/inputs';
 import { computeDashboardFrame } from '../live/compute-frame';
@@ -6,7 +7,7 @@ import { computeFormula } from '../live/live-formula';
 import { createLiveState } from '../live/live-state';
 import type { DashboardPackage } from '../model/dashboard';
 import { findDashboardInputs, type InputUse } from '../model/input-finder';
-import { formulaInput, formulaInputs } from './formula-inputs';
+import { formulaInput, formulaInputs, inputWarnings } from './formula-inputs';
 import { localDateTicks, parseDateTime, parseDuration } from './temporal-text';
 import { testValuesFor, type TestValue } from './test-values';
 import { formatVariableValue } from './variable-display';
@@ -39,11 +40,11 @@ function parseValue(type: InputUse['type'], text: string): TestValue | { error: 
   return { type: 'number', value };
 }
 
+type Sample = { values: Record<string, TestValue> } | { error: string };
+
 /** Pair lists by position; a single value applies to every row. Keys are normalised input names. */
-export function parseSets(
-  sets: string[],
-): { error: string } | { rows: Record<string, TestValue>[] } {
-  const columns = new Map<string, TestValue[]>();
+export function parseSets(sets: string[]): { error: string } | { rows: Sample[]; names: string[] } {
+  const columns = new Map<string, (TestValue | { error: string })[]>();
   let count = 1;
   for (const set of sets) {
     const equals = set.indexOf('=');
@@ -58,13 +59,14 @@ export function parseSets(
       return { error: `--set ${set}: expected an input name and value, e.g. Rpms=2000` };
     }
     if (columns.has(name)) return { error: `--set ${name} was given twice` };
-    const values: TestValue[] = [];
     const { type } = formulaInput(name);
-    for (const part of set.slice(equals + 1).split(',')) {
-      const value = parseValue(type, part.trim());
-      if ('error' in value) return { error: `--set ${name}=${part}: ${value.error}` };
-      values.push(value);
-    }
+    const values = set
+      .slice(equals + 1)
+      .split(',')
+      .map((part) => {
+        const value = parseValue(type, part.trim());
+        return 'error' in value ? { error: `--set ${name}=${part}: ${value.error}` } : value;
+      });
     if (values.length > 1 && count > 1 && values.length !== count) {
       return { error: `--set ${name}: expected one value or ${String(count)} values` };
     }
@@ -76,11 +78,12 @@ export function parseSets(
     for (const [name, values] of columns) {
       const value = values[index] ?? values[0];
       if (value === undefined) throw new Error('Empty --set column');
+      if ('error' in value) return value;
       row[name] = value;
     }
-    return row;
+    return { values: row };
   });
-  return { rows };
+  return { rows, names: [...columns.keys()] };
 }
 
 /** Independent first driving frames at 0 ms, sharing one local wall-clock reading. */
@@ -88,19 +91,27 @@ export function tryFormula(
   pkg: DashboardPackage,
   expression: string,
   sets: string[],
-): { error: string } | { data: string[]; text: string } {
+):
+  | { error: string; warnings?: string[] }
+  | { data: string[]; text: string; failed: boolean; warnings: string[] } {
   const parsed = parseSets(sets);
   if ('error' in parsed) return parsed;
-  const inputs = [
-    ...findDashboardInputs(pkg).inputs,
-    ...formulaInputs(expression),
-    ...Object.keys(parsed.rows[0] ?? {}).map(formulaInput),
-  ];
+  const read = [...findDashboardInputs(pkg).inputs, ...formulaInputs(expression)];
+  const supplied = parsed.names;
+  const warnings = inputWarnings(
+    read.map((input) => input.name),
+    supplied,
+  );
+  const inputs = [...read, ...supplied.map(formulaInput)];
+  const field = createDefaultLeaderboardField();
   const now = localDateTicks(new Date());
   const time = { nowMs: 0, random: Math.random };
-  const data: string[] = [];
-  for (const row of parsed.rows) {
-    const testValues = testValuesFor(inputs, new Map(Object.entries(row)), now);
+  const results = parsed.rows.map((sample) => {
+    if ('error' in sample) return sample;
+    const testValues = {
+      ...testValuesFor(inputs, new Map(Object.entries(sample.values)), now),
+      field,
+    };
     const state = createLiveState();
     const { shown } = computeDashboardFrame(
       pkg.main,
@@ -128,9 +139,14 @@ export function tryFormula(
     });
     if ('reason' in result || problems.length > 0) {
       if ('reason' in result) problems.push(result.reason);
-      return { error: `Row ${String(data.length + 1)}: ${problems.join('; ')}` };
+      return { error: problems.join('; ') };
     }
-    data.push(formatVariableValue(result.value));
-  }
-  return { data, text: data.join('\n') };
+    return { value: formatVariableValue(result.value) };
+  });
+  const failed = results.some((row) => 'error' in row);
+  const data = results.map((row, index) =>
+    'value' in row ? row.value : `Row ${String(index + 1)}: ${row.error.replace(/[\r\n]+/g, ' ')}`,
+  );
+  const text = data.join('\n');
+  return failed && data.length === 1 ? { error: text, warnings } : { data, text, failed, warnings };
 }
